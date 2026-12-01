@@ -281,24 +281,28 @@ def main(argv=None):
                     finalize_install(project, ssh)
                     offer_reboot(project, ssh, completed_stage='install-finalize')
                 return 0
-            from .install_media import media_folder
-            if not (media_folder(project) / 'media.json').is_file():
+            say('Using prepared root.dmg.' if args.step == 'rootfs' else 'Checking prepared installation media on the Mac.')
+            try:
+                media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
+            except PortError as exc:
+                if 'prepare-install' not in str(exc):
+                    raise
                 say('Installation media not prepared yet; preparing it now...', 'info')
                 with installation_lock(project):
                     prepare_patches(project)
                     prepare_install(project)
-            elif args.step in ('all', 'patches'):
+                media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
+            if args.step in ('all', 'patches'):
+                say('Checking prepared rootfs patch archives on the Mac.')
                 try:
-                    verify_patches(project)
+                    patches = verify_patches(project)
                 except PortError:
                     say('Rootfs patches not prepared yet; preparing them now...', 'info')
                     with installation_lock(project):
                         prepare_patches(project)
-            say('Using prepared root.dmg.' if args.step == 'rootfs' else 'Checking prepared installation media on the Mac.')
-            media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
-            if args.step in ('all', 'patches'):
-                say('Checking prepared rootfs patch archives on the Mac.')
-            patches = verify_patches(project) if args.step in ('all', 'patches') else None
+                    patches = verify_patches(project)
+            else:
+                patches = None
             with_ssh = not args.without_ssh
             ssh = InstallSSH(project, args.port)
             with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
