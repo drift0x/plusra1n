@@ -13,6 +13,8 @@ if [ -x "../run.sh" ] && [ -d "../src/plusra1n" ]; then
   COPYFILE_DISABLE=1 tar -czf "$APP/Contents/Resources/engine.tar.gz" -C ..     run.sh pyproject.toml LICENSE THIRD_PARTY.md src profiles resources tools Darwin inputs
   shasum -a 256 "$APP/Contents/Resources/engine.tar.gz" | awk '{print $1}' > "$APP/Contents/Resources/engine.tar.gz.sha256"
 fi
+# UTC build time: the in-app updater compares it with the release DMG's upload time to spot a rebuilt same-version DMG.
+BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -25,6 +27,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
+  <key>Plusra1nBuildDate</key><string>$BUILD_DATE</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

@@ -83,15 +83,24 @@ final class AppModel: ObservableObject {
     private var promptReply: CheckedContinuation<String?, Never>?
 
     let backend: Plusra1nBackend
+    /// One-click self-update from GitHub releases (see Updater.swift).
+    let updater = Updater()
     private var polling: Task<Void, Never>?
 
     init(backend: Plusra1nBackend = AppModel.defaultBackend()) {
         self.backend = backend
+        updater.isBusy = { [weak self] in self.map { $0.busy || $0.bootArmed } ?? false }
         (backend as? RunShBackend)?.prompter = { [weak self] prompt in await self?.ask(prompt) }
         polling = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshDevice()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+        if !(backend is MockBackend) {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)   // let the window settle; offline stays silent
+                self?.updater.checkOnLaunch()
             }
         }
         Task { await refreshTarget(); problems = await backend.problems() }
@@ -244,7 +253,7 @@ final class AppModel: ObservableObject {
     }
 
     private func perform(_ work: @MainActor @escaping () async throws -> Void) {
-        guard !busy else { return }
+        guard !busy, !updater.isWorking else { return }
         busy = true
         Task {
             do { try await work() } catch is CancellationError {

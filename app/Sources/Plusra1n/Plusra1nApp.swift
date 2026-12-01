@@ -11,6 +11,12 @@ struct Plusra1nApp: App {
                 .frame(minWidth: 900, minHeight: 620)
         }
         .windowToolbarStyle(.unified)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") { Task { await model.updater.check() } }
+                    .disabled(model.updater.phase != .idle)
+            }
+        }
     }
 }
 
@@ -49,15 +55,8 @@ struct RootView: View {
             .safeAreaInset(edge: .bottom) { SidebarFooter() }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
         } detail: {
-            switch section ?? (model.nextStep == nil ? .boot : .install) {
-            case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
-            case .dfu: DFUGuideView()
-            case .install: InstallView(openBoot: { section = .boot })
-            case .extras: ExtrasView()
-            case .research: ResearchView()
-            case .console: ConsoleView()
-            case .log: LogView()
-            }
+            detail
+                .safeAreaInset(edge: .top, spacing: 0) { UpdateBanner(updater: model.updater) }
         }
         .onChange(of: model.progressLoaded) { _, loaded in
             if loaded && section == nil { section = model.nextStep == nil ? .boot : .install }
@@ -71,12 +70,32 @@ struct RootView: View {
             Text(model.alert ?? "")
         }
     }
+
+    @ViewBuilder private var detail: some View {
+        switch section ?? (model.nextStep == nil ? .boot : .install) {
+        case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
+        case .dfu: DFUGuideView()
+        case .install: InstallView(openBoot: { section = .boot })
+        case .extras: ExtrasView()
+        case .research: ResearchView()
+        case .console: ConsoleView()
+        case .log: LogView()
+        }
+    }
 }
 
 struct SidebarFooter: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            footerHeader
+            UpdateCheckButton(updater: model.updater)
+        }
+        .padding(12)
+    }
+
+    private var footerHeader: some View {
         HStack(spacing: 10) {
             Image(systemName: "arrow.up.circle.fill")
                 .font(.title)
@@ -88,6 +107,5 @@ struct SidebarFooter: View {
             }
             Spacer()
         }
-        .padding(12)
     }
 }
