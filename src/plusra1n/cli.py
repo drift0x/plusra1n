@@ -281,6 +281,19 @@ def main(argv=None):
                     finalize_install(project, ssh)
                     offer_reboot(project, ssh, completed_stage='install-finalize')
                 return 0
+            from .install_media import media_folder
+            if not (media_folder(project) / 'media.json').is_file():
+                say('Installation media not prepared yet; preparing it now...', 'info')
+                with installation_lock(project):
+                    prepare_patches(project)
+                    prepare_install(project)
+            elif args.step in ('all', 'patches'):
+                try:
+                    verify_patches(project)
+                except PortError:
+                    say('Rootfs patches not prepared yet; preparing them now...', 'info')
+                    with installation_lock(project):
+                        prepare_patches(project)
             say('Using prepared root.dmg.' if args.step == 'rootfs' else 'Checking prepared installation media on the Mac.')
             media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
             if args.step in ('all', 'patches'):

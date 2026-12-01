@@ -1092,6 +1092,9 @@ def restore_sep_image(project: Project) -> Path:
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False,
                      with_rsep=False, panic_reboot=False, panic_hold=False):
     """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
+    if not plan and not (project.output / 'stock-sshrd' / 'receipt.json').is_file():
+        say('Stock SSHRD bundle not built yet; preparing it now...', 'info')
+        prepare_stock_sshrd(project)
     bundle, record, ticket = check_stock_sshrd(project)
     chain = check_stock_chain(project, ticket)
     require(sum((keep_watchdog, panic_reboot, panic_hold)) <= 1, 'Use only one of --keep-watchdog, --panic-reboot, --panic-hold.')
