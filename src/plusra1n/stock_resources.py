@@ -43,11 +43,22 @@ def stock_folder(project):
     return folder
 
 
-def capture_stock(project, ssh):
+def capture_stock(project, ssh, require_mnt1=True):
+    """Collect fixed D10 resources from /mnt1, or reuse a prior capture when /mnt1 is not stock System.
+
+    require_mnt1=False is for an existing Plusra1n layout (empty Plusra1nSystem on disk0s1s1):
+    stock SystemVersion and D10 files are gone from /mnt1, so we only reuse work/devices/<ECID>/stock-resources
+    from an earlier capture. Fresh stock 15.8.8 installs keep require_mnt1=True (default).
+    """
     identity = project.stage('device')['identity']
     folder = project.work / 'devices' / identity['ECID'] / 'stock-resources'
     if folder.exists():
         verify_stock(project, folder)
+    elif not require_mnt1:
+        require(False,
+                'Original D10 resources were never captured, and /mnt1 is not stock System '
+                '(existing Plusra1n layout with Plusra1nSystem). Restore to stock 15.8.8 once to '
+                'run capture, or copy work/devices/<ECID>/stock-resources from an earlier run of this phone.')
     else:
         folder.parent.mkdir(parents=True, exist_ok=True)
         staging = Path(tempfile.mkdtemp(prefix='.stock-resources-', dir=folder.parent))

@@ -71,5 +71,21 @@ class StockTests(unittest.TestCase):
             self.assertFalse((project.work / 'devices/0x1234/stock-resources').exists())
 
 
+    def test_require_mnt1_false_reuses_existing_folder_and_refuses_without_one(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            project, ssh = self.project(temp), Mock()
+            with patch('plusra1n.stock_resources.spec', return_value=self.fixture()):
+                with self.assertRaisesRegex(PortError, 'existing Plusra1n layout'):
+                    capture_stock(project, ssh, require_mnt1=False)
+                # Seed a prior capture, then reuse without touching /mnt1.
+                folder = project.work / 'devices/0x1234/stock-resources'
+                for row in self.fixture()['files']:
+                    target = folder / row['path']
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(b'stock')
+                reused = capture_stock(project, ssh, require_mnt1=False)
+                self.assertEqual(reused, folder)
+                ssh.transfer.assert_not_called()
+
 if __name__ == '__main__':
     unittest.main()

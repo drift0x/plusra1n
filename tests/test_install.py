@@ -66,7 +66,8 @@ class Phone:
             assert not self.mounted
             self.volumes.pop(int(command.split('disk1s')[1]))
         elif command.startswith('/sbin/newfs_apfs '):
-            assert not self.mounted and set(self.volumes) == set(range(1, 8))
+            assert not self.mounted
+            assert set(self.volumes) in (set(range(1, 8)), set(range(2, 8)))
             self.volumes[8] = {'device': '/dev/disk1s8', 'uuid': 'new-8', 'name': 'Xystem', 'role': 4}
         elif command.startswith('/System/Library/Filesystems/apfs.fs/apfs_invert '):
             assert not self.mounted
@@ -437,7 +438,8 @@ class ReclaimLayoutTests(unittest.TestCase):
         from pathlib import Path
         source = (Path(__file__).resolve().parents[1] / 'src/plusra1n/cli.py').read_text()
         self.assertIn("'reclaim-stock-system'", source)
-        self.assertIn('reclaim_stock_system(project, ssh, verify_media(project))', source)
+        self.assertIn('reclaim_stock_system(project, ssh, media)', source)
+        self.assertIn("_ensure_install_media(project, full=True)", source)
 
 
 class SystemPlaceholderTests(unittest.TestCase):
@@ -567,3 +569,96 @@ class CliNameTests(unittest.TestCase):
              patch('plusra1n.cli.stage_system_apps') as staged:
             main(['--project', temp, 'install', 'staged-apps'])
             staged.assert_called_once()
+
+
+class AlreadyPlusra1nReclaimTests(unittest.TestCase):
+    """In-place upgrade: Plusra1nSystem (+ optional Xystem) must make reclaim a no-op."""
+
+    STOCK = dict(zip(range(2, 8), [64, 256, 128, 320, 16, 192]))
+
+    def info(self, *, placeholder_slot=1, with_xystem=True):
+        volumes = {n: {'device': f'/dev/disk1s{n}', 'role': r, 'uuid': f'U{n}', 'name': f'v{n}'}
+                   for n, r in self.STOCK.items()}
+        volumes[placeholder_slot] = {'device': f'/dev/disk1s{placeholder_slot}', 'role': 1,
+                                     'uuid': 'P', 'name': 'Plusra1nSystem'}
+        if with_xystem:
+            volumes[8] = {'device': '/dev/disk1s8', 'role': 4, 'uuid': 'X8', 'name': 'Xystem'}
+        return {'uuid': 'C', 'volumes': volumes}
+
+    def test_reclaim_is_idempotent_when_plusra1nsystem_and_xystem_exist(self):
+        from plusra1n.install import reclaim_stock_system, deletion_plan
+        info = self.info(placeholder_slot=1, with_xystem=True)
+        self.assertEqual([v['name'] for v in deletion_plan(info)], ['Xystem'])
+        project = Mock()
+        project.stage.return_value = {'identity': {'ECID': '0x1'}}
+        project.read_state.return_value = {'stages': {}}
+        ssh = Mock()
+        with patch('plusra1n.install.verify_ramdisk', return_value=info), \
+             patch('plusra1n.install.delete_tool', return_value='/sbin/apfs_deletefs'), \
+             patch('plusra1n.install.container_free_bytes', return_value=5 * 1024**3), \
+             redirect_stdout(io.StringIO()):
+            freed = reclaim_stock_system(project, ssh, {'artifacts': {'root': {'size': 1}}})
+        self.assertEqual(freed, 5 * 1024**3)
+        project.record.assert_called_once()
+        args = project.record.call_args[0]
+        self.assertEqual(args[0], 'reclaim-stock-system')
+        self.assertEqual(args[1]['state'], 'already-plusra1n')
+        self.assertEqual(args[1]['placeholder_slots'], [1])
+        ssh.run.assert_not_called()  # no apfs_deletefs / newfs
+
+    def test_reclaim_accepts_placeholder_on_slot_9_with_xystem(self):
+        from plusra1n.install import reclaim_stock_system
+        info = self.info(placeholder_slot=9, with_xystem=True)
+        project = Mock()
+        project.stage.return_value = {'identity': {'ECID': '0x1'}}
+        ssh = Mock()
+        with patch('plusra1n.install.verify_ramdisk', return_value=info), \
+             patch('plusra1n.install.delete_tool', return_value='/sbin/apfs_deletefs'), \
+             patch('plusra1n.install.container_free_bytes', return_value=4 * 1024**3), \
+             redirect_stdout(io.StringIO()):
+            reclaim_stock_system(project, ssh, {'artifacts': {'root': {'size': 1}}})
+        self.assertEqual(project.record.call_args[0][1]['placeholder_slots'], [9])
+        ssh.run.assert_not_called()
+
+    def test_install_rootfs_replaces_existing_xystem_beside_plusra1nsystem(self):
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            root = Path(temp)
+            (root / 'profiles').mkdir()
+            for name in ('d10-20b82.json', 'sources.lock.json'):
+                (root / 'profiles' / name).write_bytes((ROOT / 'profiles' / name).read_bytes())
+            project = Project(root)
+            project.record('device', {'identity': {'ECID': '0x1234'}})
+            media_dir = root / 'work/install-media'
+            media_dir.mkdir()
+            (media_dir / 'root.dmg').write_bytes(b'raw APFS fixture')
+            phone = Phone((8,))
+            phone.volumes[1] = {'device': '/dev/disk1s1', 'uuid': 'P', 'name': 'Plusra1nSystem', 'role': 1}
+            phone.volumes[8] = {'device': '/dev/disk1s8', 'uuid': 'old-8', 'name': 'Xystem', 'role': 4}
+            media = InstallTests.MEDIA
+            with patch('plusra1n.install.verify_ramdisk', return_value=phone.info()), \
+                 patch('plusra1n.install.confirm_action') as confirm:
+                record = install_rootfs(project, phone, media)
+            self.assertEqual(confirm.call_args.args[1], 'DELETE disk1s8')
+            self.assertEqual(record['volume_uuid'], 'new-8')
+            self.assertEqual(phone.volumes[1]['name'], 'Plusra1nSystem')
+            self.assertEqual(phone.volumes[8]['name'], 'Xystem')
+            self.assertEqual([c for c in phone.commands if c.startswith('/sbin/apfs_deletefs ')],
+                             ['/sbin/apfs_deletefs /dev/disk1s8'])
+            self.assertTrue(any(c.startswith('/sbin/newfs_apfs ') for c in phone.commands))
+            self.assertEqual(project.stage('install-rootfs')['volume_uuid'], 'new-8')
+
+
+class DetectExistingPlusra1nTests(unittest.TestCase):
+    def test_detects_stock_vs_plusra1n_layouts(self):
+        from plusra1n.device import detect_existing_plusra1n
+        ssh = Mock()
+        ssh.run.side_effect = ['System', '']
+        mount = '/dev/disk0s1s1 on /mnt1 (apfs, local)\n/dev/disk0s1s6 on /mnt6 (apfs, local)\n'
+        stock = detect_existing_plusra1n(ssh, mount)
+        self.assertFalse(stock['existing_plusra1n'])
+        self.assertEqual(stock['system_volume'], 'System')
+        self.assertEqual(stock['mnt1_device'], '/dev/disk0s1s1')
+        ssh.run.side_effect = ['Plusra1nSystem', 'Xystem']
+        prior = detect_existing_plusra1n(ssh, mount)
+        self.assertTrue(prior['existing_plusra1n'])
+        self.assertEqual(prior['xystem_volume'], 'Xystem')

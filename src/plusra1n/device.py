@@ -185,6 +185,43 @@ def select_sep(candidates: list[str], active: str, requested: str | None) -> str
     return valid[0][1]
 
 
+def apfs_volume_name(ssh: SSH, device: str) -> str:
+    """Best-effort APFS volume name. apfs.util -p often exits 255; stdout still carries the name.
+
+    Missing devices (e.g. disk0s1s8 on fresh stock 15.8.8) yield empty string rather than error text.
+    """
+    require(re.fullmatch(r'/dev/disk[0-9]+s[0-9]+(?:s[0-9]+)?', device) is not None, f'Unexpected APFS device: {device}')
+    name = ssh.run('/System/Library/Filesystems/apfs.fs/apfs.util -p ' + device + ' || true').strip()
+    # Success is a single volume-name token; ignore multi-word diagnostics and paths.
+    if not name or any(ch.isspace() for ch in name) or '/' in name or len(name) > 64:
+        return ''
+    return name
+
+
+def detect_existing_plusra1n(ssh: SSH, mount_text: str) -> dict:
+    """Recognize a phone that already has Plusra1nSystem (+ optional Xystem) instead of stock System.
+
+    Stock 15.8.8 SSHRD names volumes disk0s1sN. An earlier Plusra1n install leaves:
+      disk0s1s1 = Plusra1nSystem (empty role-1 placeholder)
+      disk0s1s8 = Xystem (previous ported system), when present
+    /mnt1 may be the empty placeholder (mount_filesystems) or, after a manual remount, Xystem.
+    """
+    s1 = apfs_volume_name(ssh, '/dev/disk0s1s1')
+    s8 = apfs_volume_name(ssh, '/dev/disk0s1s8')
+    mnt1 = None
+    for line in mount_text.splitlines():
+        match = re.fullmatch(r'(\S+) on (.+?) \([^\n]*\)', line.strip())
+        if match and match[2] == '/mnt1':
+            mnt1 = match[1]
+            break
+    return {
+        'existing_plusra1n': s1 == 'Plusra1nSystem',
+        'system_volume': s1,
+        'xystem_volume': s8,
+        'mnt1_device': mnt1,
+    }
+
+
 def collect(project: Project, port=2222, preboot_hash=None, already_mounted=False):
     # The n66 research targets capture from the stock-15.8.8 SSHRD (boot-stock-sshrd); the iPhone 7
     # path captures from the 15.6 bootstrap SSHRD (boot-bootstrap). Pick by what was actually booted.
@@ -225,10 +262,26 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
         ssh.run("/usr/bin/mount_filesystems", timeout=240)
     mount = ssh.run("/sbin/mount")
     require(bool(re.search(r" on /mnt6(?: |\()", mount)), "Preboot is not mounted on /mnt6. Mount it manually and use --already-mounted.")
-    system = read_stock_version(project, ssh)
-    build = system["ProductBuildVersion"]
-    require(build == project.profile["stock"]["build"] and system["ProductVersion"] == project.profile["stock"]["version"],
-            "Mounted stock rootfs is not the required 15.8.8 / 19H422 installation.")
+    layout = detect_existing_plusra1n(ssh, mount)
+    extra = {}
+    if layout["existing_plusra1n"]:
+        # Stock System was already replaced by an earlier Plusra1n install. SEP/ticket still live in Preboot.
+        build = project.profile["stock"]["build"]
+        say(f"Existing Plusra1n layout on the phone "
+            f"(disk0s1s1={layout['system_volume']!r}"
+            + (f", disk0s1s8={layout['xystem_volume']!r}" if layout["xystem_volume"] else "")
+            + (f", /mnt1={layout['mnt1_device']}" if layout["mnt1_device"] else ", /mnt1 not mounted")
+            + "). Stock SystemVersion.plist is not required; capturing SEP/ticket from Preboot.", "warning")
+        extra = {"existing_plusra1n": True,
+                 "system_volume": layout["system_volume"],
+                 "xystem_volume": layout["xystem_volume"] or None,
+                 "mnt1_device": layout["mnt1_device"],
+                 "stock_version": project.profile["stock"]["version"]}
+    else:
+        system = read_stock_version(project, ssh)
+        build = system["ProductBuildVersion"]
+        require(build == project.profile["stock"]["build"] and system["ProductVersion"] == project.profile["stock"]["version"],
+                "Mounted stock rootfs is not the required 15.8.8 / 19H422 installation.")
     active = ssh.run("if [ -f /mnt6/active ]; then /bin/cat /mnt6/active; fi").strip()
     candidates = ssh.run("/usr/bin/find /mnt6 -name sep-firmware.img4 -type f", timeout=90).splitlines()
     source = select_sep(candidates, active, preboot_hash)
@@ -259,7 +312,6 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
     require(ecid is not None and int(ecid[1]) == int(identity["ECID"], 16), "Collected ticket ECID does not match the live device.")
     require(chip is not None and int(chip[1]) == int(identity["CPID"], 16), "Collected ticket CPID does not match the live device.")
     directory_hash = source.split("/")[2].upper()
-    extra = {}
     if len(directory_hash) == 96:
         # iPhone 7 (A10): the Preboot directory is the SHA-384 of the very ticket embedded in the SEP image.
         hash_value = ticket_hash(ticket, 96)
@@ -276,12 +328,12 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
         other = project.run([project.tool("img4tool"), "-a", preboot_ticket], private=True).stdout
         require(ticket_personalization(details) == ticket_personalization(other) and ticket_personalization(details),
                 "The SEP ticket and Preboot apticket.der differ beyond the server nonce; review before reusing them.")
-        extra = {"preboot_ticket": str(preboot_ticket), "preboot_ticket_sha256": digest_file(preboot_ticket, ("sha256",))["sha256"]}
+        extra.update({"preboot_ticket": str(preboot_ticket), "preboot_ticket_sha256": digest_file(preboot_ticket, ("sha256",))["sha256"]})
     receipt = {"ecid": identity["ECID"], "source": source, "preboot_hash": hash_value, "sep": str(sep),
                "ticket": str(ticket_file), "ticket_sha256": digest_file(ticket_file, ("sha256",))["sha256"],
                "sep_hashes": digest_file(sep), "stock_build": build, **extra}
     from .stock_resources import capture_stock
-    capture_stock(project, ssh)
+    capture_stock(project, ssh, require_mnt1=not layout["existing_plusra1n"])
     save_json(folder / "receipt.json", receipt)
     project.record("capture", receipt)
     say("Collected the stock SEP image and matching device IM4M. Private artifacts remain under work/devices/.", 'success')

@@ -283,16 +283,53 @@ def delete_tool(ssh):
     return path
 
 
+SYSTEM_PLACEHOLDER = 'Plusra1nSystem'
+SYSTEM_ROLE_LETTER = 's'    # newfs_apfs role letter for APFS role 0x1 (System)
+# APFS may place a System-role volume in the free stock System slot (fs index 0 = disk1s1) or append it (disk1s9).
+SYSTEM_PLACEHOLDER_SLOTS = (1, 9)
+
+
+def is_system_placeholder(volume):
+    return volume is not None and volume['name'] == SYSTEM_PLACEHOLDER and volume['role'] == 1
+
+
 def reclaim_stock_system(project, ssh, media):
     """Delete the stock iOS 15 System volume (disk1s1) to make room for 16.1 on a 16 GB phone.
 
     Only when the install does not fit (checked here). Stock 15 must never boot again after 16.1 migrates the shared
     Data volume anyway; the way back is a restore. Data, Preboot and disk1s2-disk1s7 are kept. Also finishes an
     interrupted earlier attempt: if disk1s1 is already gone and the only extra volume is the empty placeholder that
-    attempt created, the placeholder is removed."""
+    attempt created, the placeholder is removed.
+
+    Idempotent for an existing Plusra1n layout (Plusra1nSystem already occupying a System-role slot, with or without
+    an earlier Xystem on disk1s8): stock System is already gone, so reclaim is recorded as satisfied and install-rootfs
+    recreates Xystem."""
     gib = 1024**3
     info = verify_ramdisk(project, ssh, check_layout=False)     # identity, build, ramdisk root; layout checked here
     tool = delete_tool(ssh)
+    placeholders = [n for n in SYSTEM_PLACEHOLDER_SLOTS if is_system_placeholder(info['volumes'].get(n))]
+    if placeholders:
+        # Existing Plusra1n install: stock System was already replaced. Keep Data/Preboot/disk1s2-7; leave Xystem
+        # alone here (install-rootfs deletes and recreates volumes >= 8).
+        require(set(range(2, 8)).issubset(info['volumes']),
+                'Expected stock volumes disk1s2 through disk1s7 alongside Plusra1nSystem.')
+        extras = set(info['volumes']) - set(range(2, 8)) - set(placeholders)
+        if extras:
+            require(extras == {8} and info['volumes'][8]['role'] == 4 and info['volumes'][8]['name'] == 'Xystem',
+                    f'Unexpected extra volumes {sorted(extras)} alongside Plusra1nSystem; stopping.')
+        say(f"Stock System already replaced by {SYSTEM_PLACEHOLDER} "
+            f"(slot{'s' if len(placeholders) > 1 else ''} {', '.join(str(n) for n in placeholders)}"
+            + (f"; existing Xystem on disk1s8 will be replaced by install-rootfs" if 8 in info['volumes'] else "")
+            + '). Reclaim is already satisfied.', 'success')
+        project.record('reclaim-stock-system', {
+            'ecid': project.stage('device')['identity']['ECID'],
+            'container_uuid': info['uuid'],
+            'state': 'already-plusra1n',
+            'placeholder_slots': placeholders,
+            'xystem': info['volumes'].get(8),
+            'kept': {str(n): v for n, v in info['volumes'].items()},
+        })
+        return container_free_bytes(ssh)
     if 1 in info['volumes']:
         stock = info['volumes'][1]
         require(set(info['volumes']) == set(range(1, 8)), 'Reclaim needs exactly the seven stock volumes (no disk1s8 yet).')
@@ -338,16 +375,6 @@ def reclaim_stock_system(project, ssh, media):
     say(f'Stock System removed (disk1s1 slot left empty). Free space now {freed / gib:.2f} GiB '
         f'(the install needs about {install_space_needed(media) / gib:.2f} GiB).', 'success')
     return freed
-
-
-SYSTEM_PLACEHOLDER = 'Plusra1nSystem'
-SYSTEM_ROLE_LETTER = 's'    # newfs_apfs role letter for APFS role 0x1 (System)
-# APFS may place a System-role volume in the free stock System slot (fs index 0 = disk1s1) or append it (disk1s9).
-SYSTEM_PLACEHOLDER_SLOTS = (1, 9)
-
-
-def is_system_placeholder(volume):
-    return volume is not None and volume['name'] == SYSTEM_PLACEHOLDER and volume['role'] == 1
 
 
 def placeholder_plan(project, info):

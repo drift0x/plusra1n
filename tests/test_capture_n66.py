@@ -40,7 +40,9 @@ class CaptureN66Tests(unittest.TestCase):
              patch('plusra1n.device.SSH') as constructor:
             ssh = constructor.return_value
             # sw_vers, mount check (nothing mounted yet), mount_filesystems, mount, ...
+            # After mount: apfs.util -p disk0s1s1 / disk0s1s8 (detect_existing_plusra1n), then active + find SEP.
             ssh.run.side_effect = [sw_vers, '', '', '/dev/disk0s1s6 on /mnt6 (apfs, local)\n',
+                                   'System\n', '',
                                    'A' * 96 + '\n',
                                    '/mnt6/' + 'A' * 96 + '/usr/standalone/firmware/sep-firmware.img4\n', *extra_runs]
             with self.assertRaises(PortError):
@@ -71,6 +73,35 @@ class CaptureN66Tests(unittest.TestCase):
             # refused at the version gate, before any mount
             self.assertFalse(any('mount_filesystems' in str(c.args[0]) for c in ssh.run.call_args_list))
 
+
+
+
+    def test_existing_plusra1n_layout_skips_stock_systemversion(self):
+        """Plusra1nSystem on disk0s1s1: capture SEP/ticket from Preboot without /mnt1 SystemVersion."""
+        with patch('plusra1n.device.require_confirmed') as req_conf, \
+             patch('plusra1n.device.confirm_action') as conf, \
+             patch('plusra1n.device.read_stock_version') as read_ver, \
+             patch('plusra1n.device.select_sep', side_effect=PortError('stop before SEP transfer')) as sel, \
+             patch('plusra1n.device.SSH') as constructor:
+            ssh = constructor.return_value
+            ssh.run.side_effect = [
+                '15.8.8\n', '', '',
+                '/dev/disk0s1s1 on /mnt1 (apfs, local)\n/dev/disk0s1s6 on /mnt6 (apfs, local)\n',
+                'Plusra1nSystem\n', 'Xystem\n',
+                'A' * 40 + '\n',
+                '/mnt6/' + 'A' * 40 + '/usr/standalone/firmware/sep-firmware.img4\n',
+            ]
+            with self.assertRaises(PortError):
+                collect(self.p)
+            req_conf.assert_not_called()
+            conf.assert_called_once()
+            read_ver.assert_not_called()
+            sel.assert_called_once()
+            util_calls = [c.args[0] for c in ssh.run.call_args_list
+                          if isinstance(c.args[0], str) and 'apfs.util -p' in c.args[0]]
+            self.assertEqual(len(util_calls), 2)
+            self.assertIn('/dev/disk0s1s1', util_calls[0])
+            self.assertIn('/dev/disk0s1s8', util_calls[1])
 
 
 class A9PrebootHashTests(unittest.TestCase):
