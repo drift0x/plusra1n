@@ -73,8 +73,17 @@ struct ProgressTracker {
 
     // MARK: parsing
 
-    /// Download progress lines are frequent; the Log shows only the start and the end of a download.
-    static func isTransient(_ text: String) -> Bool { parseDownload(text) != nil }
+    /// Frequent progress lines stay off the Log (the bar already shows them): IPSW downloads and
+    /// percentage ticks such as idevicerestore's `Progress: 42%` or `[=======   ] 42%`.
+    static func isTransient(_ text: String) -> Bool {
+        if parseDownload(text) != nil { return true }
+        guard parsePercent(text) != nil else { return false }
+        let lower = text.lowercased()
+        if lower.contains("progress") { return true }
+        if text.contains("[") && text.contains("]") { return true }
+        if lower.contains("complete") && lower.contains("updat") { return true }
+        return text.range(of: #"^\s*\d{1,3}(?:\.\d+)?\s?%\s*$"#, options: .regularExpression) != nil
+    }
 
     static func parseDownload(_ text: String) -> (fraction: Double, status: String)? {
         let pattern = #"^Downloading (.+?): ([0-9.]+) / ([0-9.]+) GB \((\d+(?:\.\d+)?)%\)(?: at ([0-9.]+ [KMG]B/s))?"#

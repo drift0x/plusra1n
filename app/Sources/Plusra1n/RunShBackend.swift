@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import AppKit
 
 /// A question the engine asks on its terminal. Typed confirmations must be typed by the user in the app's sheet;
 /// the backend never answers them itself.
@@ -95,6 +96,24 @@ final class RunShBackend: Plusra1nBackend {
 
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
         try await engine(target, step.id.split(separator: " ").map(String.init), log: log)
+    }
+
+    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
+        guard let tool = Self.findIdeviceRestore(root: root) else {
+            return openFinderForRestore(log: log)
+        }
+        let ipsw = root.appendingPathComponent("inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw")
+        // -y skips idevicerestore's own confirmation: the app already asked with a destructive dialog.
+        let arguments: [String]
+        if FileManager.default.fileExists(atPath: ipsw.path) {
+            arguments = ["-y", "-e", ipsw.path]
+            log(LogLine(text: "\(tool) -y -e \(ipsw.lastPathComponent)", tone: .info))
+        } else {
+            arguments = ["-y", "-e", "-l"]
+            log(LogLine(text: "\(tool) -y -e -l  (no local 15.8.8 IPSW; fetching the latest signed IPSW from Apple)", tone: .info))
+        }
+        try await runIdeviceRestore(tool: tool, arguments: arguments, log: log)
+        return .completed
     }
 
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
@@ -280,6 +299,87 @@ final class RunShBackend: Plusra1nBackend {
         }
     }
 
+    /// Looks for idevicerestore in the usual Homebrew paths, the engine's Darwin folder, then PATH.
+    private static func findIdeviceRestore(root: URL) -> String? {
+        let fm = FileManager.default
+        var candidates = [
+            "/opt/homebrew/bin/idevicerestore",
+            "/usr/local/bin/idevicerestore",
+            root.appendingPathComponent("Darwin/idevicerestore").path,
+        ]
+        let pathEnv = ProcessInfo.processInfo.environment["PATH"] ?? ""
+        for dir in pathEnv.split(separator: ":") {
+            candidates.append("\(dir)/idevicerestore")
+        }
+        var seen = Set<String>()
+        for candidate in candidates {
+            if !seen.insert(candidate).inserted { continue }
+            if fm.isExecutableFile(atPath: candidate) { return candidate }
+        }
+        return nil
+    }
+
+    /// Opens Finder so the user can Restore iPhone… from the sidebar. This is a successful fallback, not an error.
+    private func openFinderForRestore(log: @escaping (LogLine) -> Void) -> RestoreStockResult {
+        let opened = openFinder()
+        if opened {
+            log(LogLine(text: "idevicerestore isn't installed. Finder was opened — select your iPhone in the sidebar and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore.", tone: .info))
+        } else {
+            log(LogLine(text: "idevicerestore isn't installed. Open Finder, select your iPhone in the sidebar, and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore.", tone: .info))
+        }
+        return .openedFinder
+    }
+
+    private func openFinder() -> Bool {
+        let finder = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        if FileManager.default.fileExists(atPath: finder.path) {
+            NSWorkspace.shared.openApplication(at: finder, configuration: NSWorkspace.OpenConfiguration())
+            return true
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-a", "Finder"]
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
+    }
+
+    private func runIdeviceRestore(tool: String, arguments: [String], log: @escaping (LogLine) -> Void) async throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = arguments
+        process.currentDirectoryURL = root
+        var env = ProcessInfo.processInfo.environment
+        let extras = ["/opt/homebrew/bin", "/usr/local/bin"]
+        let existing = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        env["PATH"] = (extras + [existing]).joined(separator: ":")
+        process.environment = env
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.standardInput = FileHandle.nullDevice
+        let sink = RestoreSink(log: log)
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return }
+            sink.feed(data)
+        }
+        defer { pipe.fileHandleForReading.readabilityHandler = nil }
+        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
+            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+            do { try process.run() } catch { continuation.resume(throwing: error) }
+        }
+        usleep(200_000)
+        sink.finish()
+        guard status == 0 else {
+            throw BackendError(message: sink.lastError ?? "idevicerestore stopped (exit \(status)). See the Log.")
+        }
+    }
+
     private func capture(_ tool: String, _ arguments: [String], timeout: TimeInterval) async throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
@@ -383,6 +483,72 @@ final class PromptReader {
         let text = raw.replacingOccurrences(of: "\u{1b}\\[[0-9;]*m", with: "", options: .regularExpression)
         if text.hasPrefix("ERROR:") { tone = .error }
         return (text, tone)
+    }
+}
+
+/// Splits restore tool output on both newlines and carriage returns so percentage ticks update live.
+final class RestoreLineSplitter: @unchecked Sendable {
+    private var buffer = Data()
+    private let lock = NSLock()
+
+    func feed(_ data: Data) -> [String] {
+        lock.lock(); defer { lock.unlock() }
+        buffer.append(data)
+        var lines: [String] = []
+        while let index = buffer.firstIndex(where: { $0 == 0x0A || $0 == 0x0D }) {
+            let line = String(decoding: buffer[buffer.startIndex..<index], as: UTF8.self)
+            var next = buffer.index(after: index)
+            if buffer[index] == 0x0D && next < buffer.endIndex && buffer[next] == 0x0A {
+                next = buffer.index(after: next)
+            }
+            buffer.removeSubrange(..<next)
+            if !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append(line) }
+        }
+        return lines
+    }
+
+    func flush() -> String? {
+        lock.lock(); defer { lock.unlock() }
+        guard !buffer.isEmpty else { return nil }
+        let line = String(decoding: buffer, as: UTF8.self)
+        buffer.removeAll()
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : line
+    }
+}
+
+/// Streams idevicerestore lines into the log and remembers the last error line for a failed exit.
+final class RestoreSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private let log: (LogLine) -> Void
+    private let splitter = RestoreLineSplitter()
+    private(set) var lastError: String?
+
+    init(log: @escaping (LogLine) -> Void) { self.log = log }
+
+    func feed(_ data: Data) {
+        for raw in splitter.feed(data) { emit(raw) }
+    }
+
+    func finish() {
+        if let leftover = splitter.flush() { emit(leftover) }
+    }
+
+    private func emit(_ raw: String) {
+        let text = raw.replacingOccurrences(of: "\u{1b}\\[[0-9;]*[A-Za-z]", with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let lower = text.lowercased()
+        let tone: LogLine.Tone
+        if lower.hasPrefix("error") || lower.contains("error:") || lower.contains(" failed") || lower.hasPrefix("failed") {
+            tone = .error
+            lock.lock(); lastError = text; lock.unlock()
+        } else if lower.contains("successful") || lower.hasPrefix("done") {
+            tone = .success
+        } else {
+            tone = .info
+        }
+        log(LogLine(text: text, tone: tone))
     }
 }
 

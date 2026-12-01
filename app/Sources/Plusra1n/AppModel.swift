@@ -12,6 +12,8 @@ final class AppModel: ObservableObject {
     @Published var log: [LogLine] = []
     @Published var busy = false
     @Published var alert: String?
+    /// A non-error note (for example the Finder restore fallback). Shown as an info banner, never as an error alert.
+    @Published var notice: String?
     @Published var prompt: EnginePrompt?
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
@@ -403,6 +405,25 @@ final class AppModel: ObservableObject {
     func resetPhoneSteps() {
         steps = InstallStep.pipeline
         runMaintenance("reset-phone-steps", title: "Start over")
+    }
+
+    /// Erase-restores the iPhone to stock iOS 15.8.8. Uses idevicerestore when it is installed; otherwise opens
+    /// Finder and sets a non-error notice (never the "Something went wrong" alert).
+    func restoreStock() {
+        perform { [self] in
+            notice = nil
+            beginAction("restore-stock", title: "Restoring to stock iOS 15.8.8…")
+            defer { endAction("restore-stock") }
+            let result = try await backend.restoreStock { line in
+                Task { @MainActor in self.receive(line) }
+            }
+            switch result {
+            case .completed:
+                append("Restore to stock iOS 15.8.8 finished. Activate 15.8.8 to the Home Screen (no passcode) before starting Plusra1n.", .success)
+            case .openedFinder:
+                notice = "Finder was opened — select your iPhone in the sidebar and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore."
+            }
+        }
     }
 
     func runMaintenance(_ command: String, title: String) {

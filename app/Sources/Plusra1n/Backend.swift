@@ -24,11 +24,20 @@ protocol Plusra1nBackend {
     func streamConsole(target: PortTarget, record: @escaping (ConsoleRecord) -> Void) async throws
     /// Folder where the engine saves console sessions (any session, terminal or app); nil if there is none.
     func consoleFolder(target: PortTarget) -> URL?
+    /// Erase-restores the iPhone to stock iOS 15.8.8 with idevicerestore when it is installed.
+    /// Returns `.openedFinder` (not a failure) when the tool is missing and Finder was opened instead.
+    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult
 }
 
 struct BackendError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+/// Outcome of Restore to stock iOS 15.8.8. `.openedFinder` is a successful fallback, not a failure.
+enum RestoreStockResult: Equatable {
+    case completed
+    case openedFinder
 }
 
 /// Fake engine with realistic timings so every screen can be built and tested
@@ -105,6 +114,16 @@ final class MockBackend: Plusra1nBackend {
             }
         }
         log(LogLine(text: "\(step.title) finished.", tone: .success))
+    }
+
+    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
+        log(LogLine(text: "idevicerestore -y -e (preview)", tone: .info))
+        for percent in stride(from: 10, through: 100, by: 18) {
+            log(LogLine(text: "Progress: \(percent)%", tone: .info))
+            try await Task.sleep(nanoseconds: 350_000_000)
+        }
+        log(LogLine(text: "Restore to stock iOS 15.8.8 finished (preview).", tone: .success))
+        return .completed
     }
 
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {

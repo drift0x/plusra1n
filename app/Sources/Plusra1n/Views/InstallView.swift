@@ -5,6 +5,7 @@ struct InstallView: View {
     var openBoot: () -> Void = {}
 
     @State private var confirmReset = false
+    @State private var confirmRestore = false
     @State private var stackExpanded = false
     @State private var expandedStepIDs: Set<String> = []
 
@@ -44,11 +45,39 @@ struct InstallView: View {
 
             stepsStack
 
-            HStack {
-                Spacer()
-                Button("Start over (after a restore)…") { confirmReset = true }
-                    .buttonStyle(.link).font(.caption)
-                    .disabled(model.busy)
+            if let notice = model.notice {
+                Card {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "info.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                        Text(notice)
+                            .font(.callout)
+                        Spacer(minLength: 8)
+                        Button("OK") { model.notice = nil }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .transition(.opacity)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                ProgressStrip(action: "restore-stock")
+                HStack(spacing: 12) {
+                    Button("Restore to stock 15.8.8…") { confirmRestore = true }
+                        .buttonStyle(.bordered)
+                        .disabled(model.busy)
+                    Spacer()
+                    Button("Start over (after a restore)…") { confirmReset = true }
+                        .buttonStyle(.link).font(.caption)
+                        .disabled(model.busy)
+                }
+            }
+            .confirmationDialog("Restore iPhone to stock iOS 15.8.8?", isPresented: $confirmRestore) {
+                Button("Restore iPhone", role: .destructive) { model.restoreStock() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This erases the iPhone and installs stock iOS 15.8.8. After the restore, walk through Setup Assistant to the Home Screen with no passcode before starting Plusra1n.")
             }
             .confirmationDialog("Start the setup over?", isPresented: $confirmReset) {
                 Button("Start over") { model.resetPhoneSteps() }
@@ -64,6 +93,8 @@ struct InstallView: View {
             }
         }
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: focusedID)
+        .animation(.easeInOut(duration: 0.25), value: model.notice)
+        .animation(.easeInOut(duration: 0.25), value: model.activeAction)
         .onChange(of: focusedID) { _, id in
             if let id { expandedStepIDs.remove(id) }
         }
