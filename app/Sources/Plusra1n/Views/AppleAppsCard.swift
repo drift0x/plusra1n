@@ -12,6 +12,7 @@ struct AppleAppsCard: View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                ProgressStrip(actions: ["boot", "install replace-apple-apps", "system-apps"])
                 if status.repaired { repairedBody } else { stepsBody }
                 Divider()
                 Label("Can't be fixed yet: \(AppRepairStatus.noBuild.joined(separator: ", ")). The iPad version of iOS 16.1 doesn't include them, so they keep their iOS 15 build.",
@@ -98,7 +99,6 @@ struct AppleAppsCard: View {
                 if !r.detail.isEmpty && r.state != .ready { Text(r.detail).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
-            if model.busy { ProgressView().controlSize(.small) }
         }
         .padding(10)
         .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))

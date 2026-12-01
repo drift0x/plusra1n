@@ -94,7 +94,11 @@ def _rebuild(project, through, attempt_unported=False, package_checkpoint=False)
     target = project.work / 'kernel-chain'
     target.mkdir(parents=True, exist_ok=True)
     completed = []
-    for stage in stages:
+    stage_ids = [s['id'] for s in stages]
+    total_stages = stage_ids.index(through) + 1
+    for position, stage in enumerate(stages, 1):
+        if position <= total_stages:
+            say(f"Kernel stage {position} of {total_stages}: {stage['id']}", 'info')      # read by the app's progress bar
         actual = digest_file(source, ('sha256',))['sha256']
         expected_in, expected_out = stage.get('input_raw_sha256'), stage.get('output_raw_sha256')
         if expected_in is None:

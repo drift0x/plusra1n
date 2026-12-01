@@ -97,6 +97,13 @@ final class MockBackend: Plusra1nBackend {
             }
             throw BackendError(message: "Stage NB7 is held until the firmware-validation decision. Kernel built through NB6.")
         }
+        if step.id == "prepare" {      // preview of a download bar
+            for percent in stride(from: 10, through: 90, by: 20) {
+                let got = 5.0 * Double(percent) / 100
+                log(LogLine(text: String(format: "Downloading iPhone_5.5_15.8.8.ipsw: %.2f / 5.00 GB (%d%%) at 11.8 MB/s", got, percent), tone: .info))
+                try await Task.sleep(nanoseconds: 400_000_000)
+            }
+        }
         log(LogLine(text: "\(step.title) finished.", tone: .success))
     }
 

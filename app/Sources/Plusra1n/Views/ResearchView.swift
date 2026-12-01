@@ -26,6 +26,7 @@ struct ResearchView: View {
                         Button("Run survey", action: model.runSurvey).disabled(model.busy)
                     }
                     .padding(16)
+                    ProgressStrip(action: "survey").padding(.horizontal, 16).padding(.bottom, 12)
                     Divider()
                     if model.survey.isEmpty {
                         Text("Run the survey to list the 6s Plus drivers the iPad 5 kernel doesn't have. Each one becomes a transplant stage.")
@@ -102,18 +103,21 @@ struct MaintenanceCard: View {
     }
 
     private func row(_ title: String, _ detail: String, primary: (String, String), secondary: (String, String)?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.medium)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let secondary {
-                Button(secondary.0) { model.runMaintenance(secondary.1, title: "\(title): \(secondary.0.lowercased())") }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).fontWeight(.medium)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let secondary {
+                    Button(secondary.0) { model.runMaintenance(secondary.1, title: "\(title): \(secondary.0.lowercased())") }
+                        .disabled(model.busy)
+                }
+                Button(primary.0) { model.runMaintenance(primary.1, title: "\(title): \(primary.0.lowercased())") }
                     .disabled(model.busy)
             }
-            Button(primary.0) { model.runMaintenance(primary.1, title: "\(title): \(primary.0.lowercased())") }
-                .disabled(model.busy)
+            ProgressStrip(actions: [primary.1] + (secondary.map { [$0.1] } ?? []))
         }
     }
 }

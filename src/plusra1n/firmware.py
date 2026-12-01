@@ -55,19 +55,28 @@ def download_source(project: Project, source: dict, destination: Path) -> Path:
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     last_pct = -1
     last_log = time.monotonic()
+    last_got, last_time = already, time.monotonic()
+    speed = 0.0
     while proc.poll() is None:
-        time.sleep(2.0)
+        time.sleep(1.0)
         if part.is_file():
             got = part.stat().st_size
             now = time.monotonic()
+            if now > last_time:
+                rate = (got - last_got) / (now - last_time)
+                speed = rate if speed == 0.0 else speed * 0.7 + rate * 0.3     # smoothed bytes per second
+                last_got, last_time = got, now
+            rate_label = f" at {speed / 1024**2:.1f} MB/s" if speed > 0 else ""
+            # One line per 1% (about every few seconds), parsed by the app's progress bar. Keep the format stable:
+            # "Downloading <file>: <got> / <total> GB (<pct>%) at <rate>"
             if expected_size:
                 pct = min(99, int(got * 100 // expected_size))
-                if pct >= last_pct + 5 or (now - last_log) >= 20:
-                    say(f"Downloading {source['filename']}: {got / 1024**3:.2f} / {expected_size / 1024**3:.2f} GB ({pct}%)", 'info')
+                if pct >= last_pct + 1 or (now - last_log) >= 10:
+                    say(f"Downloading {source['filename']}: {got / 1024**3:.2f} / {expected_size / 1024**3:.2f} GB ({pct}%){rate_label}", 'info')
                     last_pct = pct
                     last_log = now
-            elif (now - last_log) >= 15:
-                say(f"Downloading {source['filename']}: {got / 1024**3:.2f} GB...", 'info')
+            elif (now - last_log) >= 5:
+                say(f"Downloading {source['filename']}: {got / 1024**3:.2f} GB{rate_label}...", 'info')
                 last_log = now
     err = (proc.stderr.read() or "").strip() if proc.stderr else ""
     if proc.returncode != 0:

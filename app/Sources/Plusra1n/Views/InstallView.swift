@@ -81,6 +81,7 @@ struct StepRow: View {
                 if case .failed(let message) = step.state {
                     Text(message).font(.callout).foregroundStyle(Theme.bad)
                 }
+                if step.state == .running { ProgressStrip(action: step.id) }
                 HStack(spacing: 10) {
                     Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
                     if let when = step.lastRun {
@@ -96,6 +97,7 @@ struct StepRow: View {
                 .opacity(step.state == .done ? 0.7 : 1)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
+        .animation(.easeInOut(duration: 0.25), value: step.state)
     }
 
     private var label: String {

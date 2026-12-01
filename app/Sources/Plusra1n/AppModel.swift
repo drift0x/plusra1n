@@ -19,6 +19,11 @@ final class AppModel: ObservableObject {
     /// Set once the engine's recorded progress has been read (the app then picks Install or Boot to open on).
     @Published var progressLoaded = false
     @Published var ramdisk = RamdiskReadiness()
+    /// The running action's progress bar (nil when nothing runs) and which action owns it: a step id, a maintenance
+    /// command, "boot", "survey" or "extra:<id>". Views show the bar only for their own action.
+    @Published private(set) var progress: StepProgress?
+    @Published private(set) var activeAction: String?
+    private var tracker = ProgressTracker(title: "")
 
     /// Ask the engine whether a ramdisk repair can run (skipped while another command is running).
     func checkRamdisk() async {
@@ -123,8 +128,44 @@ final class AppModel: ObservableObject {
         if bootStage != nil, let index = BootStage.all.lastIndex(where: { stage in stage.markers.contains { line.text.contains($0) } }),
            index > (bootStage ?? -1) {
             withAnimation(.easeInOut(duration: 0.25)) { bootStage = index }
+            if activeAction == "boot" {
+                tracker.setStage(index: index, total: BootStage.all.count, label: BootStage.all[index].title)
+                publishProgress()
+            }
         }
-        if line.tone != .trace { log.append(line) }
+        if activeAction != nil, line.tone != .error {
+            tracker.ingest(line.text, isCommand: line.tone == .trace)
+            publishProgress()
+        }
+        if line.tone != .trace && !ProgressTracker.isTransient(line.text) { log.append(line) }
+    }
+
+    // MARK: progress bar
+
+    /// The progress of `action` while it runs; nil otherwise (so its bar disappears by itself).
+    func activeProgress(for actions: [String]) -> StepProgress? {
+        guard let activeAction, actions.contains(activeAction) else { return nil }
+        return progress
+    }
+
+    private func beginAction(_ id: String, title: String) {
+        tracker = ProgressTracker(title: title)
+        activeAction = id
+        withAnimation(.easeInOut(duration: 0.25)) { progress = tracker.progress }
+    }
+
+    private func publishProgress() {
+        guard activeAction != nil, tracker.progress != progress else { return }
+        withAnimation(.easeInOut(duration: 0.3)) { progress = tracker.progress }
+    }
+
+    /// Ends the bar when its action finishes, however it ends (done, failed or cancelled).
+    private func endAction(_ id: String) {
+        guard activeAction == id else { return }
+        withAnimation(.easeOut(duration: 0.25)) {
+            progress = nil
+            activeAction = nil
+        }
     }
 
     func acceptAttestations() { attestationsAccepted = true }
@@ -208,6 +249,7 @@ final class AppModel: ObservableObject {
                 append(error.localizedDescription, .error)
                 alert = error.localizedDescription
             }
+            if let id = activeAction { endAction(id) }
             busy = false
             await refreshDevice()
             await refreshProgress()
@@ -225,6 +267,8 @@ final class AppModel: ObservableObject {
         stopConsole()                                    // the phone is about to reboot; a new session starts after
         perform { [self] in
             defer { Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { self.bootStage = nil } } }
+            beginAction("boot", title: "Starting the boot…")
+            defer { endAction("boot") }
             try await backend.boot(target: target) { line in Task { @MainActor in self.receive(line) } }
             withAnimation { bootStage = BootStage.all.count - 1 }
             startConsole()                               // live phone text from here on
@@ -364,6 +408,8 @@ final class AppModel: ObservableObject {
     func runMaintenance(_ command: String, title: String) {
         perform { [self] in
             append("\(title)…", .info)
+            beginAction(command, title: "\(title)…")
+            defer { endAction(command) }
             try await backend.run(step: InstallStep(id: command, title: title, detail: "", needsPhone: true), target: target) { line in
                 Task { @MainActor in self.receive(line) }
             }
@@ -411,6 +457,8 @@ final class AppModel: ObservableObject {
         try await ensureRamdisk(for: step)
         guard let index = steps.firstIndex(where: { $0.id == step.id }) else { return }
         steps[index].state = .running
+        beginAction(step.id, title: "\(step.title)…")
+        defer { endAction(step.id) }
         do {
             try await backend.run(step: step, target: target) { line in Task { @MainActor in self.receive(line) } }
             steps[index].state = steps[index].repeatable ? .pending : .done
@@ -462,6 +510,8 @@ final class AppModel: ObservableObject {
         guard let index = extras.firstIndex(where: { $0.id == extra.id }) else { return }
         let enable = !extras[index].enabled
         perform { [self] in
+            beginAction("extra:\(extra.id)", title: "\(enable ? "Installing" : "Removing") \(extra.title)…")
+            defer { endAction("extra:\(extra.id)") }
             try await backend.setExtra(extras[index], enabled: enable, target: target) { line in
                 Task { @MainActor in self.receive(line) }
             }
@@ -472,6 +522,8 @@ final class AppModel: ObservableObject {
     func runSurvey() {
         perform { [self] in
             append("./run.sh --target \(target.id) survey", .info)
+            beginAction("survey", title: "Reading the kernel…")
+            defer { endAction("survey") }
             survey = try await backend.survey(target: target)
             append("Survey finished.", .success)
         }

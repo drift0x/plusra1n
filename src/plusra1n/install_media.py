@@ -119,12 +119,14 @@ def prepare_install(project: Project):
     artifacts = {}
     try:
         target = folder / 'root.dmg'
+        say('Preparing install media: step 1 of 3 (root.dmg)', 'info')      # read by the app's progress bar
         raw_container(project, sources['root'], target)
         artifacts['root'] = {'filename': target.name, 'size': target.stat().st_size,
                              **digest_file(target, ('sha256',))}
         env = os.environ.copy()
         env['COPYFILE_DISABLE'] = '1'
-        for name in ('system', 'app'):
+        for number, name in enumerate(('system', 'app'), 2):
+            say(f'Preparing install media: step {number} of 3 (cryptex-{name})', 'info')
             target = folder / f'cryptex-{name}.tar.gz'
             with attached(project, sources[name], folder / f'mount-{name}', readonly=True) as mount:
                 require((mount / 'System').is_dir() or (mount / 'usr').is_dir(), 'Unexpected Cryptex image layout.')

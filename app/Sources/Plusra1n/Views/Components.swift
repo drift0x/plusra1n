@@ -38,6 +38,47 @@ struct Card<Content: View>: View {
     }
 }
 
+/// The progress bar of a running action: determinate when the engine reports a percentage or stage, otherwise an
+/// animated indeterminate bar, with one short status line. It shows only while one of `actions` is the running action
+/// and removes itself (with a fade) the moment that action ends, whether it succeeded, failed or was cancelled.
+struct ProgressStrip: View {
+    @EnvironmentObject var model: AppModel
+    let actions: [String]
+
+    init(action: String) { actions = [action] }
+    init(actions: [String]) { self.actions = actions }
+
+    var body: some View {
+        if let progress = model.activeProgress(for: actions) {
+            VStack(alignment: .leading, spacing: 4) {
+                Group {
+                    if let fraction = progress.fraction {
+                        ProgressView(value: fraction)
+                            .animation(.easeInOut(duration: 0.3), value: fraction)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .progressViewStyle(.linear)
+                .tint(Theme.accent)
+                HStack(spacing: 8) {
+                    Text(progress.statusText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if let percent = progress.percentText {
+                        Text(percent).monospacedDigit()
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+}
+
 struct Pill: View {
     let text: String
     let color: Color

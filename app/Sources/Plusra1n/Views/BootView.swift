@@ -101,6 +101,7 @@ struct BootProgressCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Booting \(model.target.name)").font(.headline)
+                ProgressStrip(action: "boot")
                 ForEach(Array(BootStage.all.enumerated()), id: \.element.id) { index, stage in
                     let current = model.bootStage ?? -1
                     let finished = index < current || (!model.busy && index == current)
