@@ -2,42 +2,53 @@ import SwiftUI
 
 struct InstallView: View {
     @EnvironmentObject var model: AppModel
+    var openBoot: () -> Void = {}
+
     @State private var confirmReset = false
+    @State private var stackExpanded = false
+    @State private var expandedStepIDs: Set<String> = []
 
     private var counted: [InstallStep] { model.steps.filter { !$0.repeatable } }
     var doneCount: Int { counted.filter { $0.state == .done }.count }
 
+    /// The step shown in the main card: a running step, else the first failure, else the next pending step.
+    private var focused: (index: Int, step: InstallStep)? {
+        let steps = model.steps
+        if let i = steps.firstIndex(where: { $0.state == .running }) { return (i, steps[i]) }
+        if let i = steps.firstIndex(where: { isFailed($0) }) { return (i, steps[i]) }
+        if let next = model.nextStep, let i = steps.firstIndex(where: { $0.id == next.id }) { return (i, steps[i]) }
+        return nil
+    }
+
+    private var focusedID: String? { focused?.step.id }
+
     var body: some View {
         Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that changes the phone asks first.") {
-            Card {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(doneCount) of \(counted.count) setup steps done").font(.headline)
-                            Text(model.nextStep.map { "Next: \($0.title)" } ?? "Everything is set up. Boot from the Boot screen.")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if model.nextStep != nil {
-                            Button(model.busy ? "Working…" : "Continue setup", action: model.continueSetup)
-                                .buttonStyle(.borderedProminent).tint(Theme.accent)
-                                .disabled(model.busy)
-                        }
-                    }
-                    if let waiting = model.waitingForDFUStep {
-                        Label("Next: \(waiting). Put the iPhone in DFU (\(model.dfuTiming.summary)). It continues by itself.",
-                              systemImage: "hand.tap")
-                            .font(.callout).foregroundStyle(Theme.accent)
-                    }
-                    ProgressView(value: Double(doneCount), total: Double(max(counted.count, 1))).tint(Theme.accent)
-                        .animation(.easeInOut(duration: 0.3), value: doneCount)
-                    HStack {
-                        Spacer()
-                        Button("Start over (after a restore)…") { confirmReset = true }
-                            .buttonStyle(.link).font(.caption)
-                            .disabled(model.busy)
-                    }
+            if let waiting = model.waitingForDFUStep {
+                Card {
+                    Label("Next: \(waiting). Put the iPhone in DFU (\(model.dfuTiming.summary)). It continues by itself.",
+                          systemImage: "hand.tap")
+                        .font(.callout).foregroundStyle(Theme.accent)
                 }
+            }
+
+            if let focused {
+                CurrentStepCard(number: focused.index + 1, total: model.steps.count, step: focused.step,
+                                doneCount: doneCount, counted: counted.count)
+                    .id(focused.step.id)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else {
+                SetupCompleteCard(openBoot: openBoot, showSteps: { toggleStack(expanded: true) })
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+
+            stepsStack
+
+            HStack {
+                Spacer()
+                Button("Start over (after a restore)…") { confirmReset = true }
+                    .buttonStyle(.link).font(.caption)
+                    .disabled(model.busy)
             }
             .confirmationDialog("Start the setup over?", isPresented: $confirmReset) {
                 Button("Start over") { model.resetPhoneSteps() }
@@ -46,42 +57,121 @@ struct InstallView: View {
                 Text("Use this after restoring the iPhone to iOS 15.8.8. The app forgets this phone's setup progress (a copy is saved) and keeps the firmware and kernel work. Nothing on the phone changes.")
             }
 
-            Card(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(model.steps.enumerated()), id: \.element.id) { index, step in
-                        StepRow(number: index + 1, step: step)
-                        if index < model.steps.count - 1 { Divider().padding(.leading, 56) }
-                    }
-                }
-            }
-
             Card {
                 Label("Needs an iPhone 6s Plus (A1634 · iPhone8,2) on a freshly restored, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
                       systemImage: "checklist")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: focusedID)
+        .onChange(of: focusedID) { _, id in
+            if let id { expandedStepIDs.remove(id) }
+        }
+    }
+
+    private var stepsStack: some View {
+        let others = Array(model.steps.enumerated()).filter { $0.element.id != focusedID }
+        return StackedCards(expanded: stackExpanded, peekCount: min(2, max(others.count, 0))) {
+            Button { toggleStack() } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("All steps · \(doneCount) of \(counted.count) completed")
+                            .font(.headline)
+                        Text(stackSubtitle).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(stackExpanded ? 180 : 0))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("All steps")
+            .accessibilityHint(stackExpanded ? "Collapse the step list" : "Show every other step")
+        } content: {
+            VStack(spacing: 0) {
+                Divider()
+                ForEach(others, id: \.element.id) { index, step in
+                    MinimizedStepRow(
+                        number: index + 1,
+                        step: step,
+                        expanded: expandedStepIDs.contains(step.id),
+                        toggle: { toggleRow(step.id) }
+                    )
+                    if index != others.last?.offset { Divider().padding(.leading, 56) }
+                }
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+
+    private var stackSubtitle: String {
+        let failed = model.steps.filter(isFailed).count
+        let remaining = counted.filter { $0.state != .done }.count
+        if !stackExpanded {
+            if failed > 0 { return failed == 1 ? "1 step failed — tap to review" : "\(failed) steps failed — tap to review" }
+            if remaining == 0 { return "Tap to review every step" }
+            return remaining == 1 ? "1 setup step left" : "\(remaining) setup steps left"
+        }
+        return "Tap a step to inspect or run it"
+    }
+
+    private func toggleStack(expanded: Bool? = nil) {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+            stackExpanded = expanded ?? !stackExpanded
+        }
+    }
+
+    private func toggleRow(_ id: String) {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+            if expandedStepIDs.contains(id) { expandedStepIDs.remove(id) }
+            else { expandedStepIDs.insert(id) }
+        }
     }
 }
 
-struct StepRow: View {
+struct CurrentStepCard: View {
     @EnvironmentObject var model: AppModel
     let number: Int
+    let total: Int
     let step: InstallStep
+    let doneCount: Int
+    let counted: Int
+
+    private var running: Bool { step.state == .running }
+    private var failed: Bool { isFailed(step) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            badge.frame(width: 26, height: 26)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
-                    Text(step.title).fontWeight(.semibold)
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Step \(number) of \(total)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text("\(doneCount) of \(counted) setup steps done")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
                     if step.needsPhone { Pill(text: "Phone", color: Theme.accent) }
                 }
+
+                HStack(alignment: .center, spacing: 12) {
+                    StepBadge(number: number, step: step, size: 32)
+                    Text(step.title).font(.title2.weight(.semibold))
+                    Spacer(minLength: 0)
+                }
+
                 Text(step.detail).font(.callout).foregroundStyle(.secondary)
+
                 if case .failed(let message) = step.state {
                     Text(message).font(.callout).foregroundStyle(Theme.bad)
                 }
-                if step.state == .running { ProgressStrip(action: step.id) }
+
                 HStack(spacing: 10) {
                     Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
                     if let when = step.lastRun {
@@ -90,38 +180,188 @@ struct StepRow: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+
+                if running { ProgressStrip(action: step.id) }
+
+                HStack(spacing: 10) {
+                    Button {
+                        model.runStep(step)
+                    } label: {
+                        HStack(spacing: 8) {
+                            if running { ProgressView().controlSize(.small) }
+                            Text(running ? "Working…" : stepActionLabel(step))
+                        }
+                        .frame(minWidth: 96)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(failed ? Theme.bad : Theme.accent)
+                    .controlSize(.large)
+                    .disabled(model.busy || running)
+
+                    if model.nextStep != nil {
+                        Button(model.busy ? "Working…" : "Continue setup", action: model.continueSetup)
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .disabled(model.busy)
+                    }
+                    Spacer(minLength: 0)
+                }
             }
-            Spacer()
-            Button(label) { model.runStep(step) }
-                .disabled(model.busy || step.state == .running)
-                .opacity(step.state == .done ? 0.7 : 1)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .animation(.easeInOut(duration: 0.25), value: step.state)
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(running ? Theme.accent.opacity(0.55) : (failed ? Theme.bad.opacity(0.5) : Color.clear),
+                              lineWidth: running || failed ? 1.5 : 0)
+        )
     }
+}
 
-    private var label: String {
-        switch step.state {
-        case .failed: return "Retry"
-        case .done: return "Run again"
-        default: return step.repeatable && step.lastRun != nil ? "Run again" : "Run"
+struct SetupCompleteCard: View {
+    var openBoot: () -> Void
+    var showSteps: () -> Void
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 32))
+                        .foregroundStyle(Theme.good)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("All steps complete").font(.title2.weight(.semibold))
+                        Text("Everything is set up. Boot from the Boot screen.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button("Open Boot", action: openBoot)
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                        .controlSize(.large)
+                    Button("Show all steps", action: showSteps)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    Spacer(minLength: 0)
+                }
+            }
         }
     }
+}
 
-    @ViewBuilder var badge: some View {
-        switch step.state {
-        case .pending where step.repeatable && step.lastRun != nil:
-            Image(systemName: "arrow.clockwise.circle.fill").font(.title2).foregroundStyle(Theme.accent.opacity(0.85))
-                .help("Boots are repeated every time; this one has run before.")
-        case .pending:
-            Text("\(number)").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
-                .frame(width: 26, height: 26).background(Circle().strokeBorder(.quaternary))
-        case .running:
-            ProgressView().controlSize(.small)
-        case .done:
-            Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(Theme.good)
-        case .failed:
-            Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(Theme.bad)
+struct MinimizedStepRow: View {
+    @EnvironmentObject var model: AppModel
+    let number: Int
+    let step: InstallStep
+    let expanded: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: toggle) {
+                HStack(spacing: 12) {
+                    StepBadge(number: number, step: step, size: 26)
+                    Text("\(number)")
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 18, alignment: .center)
+                    Text(step.title).fontWeight(.medium).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Pill(text: stepStatusLabel(step), color: stepStatusColor(step))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if expanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(step.detail).font(.callout).foregroundStyle(.secondary)
+                    if case .failed(let message) = step.state {
+                        Text(message).font(.callout).foregroundStyle(Theme.bad)
+                    }
+                    if step.state == .running { ProgressStrip(action: step.id) }
+                    HStack(spacing: 10) {
+                        Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
+                        if let when = step.lastRun {
+                            Text(step.repeatable ? "Last run \(when.formatted(.relative(presentation: .named)))"
+                                                 : "Done \(when.formatted(.relative(presentation: .named)))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button(stepActionLabel(step)) { model.runStep(step) }
+                            .disabled(model.busy || step.state == .running)
+                            .opacity(step.state == .done ? 0.7 : 1)
+                    }
+                }
+                .padding(.leading, 56)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+}
+
+struct StepBadge: View {
+    let number: Int
+    let step: InstallStep
+    var size: CGFloat = 26
+
+    var body: some View {
+        Group {
+            switch step.state {
+            case .pending where step.repeatable && step.lastRun != nil:
+                Image(systemName: "arrow.clockwise.circle.fill")
+                    .font(size > 28 ? .title : .title2)
+                    .foregroundStyle(Theme.accent.opacity(0.85))
+                    .help("Boots are repeated every time; this one has run before.")
+            case .pending:
+                Text("\(number)").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    .frame(width: size, height: size)
+                    .background(Circle().strokeBorder(.quaternary))
+            case .running:
+                ProgressView().controlSize(.small)
+            case .done:
+                Image(systemName: "checkmark.circle.fill")
+                    .font(size > 28 ? .title : .title2)
+                    .foregroundStyle(Theme.good)
+            case .failed:
+                Image(systemName: "xmark.circle.fill")
+                    .font(size > 28 ? .title : .title2)
+                    .foregroundStyle(Theme.bad)
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+private func isFailed(_ step: InstallStep) -> Bool {
+    if case .failed = step.state { return true }
+    return false
+}
+
+private func stepActionLabel(_ step: InstallStep) -> String {
+    switch step.state {
+    case .failed: return "Retry"
+    case .done: return "Run again"
+    default: return step.repeatable && step.lastRun != nil ? "Run again" : "Run"
+    }
+}
+
+private func stepStatusLabel(_ step: InstallStep) -> String {
+    switch step.state {
+    case .running: return "Running"
+    case .done: return "Done"
+    case .failed: return "Failed"
+    case .pending where step.repeatable && step.lastRun != nil: return "Ran"
+    case .pending: return "Pending"
+    }
+}
+
+private func stepStatusColor(_ step: InstallStep) -> Color {
+    switch step.state {
+    case .running: return Theme.accent
+    case .done: return Theme.good
+    case .failed: return Theme.bad
+    case .pending where step.repeatable && step.lastRun != nil: return Theme.accent
+    case .pending: return .secondary
     }
 }

@@ -52,7 +52,7 @@ struct RootView: View {
             switch section ?? (model.nextStep == nil ? .boot : .install) {
             case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
             case .dfu: DFUGuideView()
-            case .install: InstallView()
+            case .install: InstallView(openBoot: { section = .boot })
             case .extras: ExtrasView()
             case .research: ResearchView()
             case .console: ConsoleView()

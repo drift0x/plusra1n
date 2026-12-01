@@ -92,6 +92,44 @@ struct Pill: View {
     }
 }
 
+
+/// iOS-style stacked notification chrome: the header card sits on top, with peeking
+/// card edges underneath while collapsed. Expanding reveals `content` below the header.
+struct StackedCards<Header: View, Content: View>: View {
+    var expanded: Bool
+    var peekCount: Int = 2
+    @ViewBuilder var header: Header
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            if expanded { content }
+        }
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.quaternary))
+        .background(alignment: .top) {
+            if !expanded && peekCount > 0 {
+                ZStack {
+                    ForEach(1...peekCount, id: \.self) { i in
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.background.secondary)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(.quaternary.opacity(0.9))
+                            )
+                            .offset(y: CGFloat(i) * 7)
+                            .scaleEffect(x: 1 - CGFloat(i) * 0.035, y: 1, anchor: .top)
+                            .opacity(1 - Double(i) * 0.18)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .padding(.bottom, expanded || peekCount <= 0 ? 0 : CGFloat(peekCount) * 7)
+    }
+}
+
 struct ScreenHeader: View {
     let title: String
     let subtitle: String
