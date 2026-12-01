@@ -183,20 +183,21 @@ struct DeviceCard: View {
 
 struct TargetPicker: View {
     @EnvironmentObject var model: AppModel
+    private let columns = [GridItem(.adaptive(minimum: 205), spacing: 12)]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
             ForEach(PortTarget.all) { target in
                 let selected = model.target == target
                 Button { model.select(target) } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(target.version).font(.headline)
+                        HStack(alignment: .center, spacing: 6) {
+                            Text(target.version).font(.headline).lineLimit(1)
                             Spacer(minLength: 6)
                             Pill(text: target.status.rawValue, color: Theme.color(target.status))
                         }
-                        Text(target.kind).font(.subheadline).foregroundStyle(.primary.opacity(0.85))
-                        Text(target.donor).font(.caption).foregroundStyle(.secondary)
+                        Text(target.kind).font(.subheadline).foregroundStyle(.primary.opacity(0.85)).lineLimit(1)
+                        Text(target.donor).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
