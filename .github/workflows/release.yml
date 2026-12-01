@@ -1,0 +1,119 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set version
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            TAG=""
+            VERSION="0.1.0"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Building Plusra1n ${VERSION} (tag=${TAG:-none})"
+
+      - name: Build Plusra1n.app
+        run: |
+          set -euo pipefail
+          chmod +x app/make-app.sh
+          ./app/make-app.sh
+          # Re-apply ad-hoc signing with --deep so the bundle runs without a personal cert.
+          codesign --force --deep --sign - app/build/Plusra1n.app
+          codesign --verify --deep --strict app/build/Plusra1n.app
+          codesign -dv --verbose=4 app/build/Plusra1n.app
+
+      - name: Package DMG
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.version.outputs.version }}"
+          STAGE="$(mktemp -d)"
+          ditto app/build/Plusra1n.app "${STAGE}/Plusra1n.app"
+          ln -s /Applications "${STAGE}/Applications"
+          hdiutil create \
+            -volname "Plusra1n" \
+            -srcfolder "${STAGE}" \
+            -ov \
+            -format UDZO \
+            "Plusra1n-${VERSION}.dmg"
+          shasum -a 256 "Plusra1n-${VERSION}.dmg" | tee "Plusra1n-${VERSION}.dmg.sha256"
+          rm -rf "${STAGE}"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plusra1n-${{ steps.version.outputs.version }}
+          path: |
+            Plusra1n-${{ steps.version.outputs.version }}.dmg
+            Plusra1n-${{ steps.version.outputs.version }}.dmg.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Strip the 10-space indent that this YAML block adds to the heredoc body.
+          sed 's/^          //' > /tmp/release-notes.md <<EOF
+          This is an early beta of plusra1n. It is experimental research software, not a finished 1.0 release.
+
+          First public release of plusra1n, a tethered port of iOS 16.1 (20B82) to the iPhone 6s Plus (\`iPhone8,2\` / \`N66AP\`).
+
+          ## Mac app
+
+          \`Plusra1n-${VERSION}.dmg\` contains \`Plusra1n.app\`, a SwiftUI front end for restore-to-boot setup, a DFU guide, a live console, and optional Extras (TrollStore; a checkm8 jailbreak with Sileo is listed but not yet available).
+
+          The app is ad-hoc signed. After dragging it to Applications, if macOS Gatekeeper blocks it:
+
+          1. Right-click the app and choose Open, or
+          2. Run \`xattr -cr /Applications/Plusra1n.app\` in Terminal, then open it again.
+
+          ## What works
+
+          - Tethered boot to the home screen
+          - Wi-Fi
+          - SEP, Data Protection, and a reboot-persistent passcode (xART mounted read-write)
+          - Touch ID (drivers start with the SEP; fingerprint enrollment has been observed)
+          - Display, touch, charging, and sound
+          - TrollStore persistence helper (Extras)
+
+          See the [README](https://github.com/drift0x/plusra1n#readme) for install steps, host requirements, and known limitations (Bluetooth, cellular, and the jailbreak / Sileo extra are not available yet).
+
+          A computer-assisted DFU boot is required after every restart. This is highly experimental research software, not for daily use.
+          EOF
+          MAJOR="${VERSION%%.*}"
+          if [ "${MAJOR}" -eq 0 ]; then
+            gh release create "${TAG}" \
+              "Plusra1n-${VERSION}.dmg" \
+              "Plusra1n-${VERSION}.dmg.sha256" \
+              --title "Plusra1n ${TAG} (Beta)" \
+              --prerelease \
+              --notes-file /tmp/release-notes.md
+          else
+            gh release create "${TAG}" \
+              "Plusra1n-${VERSION}.dmg" \
+              "Plusra1n-${VERSION}.dmg.sha256" \
+              --title "Plusra1n ${TAG}" \
+              --notes-file /tmp/release-notes.md
+          fi
