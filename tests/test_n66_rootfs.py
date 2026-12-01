@@ -12,23 +12,33 @@ DEXT = 'System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext'
 
 class N66RootfsTests(unittest.TestCase):
     def test_engine_accepts_both_board_recipes(self):
-        for target, board in [('n66ap-20B82', 'N66'), ('n66map-20B82', 'N66m')]:
+        for target, board, count, expect_dext_delta in [
+            ('n66ap-20B82', 'N66', 633, True),
+            ('n66map-20B82', 'N66m', 633, True),
+            ('n66ap-20H392', 'N66', 626, False),
+        ]:
             rows = recipes(Project(ROOT, target))
             paths = {r['path'] for r in rows}
-            self.assertEqual(len(rows), 633)
+            self.assertEqual(len(rows), count)
             self.assertFalse([p for p in paths if '/D10' in p or 'D10.' in p or 'kristoff' in p])
             self.assertIn(f'{DEXT}/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist', paths)
             self.assertIn(f'{DEXT}/Firmware/C-4350__s-C2/pinotnoir.trx', paths)
             self.assertIn(f'System/Library/LaunchDaemons/com.apple.jetsamproperties.{board}.plist', paths)
             self.assertIn(f'System/Library/PrivateFrameworks/CMCapture.framework/{board}/CameraSetup.plist', paths)
-            # The dext is rebuilt for N66 (C2+C5 firmware sealed, C5 allowlisted), not the kristoff one.
-            dext = {r['path']: r for r in rows if r['path'] in (f'{DEXT}/com.apple.DriverKit-AppleBCMWLAN',
-                                                                f'{DEXT}/_CodeSignature/CodeResources')}
-            self.assertEqual(len(dext), 2)
-            self.assertTrue(all(r['method'] == 'delta' for r in dext.values()))
             self.assertIn(f'{DEXT}/Firmware/C-4350__s-C5/pinotnoir.trx', paths)
             camera = next(r for r in rows if r['path'].endswith(f'{board}/AVCaptureSession.plist'))
             self.assertEqual(camera['method'], 'delta')
+            # 20B82 seals C2+C5 firmware into the dext binary; 20H392 ports firmware copies first.
+            dext = {r['path']: r for r in rows if r['path'] in (f'{DEXT}/com.apple.DriverKit-AppleBCMWLAN',
+                                                                f'{DEXT}/_CodeSignature/CodeResources')}
+            if expect_dext_delta:
+                self.assertEqual(len(dext), 2)
+                self.assertTrue(all(r['method'] == 'delta' for r in dext.values()))
+            else:
+                self.assertEqual(len(dext), 0)
+                for name in ('dyld_shared_cache_arm64.09', 'dyld_shared_cache_arm64.11',
+                             'dyld_shared_cache_arm64.27.dylddata'):
+                    self.assertTrue(any(r['path'].endswith(name) and r['method'] == 'delta' for r in rows))
 
     def test_iphone7_recipe_untouched(self):
         self.assertEqual(len(recipes(Project(ROOT))), 667)
