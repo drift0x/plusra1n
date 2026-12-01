@@ -28,6 +28,8 @@ def import_patches(project: Project, source_tree: Path):
     root = source_tree.expanduser().resolve()
     require(lock.get('schema') == 1 and lock.get('build') == project.profile['target']['build'], 'Invalid rootfs reference profile.')
     folder = project.work / 'install-patches'
+    if folder.exists() and not (folder / 'patches.json').is_file():
+        shutil.rmtree(folder)
     require(not folder.exists(), 'Rootfs patches are already staged. Preserve or explicitly move them aside before importing again.')
     # Check every source before staging any output.
     for record in lock['files']:
@@ -49,15 +51,25 @@ def import_patches(project: Project, source_tree: Path):
             shutil.copyfile(root / record['source'], target)
             target.chmod(record['mode'])
             records.append({key: record[key] for key in ('path', 'mode', 'sha256', 'size', 'component')})
-        # Rebuild only the no-SSH cache. The SSH variant retains the exact final
-        # known-working CM1 cache and its matching detached signature.
-        if not ssh:
-            cache = stage / CACHE
-            parsed = plistlib.loads(cache.read_bytes())
-            removed = [key for key in parsed['LaunchDaemons'] if key.startswith('/System/Library/LaunchDaemons/com.plusra1n.ssh')]
+        # Rebuild the cache when stripping SSH services (without-ssh) or when
+        # normalizing legacy SSH service labels in the reference cache (with-ssh).
+        cache = stage / CACHE
+        parsed = plistlib.loads(cache.read_bytes())
+        ssh_prefixes = (
+            '/System/Library/LaunchDaemons/com.plusra1n.ssh',
+            '/System/Library/LaunchDaemons/com.jmx.ios16.ssh',
+        )
+        legacy_ssh = [key for key in parsed['LaunchDaemons'] if key.startswith('/System/Library/LaunchDaemons/com.jmx.ios16.ssh')]
+        rebuild_cache = (not ssh) or bool(legacy_ssh)
+        if rebuild_cache:
+            removed = [key for key in parsed['LaunchDaemons'] if key.startswith(ssh_prefixes)]
             require(len(removed) == 3, 'Expected the three known SSH2 services in the reference cache.')
             for key in removed:
                 parsed['LaunchDaemons'].pop(key)
+            if ssh:
+                for row in records:
+                    if row['path'].startswith('System/Library/LaunchDaemons/com.plusra1n.ssh'):
+                        parsed['LaunchDaemons']['/' + row['path']] = plistlib.loads((stage / row['path']).read_bytes())
             cache.write_bytes(plistlib.dumps(parsed, fmt=plistlib.FMT_BINARY, sort_keys=False))
             signature = stage / (CACHE + '.sig')
             signature.unlink()
