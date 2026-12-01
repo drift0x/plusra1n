@@ -34,7 +34,7 @@ STAGED = '/private/var/staged_system_apps'
 MIGRATION = '/private/var/mobile/Library/Preferences/com.apple.migration.plist'
 BACKUP_NAME = 'com.apple.migration.plist.plusra1n-bak'
 PREVIOUS_BUILD = '19H422'          # the stock iOS 15.8.8 this phone was installed from
-TARGET_BUILD = '20B82'
+TARGET_BUILD = '20B82'  # default/fallback for pure helpers; install path uses project.profile
 SYSTEM_PORT = 2322                 # local port forwarded to the full system's SSH (device port 22)
 
 
@@ -136,7 +136,9 @@ def verify_full_system(ssh: SystemSSH):
             'The phone is not running the installed iOS 16.1 system (root is not disk1s8). Boot "iOS 16.1 Full system" '
             'and unlock it, then try again. Nothing was changed.')
     version = plistlib.loads(ssh.run('cat /System/Library/CoreServices/SystemVersion.plist'))
-    require(version.get('ProductBuildVersion') == TARGET_BUILD, f'The phone runs {version.get("ProductBuildVersion")}, not {TARGET_BUILD}.')
+    target_build = project.profile['target']['build']
+    require(version.get('ProductBuildVersion') == target_build,
+            f'The phone runs {version.get("ProductBuildVersion")}, not {target_build}.')
 
 
 def stage_system_apps(project: Project):
@@ -147,12 +149,12 @@ def stage_system_apps(project: Project):
         present = [name for name in ssh.run(f'ls {STAGED}').decode().split('\n') if name.strip()]
         require(set(present) <= set(apps), f'{STAGED} holds unexpected items {sorted(set(present) - set(apps))}; stopping.')
         original = ssh.run(f'cat {MIGRATION}')
-        edited = edited_migration(original)
+        edited = edited_migration(original, target=target_build)
         has_backup = BACKUP_NAME in ssh.run('ls /private/var/mobile/Library/Preferences').decode().split()
-        say(f'Plan: copy {len(apps)} iOS 16.1 apps ({", ".join(a[:-4] for a in apps)}) into {STAGED}; set '
+        say(f'Plan: copy {len(apps)} iOS {project.profile["target"]["version"]} apps ({", ".join(a[:-4] for a in apps)}) into {STAGED}; set '
             f'LastSystemVersion {plistlib.loads(original).get("LastSystemVersion")} → {PREVIOUS_BUILD} (backup {BACKUP_NAME}). '
             'Then reboot the phone so iOS installs them. Your app data is kept.', 'warning')
-        confirm_action('Copy the iOS 16.1 apps to the phone and re-run the update migration at the next boot.', 'STAGE SYSTEM APPS')
+        confirm_action(f'Copy the iOS {project.profile["target"]["version"]} apps to the phone and re-run the update migration at the next boot.', 'STAGE SYSTEM APPS')
         work = project.work / 'system-apps'
         work.mkdir(parents=True, exist_ok=True)
         archive = work / 'staged_system_apps.tar'
@@ -168,5 +170,5 @@ def stage_system_apps(project: Project):
         check = plistlib.loads(ssh.run(f'cat {MIGRATION}'))
         require(check.get('LastSystemVersion') == PREVIOUS_BUILD, 'The migration plist was not updated.')
     project.record('system-apps-staged', {'apps': apps, 'previous_build': PREVIOUS_BUILD, 'backup': BACKUP_NAME})
-    say(f'{len(apps)} iOS 16.1 apps staged and the update migration is armed. Reboot the phone now (DFU, then Boot '
+    say(f'{len(apps)} iOS {project.profile["target"]["version"]} apps staged and the update migration is armed. Reboot the phone now (DFU, then Boot '
         '"iOS 16.1 Full system"); the first boot takes a little longer while the apps install.', 'success')
