@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "name": "iPhone 6s Plus N66AP (Samsung S8000) / iOS 16.1 20B82 (RESEARCH)",
+  "research": true,
+  "device": {
+    "product": "iPhone8,2",
+    "model": "n66ap",
+    "cpid": "0x8000",
+    "name": "iPhone 6s Plus (Samsung S8000)"
+  },
+  "stock": {
+    "version": "15.8.8",
+    "build": "19H422"
+  },
+  "bootstrap": {
+    "role": "iphone7_bootstrap",
+    "version": "15.8.8",
+    "model": "n66ap"
+  },
+  "target": {
+    "role": "ipad_target",
+    "version": "16.1",
+    "build": "20B82",
+    "resource_product": "iPad6,11",
+    "resource_model": "j71sap"
+  },
+  "roles_note": "Role names are inherited from the iPhone 7 engine: \"iphone7_bootstrap\" and \"iphone7_restore\" mean this phone's own stock firmware here.",
+  "ramdisk_boot_args": "rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1",
+  "system_boot_args": "rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1",
+  "known_limitations": [
+    "Experimental tethered plusra1n port of iOS 16.1 (20B82) for iPhone 6s Plus. Wi-Fi, SEP, Data Protection, Touch ID, and a reboot-persistent passcode have been observed when xART is mounted read-write.",
+    "Only iPhone8,2 with board N66AP is accepted by this target; the TSMC A9 variant uses n66map-20B82.",
+    "The Data volume is shared with stock iOS 15. Booting stock iOS 15 after migration may damage it; return to stock with a fresh restore.",
+    "A computer-assisted DFU boot is required after every restart or power loss."
+  ]
+}

@@ -1,0 +1,100 @@
+# Plusra1n.app
+
+A SwiftUI Mac front end for the Plusra1n engine. **It drives the real engine** (`RunShBackend`) whenever it
+finds a Plusra1n checkout (`$PLUSRA1N_ROOT`, the folders above the app, or `~/Plusra1n`). Set `PLUSRA1N_MOCK=1` to
+run the UI preview on `MockBackend` instead (yellow "UI preview" banner, never touches USB).
+
+## Build and run
+
+```sh
+cd app
+swift run              # quick run during development
+./make-app.sh          # builds app/build/Plusra1n.app (ad-hoc signed)
+```
+
+Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
+`app/Package.swift` in Xcode.
+
+## Screens
+
+| Screen | What it does | Engine command it will call |
+| --- | --- | --- |
+| Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16 --panic-hold` (the configuration that reaches the home screen) |
+| DFU guide | iPhone 6s Plus timing from `DFUTiming`, by starting state (normal iOS 8 s + 8 s, Recovery 10 s + 15 s; locked in at Start) with countdown; stops when DFU is detected | `irecovery -m` polling |
+| Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
+| Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
+| Research | Kernel stage progress, the transplant survey table, and **Installed system fixes** (re-apply/restore the backboardd display fix, check/create the System placeholder) | `survey`; `install backboardd-proximity-patch/-restore`, `install virtualaudio-haptics-patch/-restore` (partial haptics fix), `install system-role-placeholder` |
+| Console | The phone's live text (kernel log, what scrolls on its screen) over USB; starts by itself after a boot; red banner with the time and last line when the phone stops answering; filter, follow, copy, show saved file. Also a compact live card on the Boot screen | `console --format app --port 2223` |
+| Log | Every command and its output, copyable | — |
+
+## Product principles (user, 2026-11-30)
+
+- **As few presses as possible; the experience should be seamless.** One press to boot: pressing Boot before DFU
+  shows the DFU steps inline and boots by itself once DFU is detected. One press for setup: "Continue setup" runs
+  every remaining step, waits for DFU before phone boots and carries on by itself.
+- **No typing.** Confirmations are buttons. The click that started an action confirms what can't harm the phone
+  (RAM-only boots, read-only captures); the SSH question takes the recommended Yes; the seven setup checks are one
+  "All of this is true" dialog. Only steps that write to or delete from the phone stop for a button (red when
+  destructive), and "Mount the phone's volumes" (may change SEP/xART state) also asks.
+
+## How the real backend works (`RunShBackend.swift`)
+
+- Every action runs `./run.sh --target <n66ap|n66map>-<build> <command>` in a **pseudo-terminal**: the engine
+  requires a TTY for its typed confirmations. Output streams into the Log with the engine's tones
+  (ANSI 36 info, 32 success, 33 warning, 31 error); `Running:` lines are hidden.
+- **Prompts** (`Type '…' to proceed:`, `Type exactly '…' to continue:`, `[Y/n]:`) open one dialog with the engine's
+  own sentence about the action, a Details disclosure, and named buttons (Boot / Install / Delete…; destructive
+  actions in red, Yes/No for questions). Clicking the action button sends the engine's phrase; Cancel sends an empty
+  answer, which makes the engine cancel. **Product decision (user, 2026-11-30): no typing in the app**: typed
+  confirmations stay in the terminal engine only; the app replaces them with buttons.
+- `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
+  The board picks the engine target folder.
+- Targets: iOS 16.1 full system (`boot ios16 --panic-hold`, Working since 2026-11-30), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
+  test (`boot ios16-sshrd --kernel-from n66ap-20H392`). The Install screen follows the A9 flow used on 2026-11-30
+  (`prepare` … `install finalize`, `install system-role-placeholder`, `install backboardd-proximity-patch`, `install virtualaudio-haptics-patch`, `boot ios16 --panic-hold`).
+- Checked headless on 2026-11-30 (no phone): device none, kernel 13/14, survey 7 rows, `boot ios16 --plan` streamed
+  20 lines with tones, the `confirm` prompt was detected as a phrase and cancelling it left state.json unchanged.
+
+## Live console (2026-11-30)
+
+- Engine: `./run.sh --target <t> console [--format app] [--port N] [--interval S]` (`src/plusra1n/phone_console.py`).
+  It forwards SSH, uses `plusra1n-dmesg` (built into the 16.1 SSHRD; copied into a RAM tmpfs on `/mnt9` otherwise),
+  polls the kernel message buffer every 0.25 s and prints only new lines (`ConsoleDiff`: resumes after the last
+  lines already shown, timestamps included; reports a gap if the ring buffer moved on; holds a half-written last
+  line). Saves to `work/targets/<t>/diagnostics/console-<time>.log`. When the phone stops answering it reports the
+  time and the last (possibly cut-off) line, then waits for SSH again. It exits by itself if the app goes away.
+- App format: `K<TAB>line`, `P<TAB>cut-off line`, `S<TAB>state<TAB>text` (file, waiting, connected, gap, lost, stopped).
+- The app runs it on port **2223** so it never clashes with the boot/install forward on 2222. A boot stops the
+  console first and starts a new one when the boot finishes.
+- **Follows any session**: while the app runs no console itself, it shows the newest
+  `work/targets/<t>/diagnostics/console-*.log` and tails it every 0.5 s (so a console started from the terminal shows
+  up live too). File format: `### HH:MM:SS state: text`, `[partial] text`, else a console line.
+- Limit: text printed after USB drops (a panic message) can't arrive over USB; see `boot-stock-sshrd --panic-reboot`.
+- Checked 2026-11-30 without a phone: UI preview (mock) shows live lines, the cut-off line and the loss banner; the
+  real engine from the app waits for SSH and cleans up when the app is killed. **Not yet run against the phone.**
+
+## Engine notes for the UI
+
+
+
+The whole engine boundary is the `Plusra1nBackend` protocol in `Backend.swift`.
+To connect the app, write a `RunShBackend` and pass it to `AppModel(backend:)`
+in `Plusra1nApp.swift`. Nothing else has to change.
+
+- Run `./run.sh --target <build> <command>` with `Process`, and stream stdout/stderr
+  into `log`. Map the engine's `say()` tones (success/warning/error) to `LogLine.Tone`.
+- `deviceState()`: poll `irecovery -q` for DFU/recovery and `ideviceinfo` for normal mode.
+  Only accept ProductType `iPhone8,2`, and read `HardwareModel` (N66AP = Samsung, N66mAP = TSMC) to pick the
+  engine target: `PortTarget.engineTarget(board:)` gives `n66ap-20B82` or `n66map-20B82`.
+- `survey()`: read `work/targets/<build>/survey.json`.
+- `kernelProgress()`: count `"ported": true` in
+  `profiles/targets/<target>/kernel-stages.json`.
+- `survey()`: show `driver_diff.phone_only` (the 6s Plus drivers the iPad 5 kernel lacks).
+- Confirmations are buttons in the app (user decision, 2026-11-30); the engine's typed phrases remain for the CLI.
+  The app only answers a prompt when the user clicks.
+- Interactive prompts: the engine asks yes/no questions on stdin. Pipe the
+  user's answers through instead of passing `--yes`-style shortcuts.
+
+## Icon
+
+`Resources/AppIcon.icns` is drawn in code by `tools/make-icon.swift` (dark navy-teal rounded square, glowing iPhone 6s outline, upward arrow). Regenerate: `swift tools/make-icon.swift /tmp/AppIcon.iconset && iconutil -c icns /tmp/AppIcon.iconset -o Resources/AppIcon.icns`. `make-app.sh` copies it into the bundle.

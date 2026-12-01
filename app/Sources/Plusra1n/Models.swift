@@ -1,0 +1,300 @@
+import Foundation
+
+/// A Plusra1n port target. Mirrors profiles/targets/<build>/ in the Python engine.
+struct PortTarget: Identifiable, Hashable {
+    let id: String          // menu id
+    let version: String
+    let kind: String        // what gets booted, shown under the version
+    let donor: String
+    let status: Status
+    let engineBuild: String // build suffix of the engine target folder (board prefix comes from the phone)
+    let bootCommand: [String]
+    let note: String
+
+    enum Status: String {
+        case working = "Working"
+        case research = "Research"
+        case planned = "Planned"
+    }
+
+    /// iPhone 6s Plus. iOS 16 is the ceiling: the A9 iPad 5 never got iPadOS 17.
+    static let all: [PortTarget] = [
+        PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
+                   bootCommand: ["boot", "ios16", "--panic-hold"],
+                   note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch, Wi-Fi and sound work; vibration and Bluetooth not yet."),
+        PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
+                   bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
+        PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392"],
+                   note: "The 16.1 ramdisk with only the 16.7.16 kernel swapped in. RAM only, never booted yet."),
+    ]
+
+    var name: String { "\(version) \(kind.lowercased())" }
+
+    /// Engine target folder for the detected board: n66ap-20B82 (Samsung) or n66map-20B82 (TSMC).
+    func engineTarget(board: String) -> String { "\(board.lowercased())-\(engineBuild)" }
+}
+
+/// What the Mac can currently see over USB.
+enum DeviceState: Equatable {
+    case none
+    case normal(name: String, version: String)
+    case recovery
+    case dfu
+    case booting(step: String)
+
+    var title: String {
+        switch self {
+        case .none: return "No iPhone connected"
+        case .normal(let name, _): return name
+        case .recovery: return "Recovery mode"
+        case .dfu: return "DFU mode — ready"
+        case .booting: return "Booting…"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .none: return "Plug in your iPhone 6s Plus (A1634 · iPhone8,2)"
+        case .normal(_, let version): return "Running \(version) · put it in DFU to boot"
+        case .recovery: return "Enter DFU mode to continue"
+        case .dfu: return "checkm8-ready · iPhone8,2 / N66AP"
+        case .booting(let step): return step
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .none: return "iphone.slash"
+        case .normal: return "iphone"
+        case .recovery: return "exclamationmark.triangle"
+        case .dfu: return "bolt.horizontal.circle"
+        case .booting: return "arrow.triangle.2.circlepath"
+        }
+    }
+
+    var isReady: Bool { self == .dfu }
+}
+
+/// One step of the install pipeline (WORKFLOW.md order).
+struct InstallStep: Identifiable, Hashable {
+    let id: String              // run.sh command it maps to
+    let title: String
+    let detail: String
+    let needsPhone: Bool
+    var stage: String = ""          // state.json stage the engine records when this step completes
+    var repeatable = false          // boots: never "done", they show when they last ran
+    /// Ramdisk this step runs on ("stock" or "target"); the app boots it first when it isn't running.
+    var ramdisk: String? = nil
+    var state: StepState = .pending
+
+    /// The pipeline step that boots a given ramdisk.
+    static func bootStepID(for ramdisk: String) -> String { ramdisk == "stock" ? "boot-stock-sshrd" : "boot ios16-sshrd" }
+    var lastRun: Date?
+
+    enum StepState: Hashable {
+        case pending, running, done
+        case failed(String)
+    }
+}
+
+extension InstallStep {
+    /// The A9 (N66) flow as run on 2026-11-30. Each id is the run.sh command line.
+    static let pipeline: [InstallStep] = [
+        InstallStep(id: "prepare", title: "Prepare firmware", detail: "Verify and extract the pinned IPSWs", needsPhone: false, stage: "resources"),
+        InstallStep(id: "kernel-build --through NT7 --package", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false, stage: "kernel"),
+        InstallStep(id: "boot-stock-sshrd", title: "Boot stock ramdisk", detail: "iOS 15.8.8 SSH ramdisk over DFU (RAM only)", needsPhone: true, stage: "boot-stock-sshrd", repeatable: true),
+        InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true, stage: "capture", ramdisk: "stock"),
+        InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Asks for your Mac password once", needsPhone: false, stage: "build-ios16-sshrd"),
+        InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false, stage: "build-ios16"),
+        InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false, stage: "confirmation"),
+        InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),
+        InstallStep(id: "install reclaim-stock-system", title: "Make room (16 GB phones)",
+                    detail: "Only if 16.1 doesn't fit: removes the stock iOS 15 system (asks first). Skipped on bigger phones",
+                    needsPhone: true, stage: "reclaim-stock-system", ramdisk: "target"),
+        InstallStep(id: "install all", title: "Install to disk1s8", detail: "Writes the new system volume and stages the 16.1 Apple apps", needsPhone: true, stage: "install-preboot", ramdisk: "target"),
+        InstallStep(id: "install finalize", title: "Finalize", detail: "Disable the stock kernelcache (kept as .bak)", needsPhone: true, stage: "install-finalize", ramdisk: "target"),
+        InstallStep(id: "install system-role-placeholder", title: "System placeholder volume",
+                    detail: "Empty System-role volume so iOS finds its boot container (only if the stock System was removed)",
+                    needsPhone: true, stage: "system-role-placeholder", ramdisk: "target"),
+        InstallStep(id: "install backboardd-proximity-patch", title: "Display fix",
+                    detail: "Patches backboardd for the 6s Plus proximity sensor; the original is kept",
+                    needsPhone: true, stage: "system-patch-backboardd-proximity", ramdisk: "target"),
+        InstallStep(id: "install virtualaudio-haptics-patch", title: "Haptics fix",
+                    detail: "Partial: the audio plug-in accepts the Taptic Engine again; vibration still needs work. Original kept",
+                    needsPhone: true, stage: "system-patch-virtualaudio-haptics", ramdisk: "target"),
+        InstallStep(id: "boot ios16 --panic-hold", title: "First boot", detail: "Complete Setup Assistant with no passcode", needsPhone: true, stage: "boot-ios16", repeatable: true),
+    ]
+}
+
+/// Optional, reversible add-ons. Each installs with backups and can be removed.
+struct Extra: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let detail: String
+    let symbol: String
+    var available: Bool
+    var enabled: Bool = false
+    /// Options the user picks before enabling (TrollStore: which app hosts the helper). Empty = no picker.
+    var choices: [String] = []
+    var choice: String? = nil
+    var choiceLabel: String = ""
+}
+
+extension Extra {
+    static let all: [Extra] = [
+        Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button, handy if the physical one acts up on the port.", symbol: "circle.circle", available: true),
+        Extra(id: "trollstore", title: "TrollStore helper",
+              detail: "Persistence helper installed into the app you pick; its original is kept as a .bak. Boot the iOS 16.1 SSH ramdisk first, then boot iOS and open that app.",
+              symbol: "shippingbox", available: true,
+              choices: ["Tips", "Stocks", "Weather", "Measure", "Compass", "Voice Memos"], choice: "Tips", choiceLabel: "Host app"),
+        Extra(id: "jailbreak", title: "Jailbreak (checkm8)", detail: "Rootful Procursus bootstrap, Sileo and ElleKit on the port's system volume. Backed up first; uninstall removes it.", symbol: "lock.open", available: false),
+        Extra(id: "ssh", title: "Full-system SSH", detail: "Keep root SSH over USB enabled after install.", symbol: "terminal", available: true),
+    ]
+}
+
+/// One transplant row from `run.sh survey` (survey.json).
+struct SurveyRow: Identifiable, Hashable {
+    var id: String { stage }
+    let stage: String
+    let driver: String
+    let slot: String
+    let verdict: Verdict
+
+    enum Verdict: String {
+        case portable = "Portable"
+        case native = "Native"
+        case newSlot = "New slot"
+        case blocked = "Blocked"
+        case unknown = "Not surveyed"
+    }
+}
+
+struct LogLine: Identifiable, Hashable {
+    let id = UUID()
+    let date = Date()
+    let text: String
+    let tone: Tone
+
+    enum Tone { case info, success, warning, error, trace }   // trace: engine command lines, not shown in the Log
+}
+
+/// One line of the live phone console (the phone's kernel log, i.e. the verbose text on its screen).
+struct ConsoleLine: Identifiable, Hashable {
+    let id = UUID()
+    var date = Date()
+    let text: String
+    let kind: Kind
+
+    enum Kind: Hashable { case kernel, partial, status }
+}
+
+/// What the engine's `console --format app` sends.
+enum ConsoleRecord: Equatable {
+    case line(String)
+    case partial(String)                    // the last line, cut off when the phone stopped answering
+    case status(state: String, text: String)
+
+    /// Parses one record line (`K<TAB>…`, `P<TAB>…`, `S<TAB>state<TAB>…`); other output is ignored.
+    static func parse(_ raw: String) -> ConsoleRecord? {
+        let fields = raw.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        guard fields.count >= 2 else { return nil }
+        switch fields[0] {
+        case "K": return .line(fields.dropFirst().joined(separator: "\t"))
+        case "P": return .partial(fields.dropFirst().joined(separator: "\t"))
+        case "S" where fields.count == 3: return .status(state: fields[1], text: fields[2])
+        default: return nil
+        }
+    }
+}
+
+enum ConsoleState: Equatable { case off, waiting, live }
+
+/// Where the Console's lines come from: the app's own session, or a session file written by the engine
+/// (for example one started from the terminal).
+enum ConsoleSource: Equatable { case none, app, file(URL) }
+
+/// Reads the engine's saved console file format: `### HH:MM:SS state: text` status lines, `[partial] text`
+/// for a cut-off last line, anything else is a console line.
+enum ConsoleFileFormat {
+    static func parse(_ raw: String) -> (ConsoleRecord, time: String?)? {
+        if raw.hasPrefix("### ") {
+            let body = raw.dropFirst(4)
+            let parts = body.split(separator: " ", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let colon = parts[1].range(of: ": ") else { return nil }
+            let state = String(parts[1][..<colon.lowerBound])
+            return (.status(state: state, text: String(parts[1][colon.upperBound...])), parts[0])
+        }
+        if raw.hasPrefix("[partial] ") { return (.partial(String(raw.dropFirst(10))), nil) }
+        return (.line(raw), nil)
+    }
+}
+
+/// When and where the phone stopped answering during a console session.
+struct ConsoleLoss: Equatable {
+    let date: Date
+    let lastLine: String
+}
+
+/// The stages of a tethered boot, ticked off from the engine's output.
+struct BootStage: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let markers: [String]     // any of these in an engine line means this stage has started
+
+    static let all: [BootStage] = [
+        BootStage(id: "exploit", title: "Unlocking the bootrom (checkm8)", markers: ["gaster"]),
+        BootStage(id: "bootloaders", title: "Sending bootloaders", markers: ["iBSS.img4", "iBEC.img4"]),
+        BootStage(id: "firmware", title: "Sending device tree and firmware", markers: ["devicetree.img4", "trustcache.img4", "sep.img4", "ramdisk.img4"]),
+        BootStage(id: "kernel", title: "Starting the kernel", markers: ["kernelcache.img4", "bootx"]),
+        BootStage(id: "handoff", title: "Handing over to iOS", markers: ["commands sent", "Boot commands sent", "SSH over USB works"]),
+    ]
+}
+
+/// DFU button timing for the iPhone 6s Plus, by the state the phone starts in. One place: the DFU guide, the Boot
+/// screen and Install all read it. 2026-11-30: from normal iOS 8 s + 8 s worked every time; from Recovery mode
+/// 8 s + 5 s failed repeatedly and 10 s + 15 s worked.
+struct DFUTiming {
+    let holdBoth: Int        // Side + Home together
+    let holdHome: Int        // then Home only
+    static let getReady = 3  // seconds to get fingers on the buttons
+
+    static let fromNormal = DFUTiming(holdBoth: 8, holdHome: 8)
+    static let fromRecovery = DFUTiming(holdBoth: 10, holdHome: 15)
+
+    var isRecovery: Bool { holdHome == DFUTiming.fromRecovery.holdHome }
+
+    var summary: String { "hold Side + Home \(holdBoth) s, then only Home \(holdHome) s" }
+    var total: Int { DFUTiming.getReady + holdBoth + holdHome }
+}
+
+
+/// Repair of Apple's removable apps (Tips, Stocks, Calendar…) on phones installed before the installer staged the 16.1
+/// builds. Read from the engine's state.json record `install-replaced-apps`.
+struct AppRepairStatus: Equatable {
+    var replaced: [String] = []      // bundle names, e.g. "Tips.app"
+    var at: Date? = nil
+    var stagedAtInstall = false      // install staged the 16.1 apps (install-staged-apps), so the first boot handles it
+    var repaired: Bool { at != nil }
+
+    /// Apps the iPad 16.1 image has no build of: they keep their iOS 15 version.
+    static let noBuild = ["Calculator", "Compass", "Watch"]
+
+    /// Friendly names for bundle folders.
+    static func name(_ bundle: String) -> String {
+        let base = bundle.hasSuffix(".app") ? String(bundle.dropLast(4)) : bundle
+        let map = ["MobileCal": "Calendar", "MobileMail": "Mail", "MobileNotes": "Notes", "MobileStore": "iTunes Store",
+                   "MobileTimer": "Clock", "VoiceMemos": "Voice Memos", "SequoiaTranslator": "Translate",
+                   "AppleTV": "TV", "FindMy": "Find My", "Books": "Books"]
+        return map[base] ?? base
+    }
+}
+
+
+/// `run.sh ramdisk-status`: can a ramdisk repair run right now?
+struct RamdiskReadiness: Equatable {
+    enum State: String { case checking, ready, noPhone = "no-phone", notRamdisk = "not-ramdisk", stuck, busy, unknown }
+    var state: State = .unknown
+    var detail: String = ""
+    var ready: Bool { state == .ready }
+}

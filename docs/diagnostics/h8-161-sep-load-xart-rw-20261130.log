@@ -1,0 +1,241 @@
+[14:27:01] uname: Darwin localhost 22.1.0 Darwin Kernel Version 22.1.0: Thu Oct  6 19:32:15 PDT 2022; root:xnu-8792.42.7~1/RELEASE_ARM64_S8000 iPhone8,2
+[14:27:02] rsepfirmware on nub:     | |   |   "rsepfirmware" = <00000000>
+[14:27:02] sep-booted before:   |   "sep-booted" = No
+[14:27:02] kernel log since boot (SEP lines):
+[14:27:02] xART mount: rw
+[14:27:02] volumes disk1s3/disk1s6: xART Preboot 
+/dev/disk1s6 on /mnt6 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+/dev/disk1s3 on /mnt7 (apfs, local, nosuid, journaled, noatime, nobrowse)
+-rw-r--r--  1 root  wheel  3221734 Nov 30 03:39 /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4
+[14:27:06] gigalocker-init:
+seputil: Gigalocker file (/mnt7/EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl) exists
+seputil: Gigalocker initialization completed
+[14:27:06] seputil --load /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4 (start)
+LOAD_RETURNED
+[14:27:13] +5s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:18] +10s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:23] +15s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:29] +20s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:34] +25s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:39] +30s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:44] +35s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:50] +40s usb=1 UP   |   "sep-booted" = Yes 
+[14:27:55] +45s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:00] +50s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:06] +55s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:11] +60s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:16] +65s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:21] +70s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:27] +75s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:32] +80s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:37] +85s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:43] +90s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:48] +95s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:53] +100s usb=1 UP   |   "sep-booted" = Yes 
+[14:28:58] +105s usb=1 UP   |   "sep-booted" = Yes 
+[14:29:04] +110s usb=1 UP   |   "sep-booted" = Yes 
+[14:29:09] +115s usb=1 UP   |   "sep-booted" = Yes 
+[14:29:14] +120s usb=1 UP   |   "sep-booted" = Yes 
+[14:29:14] --- kernel log (deduplicated stream, SEP-related tail):
+[   49.220197]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[   49.228385]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 93
+[   49.228415]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   49.236219]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x10000038e, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.240961]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   49.241396]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   49.241402]: IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   49.242051]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   49.242097]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   49.280629]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x10000038e, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.282009]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   49.282036]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   49.282134]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   49.282141]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   49.289935]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x10000038e, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.895186]: IOReturn AppleUSBDeviceMux::setPropertiesGated(OSObject *) setting debug level to 7
+[   50.323099]: handleConnectResult new session to port 62078 failed: 61
+[   53.422182]: handleConnectResult new session to port 62078 failed: 61
+[   58.512281]: handleConnectResult new session to port 62078 failed: 61
+[   63.611597]: handleConnectResult new session to port 62078 failed: 61
+[   68.714551]: handleConnectResult new session to port 62078 failed: 61
+[   73.854883]: handleConnectResult new session to port 62078 failed: 61
+[   78.988287]: handleConnectResult new session to port 62078 failed: 61
+[   84.114144]: handleConnectResult new session to port 62078 failed: 61
+[   89.246289]: handleConnectResult new session to port 62078 failed: 61
+[   94.384018]: handleConnectResult new session to port 62078 failed: 61
+[   99.544095]: handleConnectResult new session to port 62078 failed: 61
+[  104.634650]: handleConnectResult new session to port 62078 failed: 61
+[  105.669963]: IOAccessoryDock9Pin::runAllowedFeaturesAvailableTimedOutGated: tristar: giving up on _allowedFeaturesAvailable
+[  109.752627]: handleConnectResult new session to port 62078 failed: 61
+[  114.906294]: handleConnectResult new session to port 62078 failed: 61
+[  120.048893]: handleConnectResult new session to port 62078 failed: 61
+[  125.189618]: handleConnectResult new session to port 62078 failed: 61
+[  130.340986]: handleConnectResult new session to port 62078 failed: 61
+[  135.714429]: handleConnectResult new session to port 62078 failed: 61
+[  141.291875]: handleConnectResult new session to port 62078 failed: 61
+[  146.674071]: handleConnectResult new session to port 62078 failed: 61
+[  152.116025]: handleConnectResult new session to port 62078 failed: 61
+[  157.382686]: handleConnectResult new session to port 62078 failed: 61
+[  162.713037]: handleConnectResult new session to port 62078 failed: 61
+[  168.057525]: handleConnectResult new session to port 62078 failed: 61
+[  173.492143]: handleConnectResult new session to port 62078 failed: 61
+[  178.822726]: handleConnectResult new session to port 62078 failed: 61
+[  184.195286]: handleConnectResult new session to port 62078 failed: 61
+[  189.619568]: handleConnectResult new session to port 62078 failed: 61
+[  195.110984]: handleConnectResult new session to port 62078 failed: 61
+[  200.688595]: handleConnectResult new session to port 62078 failed: 61
+[  205.974294]: handleConnectResult new session to port 62078 failed: 61
+[  211.308042]: handleConnectResult new session to port 62078 failed: 61
+[  216.720736]: handleConnectResult new session to port 62078 failed: 61
+[  222.099319]: handleConnectResult new session to port 62078 failed: 61
+[  227.336929]: handleConnectResult new session to port 62078 failed: 61
+[  232.685051]: handleConnectResult new session to port 62078 failed: 61
+[  236.081599]: dev_init:296: disk1 device accelerated crypto: 3 (compiled @ Oct  6 2022 19:29:38)
+[  236.089892]: dev_init:299: disk1 device_handle block size 4096 block count 3906239 features 22 internal solidstate
+[  236.099052]: nx_mount:1224: disk1 initializing cache w/hash_size 4096 and cache size 10064
+[  236.125407]: nx_mount:1553: disk1 checkpoint search: largest xid 1152, best xid 1152 @ 15
+[  236.133691]: nx_mount:1555: disk1 reloading after unclean unmount, checkpoint xid 1152, superblock xid 1103
+[  236.141631]: nx_mount:1580: disk1 stable checkpoint indices: desc 14 data 6316
+[  236.151553]: apfs_log_mount_unmount:1969: disk1s6 mounting volume Preboot, requested by: mount_apfs (pid 1838); parent: sh (pid 1837)
+[  236.168196]: handle_mount:714: disk1s6 vol-uuid: 61706673-7575-6964-0010-766F6C756D05 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[  236.176861]: handle_mount:727: disk1s6 setting dev block size to 4096 from 512
+[  236.185352]: nx_volume_group_update:7895: disk1s6 Volume Preboot role 10 Not a System or data volume
+[  236.223060]: spaceman_metazone_init:171: disk1 metazone for device 0 of size 131072 blocks (encrypted: 3775167-3840703 unencrypted: 3840703-3906239)
+[  236.231852]: spaceman_datazone_init:600: disk1 allocation zone on dev 0 for allocations of 1 blocks starting at paddr 32768
+[  236.240574]: spaceman_datazone_init:600: disk1 allocation zone on dev 0 for allocations of 2 blocks starting at paddr 2129920
+[  236.249179]: spaceman_datazone_init:600: disk1 allocation zone on dev 0 for allocations of 3 blocks starting at paddr 98304
+[  236.257762]: spaceman_datazone_init:600: disk1 allocation zone on dev 0 for allocations of 4 blocks starting at paddr 131072
+[  236.261715]: spaceman_scan_free_blocks:3311: disk1 scan took 0.003817 s (no trims)
+[  236.277086]: apfs_log_mount_unmount:1969: disk1s3 mounting volume xART, requested by: mount_apfs (pid 1842); parent: sh (pid 1837)
+[  236.293697]: handle_mount:714: disk1s3 vol-uuid: 61706673-7575-6964-0100-766F6C756D02 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[  236.301839]: handle_mount:727: disk1s3 setting dev block size to 4096 from 512
+[  236.310136]: nx_volume_group_update:7895: disk1s3 Volume xART role 100 Not a System or data volume
+[  236.328268]: spaceman_scan_free_blocks:3293: disk1 scan took 0.058338 s, trims took 0.055955 s
+[  236.336341]: spaceman_scan_free_blocks:3295: disk1 1500230 blocks free in 3662 extents
+[  236.344755]: spaceman_scan_free_blocks:3303: disk1 1500230 blocks trimmed in 3662 extents (15 us/trim, 65445 trims/s)
+[  236.353128]: spaceman_scan_free_blocks:3306: disk1 trim distribution 1:1798 2+:806 4+:570 16+:242 64+:88 256+:158
+[  238.174202]: handleConnectResult new session to port 62078 failed: 61
+[  239.977966]: void AppleSEPFirmware::_copyInData(IOMemoryDescriptor *): sepos_va:<ptr> sepos_avail_size: 0x670000
+[  239.988826]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[  239.998153]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[  240.007472]: void AppleSEPManager::_loadFlagData(): Didn't find oblit-inprogress in NVRAM
+[  240.025417]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[  240.034964]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[  240.044417]: virtual void AppleSEPDebugArgs::_updateBuffer(): sep-debug-args: -testbool testalldigits=1234567890 testallhex=0x1234567890abcdef
+[  240.054839]: void AppleSEPBooter::_bootAction(void *, void *): Platform doesn't support SEPROM iBIC retrieval
+[  240.064886]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 1
+[  240.074523]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted Tz0
+[  240.084194]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[  240.093941]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[  240.103589]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): SEP booting
+[  240.113892]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): Shmbuf for SEP: { slave addr = 0x818c2c000, size = 0x5b000 }
+[  240.954591]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted IMG4
+[  240.974182]: AppleSEPManager starting trace boot timer
+[  241.148975]: void AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive
+[  241.159017]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[  241.159036]: apfs_rawdev_create:637: disk1s3 Enable bypass mode on inode 16 on xART@disk1 as 2.0
+[  241.179653]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[  241.201749]: IOReturn AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout
+[  241.806204]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x0000010000000213
+[  241.816546]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART with CRC: 0x4704
+[  241.826713]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x0000010160000113
+[  241.836928]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched USER-xART with CRC: 0xff71
+[  241.847033]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x00000001c0000313
+[  241.849279]: SEP EP 10 enabled
+[  241.849296]: void AppleSEPManager::_updateDeviceTree(): updateDeviceTreeThread started
+[  241.849307]: AppleCredentialManager: getSEPEndpoint: SEPEndpoint enabled.
+[  241.849909]: static void AppleSEPManager::_updateDeviceTreeThread(void *): updateDeviceTree Success
+[  241.850849]: AppleCredentialManager: sepManagerMatchedGated: AppleSEPManager matched.
+[  241.850865]: AppleCredentialManager: setPowerStateGated: called, currentState=1 -> newState=1.
+[  241.853214]: AppleCredentialManager: sendSEPCommand: SEP cmd(10)~0 on CS[0] (perm=0x0000000000000000 sid=0) took 3(196499) ms -> ioErr=0x0 acmErr=0.
+[  241.855107]: start <- provider:<ptr>
+[  241.855126]: MCDataMessaging::initWithService <- 
+[  241.855129]: IOBiometricService::start -> result:1
+[  241.855133]: IOSEPBiometricService::sksQueueInit <- 
+[  241.855136]: IOSEPBiometricService::sksQueueInit -> err:0x0
+[  241.855148]: IOSEPBiometricService::start -> result:1
+[  241.855154]: IOBioArrayQueue::init -> <1:Image>: result:1 (_capacity:5, _releaseWhenFull:0)
+[  241.855165]: installHomeButtonListener <- 
+[  241.855756]: homeButtonServiceMatchingNotification: 
+[  241.855770]: ButtonStates: 0 Index: 0 State: 0ButtonStates: 0 Index: 1 State: 0ButtonStates: 0 Index: 2 State: 0ButtonStates: 0 Index: 3 State: 0ButtonStates: 0 Index: 4 State: 1installHomeButtonListener -> ok:1
+[  241.855822]: mesaServiceNotificationHandlerGated <- refCon:0, newService:<ptr>
+[  241.855826]: mesaInit <- newService:<ptr>
+[  241.855842]: Create: AppleBiometricSensorEventSource::Create: es=<ptr>Create: AppleBiometricSensorEventSource::Create: result=1MCDataMessaging::messageClients <- type:0xe3ff800d, version:1, argument:0, argSize:0, argData:0, msgAbsTime:0
+[  241.855855]: MCDataMessaging::messageClients -> 0x0
+[  241.855857]: mesaInit -> result:1
+[  241.855859]: mesaServiceNotificationHandlerGated -> result:1
+[  241.855878]: updateScanningProperty <- _sensorState:0, _fingerOn:0, _signalQualityLevel:0 _hvBoost:0
+[  241.855882]: updateScanningProperty -> void
+[  241.855884]: start -> result:1
+[  241.855909]: AppleCredentialManager: handleSEPMessage: SEP returned error, request = 4, info = -3, length = 8.
+[  241.855916]: AppleCredentialManager: handleSEPMessage: returning, err = -3.
+[  241.855963]: setPowerState <- newstate:1, device:<ptr>
+[  241.855967]: setPowerStateGated <- newstate:<ptr>(1)
+[  241.855971]: sensorDisable <- disable:0
+[  241.855973]: sensorDisable -> 
+[  241.855975]: setPowerStateGated: Power ON now = 5804543411 (241 s)
+[  241.855978]: IOSEPBiometricService::powerOn <- 
+[  241.855982]: IOBiometricService::powerOn <- 
+[  241.855986]: IOBiometricService::powerOn -> err:0x0
+[  241.855992]: IOSEPBiometricService::powerOn -> err:0x0
+[  241.855994]: setPowerStateGated -> err:0x0
+[  241.855996]: setPowerState -> err:0x0
+[  241.856950]: AppleBiometricServices::start <- provider:<ptr>
+[  241.856966]: AppleBiometricServices::start -> result:1
+[  241.856992]: AppleCredentialManager: sendSEPCommand: SEP cmd(25)~1 on CS[0] (perm=0x0000000000000000 sid=-1) took 3(3) ms -> ioErr=0x0 acmErr=-3.
+[  241.856999]: AssertMacros: _sepContext.responseDataLength >= sizeof(SCRDResponsePayload_v1) (value: 0x0), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager/AppleCredentialManager/AppleCredentialManager.cpp:1975
+[  241.857006]: AppleCredentialManager: sendSEPCommand: returning, err = -536870199, req=4 info=0 inLen=40 outLen=8 took=YES/4ms resBuf=16384).
+[  241.857012]: AssertMacros: err == 0  (value: 0xffffffffe00002c9), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager/AppleCredentialManager/AppleCredentialManager.cpp:1342
+[  241.857018]: AppleCredentialManager: _performCommand: returning, err = -536870199, cmd=25 inLen=12 outLen=8.
+[  241.857023]: AssertMacros: err == 0  (value: 0xffffffffe00002c9), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager/AppleCredentialManager/AppleCredentialManager.cpp:1244
+[  241.857034]: AppleCredentialManager: performCommandGated: returning, err = -536870199.
+[  241.857038]: AssertMacros: err == 0  (value: 0xffffffffe00002c9), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager_KernelLibs/ACMKernelLib/ACMKernelTransport.cpp:49
+[  241.857054]: ACMKernelTransport: performCommand: returning, err = -536870199.
+[  241.857058]: AssertMacros: err == 0  (value: 0xffffffffe00002c9), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager_KernelLibs/ACMKernelLib/ACMKernelTransport.cpp:112
+[  241.857064]: ACMKernelTransport: ACMKernelTransport: returning, err = -536870199.
+[  241.857068]: AssertMacros: err == 0  (value: 0xffffffffe00002c9), ---, file: /Library/Caches/com.apple.xbs/Sources/AppleCredentialManager_KernelLibs/common/LibCall.c:1286
+[  241.857072]: ACM: LibCall_ACMGetEnvironmentVariable: returning, err = -536870199.
+[  241.857076]: ACMKernelLib: ACMKernGetEnvironmentVariable: returning, err = -536870199, var=37.
+[  241.857080]: AMFI: ACM status -536870199
+[  241.857084]: AMFI: finished: 1 1
+[  241.857751]: SEP EP 8 enabled
+[  241.857931]: AppleBiometricServices::message <- type:3758096944, provider:<ptr>, argument:<ptr>
+[  241.857934]: AppleBiometricServices::message -> err:0xe00002c7
+[  241.914093]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[  241.954358]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000413
+[  242.002879]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[  242.061403]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000513
+[  242.125790]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[  242.190449]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000613
+[  242.217351]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[  242.226477]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000713
+[  242.231351]: AppleSEPKeyStore:3190:0: SEP timeout multiplier = 1
+[  242.231389]: SEP EP 18 enabled
+[  242.232598]: AppleSEPKeyStore:6635:0: negotiated to ipc header theirs:v2, ours:v2 -> negotiated:v2
+[  242.257790]: AppleSEPKeyStore:6605:0: re-seeded prng with 65 bytes
+[  243.666008]: handleConnectResult new session to port 62078 failed: 61
+[  249.054376]: handleConnectResult new session to port 62078 failed: 61
+[  250.983867]: AppleSEPTraceBuffer finished boot timer setting periodic poll to 500000
+[  254.344721]: handleConnectResult new session to port 62078 failed: 61
+[  259.649711]: handleConnectResult new session to port 62078 failed: 61
+[  264.890107]: handleConnectResult new session to port 62078 failed: 61
+[  270.418157]: handleConnectResult new session to port 62078 failed: 61
+[  275.835634]: handleConnectResult new session to port 62078 failed: 61
+[  281.306017]: handleConnectResult new session to port 62078 failed: 61
+[  286.599997]: handleConnectResult new session to port 62078 failed: 61
+[  291.719376]: handleConnectResult new session to port 62078 failed: 61
+[  297.106283]: handleConnectResult new session to port 62078 failed: 61
+[  302.345271]: handleConnectResult new session to port 62078 failed: 61
+[  307.805702]: handleConnectResult new session to port 62078 failed: 61
+[  313.298080]: handleConnectResult new session to port 62078 failed: 61
+[  318.684109]: handleConnectResult new session to port 62078 failed: 61
+[  323.953454]: handleConnectResult new session to port 62078 failed: 61
+[  329.334346]: handleConnectResult new session to port 62078 failed: 61
+[  334.863952]: handleConnectResult new session to port 62078 failed: 61
+[  340.363765]: handleConnectResult new session to port 62078 failed: 61
+[  345.689097]: handleConnectResult new session to port 62078 failed: 61
+[  351.142651]: handleConnectResult new session to port 62078 failed: 61
+[  356.397444]: handleConnectResult new session to port 62078 failed: 61
+[  361.571813]: handleConnectResult new session to port 62078 failed: 61
+[  366.866545]: handleConnectResult new session to port 62078 failed: 61

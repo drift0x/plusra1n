@@ -1,0 +1,1087 @@
+{
+ "schema": 1,
+ "build": "19H422",
+ "files": [
+  {
+   "path": "usr/share/firmware/multitouch/N66.mtprops",
+   "sha256": "25ae6f50b174ecfe07eecc688c492859d68f80efc800f99ca92d191af7e9610f",
+   "size": 244424
+  },
+  {
+   "path": "System/Library/ThermalMonitor/N66mAP-Info.plist",
+   "sha256": "ad088ac21eb7d707008bd69a1d5da27c6254c814b9c066c318caf8c3a767b137",
+   "size": 27629
+  },
+  {
+   "path": "System/Library/LaunchDaemons/com.apple.jetsamproperties.N66m.plist",
+   "sha256": "cd2cce5d90991ef17bd55e6aa8b5b25b65d533c8713fb2db8feeac624f28f8d2",
+   "size": 145506
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/ANC/eanc_dsp_init.plist",
+   "sha256": "d5c07275d4b125699c9978885f9ee5e85017fc4edfb9e4305cbedaff73244dd0",
+   "size": 400
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/ANC/eanc_dsp_main.plist",
+   "sha256": "90833d514aa8b88a158df4c6431b73c379698e9cd0938cd6ff08b53bf0f7327e",
+   "size": 265326
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/ANC/eanc_tuning.plist",
+   "sha256": "411286ae31c38110496d4606424998af846731c5b70aecb118971a005bd0acb4",
+   "size": 77312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-bem2-appl.aupreset",
+   "sha256": "9f1e4be6a44a8a2e435cd2eb6d56b4d1d6dc76c594542164a6b9cdde8dcb11ed",
+   "size": 10789
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-bm2n-appl.aupreset",
+   "sha256": "eef6e5b0b0bd487cad27e644abe2dcca9f784e262e74b8dd781519f0250f6f14",
+   "size": 8669
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-bmnf-appl.aupreset",
+   "sha256": "4f754664244637dab817c4ae8d4c45095c80a7fcf56e3c6ff954010dee5498ba",
+   "size": 10789
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-bnfs-appl.plist",
+   "sha256": "a10935887ea8d34e647b7e0b544841ad3830a5d2e99a0aab9c7ce2fc09c94e23",
+   "size": 1951
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-firf-appl.plist",
+   "sha256": "acb2b328bbdb445a0d6ad67c99190a60ddf3c62de9640a87087a6d37abd171b4",
+   "size": 899
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-leek-appl.plist",
+   "sha256": "de15cffdf227b230b9b77dfd9b1eb06c4acb67cdd5fd5e88dca996bbc5871e84",
+   "size": 2842
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-ocns-appl.plist",
+   "sha256": "6699d440011ba50a3f0f61d4726914f54117f54a4c3cd34de9e8754d494b3165",
+   "size": 4207
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-aufx-spp3-appl.plist",
+   "sha256": "9efc35aacccdb5e6c223ff70c29d2365b01ffbf1a6359081e5ac97c6547210c0",
+   "size": 1559
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-agc2-appl-phpB-pmbi-dlnk-medc.aupreset",
+   "sha256": "4f80e295afd3362ae3907347c47314264695965368fa158aa68ba67d9f3102e2",
+   "size": 598
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-agc2-appl-phpw-pmbi-dlnk-medc.aupreset",
+   "sha256": "130fc5b5a8077bdf7ce386d17d12bada594e5ba500cfd79aea742845d7849b90",
+   "size": 598
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-agc2-appl-pspk-pmbi-dlnk-medc.aupreset",
+   "sha256": "1f4c8fc2ae744e979d89cb7e0166f28b44d1d5ddb54c503cd834b4dc0b304726",
+   "size": 598
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-axvd-appl-paps-pmbi-dlnk-medc.aupreset",
+   "sha256": "e27c05a3f68bd8dce902c0e71f8f3b729f78a734d5a24f497269f694a722210d",
+   "size": 280
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-axvd-appl-phpB-pmbi-dlnk-medc.aupreset",
+   "sha256": "3e3193fff3b4d68b79c3161f66b8921920736042e25307c62cf19bf874680a1a",
+   "size": 273
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-axvd-appl-phpw-pmbi-dlnk-medc.aupreset",
+   "sha256": "0169851460ad24291883f027cd0224185ad53d94aee6eabf4ce0f7541435b66a",
+   "size": 273
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-axvd-appl-pleo-pmbi-dlnk-medc.aupreset",
+   "sha256": "9bd577f706280988a9a8ef9d6524d484a4bb0bec07c312006e4e0f0295dfb2ac",
+   "size": 273
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-axvd-appl-pspk-pmbi-dlnk-medc.aupreset",
+   "sha256": "3f96c9cc561b4e26206bb1418b1dd552f382e551889fd0886debeb761bf65b75",
+   "size": 289
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-egt3-appl-phpB-pmbi-ulnk-medc.aupreset",
+   "sha256": "2a7a36c594ddc496748ea495456c476a83a98a2f3cbc6586c97fb95a0ec1e9c1",
+   "size": 386
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-egt3-appl-phpw-pmbi-ulnk-medc.aupreset",
+   "sha256": "2a7a36c594ddc496748ea495456c476a83a98a2f3cbc6586c97fb95a0ec1e9c1",
+   "size": 386
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-egt3-appl-pleo-pmbi-ulnk-medc.aupreset",
+   "sha256": "d39367561bb7a62345fb4a50f9c302357912256d6b790445076999d2f982e29d",
+   "size": 386
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-egt3-appl-pspk-pmbi-ulnk-medc.aupreset",
+   "sha256": "8d49a71c6b152b4b1cd22d3ef63f48915ed2aa5ed8731db13ff7e17ed29111af",
+   "size": 446
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-lec3-appl-phpB-pmbi-ulnk-medc.aupreset",
+   "sha256": "bdd8e7c369591812488fb0c28ca287892d142af5872819ef35d6e4cb84617af3",
+   "size": 418
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-lec3-appl-phpw-pmbi-ulnk-medc.aupreset",
+   "sha256": "23e1f8582d4567ff077100272b5fa092013083a5ea12cea65988f2275ddc4336",
+   "size": 506
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-lec3-appl-pleo-pmbi-ulnk-medc.aupreset",
+   "sha256": "29b13c25fd2babaa73a16d1a5fff4f35c9d4666907bc5fbb883e3036a7c1e771",
+   "size": 506
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-lec3-appl-pspk-pmbi-ulnk-medc.aupreset",
+   "sha256": "55c26174ba3d76764b0d5619e8fcca8eec5f8b0b93965b4a11f61d24af756d31",
+   "size": 506
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-res4-appl-phpB-pmbi-ulnk-medc.aupreset",
+   "sha256": "ed7deb70e6df89028d95facebd5944ac42517174dddfad7e225dc27efc5fb5f3",
+   "size": 466
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-res4-appl-phpw-pmbi-ulnk-medc.aupreset",
+   "sha256": "ed7deb70e6df89028d95facebd5944ac42517174dddfad7e225dc27efc5fb5f3",
+   "size": 466
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-res4-appl-pleo-pmbi-ulnk-medc.aupreset",
+   "sha256": "ed7deb70e6df89028d95facebd5944ac42517174dddfad7e225dc27efc5fb5f3",
+   "size": 466
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/AU/n66-vp-aufx-res4-appl-pspk-pmbi-ulnk-medc.aupreset",
+   "sha256": "163e4cfc17175d9fc302e1bde772d64b3dcd10e0e08abb9bb0ca7f68b530ec42",
+   "size": 466
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/Sidetone/sidetone_receiver_16000Hz.aupreset",
+   "sha256": "99064e2bc8788de659ba7d42d057cbe1ca150ff3794fd7ab49939fb592eba2cb",
+   "size": 298
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/Sidetone/sidetone_receiver_8000Hz.aupreset",
+   "sha256": "8b4df43f57c7497f3a4ea71db308c15ab58d4d40f495ae73918e5e21ed038885",
+   "size": 297
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_back_mic_general.austrip",
+   "sha256": "16e60cc99e1a1597dfd47c760f2323a0e7f8d75e9e54b5b1412d02e18f74fba6",
+   "size": 4546
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_back_mic_measurement.austrip",
+   "sha256": "7edcf21812c6470509a54c0b4f58dd9df43827e81840d734ee75ba12dcadbde2",
+   "size": 1813
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_beam_mic_general.austrip",
+   "sha256": "e1026b0541973879f55dabd3cf865635d4e3990e643bcd2e2c30e9530184e638",
+   "size": 4509
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_beam_mic_measurement.austrip",
+   "sha256": "c15e54c49c5212fe48ba8b9218893d3995f12da2c593bf6923410bf49c7aa5f5",
+   "size": 1783
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_beam_mic_video_recording.austrip",
+   "sha256": "d2d2dd2813a6263916194eedc24f1c60cecc5270feaedc1df287935f9606c21c",
+   "size": 4517
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_beam_mic_voice_messages.austrip",
+   "sha256": "8b981fb66918d8d6afa73d216b1d425f9d51250e58c7d3938507132c9d26bd4b",
+   "size": 2489
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_beam_mic_voice_recognition.austrip",
+   "sha256": "7ba413c685811845b0ce28132896b7633a9f9fddecd9f88887ed010b6de1a343",
+   "size": 1766
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_bottom_mic_general.austrip",
+   "sha256": "e30280415843e73b7c4d89b3ee88797e1c243f4dd58edc5320d4902a8ba69496",
+   "size": 4548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_bottom_mic_hearing_accessibility.austrip",
+   "sha256": "2ac36d7d2997a9ba8b4cc97c5826313826d234ed9dfca4ae60274edd4cecca36",
+   "size": 3358
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_bottom_mic_measurement.austrip",
+   "sha256": "c85b88087f48bdd72d55d86ee1a853cce34f9a108efc7a735817cf1d3a34a374",
+   "size": 1815
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_bottom_mic_voice_messages.austrip",
+   "sha256": "ee209b7596d16402703577bce9f322a339d6b90efe73d80e56c61adeea5059f0",
+   "size": 1812
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_bottom_mic_voice_recognition.austrip",
+   "sha256": "669b9dfed5e05c54446be2038f62c01d3f38d0e1064b89b0a6d6120e0a3d3c1c",
+   "size": 1030
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_front_mic_general.austrip",
+   "sha256": "41aded957b65061e8bd07f09d2c264d07e353a549ffd6f1676dd1005fbdaaa73",
+   "size": 4547
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_front_mic_measurement.austrip",
+   "sha256": "cc1b1d4f0bd9caa8a7d51e4f82df802b7e378740a4cf366c24c8e9774d81dfa0",
+   "size": 1814
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_general.austrip",
+   "sha256": "184430cf6488d1c1092686887d06523baf6c9ea3ac60d076a2f7b6725f86f3a5",
+   "size": 7240
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_latenight_general.austrip",
+   "sha256": "c9080c79785bfb47077daaddb90db549e9dac14fd9d9d336ab25d05860737b62",
+   "size": 7204
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_latenight_movie.austrip",
+   "sha256": "42633c8cae8ff812e7277d22a6fb837d8ea162ca0c89f0bdb7aed188a306da10",
+   "size": 7202
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_measurement.austrip",
+   "sha256": "0005db63fa0c3699d9815a3094f33e6996273b247ea2053cb193e9648abaed42",
+   "size": 3144
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_movie.austrip",
+   "sha256": "ba5e73044e0e5995839ed9b65bb07ed1538ffe28a0f673672053460e19f358ef",
+   "size": 7238
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VAD/n66_speaker_ringtone.austrip",
+   "sha256": "c886418ce4c093481aa912941d9ca3f522c1a0bad72b9586b448ebea66abf2a1",
+   "size": 5146
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-paps-pmbi-misc-dlnk.austrip",
+   "sha256": "26cf41e5565979acb46826dbcc26edbdfe762d197f43a3fdb1343fa67d78bac9",
+   "size": 523
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-paps-pmbi-misc-ulnk.austrip",
+   "sha256": "ef91b836a79059bb9fa55318279ed9291bf37c7d090a11b9384c5bedee0efa25",
+   "size": 4128
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-paps-pmbi-vo24-dlnk.austrip",
+   "sha256": "f36324279fd523c44484e6ef605e55d22ca2d46e535fcb701443b8f3c7c23bfc",
+   "size": 523
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-paps-pmbi-vo24-ulnk.austrip",
+   "sha256": "ed8e0f950dd8a0bfea5fe2383cce894d4aa9dafc3f79b841662dcf0613cafad2",
+   "size": 4128
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp08-dlnk.austrip",
+   "sha256": "11aec261cd58a0e5a623c9ba08e8fb80e864c3b2bc5100f98b567a2c601c3391",
+   "size": 7965
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp08-ulnk.austrip",
+   "sha256": "6034ebf75c3f32d31f4833022296fc74ef07205cf268914b15d2116a81272ab7",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp16-dlnk.austrip",
+   "sha256": "7835aee95b56ceb0cda2a723ddcbaa1a66b95a22f803b35d73c54d654942d98e",
+   "size": 8099
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp16-ulnk.austrip",
+   "sha256": "b3c251453561e6ac43075812fd5269c113b7f1500939a0d3a81c3fe96af8ef78",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp6a-dlnk.austrip",
+   "sha256": "7d616cffa725abd3d78a2417b0b68ed8077befbd7909f1c8c425215b644e5e1c",
+   "size": 7965
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp6a-ulnk.austrip",
+   "sha256": "a749871150cfa181d7841241b4364220b63b1978fe5d23cd473adaa3545ab994",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp6e-dlnk.austrip",
+   "sha256": "493265ed47b61c8ef04da245609b46961902fb7ecccfd0e238226cd58e74e056",
+   "size": 7965
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fp6e-ulnk.austrip",
+   "sha256": "d45625cdcfd9612cf4c82c571c5a67e9cbfd0655ac06c63d232df01ebb445b31",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpna-dlnk.austrip",
+   "sha256": "cd88f71e955751c8bb2a08592adb12834c74528f412c8f0630892e586810b75d",
+   "size": 7965
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpna-ulnk.austrip",
+   "sha256": "c753deaf9fc3318195925ecf8379f0309e982d56980432179b7c01e05a62b7d2",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpne-dlnk.austrip",
+   "sha256": "0e8f9b626db4c82fe9ed557022c0a5f598ec81e02b4f740c4ae50c96510dda70",
+   "size": 7965
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpne-ulnk.austrip",
+   "sha256": "c64c3600210c3916d14c3cfa466cbb80c82b573948776fdf68069c2ae15fd750",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpoa-dlnk.austrip",
+   "sha256": "71f56a0c0ad5247f5adee206a914f3c47b16e60bb52736fc7e93e3cb69e1b6ac",
+   "size": 7929
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpoa-ulnk.austrip",
+   "sha256": "b9a175cc6cd22c432c2c102140454d87bbd9255e133de80532d833d0038c0403",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpoe-dlnk.austrip",
+   "sha256": "def01197ac882ac89ee4dadbb6a169c2dd18c785349086c2fea1b2aba6c6ccfd",
+   "size": 8091
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpoe-ulnk.austrip",
+   "sha256": "d53c027a408e81dee8760069d04a5b6ce0655da554f2118ba9fa14b06c17134d",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpwa-dlnk.austrip",
+   "sha256": "102b5ca129312cc1c914d57688bd910a9cae0a299a53df71bfee6b6aa055fc72",
+   "size": 8091
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-fpwa-ulnk.austrip",
+   "sha256": "2eadd4b3c441c69fd37fba8003efa7e13408b567c485c3347f57246276e681fa",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-misc-dlnk.austrip",
+   "sha256": "b06cbc5f97fb26e6052119adf975bdba1aac3a3977bfdfb30bfabd230cc26430",
+   "size": 7877
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-misc-ulnk.austrip",
+   "sha256": "6a353c6573afa01b6b3f6963d29a3d9b547e561298b959d0d8432e6db602de75",
+   "size": 4218
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-vo24-dlnk.austrip",
+   "sha256": "d0ba77d0fbbf3eabc34f2624d033d3fa010b137e94e031eeed17cc590f60e5b5",
+   "size": 8016
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phac-pmbi-vo24-ulnk.austrip",
+   "sha256": "23672eb7fec804504aea930299a03ff4d7920b94343fd5f726d4810c556d0e79",
+   "size": 8651
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpB-pmbi-vo24-dlnk.austrip",
+   "sha256": "14d8b4f05e141d5d33e67ace95efc8f8a08c7bf54726c4e0ce209b2c352fccdd",
+   "size": 7903
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpB-pmbi-vo24-ulnk.austrip",
+   "sha256": "d9ec221f7c96e6161666d15e71db9305077cf6a65776ef26408a3b94a7a31de9",
+   "size": 7019
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp08-dlnk.austrip",
+   "sha256": "dade01f11af10d845b308d81d26cec9acc1e9ef272a1d599125bbcce507943fb",
+   "size": 7979
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp08-ulnk.austrip",
+   "sha256": "6f232f9a02fd0157e382129fb4c83fe83e54428908b76c64d63c239176485eb0",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp16-dlnk.austrip",
+   "sha256": "0ff942742d170f6b1dd9aa65baa817d85e4f67ed7f51afa504ecc69cee43d1ed",
+   "size": 7878
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp16-ulnk.austrip",
+   "sha256": "21fb00f9b1bd79249116b1dec2caeae7e4cc85827aabc23d79ed190c27ad7c88",
+   "size": 4271
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp6a-dlnk.austrip",
+   "sha256": "22ce9d68dfb9092e0949a88250c9f4887f65ecfd247802d694b709121ce5418a",
+   "size": 7995
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp6a-ulnk.austrip",
+   "sha256": "59db8709fc65e16a24674607829d3b831e523b4963c242c3b69fa0892f0edce5",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp6e-dlnk.austrip",
+   "sha256": "9bbd34da70672effad4034ee28fb106a0593867cc76e5da9dc1aac899eb1990a",
+   "size": 7995
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fp6e-ulnk.austrip",
+   "sha256": "bbf304a98b791740f75b33d9000f397a0a5afd675432981b80765c864d04dfd7",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpna-dlnk.austrip",
+   "sha256": "ef6f6c927ccb4c8505606668b1231db38f3c065a4ecf92682d72f538383c30bb",
+   "size": 7971
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpna-ulnk.austrip",
+   "sha256": "a0b00bbb592e274ef3091f042a4bcebb95535368e8ac9019e39c72a0a119be48",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpne-dlnk.austrip",
+   "sha256": "8f7494027aab30868b92fb1ec3c20cbb84e09f44a8d75d204601abc5aeb04d69",
+   "size": 7971
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpne-ulnk.austrip",
+   "sha256": "4d2f621c81502b83a3ad866f9f5de454ada320f4e2f107782683ec82c256d5d8",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpoa-dlnk.austrip",
+   "sha256": "a6119764b87dec952786ba390f09ceb06ed8707767a7c9805dbef4b22d510a30",
+   "size": 7859
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpoa-ulnk.austrip",
+   "sha256": "48c4c86ff275ae14a01ef22accfe7d8bde383f5572ee2721aeea1d4363a9f396",
+   "size": 4158
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpoe-dlnk.austrip",
+   "sha256": "6d1d2e77803669d8567b2b65e949815b09f7879711dfc825297fb08ba4018d1b",
+   "size": 7906
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpoe-ulnk.austrip",
+   "sha256": "ee4e98ece55e3e8cd90cd03c97e612b22ff57119271af61212c67bd3c3c074bb",
+   "size": 4296
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpwa-dlnk.austrip",
+   "sha256": "d9c1d2b7d3d0e7b06004d36a18bd6f5819a84d909682205df48fb14ed6448286",
+   "size": 7870
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-fpwa-ulnk.austrip",
+   "sha256": "629b0cbb9f402ab09df57e577c9a9dfe57408738cc4c885f230cbc1118e420e2",
+   "size": 4271
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-misc-dlnk.austrip",
+   "sha256": "813a3e2add32a269f8135a54aa3676391d41646d6a567233ee718d6f1996ead6",
+   "size": 8318
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-misc-ulnk.austrip",
+   "sha256": "ee15b2f219ff6fba8b07f8e85b74dbdde6247ca3e8d9c3f6d9f9753ac3f93a9b",
+   "size": 4224
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-vi24-dlnk.austrip",
+   "sha256": "837fbd7ee0fc4ac242f61836fa1adbfabb23d7204000771664a3c23e71a71003",
+   "size": 7901
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-vi24-ulnk.austrip",
+   "sha256": "b4bf286e52a98e9b583a0fb62f98797007c6eef940ba72f71c76d610bb9c0809",
+   "size": 7019
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-vo24-dlnk.austrip",
+   "sha256": "da5b1ef7acf2b89f7905c8c41dad1092bb6a334532cdfb20da04c15d8845e075",
+   "size": 7901
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-phpw-pmbi-vo24-ulnk.austrip",
+   "sha256": "ca5ccbdeea99b12113e34120a48913a2b62edb6f3aa200cb2a653f75f0fbdfa2",
+   "size": 4305
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp08-dlnk.austrip",
+   "sha256": "d63efb4567f5eb6379320e47914419b2f2f3677379245737ed9ef11495cb3191",
+   "size": 7853
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp08-ulnk.austrip",
+   "sha256": "87d491409513316fb68f4cdea1bdf95505545b5b3385b11e40d7831f1ac72270",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp16-dlnk.austrip",
+   "sha256": "55162c003173987e71c1905fe08e69e04f7f821e1ec0f4995abc775fed2c0d33",
+   "size": 7940
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp16-ulnk.austrip",
+   "sha256": "df2b225f998592baed376b69eb0485c103d3899bf0811d7f0eed93714b9f7cea",
+   "size": 4271
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp6a-dlnk.austrip",
+   "sha256": "ea39ffaaa65042c1b8fb44ee08bf57591f859597cf8616b2176dc5af481ef962",
+   "size": 7853
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp6a-ulnk.austrip",
+   "sha256": "5594556cdae9694a141ba57420ecd873474b7e6b04d40872662829cd0256b9aa",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp6e-dlnk.austrip",
+   "sha256": "e7336aff12653c2cca16a13800791914d142fd4ea4dd948759624b59a1c6edbe",
+   "size": 7853
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fp6e-ulnk.austrip",
+   "sha256": "1b03d5bdba111bad19f840c0403eca7065ebcf9a954718ac35c5fe08b20be623",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpna-dlnk.austrip",
+   "sha256": "66c2d6925d0f6deea9b087f9dbcf654cc4931b0f47134bb293464b700dece321",
+   "size": 7853
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpna-ulnk.austrip",
+   "sha256": "cf896315753494a78ebe7281b8b01ceaeedd8c2f7de97c4e73f4f6171100cf49",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpne-dlnk.austrip",
+   "sha256": "af609df72c6737086eff96501ccabe54f28fe66c294b7b389387ed1ceef09285",
+   "size": 7853
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpne-ulnk.austrip",
+   "sha256": "91315709d93415e5066ade4fcd37fe7a8e7665924f16a7bc9d62d9506508886d",
+   "size": 4312
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpoa-dlnk.austrip",
+   "sha256": "d1f6ad51d0da18324e46d25e93a72e21614fdef7b6e45aedeb2f142d282dc67a",
+   "size": 7775
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpoa-ulnk.austrip",
+   "sha256": "671ea17444045b63785ad02137a573249bca7df292c6c317a27e0a8157172ff6",
+   "size": 4128
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpoe-dlnk.austrip",
+   "sha256": "92d1120c75002f11074b6318a7b437c8935322b48a1a3f3660f28ea3d0bafe24",
+   "size": 7940
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpoe-ulnk.austrip",
+   "sha256": "ee9d4b7b8985c30e719bb2817d28ecf2b66db2c4c9f4c6a0b4449c85bda1c9bd",
+   "size": 4296
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpwa-dlnk.austrip",
+   "sha256": "0fb4b1aaf39cfe5d3edff0e71f453fd66b2c112840ecb5e584121febb681a66c",
+   "size": 7940
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-fpwa-ulnk.austrip",
+   "sha256": "9d1b6095a4547b4bede775fe44e785c23102be14edf847530f827795cecf2b0a",
+   "size": 4271
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-misc-dlnk.austrip",
+   "sha256": "d43a35af5e61c11fabc56bca785da5937d16800e7b40754d9a29850c13714197",
+   "size": 7775
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-misc-ulnk.austrip",
+   "sha256": "1c023d10fbdc76aacd929fc7c7a6d2fd6c91ed8639a6338cf28a4770ff4a5195",
+   "size": 4166
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-vi24-dlnk.austrip",
+   "sha256": "3e4d1aba15805be37ba5b68981462ce38ad187c8856bdbd9ee3a1970c2bd5abb",
+   "size": 7985
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-vi24-ulnk.austrip",
+   "sha256": "cdedca0519078a231732e047641ea6b2c2d89f3f5e22f0266e529321104332d3",
+   "size": 6996
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-vo24-dlnk.austrip",
+   "sha256": "a4e5e38169e1cb1080b979c3718bfd184ebdc9f96cbc2176e9dfae41e1c749e3",
+   "size": 7947
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pleo-pmbi-vo24-ulnk.austrip",
+   "sha256": "ff0492bf8279788fa93805833d50173ed3deb71666a8ff05ac329da0d1275331",
+   "size": 4305
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp08-dlnk.austrip",
+   "sha256": "8ce863739559a0160110f894bbbe34c5408587a6d85628dc88446a8eef59ebd0",
+   "size": 8492
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp08-ulnk.austrip",
+   "sha256": "dd2fc4c7499e2becf7fc967f70e038465599db232f6054efc4fabd9dfc67abc4",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp16-dlnk.austrip",
+   "sha256": "74797fd2c8b085322714059ca8810a6cecbf22baac27826f66983e256128cff7",
+   "size": 8501
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp16-ulnk.austrip",
+   "sha256": "7f49e8ec6940147eda95c0e2626226bd5424faf1edd147391f9326d4a78eb2ef",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp6a-dlnk.austrip",
+   "sha256": "91337557b69f63c9f35ca2800433d44622c9d3e1ed8deaf4a0497cdffa1eb0dc",
+   "size": 8492
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp6a-ulnk.austrip",
+   "sha256": "be27403f5adea7bcf1eafd1b8ddca392dcb332e59f5120ee396f34eb46d959c2",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp6e-dlnk.austrip",
+   "sha256": "7c87498807476bb1ef6871ca4d58f7eda41b8f5456d0c31fe8dd23f94e43f0f6",
+   "size": 8492
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fp6e-ulnk.austrip",
+   "sha256": "ac4a26663b9ab90434732ceb92c4c9c125109969623f7ffd39f409f8fd1c86b7",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpna-dlnk.austrip",
+   "sha256": "82ca23c209cb9e38774a08a483a451572436d5c65a224d80419259e5e5e4b122",
+   "size": 8492
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpna-ulnk.austrip",
+   "sha256": "1a705dcaf3e7b0c1c6b05340cff6e17231000a0e382d5fdb95df0b32bc5b009e",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpne-dlnk.austrip",
+   "sha256": "fc8162323daeb74246a3f67209a0d9690fae68680ea6756764be0bcd34e1b38c",
+   "size": 8492
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpne-ulnk.austrip",
+   "sha256": "7da4c7de665c2fd2c79a4545c4c8a13e95398e4a58e32ab3e5b4e57865f71f82",
+   "size": 8520
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpoa-dlnk.austrip",
+   "sha256": "97da57a3cc43a3cd4c4c1f6e2b0c7def63c7524038dab29f5c54e88cc2a1b919",
+   "size": 8501
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpoa-ulnk.austrip",
+   "sha256": "ef712f23e350665b946148b9ff4ba51c85b6d291e8c46788d6bd4f1a7bb2507c",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpoe-dlnk.austrip",
+   "sha256": "ae6b3e10ee048c429ddf76a8b5b93900b99da0e1ed5fdecd0a7392842107bf55",
+   "size": 8501
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpoe-ulnk.austrip",
+   "sha256": "9f52236a8abce18347837892506959f5420abf8f5d7e8a69463c8f35b69c88e5",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpwa-dlnk.austrip",
+   "sha256": "4f977c5c649a93dd5b68fe1782c8d414a24230e8bc08ffa6ef11630109a9b009",
+   "size": 8501
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-fpwa-ulnk.austrip",
+   "sha256": "da1a76c1b054db950307925d148baed24680069b0fc39e192eaa4e3401af1215",
+   "size": 8548
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-misc-dlnk.austrip",
+   "sha256": "b93623d4b240251dc466452d7e5be6222755865b86ba012352e4a18a439f256c",
+   "size": 7881
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-misc-ulnk.austrip",
+   "sha256": "bc73d7a1cee2b46f38882924e359bb8a5212e0237bb4d1ebcfdc61f87d30eaec",
+   "size": 4218
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-vo24-dlnk.austrip",
+   "sha256": "e921220728a7072f7dcbd3db67e85ef7e90747860d26e7e14d7b39e978904e9c",
+   "size": 8517
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-prec-pmbi-vo24-ulnk.austrip",
+   "sha256": "e8978618000b94d5e8e4007f4c54ca408872ab1c272558d85bea71236e51f4dc",
+   "size": 8651
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp08-dlnk.austrip",
+   "sha256": "3846a991de88696e8bf2bb163b5d16ba35af8328ba0ce8744c697deba6a36f29",
+   "size": 9140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp08-ulnk.austrip",
+   "sha256": "853245f839f5ab84edbe89e864131c171e89e038b47ccb2b1e5f493c699b3cf5",
+   "size": 6140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp16-dlnk.austrip",
+   "sha256": "d3d06ed402e1563378de42e01d03cf51e640a3c1770642d4cf90c8ee4bd15f75",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp16-ulnk.austrip",
+   "sha256": "907946662dd2382fee9177e6f99bb62ff1cf9107b5bcd5e8a5d53e28e96d7e70",
+   "size": 6102
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp6a-dlnk.austrip",
+   "sha256": "57bfcab653c56ed8fee1e40aac8b8d9aad15deb73ad296639d2a810db5704321",
+   "size": 9140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp6a-ulnk.austrip",
+   "sha256": "e72992bfa55111ea795553c14d700be3ab978837861dca46f008106b44fb1203",
+   "size": 6140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp6e-dlnk.austrip",
+   "sha256": "d30851120dc24edd13a56e19f927e47fc30376677b911a1347ca70c4ced7dddd",
+   "size": 9140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fp6e-ulnk.austrip",
+   "sha256": "99d63a6e603b3549da45e4349f02ec1c7161815d31673bd398da76b13ee2cc1b",
+   "size": 6140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpna-dlnk.austrip",
+   "sha256": "966df5000b75124ee2d9b8a7a7a603bb3324893a2d2a9975c74b1fa72dc0b3f0",
+   "size": 9140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpna-ulnk.austrip",
+   "sha256": "6b03df206df1a15d62dbbb6f8d075fd93d746045010d3cc327d446a1f729cf75",
+   "size": 6140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpne-dlnk.austrip",
+   "sha256": "9493cff024f33c60c949a92512715f823ea08d48179052457c2b912424c80351",
+   "size": 9140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpne-ulnk.austrip",
+   "sha256": "1401d05ca55825e1dfcce5ee97cf13d52a447b7bf20093b678cee78ed0764f33",
+   "size": 6140
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpoa-dlnk.austrip",
+   "sha256": "58c97aff358eaddfac1518f5a97178e903886cdf155126913b83aaa15a2011be",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpoa-ulnk.austrip",
+   "sha256": "5be6def0a4daef655ef08c0b64fa9ebfc6a802c7bba2136fa93ec982eb6a92c7",
+   "size": 6172
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpoe-dlnk.austrip",
+   "sha256": "be88fdeceaa2e1d614495e9beac0ad3a271234e4f32cbf11ccc1f7f7b9cea885",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpoe-ulnk.austrip",
+   "sha256": "997c61b83b854901fc61da083db2a4ca204ca3f277422a8ad0ba40e80986768c",
+   "size": 6173
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpwa-dlnk.austrip",
+   "sha256": "ae4b629463c0041cbf4fb11d48f6b446cfd174d935d052efacfe126334309707",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-fpwa-ulnk.austrip",
+   "sha256": "fd85efcd73a5ef36f800c6102b875c6e8498f4d1468677917cceeab29b159e45",
+   "size": 6102
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-misc-dlnk.austrip",
+   "sha256": "1bdd93fab8be44871b79cca24d2cfb3ede096f9a406538e0db83f7c4688bc6c3",
+   "size": 9134
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-misc-ulnk.austrip",
+   "sha256": "624e9bbeb9c0607fe7b32136c53e871253a5ee372f22464e9481283e37ff71e8",
+   "size": 4224
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-vi24-dlnk.austrip",
+   "sha256": "b2ea09fc6da47bdce44b9765e1554e895e7cf4a43fe431e29b025f2dd334b6bf",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-vi24-ulnk.austrip",
+   "sha256": "e29464bd275f61e6b25b47d4f477cf707fd9308831ec5a0f32f89458c0a98e2e",
+   "size": 6977
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-vo24-dlnk.austrip",
+   "sha256": "61f80c7e3108063add464ceb91e013165ad7362c5bd266d598f4bfb93ea5fae6",
+   "size": 8983
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VPV4/n66-pspk-pmbi-vo24-ulnk.austrip",
+   "sha256": "35ccae98b7c7e8639c80a6b553fd00a64613c10492d53a5a94171e17e90ef1fe",
+   "size": 6193
+  },
+  {
+   "path": "Library/Audio/Tunings/N66/VibeEngine/vibeengineconfig.plist",
+   "sha256": "fdda28141c1f5250f621342d13239e23f21f6ffa2dc419fa183f4eebafc19846",
+   "size": 1863
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-m__m-1.1.txt",
+   "sha256": "be9d5658dd45b764c48984363fa7b26a145030193324ba8e97715a780a07fa00",
+   "size": 3249
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-m__m-2.1.txt",
+   "sha256": "ba157a34ad0a23b7b11c25c5e38657cd29170142b9d0ba2ee28ee72cdd8c09e0",
+   "size": 3532
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-m__m-2.5.txt",
+   "sha256": "2d03a6dcf9386094b76b00b7ca0b14734a946fe10cbb9de3218e7b1614a79a4a",
+   "size": 3560
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-t__m-2.1.txt",
+   "sha256": "294974433a0e04013c4c8badb216f83cd0d04513f3e1c303dfb06884cb624069",
+   "size": 3568
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-t__m-2.5.txt",
+   "sha256": "81d24ed4469121cdf687bcdb65cc899b8499da03c3b3e22575be5ff2dab5b8af",
+   "size": 3568
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-u__m-2.1.txt",
+   "sha256": "0bfd1e1ce6ab3a25c9a6f1308f2e6f3607c8562e2c7e4f5dfe14b2b7eeef9d53",
+   "size": 3554
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-BLMA_V-u__m-2.5.txt",
+   "sha256": "f638500c23aef603fcdfdb831cf35eaaedd73a02c4dc133f6cfb271dff8fee74",
+   "size": 3598
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-STBL_V-m__m-2.3.txt",
+   "sha256": "eb202f1369fe6ffa77ca1fc2d41310b8503025b4831cd9bf725f248a3bebe0f1",
+   "size": 6498
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-STBL_V-m__m-2.5.txt",
+   "sha256": "ad348983a5adfb77787ff21680e4258f14a92bc766d54e7fbfb9c1343db8a326",
+   "size": 6498
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-STBL_V-t__m-2.5.txt",
+   "sha256": "85ee47e12a7d4e57ee53dd8ba7156abfd300c8e17924a47938d240d62bf06e5f",
+   "size": 6542
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-STBL_V-u__m-2.1.txt",
+   "sha256": "0fb2dc137f3a706e7343a929a75df051046ffb46e7f24aa8b3ca3473eb65f033",
+   "size": 6542
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/P-pinotnoir_M-STBL_V-u__m-2.5.txt",
+   "sha256": "0fb2dc137f3a706e7343a929a75df051046ffb46e7f24aa8b3ca3473eb65f033",
+   "size": 6542
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/pinotnoir.clmb",
+   "sha256": "bee49067505a012b3a1130e33d692051bdf6b01e366ef950dc02c6001c27a4c0",
+   "size": 9615
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/pinotnoir.trx",
+   "sha256": "fb1c8d1d73c6742226bd12a19d09630190f4cac053792a6bae96aab6bc1e59f8",
+   "size": 610480
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C2/pinotnoir.txcb",
+   "sha256": "b6901a7b2ae326b5f18e291dcf9c96fa1ca32a9b3aa33ca7e20a9401467dba5d",
+   "size": 306
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-2.1.txt",
+   "sha256": "ba157a34ad0a23b7b11c25c5e38657cd29170142b9d0ba2ee28ee72cdd8c09e0",
+   "size": 3532
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-2.5.txt",
+   "sha256": "2d03a6dcf9386094b76b00b7ca0b14734a946fe10cbb9de3218e7b1614a79a4a",
+   "size": 3560
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-2.9.txt",
+   "sha256": "4305c42bc2b90d1041c602a41cd8ffa2b262b8c55910d83420105479fd61b367",
+   "size": 3697
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-5.1.txt",
+   "sha256": "4305c42bc2b90d1041c602a41cd8ffa2b262b8c55910d83420105479fd61b367",
+   "size": 3697
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-5.3.txt",
+   "sha256": "309fb686d8df4e01832e1d7e90dc9d83a587b6e388560e9d5b04a65ea40d1101",
+   "size": 3530
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-5.5.txt",
+   "sha256": "4305c42bc2b90d1041c602a41cd8ffa2b262b8c55910d83420105479fd61b367",
+   "size": 3697
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-m__m-6.1.txt",
+   "sha256": "4305c42bc2b90d1041c602a41cd8ffa2b262b8c55910d83420105479fd61b367",
+   "size": 3697
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-t__m-2.1.txt",
+   "sha256": "294974433a0e04013c4c8badb216f83cd0d04513f3e1c303dfb06884cb624069",
+   "size": 3568
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-t__m-2.5.txt",
+   "sha256": "81d24ed4469121cdf687bcdb65cc899b8499da03c3b3e22575be5ff2dab5b8af",
+   "size": 3568
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-t__m-2.7.txt",
+   "sha256": "7799a83d1d7c89460575db25710df6d1e3d37207a17bc1016ece67795f358991",
+   "size": 3584
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-2.1.txt",
+   "sha256": "0bfd1e1ce6ab3a25c9a6f1308f2e6f3607c8562e2c7e4f5dfe14b2b7eeef9d53",
+   "size": 3554
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-2.5.txt",
+   "sha256": "f638500c23aef603fcdfdb831cf35eaaedd73a02c4dc133f6cfb271dff8fee74",
+   "size": 3598
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-2.7.txt",
+   "sha256": "5921cc177ada1c745025e0397cd556c1cd9b1e92ae36e52f6a3ca7b888d1c253",
+   "size": 3731
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-5.1.txt",
+   "sha256": "f638500c23aef603fcdfdb831cf35eaaedd73a02c4dc133f6cfb271dff8fee74",
+   "size": 3598
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-5.3.txt",
+   "sha256": "5921cc177ada1c745025e0397cd556c1cd9b1e92ae36e52f6a3ca7b888d1c253",
+   "size": 3731
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/pinotnoir.clmb",
+   "sha256": "3a6d473fe9cdc14fc2667c67b72e894f47d67a841c9bbb56039b70e45bef2b92",
+   "size": 9615
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/pinotnoir.trx",
+   "sha256": "85b4339fb00f4cb501e678cd79f268cbcbae6736e0fa19d76d99e9da5ba08254",
+   "size": 585997
+  },
+  {
+   "path": "usr/share/firmware/wifi/C-4350__s-C5/pinotnoir.txcb",
+   "sha256": "a225551360dcaef3640e67e0d4496c807caf25263c33e19f65d0c9e619293013",
+   "size": 306
+  },
+  {
+   "path": "System/Library/PrivateFrameworks/CMCapture.framework/N66m/AVCaptureSession.plist",
+   "sha256": "7f6e53a454899f16a5adb8c7c80e55790bbaf17395d154636ec345ca75198b8a",
+   "size": 6864
+  },
+  {
+   "path": "System/Library/PrivateFrameworks/CMCapture.framework/N66m/CameraSetup.plist",
+   "sha256": "154f56fcf901779b4da70c95fd01a7ee1cd2498b1f7e2f420210498d2d55e389",
+   "size": 12037
+  }
+ ],
+ "capture_directories": [
+  "Library/Audio/Tunings/N66",
+  "usr/share/firmware/wifi/C-4350__s-C2",
+  "usr/share/firmware/wifi/C-4350__s-C5",
+  "System/Library/PrivateFrameworks/CMCapture.framework/N66m"
+ ],
+ "capture_files": [
+  "usr/share/firmware/multitouch/N66.mtprops",
+  "System/Library/ThermalMonitor/N66mAP-Info.plist",
+  "System/Library/LaunchDaemons/com.apple.jetsamproperties.N66m.plist"
+ ]
+}

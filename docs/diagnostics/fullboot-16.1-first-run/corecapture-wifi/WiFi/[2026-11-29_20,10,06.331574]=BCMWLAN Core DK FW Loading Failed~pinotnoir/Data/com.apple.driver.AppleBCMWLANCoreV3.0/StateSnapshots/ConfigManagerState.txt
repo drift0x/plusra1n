@@ -1,0 +1,57 @@
+ default PS Params flags = 0x0003, pm2SleepRet = 60
+ default extended DTIM params from device tree: flags = 0x0000, count = 1, inactivity = 4000 ms
+ real time PS Params flags = 0x0003, pm2SleepRet = 200
+ real time extended DTIM params from device tree: flags = 0x0000, count = 1, inactivity = 4000 ms
+WOMP Disabled
+Region Info LL/A
+Prefer 5GHz threshold parameters from device tree: rssiThreshold = -70 rssiAdjustment = 30
+Prefer 6GHz threshold parameters from device tree: rssiThreshold = 0 rssiAdjustment = 0
+default roam params from device tree: flags = 0x0001 fullRoamScanPeriod = 90 partialRoamScanPeriod = 30
+	roamResetRSSIDelta = 7 fullRoamScanCount = 2 txFailTrigger = 0
+	2.4 GHz: rssiTrigger = -75 rssiQualDelta = 20
+	5 GHz: rssiTrigger = -75 rssiQualDelta = 10
+Enterprise roam params from device tree: flags = 0x0001 fullRoamScanPeriod = 90 partialRoamScanPeriod = 30
+	roamResetRSSIDelta = 7 fullRoamScanCount = 2 txFailTrigger = 0
+	2.4 GHz: rssiTrigger = -70 rssiQualDelta = 12
+	5 GHz: rssiTrigger = -70 rssiQualDelta = 12
+WiFiRoam : 2.4GHz Roam profile[0]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-70,50)
+WiFiRoam : 2.4GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-70,50)
+5GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+WiFiRoam : 2.4GHz Roam profile[1]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-65,50)
+5GHz Roam profile[1]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+WiFiRoam : 2.4GHz Roam profile[2]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-65,50)
+WiFiRoam : 2.4GHz Roam profile[2]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-65,50)
+5GHz Roam profile[2]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-10,-50], Flag:0xc, ScanParams:(2,1200,180,2,600), Candidate:(20,-70,50)
+WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-50,-70], Flag:0xc, ScanParams:(2,1200,180,2,360), Candidate:(15,-70,50)
+WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-70,-128], Flag:0x10, ScanParams:(2,90,30,1,30), Candidate:(12,-70,50)
+5GHz Roam profile[3]: RSSI:[-70,-75], Flag:0x0, ScanParams:(1,90,30,2,30), Candidate:(30,-128,0)
+5GHz Roam profile[3]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,2,2,30), Candidate:(12,-84,10)
+WiFiRoam : 2.4GHz Roam profile[4]: RSSI:[-110,-128], Flag:0x0, ScanParams:(2,90,30,2,180), Candidate:(12,-70,50)
+5GHz Roam profile[4]: RSSI:[-110,-128], Flag:0x0, ScanParams:(2,90,30,2,180), Candidate:(12,-128,10)
+ AWDL Always ON: N/A   Priv Elect: N/A   Restricted to infra channel:  N/A  Restricted Feature Set: N/A   Elect Metric: 0 
+DFS Proxy Support Enabled:NO 	
+Motion Profile States from device tree: frozen = 0 Moving = 16384  walking = 32768  driving = 49152
+Motion Profile Configured GPIO Pins used for Mapping: Low Significant Bit = 14 High Significant Bit = 15
+DFRTS Params: Low FRTS Value = 60 High FRTS Value = 200  Logic = 2  Packet Threshold = 5
+ivars->fMIMOPowerSaveEnabled 1
+OCL Config in Device Tree:NO 	
+OCLAWDL Config in Device Tree:NO 	
+Ranging Config: bitflips 10
+EnabledAutoCountry=1, Ignore11dPwrCtrl=0, EnabledEnhancedLocale=1, EnabledEnhancedRoaming=1, ivars->fMaxSTAs=5 ivars->fNoWAPI=0 EnhTrgDisc=1
+ivars->fListenInterval=20
+Tethering is enabled per Device Tree
+VO Bloack Ack is disabled
+ivars->fEnterpriseEnhancementParams State: EnahncedDisAssoc:0 BeaconReporting:0 osVersionInfo:0
+TxFail Event Supported:NO 	
+Tx Power Cap Control: Enable 
+Tx Power Cap version: 2 
+Tx Power Cap slot: 5 
+Tx Power Cap config: 2 
+Tx Power Cap config: 2 
+Tx Power Cap config: 2 
+Tx Power Cap config: 2 
+Tx Power Cap config: 2 
+flags 0 fullRoamScanPeriod 0 partialRoamScanPeriod 0 roamResetRSSIDelta 0 fullRoamScanCount 0 txFailTrigger 0 2.4GHz=[rssiTrigger 0 rssiQualDelta 0] 5GHz=[rssiTrigger 0 rssiQualDelta 0]
+2.4GHz Roam profile[0]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-70,50)
+2.4GHz Roam profile[0]: RSSI

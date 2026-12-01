@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "target": "HC3",
+  "note": "Same stage order as 20B82. Hashes are null until each stage is re-derived for 21A329 and boot-tested; then pin them from work/targets/21A329/research-observed.json.",
+  "stages": [
+    {
+      "id": "D",
+      "name": "D_watchdog_no_pmu_disabled_usb",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "E",
+      "name": "E_D_usbtrace",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "F",
+      "name": "F_E_early_synopsys_trace",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "G",
+      "name": "G_F_optional_dock_bypass_red",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "H",
+      "name": "H_G_palera_rootful",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "I",
+      "name": "I_H_AppleFirmwareUpdate_f",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "O",
+      "name": "O_I_buttons_optional_wake",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "CH1",
+      "name": "CH1_O_ChestnutDisplayPMU",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "CH2",
+      "name": "CH2_CH1_green_power_trace",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "DS2",
+      "name": "DS2_CH2_D2333_in_D2365_slots",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AG1",
+      "name": "AG1_DS2_PMU_guard_GUI",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AU3",
+      "name": "AU3_AG1_native16_CS35L26",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AU4",
+      "name": "AU4_AU3_VirtualMCA",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AU5",
+      "name": "AU5_AU4_AOP_completion",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AU6",
+      "name": "AU6_AU5_AD81006",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "MG1",
+      "name": "MG1_AU6_Maggie_compat",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AK1",
+      "name": "AK1_MG1_legacy_rewrap",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "AK2",
+      "name": "AK2_MG1_fs_context_rewrap",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "BT1",
+      "name": "BT1_AK2_SN2400_battery",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "MC1",
+      "name": "MC1_BT1_CS42L71_compat",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "MC1D",
+      "name": "MC1D_panic_capture",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "MC2D",
+      "name": "MC2D_switch_abi_panic",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HU9",
+      "name": "HU9_MC2D_UART_ABI_trace",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HU10",
+      "name": "HU10_HU9_metaclass_prefix",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HU11",
+      "name": "HU11_STMB_indexed_fields",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HU12",
+      "name": "HU12_management_dispatch",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HC1",
+      "name": "HC1_HU12_Homer_consumers",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    },
+    {
+      "id": "HC3",
+      "name": "HC3_HC1_button_command_records",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    }
+  ]
+}

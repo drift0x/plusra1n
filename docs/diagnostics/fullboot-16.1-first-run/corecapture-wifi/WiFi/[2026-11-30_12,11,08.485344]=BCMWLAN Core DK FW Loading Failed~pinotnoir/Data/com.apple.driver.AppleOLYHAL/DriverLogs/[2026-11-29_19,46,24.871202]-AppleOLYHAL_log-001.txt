@@ -1,0 +1,20 @@
+Nov 30 12:10:57.242389 -0800 000033.366221 olyhal<C>[1] AppleOLYHAL::prioritySleepWakeInterestHandler: prioritySleepWakeInterestHandler 0xe0000340
+Nov 30 12:10:57.274875 -0800 000033.398704 olyhal<I>[2] AppleOLYHAL::createPlatformFunctionInterface: funcInterface = 0x7c71e729829d3ee9
+Nov 30 12:10:57.275822 -0800 000033.399655 olyhal<I>[3] AppleOLYHAL::createPortInterfacePCIe: portInterface = 0x7c71e729824f5f29
+Nov 30 12:10:57.275824 -0800 000033.399657 olyhal<C>[4] AppleOLYHAL::start: Created Platform and PCIePort port objects 0x7c71e729829d3ee9 0x7c71e729824f5f29
+Nov 30 12:10:57.275825 -0800 000033.399658 olyhal<C>[5] AppleOLYHAL::start: Turn Platform on
+Nov 30 12:10:57.275828 -0800 000033.399661 olyhal<I>[6] AppleOLYHALPlatformFunctionEmbedded::setPowerEnable: 1
+Nov 30 12:10:57.377464 -0800 000033.501293 olyhal<C>[7] AppleOLYHAL::start: Turn Port on
+Nov 30 12:10:57.393106 -0800 000033.516930 olyhal<A>[8] AppleOLYHAL::serviceNotifier: Received IOPCIDevice gIOPublish Notification
+Nov 30 12:10:57.393113 -0800 000033.516942 olyhal<A>[9] AppleOLYHAL::cancelDextRespawnTimer: Canceled Dexted Respawn timer
+Nov 30 12:10:57.393123 -0800 000033.516952 olyhal<A>[10] AppleOLYHAL::serviceNotifier: IOPCIDevice Power State 2
+Nov 30 12:10:57.393192 -0800 000033.517024 olyhal<C>[11] AppleOLYHAL::start: Port On successful
+Nov 30 12:11:06.559843 -0800 000042.663083 olyhal<A>[12] AppleOLYHAL::serviceNotifier: Received IOPCIDevice gIOPublish Notification
+Nov 30 12:11:06.564232 -0800 000042.683708 olyhal<A>[13] AppleOLYHAL::cancelDextRespawnTimer: Canceled Dexted Respawn timer
+Nov 30 12:11:06.568493 -0800 000042.688080 olyhal<A>[14] AppleOLYHAL::serviceNotifier: IOPCIDevice Power State 2
+Nov 30 12:11:08.328639 -0800 000044.452463 olyhal<A>[15] AppleOLYHAL::serviceNotifier: Received Dext Publish Notification
+Nov 30 12:11:08.328651 -0800 000044.452479 olyhal<A>[16] AppleOLYHAL::cancelDextRespawnTimer: Canceled Dexted Respawn timer
+Nov 30 12:11:08.417358 -0800 000044.541180 olyhal<A>[17] AppleOLYHAL::powerStateDidChangeTo: Dext power state 2
+Nov 30 12:11:08.417366 -0800 000044.541190 olyhal<A>[18] AppleOLYHAL::serviceNotifier: Received Dext Publish Notification
+Nov 30 12:11:08.417381 -0800 000044.541208 olyhal<A>[19] AppleOLYHAL::cancelDextRespawnTimer: Canceled Dexted Respawn timer
+Nov 30 12:11:11.482328 -0800 AppleOLYHAL_log<E>[20] CAPTURE

@@ -1,0 +1,21 @@
+---------------------------- success ----------------------------
+ivars->fStateFlags: 0x60 ivars->fUserSpacePowerState: 0x0
+----------------- SYSTEM:
+Core:   state=0x00000060 debug=0x00000000 issues=1
+Core:   feature: 00 00 00 00 00 00 00 00 00 00 00 00 00 
+Driver: AppleBCMWLANV3_driverkit-1106.7 "AppleBCMWLANV3_driverkit-1106.7" Oct  3 2022 19:59:54 release [Debuggable - verbose] [Debuggable - socram] [Debuggable - debug command]
+Module: mod="UNKNOWN" fw="UNKNOWN" vend="UNKNOWN" inst="pinotnoir"
+Platform: N66AP Build: 20B82 Device Serial: XXXXXXXXXXXX
+Generated File Name: C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-5.3
+-------------- DATA PATH:
+WME ACM 0 0 0 0
+    per AC counters: Tx 0 0 0 0      Rx counters: 0 0 0 0 
+               AWDL: Tx 0 0 0 0      Rx: 0 0 0 0 
+                NAN: Tx 0 0 0 0      Rx: 0 0 0 0 
+                NDI: Tx 0 0 0 0      Rx: 0 0 0 0 
+   Sent        : [prox,n-p2p,infra,softap] [0,00,0]
+fRequestIOTx: Busy 0 BusyTags 0. FromPreRx (0+0)/0 FromPostRx 0/0
+Packet Requests: family=0
+BDC Rx: invalid=0 short=0
+---------------------------- EventBitField ----------------------------
+---------------------------- EventBitField Before Sleep ---------------

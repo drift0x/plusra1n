@@ -1,0 +1,82 @@
+[   58.727541]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000010
+[   58.727545]: AppleS5L8960XUSBPhy::setPower: power level from 0 to 4
+[   58.728359]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   58.728429]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   58.728708]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: calling clearPortReset(<ptr>, 5)
+[   58.728715]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 5 of phy <ptr> is now kAppleUSBPhyServiceEnabledAndClocked
+[   58.786693]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 1 of phy <ptr> requesting a service level of kAppleUSBPhyServiceEnabledAndClocked
+[   58.786700]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enableDeviceClock(<ptr>, 0x00000002)
+[   58.786705]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enablyPhyPower(<ptr>, 0x00000008)
+[   58.786710]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000008
+[   58.786714]: AppleS5L8960XUSBPhy::enableDeviceMode: enable: 1
+[   58.786718]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000010
+[   58.786722]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000000
+[   58.786726]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: calling clearPortReset(<ptr>, 1)
+[   58.786729]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 1 of phy <ptr> is now kAppleUSBPhyServiceEnabledAndClocked
+[   58.786902]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   58.786917]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.788254]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   58.788298]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   58.788303]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   58.889237]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000390, newPowerStatus 1, newTimestamp 0, newItemSet <ptr>, newItemTag 0, now 1413341698
+[   58.889246]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.889663]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 0)
+[   58.889671]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[   58.889715]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   58.890231]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.962688]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 3)
+[   58.962696]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[   58.975959]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 69
+[   58.975997]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   58.976009]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.986065]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   58.986080]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.986377]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   58.986384]: IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   58.986970]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   58.987016]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   58.987904]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   58.987932]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   58.987942]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000390, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   58.987978]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   58.987982]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   59.294607]: AppleARMPMUCharger: limiting USB input current to 1900 mA (measured 1279 mA)
+[   59.460028]: AppleARMPMUCharger: limiting USB input current to 1800 mA (measured 1255 mA)
+[   59.624719]: AppleARMPMUCharger: limiting USB input current to 1700 mA (measured 1263 mA)
+[   59.790117]: AppleARMPMUCharger: limiting USB input current to 1600 mA (measured 1263 mA)
+[   59.880652]: IOReturn AppleUSBDeviceMux::setPropertiesGated(OSObject *) setting debug level to 7
+[   59.950852]: handleConnectResult new session to port 62078 failed: 61
+[   59.961103]: AppleARMPMUCharger: limiting USB input current to 1500 mA (measured 1263 mA)
+[   61.207636]: AppleARMPMUCharger: limiting USB input current to 1400 mA (measured 1193 mA)
+[   75.209835]: dev_init:296: disk1 device accelerated crypto: 3 (compiled @ Oct  6 2022 19:29:38)
+[   75.217581]: dev_init:299: disk1 device_handle block size 4096 block count 3906239 features 22 internal solidstate
+[   75.226251]: nx_mount:1224: disk1 initializing cache w/hash_size 4096 and cache size 10064
+[   75.252108]: nx_mount:1553: disk1 checkpoint search: largest xid 1152, best xid 1152 @ 15
+[   75.259749]: nx_mount:1555: disk1 reloading after unclean unmount, checkpoint xid 1152, superblock xid 1103
+[   75.267002]: nx_mount:1580: disk1 stable checkpoint indices: desc 14 data 6316
+[   75.275806]: apfs_log_mount_unmount:1969: disk1s6 mounting volume Preboot, requested by: mount_apfs (pid 62); parent: sh (pid 60)
+[   75.290885]: handle_mount:714: disk1s6 vol-uuid: 61706673-7575-6964-0010-766F6C756D05 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[   75.298654]: handle_mount:727: disk1s6 setting dev block size to 4096 from 512
+[   75.306204]: nx_volume_group_update:7895: disk1s6 Volume Preboot role 10 Not a System or data volume
+[   75.490350]: void AppleSEPFirmware::_copyInData(IOMemoryDescriptor *): sepos_va:<ptr> sepos_avail_size: 0x670000
+[   75.499268]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   75.506722]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   75.514077]: void AppleSEPManager::_loadFlagData(): Didn't find oblit-inprogress in NVRAM
+[   75.528016]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   75.535456]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   75.542852]: virtual void AppleSEPDebugArgs::_updateBuffer(): sep-debug-args: -testbool testalldigits=1234567890 testallhex=0x1234567890abcdef
+[   75.551091]: void AppleSEPBooter::_bootAction(void *, void *): Platform doesn't support SEPROM iBIC retrieval
+[   75.558922]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 1
+[   75.566248]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted Tz0
+[   75.573558]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   75.580858]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   75.588147]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): SEP booting
+[   75.596043]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): Shmbuf for SEP: { slave addr = 0x819940000, size = 0x5b000 }
+[   76.437443]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted IMG4
+[   76.453130]: AppleSEPManager starting trace boot timer
+[   76.632523]: void AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive
+[   76.640447]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   76.648303]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   76.667935]: IOReturn AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout
+Connection to 127.0.0.1 closed by remote host.

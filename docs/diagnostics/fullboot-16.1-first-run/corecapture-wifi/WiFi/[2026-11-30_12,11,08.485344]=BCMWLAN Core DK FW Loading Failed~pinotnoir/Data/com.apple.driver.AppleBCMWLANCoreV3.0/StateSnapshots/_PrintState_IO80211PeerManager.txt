@@ -1,0 +1,3 @@
+<unknown> interface state is disabled, dataIs ? ,? last 44609(ms), ac-req 0x0, network stack queue len 0 
+     Multicast packets in queue [be 0 bk 0 vi 0 vo 0] of which [be 0 bk 0 vi 0 vo 0] are in  flight
+     Unicast packets in queue [be 0 bk 0 vi 0 vo 0] of which [be 0 bk 0 vi 0 vo 0] are in  flight

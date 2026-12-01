@@ -1,0 +1,70 @@
+== bootargs
+kern.bootargs: rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0
+== AppleARMWatchDogTimer (narrow)
+== wdt DT node
++-o wdt@102B0000  <class AppleARMIODevice, id 0x10000011c, registered, matched, active,!reachable, busy 0 (421 ms), retain 8>
+    {
+      "function-panic_halt_helper" = <1f000000216d654d>
+      "compatible" = <"wdt,s8000","wdt,s5l8960x">
+      "clock-ids" = <04000000>
+      "interrupt-parent" = <16000000>
+      "reg" = <00002b1000000000004000000000000020802b10000000000400000000000000>
+      "function-panic_notify" = <1e0000004f4950478800000000010000>
+      "interrupts" = <04000000>
+      "AAPL,phandle" = <1d000000>
+      "panic-save-flag-bit" = <00000000>
+      "device_type" = <"wdt">
+      "IOInterruptControllers" = ("IOInterruptController00000016")
+      "IOInterruptSpecifiers" = (<04000000>)
+      "IODeviceMemory" = (({"address"=8861188096,"length"=16384}),({"address"=8861220896,"length"=4}))
+      "name" = <"wdt">
+      "wdt-version" = <01000000>
+    }
+    
+
+== IOService subtree of wdt@102B0000
++-o wdt@102B0000  <class AppleARMIODevice, id 0x10000011c, registered, matched, active,!reachable, busy 0 (421 ms), retain 8>
+  | {
+  |   "function-panic_halt_helper" = <1f000000216d654d>
+  |   "compatible" = <"wdt,s8000","wdt,s5l8960x">
+  |   "clock-ids" = <04000000>
+  |   "interrupt-parent" = <16000000>
+  |   "reg" = <00002b1000000000004000000000000020802b10000000000400000000000000>
+  |   "function-panic_notify" = <1e0000004f4950478800000000010000>
+  |   "interrupts" = <04000000>
+  |   "AAPL,phandle" = <1d000000>
+  |   "panic-save-flag-bit" = <00000000>
+  |   "device_type" = <"wdt">
+  |   "IOInterruptControllers" = ("IOInterruptController00000016")
+  |   "IOInterruptSpecifiers" = (<04000000>)
+  |   "IODeviceMemory" = (({"address"=8861188096,"length"=16384}),({"address"=8861220896,"length"=4}))
+  |   "name" = <"wdt">
+  |   "wdt-version" = <01000000>
+  | }
+  | 
+  +-o AppleARMWatchdogTimer  <class AppleARMWatchdogTimer, id 0x1000001ea, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+      {
+        "IOClass" = "AppleARMWatchdogTimer"
+        "CFBundleIdentifier" = "com.apple.driver.AppleARMWatchdogTimer"
+        "IOProviderClass" = "AppleARMIODevice"
+        "IOPlatformPanicAction" = 1000
+        "IOPlatformWakeAction" = 350
+        "IOPlatformActiveAction" = 80000
+        "IOPlatformQuiesceAction" = 80000
+        "IOPlatformSleepAction" = 350
+        "IONameMatch" = "wdt,s5l8960x"
+        "IOProbeScore" = 0
+        "IOMatchedAtBoot" = Yes
+        "IOMatchCategory" = "IODefaultMatchCategory"
+        "IONameMatched" = "wdt,s5l8960x"
+        "CFBundleIdentifierKernel" = "com.apple.driver.AppleARMWatchdogTimer"
+        "PanicWatchdogEnabled" = No
+        "IOFunctionParent0000001D" = <>
+      }
+      
+
+== 08:53:53 full ioreg -l start
+bytes: 1753136
+== 08:53:54 ioreg returned
+08:53:54 usb: none
+== 08:58:57 end watch

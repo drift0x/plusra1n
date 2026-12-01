@@ -1,0 +1,199 @@
+6287]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  103.456306]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  103.456314]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  103.456319]: AppleBiometricServicesUserClient::start -> success:1
+[  103.456388]: System Policy: ioreg(655) deny(1) iokit-open-user-client AppleBiometricServicesUserClient
+This must be in your com.apple.security.iokit-user-client-class entitlement.System Policy: ioreg(655) deny(1) iokit-open-user-client AppleBiometricServicesUserClient
+This must be in your com.apple.security.iokit-user-client-class entitlement.
+[  103.474777]: AppleBiometricServicesUserClient::clientClose <- 
+[  103.474823]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  103.474919]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  105.977270]: handleConnectResult new session to port 62078 failed: 61
+[  106.808740]: IOAccessoryDock9Pin::runAllowedFeaturesAvailableTimedOutGated: tristar: giving up on _allowedFeaturesAvailable
+[  108.299757]: AppleSEPTraceBuffer finished boot timer setting periodic poll to 500000
+[  108.742279]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  108.742300]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  108.742310]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  108.742314]: AppleBiometricServicesUserClient::start -> success:1
+[  108.742382]: AppleBiometricServicesUserClient::clientClose <- 
+[  108.742428]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  108.742458]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  111.436640]: handleConnectResult new session to port 62078 failed: 61
+[  113.979173]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  113.979194]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  113.979204]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  113.979209]: AppleBiometricServicesUserClient::start -> success:1
+[  113.979274]: AppleBiometricServicesUserClient::clientClose <- 
+[  113.979318]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  113.979408]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  116.980000]: handleConnectResult new session to port 62078 failed: 61
+[  119.245299]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  119.245322]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  119.245330]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  119.245334]: AppleBiometricServicesUserClient::start -> success:1
+[  119.245406]: AppleBiometricServicesUserClient::clientClose <- 
+[  119.245457]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  119.245485]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  122.495888]: handleConnectResult new session to port 62078 failed: 61
+[  124.497546]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  124.497567]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  124.497577]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  124.497581]: AppleBiometricServicesUserClient::start -> success:1
+[  124.497645]: AppleBiometricServicesUserClient::clientClose <- 
+[  124.497694]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  124.497731]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  127.939451]: handleConnectResult new session to port 62078 failed: 61
+[  129.792073]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  129.792095]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  129.792104]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  129.792108]: AppleBiometricServicesUserClient::start -> success:1
+[  129.792173]: AppleBiometricServicesUserClient::clientClose <- 
+[  129.792216]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  129.792244]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  133.547931]: handleConnectResult new session to port 62078 failed: 61
+[  135.031553]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  135.031574]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  135.031583]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  135.031587]: AppleBiometricServicesUserClient::start -> success:1
+[  135.031652]: AppleBiometricServicesUserClient::clientClose <- 
+[  135.031695]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  135.031805]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  138.839980]: handleConnectResult new session to port 62078 failed: 61
+[  140.299922]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  140.299942]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  140.299951]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  140.299955]: AppleBiometricServicesUserClient::start -> success:1
+[  140.300023]: AppleBiometricServicesUserClient::clientClose <- 
+[  140.300071]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  140.304093]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  144.308830]: handleConnectResult new session to port 62078 failed: 61
+[  145.539132]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  145.539152]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  145.539160]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  145.539164]: AppleBiometricServicesUserClient::start -> success:1
+[  145.539228]: AppleBiometricServicesUserClient::clientClose <- 
+[  145.539272]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  145.539366]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  149.675041]: handleConnectResult new session to port 62078 failed: 61
+[  150.800081]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  150.800103]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  150.800112]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  150.800116]: AppleBiometricServicesUserClient::start -> success:1
+[  150.800181]: AppleBiometricServicesUserClient::clientClose <- 
+[  150.800225]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  150.800315]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  154.899053]: handleConnectResult new session to port 62078 failed: 61
+[  156.082343]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  156.082364]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  156.082373]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  156.082377]: AppleBiometricServicesUserClient::start -> success:1
+[  156.082444]: AppleBiometricServicesUserClient::clientClose <- 
+[  156.082489]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  156.082604]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  160.045034]: handleConnectResult new session to port 62078 failed: 61
+[  161.367266]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  161.367286]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  161.367294]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  161.367297]: AppleBiometricServicesUserClient::start -> success:1
+[  161.367366]: AppleBiometricServicesUserClient::clientClose <- 
+[  161.367409]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  161.367504]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  165.556821]: handleConnectResult new session to port 62078 failed: 61
+[  166.665957]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  166.665979]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  166.665987]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  166.665991]: AppleBiometricServicesUserClient::start -> success:1
+[  166.666058]: AppleBiometricServicesUserClient::clientClose <- 
+[  166.666102]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  166.666193]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  167.527382]: 000167.527381 wlan0.A[30] handleAdjustBusy@1551:AdjustBusy timeout in 120000 ms! busystate 0
+[  170.957533]: handleConnectResult new session to port 62078 failed: 61
+[  171.886408]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  171.886429]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  171.886438]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  171.886442]: AppleBiometricServicesUserClient::start -> success:1
+[  171.886505]: AppleBiometricServicesUserClient::clientClose <- 
+[  171.886551]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  171.886653]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  176.509460]: handleConnectResult new session to port 62078 failed: 61
+[  177.133087]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  177.133108]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  177.133116]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  177.133120]: AppleBiometricServicesUserClient::start -> success:1
+[  177.133182]: AppleBiometricServicesUserClient::clientClose <- 
+[  177.133226]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  177.133331]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  181.615338]: handleConnectResult new session to port 62078 failed: 61
+[  182.404492]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  182.404512]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  182.404521]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  182.404525]: AppleBiometricServicesUserClient::start -> success:1
+[  182.404593]: AppleBiometricServicesUserClient::clientClose <- 
+[  182.404638]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  182.404733]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  186.761902]: handleConnectResult new session to port 62078 failed: 61
+[  187.671017]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  187.671039]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  187.671049]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  187.671053]: AppleBiometricServicesUserClient::start -> success:1
+[  187.671125]: AppleBiometricServicesUserClient::clientClose <- 
+[  187.671181]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  187.673203]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  191.902819]: handleConnectResult new session to port 62078 failed: 61
+[  192.918306]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  192.918326]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  192.918335]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  192.918339]: AppleBiometricServicesUserClient::start -> success:1
+[  192.918404]: AppleBiometricServicesUserClient::clientClose <- 
+[  192.918449]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  192.918485]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  196.994713]: handleConnectResult new session to port 62078 failed: 61
+[  198.219946]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  198.219967]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  198.219976]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  198.219980]: AppleBiometricServicesUserClient::start -> success:1
+[  198.220043]: AppleBiometricServicesUserClient::clientClose <- 
+[  198.220088]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  198.220179]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  202.108253]: handleConnectResult new session to port 62078 failed: 61
+[  203.462764]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  203.462785]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  203.462795]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  203.462799]: AppleBiometricServicesUserClient::start -> success:1
+[  203.462867]: AppleBiometricServicesUserClient::clientClose <- 
+[  203.462917]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  203.463006]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  207.254482]: handleConnectResult new session to port 62078 failed: 61
+[  208.744976]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  208.744996]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  208.745007]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  208.745012]: AppleBiometricServicesUserClient::start -> success:1
+[  208.745079]: AppleBiometricServicesUserClient::clientClose <- 
+[  208.745125]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  208.745235]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  212.406504]: handleConnectResult new session to port 62078 failed: 61
+[  213.982401]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  213.982423]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  213.982431]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  213.982435]: AppleBiometricServicesUserClient::start -> success:1
+[  213.982500]: AppleBiometricServicesUserClient::clientClose <- 
+[  213.982544]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  213.982653]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  217.532903]: handleConnectResult new session to port 62078 failed: 61
+[  219.233171]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  219.233191]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  219.233199]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  219.233204]: AppleBiometricServicesUserClient::start -> success:1
+[  219.233268]: AppleBiometricServicesUserClient::clientClose <- 
+[  219.233315]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  219.233404]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  222.699277]: handleConnectResult new session to port 62078 failed: 61
+[  224.530952]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  224.530973]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  224.530983]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  224.530987]: AppleBiometricServicesUserClient::start -> success:1
+[  224.531054]: AppleBiometricServicesUserClient::clientClose <- 
+[  224.531100]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  224.531130]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  227.836150]: handleConnectResult new session to port 62078 failed: 61
+

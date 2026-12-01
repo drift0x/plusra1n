@@ -1,0 +1,1 @@
+Scan Mgr: processing state:0 scan alg:0 last: started=0.000000000 status=0x00000000 

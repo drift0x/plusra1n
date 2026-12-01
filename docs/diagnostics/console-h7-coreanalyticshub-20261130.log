@@ -1,0 +1,176 @@
+### 13:52:14 waiting: Waiting for the phone to answer over USB SSH…
+### 13:52:14 connected: Connected; reading the kernel log with /mnt9/plusra1n-dmesg
+ns(): Handling notification... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.350942]: IOAccessoryTRM::_handleNotificationGated(): Handling notification (gated)... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.350945]: IOAccessoryTRM::_handleNotificationGated(): Handling Attach/Detach/AccessoryDetected/ConfigChange/USBConnectChange notification... (m_mgrPrimaryPortID: 1)
+[   76.350951]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 0, usbPower: NO, ignoreVbus: NO (m_mgrPrimaryPortID: 1)
+[   76.350954]: IOAccessoryTRM::_handleNotificationGated(): supervisedAccessoryAttached: NO, m_status.supervisedAccessoryAttached: NO (m_mgrPrimaryPortID: 1)
+[   76.350961]: IOAccessoryTRM::_handleNotifications(): Handling notifications...
+[   76.351056]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8014)
+
+[   76.351062]: IOAccessoryUSBConnectShim: AppleUSBCableDetect 1
+[   76.351087]: Detect Complete:0 confidence:CompleteFinalIOAccessoryUSBConnectShim: USB Power (VBUS) Present: 1, Physical Connection (CON_DET): 1
+[   76.444409]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[   76.444415]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=0 removeTagSet=0
+[   76.444427]: IOAccessoryTRM::_processNotifications(): Processing notifications...
+[   76.444430]: IOAccessoryTRM::_processNotifications(): Thread call scheduled!
+[   76.444466]: IOAccessoryTRM::_handleNotifications(): Handling notifications...
+[   76.444470]: IOAccessoryTRM::_handleNotifications(): Handling notification... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.444799]: IOTimeSyncClockManager::init created and initing
+[   76.444808]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   76.444851]: handleIDBusState: already in progress
+[   76.444863]: AppleCBTL1610::setACCxConfig: (acc1Config=0x0, acc2Config=0x69646273)
+[   76.444868]: AppleCBTL1610::setACCxConfig: orientationCheck=0, ACC_CTRL=0
+[   76.444874]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[   76.444912]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+
+[   76.444928]: IOAccessoryTRM::_handleNotificationGated(): Handling notification (gated)... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.444931]: IOAccessoryTRM::_handleNotificationGated(): Handling Attach/Detach/AccessoryDetected/ConfigChange/USBConnectChange notification... (m_mgrPrimaryPortID: 1)
+[   76.444938]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 0, usbPower: YES, ignoreVbus: NO (m_mgrPrimaryPortID: 1)
+[   76.444941]: IOAccessoryTRM::_handleNotificationGated(): supervisedAccessoryAttached: NO, m_status.supervisedAccessoryAttached: NO (m_mgrPrimaryPortID: 1)
+[   76.445193]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   76.446717]: Port-Lightning::setPowerHandshakeState: Clear InflowDisable, Power Handshake completed
+[   76.446728]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[   76.447660]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   76.447679]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   76.447714]: IOAccessoryDock9Pin::runVoltageDetectStateMachineGated: tristar:  ~~~ disabled, _voltageDetectionEnabled 0
+[   76.448200]: PMRD: power event 7 args 0x85785dd119358d39 0x0
+[   76.448206]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x7c0064
+[   76.448219]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   76.448363]: reservePinsForType: UNSUPPORTED!PMRD: power event 7 args 0x85785dd119358dd9 0x0
+[   76.448391]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x7d0064
+[   76.448402]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   76.512826]: releasePinsForType: UNSUPPORTED!IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[   76.513716]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   76.513753]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=<ptr> itemSet=0 removeTagSet=0
+[   76.513770]: IOPortTransportState::setActive(): [Port-Lightning@101: USB2] active: YES (transportType: 2 [USB2])
+[   76.513780]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8001)!
+
+[   76.513784]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received kIOPortTransportState_Message_TransportActiveChange from USB2...
+
+[   76.513789]: AppleNotificationQueue::processNotifications(): Processing 1 notification(s)...
+[   76.513795]: AppleNotificationQueue::processNotifications(): Thread call scheduled!
+[   76.513799]: IOPortTransportState::handleStateChange(): [Port-Lightning@101: USB2] Handling state change...
+[   76.513802]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8000)!
+
+[   76.513807]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe0000130)!
+
+[   76.513811]: IOPortTransportState::registerService(): [Port-Lightning@101: USB2] Registering service USB2@... (transportType: 2, provider: Port-Lightning@101)
+[   76.513833]: IOPortTransportStateUSB::setDataRole(): [Port-Lightning@101: USB2] dataRole: 1 [Device]
+[   76.513841]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   76.513844]: IOPortTransportState::registerService(): [Port-Lightning@101: USB2] Registering service USB2@... (transportType: 2, provider: Port-Lightning@101)
+[   76.513853]: IOPortTransportStateUSB::setLegacy30PinAccessory(): legacy30PinAccessory: NO
+[   76.513856]: IOPortTransportState::handleStateChange(): [Port-Lightning@101: USB2] Handling state change...
+[   76.513860]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8000)!
+
+[   76.513864]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe0000130)!
+
+[   76.513868]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8014)
+
+[   76.513874]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[   76.513876]: IOAccessoryUSBConnectShim: AppleUSBCableType USBHost
+[   76.513890]: IOAccessoryTRM::_processNotifications(): Processing notifications...
+[   76.513892]: IOAccessoryTRM::_processNotifications(): Thread call scheduled!
+[   76.513903]: IOPort::registerService(): [Port-Lightning@101] Registering service Port-Lightning@101...
+
+[   76.513926]: AppleNotificationQueue::_handleNotifications(): Handling notifications...
+[   76.513930]: AppleNotificationQueue::_handleNotifications(): Handling notification... (notificationType: 0, count: 1)
+[   76.513933]: IOPort::_handleNotification(): [Port-Lightning@101] Handling notification... (notificationType: 0)
+
+[   76.513939]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff80ca)
+
+[   76.513945]: IOAccessoryTRM::_handleNotifications(): Handling notifications...
+[   76.513948]: IOAccessoryTRM::_handleNotifications(): Handling notification... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.513950]: IOAccessoryTRM::_handleNotificationGated(): Handling notification (gated)... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[   76.513953]: IOAccessoryTRM::_handleNotificationGated(): Handling Attach/Detach/AccessoryDetected/ConfigChange/USBConnectChange notification... (m_mgrPrimaryPortID: 1)
+[   76.513959]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 2, usbPower: YES, ignoreVbus: NO (m_mgrPrimaryPortID: 1)
+[   76.513962]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): USB active! (m_mgrPrimaryPortID: 1)
+[   76.513964]: IOAccessoryTRM::_handleNotificationGated(): supervisedAccessoryAttached: YES, m_status.supervisedAccessoryAttached: NO (m_mgrPrimaryPortID: 1)
+[   76.513967]: IOAccessoryTRM::_updateStatusGated(): Updating status...
+[   76.513971]: IOAccessoryTRM::_copyID(): digitalID: 10 0C 00 00 00 00 (m_mgrPrimaryPortID: 1)
+[   76.513976]: IOAccessoryTRM::_isCachedAccessoryAttached(): cachedAccessoryAttached: NO, idExists: NO (m_mgrPrimaryPortID: 1)
+[   76.513978]: IOAccessoryTRM::_updateStatusGated(): m_status.supervisedAccessoryAttached: YES, accessoryIDExists: NO, isCachedAccessoryAttached: NO, m_dockSupportsID: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[   76.513982]: IOAccessoryTRM::_updateStatusGated(): *** [Unrestricted] - Allowing All Accessories *** (m_mgrPrimaryPortID: 1)
+[   76.513985]: IOAccessoryTRM::_updateStatusGated(): supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1, cacheMiss: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[   76.513995]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801f)
+
+[   76.514001]: IOAccessoryTRM::_setPropertiesGated(): Setting USB Restricted Mode: NO... (m_mgrPrimaryPortID: 1)
+[   76.514007]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[   76.514011]: IOAccessoryTRM::_setPropertiesGated(): *** supervisedTransportsRestricted: NO *** (m_mgrPrimaryPortID: 1)
+[   76.514013]: IOAccessoryTRM::_setPropertiesGated(): Published RM status! (supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1) (m_mgrPrimaryPortID: 1)
+[   76.514350]: IOTimeSyncClockManager::init created and initing
+[   76.514358]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   76.514473]: 000076.514472 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::gated_handleUSBCableConnect: cable connected, but don't have device configuration yet
+[   76.514488]: PMRD: Added IOAccessoryUSBConnectShim to idle sleep preventers list (Total 2)
+[   76.514495]: PMRD: Idle Sleep Preventers: AppleARMBacklight IOAccessoryUSBConnectShim
+[   76.549407]: IO80211Controller::findAndAttachToFaultReporter found matching faultReporter
+[   76.549746]: IOTimeSyncClockManager::init created and initing
+[   76.549756]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   76.607741]: IO80211Controller::start _controller is 0x43f318d2d6e6e80d, provider is 0x43f318d589aa5c8d
+[   76.694064]: 000076.694064 wlan0.A[15] gatherBaudRate@847: WARNING, Wifi 'serial baud rate' does not exist in the device tree
+[   76.694975]: 000076.694974 wlan0.A[16] setRateThreshold@209:Applying command rate threshold of 0 commands within 0 ms
+[   76.695626]: 000076.695625 wlan0.A[17] start@2227:Could not create SAC function interface
+[   76.695632]: Could not create SAC function interface
+[   76.695645]: 000076.695645 wlan0.A[18] setLogFlagsCallback@40427:Setting loggerstream flags to 0x2047B81
+[   76.695651]: 000076.695651 wlan0.A[19] startChipLoggingInfrastructure@40396:Starting chip Logging infrastructure
+[   76.695775]: 000076.695775 wlan0.A[20] initWithOwnerAndEventSetterAndModuleInstance@173: CCFlags: 0x0, CCLevel: 127 ConsoleFlags: 0x0, ConsoleLevel: -1
+[   76.695818]: 000076.695818 wlan0.A[21] startChipUART@361: Starting...
+[   76.695869]: 000076.695869 wlan0.A[22] attachBus@614: attaching... 
+[   76.695879]: 000076.695878 wlan0.A[23] attachBus@654:Matched wlan, using baud 3116666
+[   76.696371]: IOTimeSyncClockManager::init created and initing
+[   76.696381]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   76.697284]: 000076.697283 wlan0.A[24] attachBus@720: attached
+[   76.697296]: 000076.697296 wlan0.A[25] startChipUART@487: WorkQueue Enabled
+[   76.697305]: 000076.697305 wlan0.A[26] setChipEventLogFlags@34880:Setting Chip event fChipEventLogFlags to 0x0
+[   76.697558]: 000076.697558 wlan0.A[27] start@2340:Checking firmware loaded[0]
+[   76.697584]: 000076.697584 wlan0.A[28] start@2356: Request WiFiFirmwareLoader notification
+[   76.697595]: 000076.697595 wlan0.A[29] start@2383: WiFi driver started
+[   76.697972]: IOTimeSyncClockManager::init created and initing
+[   76.697980]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   76.703591]: 000076.703590 AppleBasebandN71::enablePCIPort: enable: 1, ret: 0x00000000
+[   77.290014]: TimeSyncTime is mach_absolute_time nanoseconds
+[   77.290028]: TimeSyncTime is mach_absolute_time nanoseconds
+[   77.290564]: IOTimeSyncClockManager::init created and initing
+[   77.290584]: IOTimeSyncClockManager::init created and initing
+[   77.290600]: IOTimeSyncClockManager::start starting
+[   77.943877]: 000077.943873 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::createUSBDevice: configuration: Apple Mobile Device
+[   77.943899]: 000077.943899 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::createUSBDevice:    interface: AppleUSBMux
+[   77.945708]: AppleUSBDeviceMux build: Mar  6 2026 21:17:29
+[   77.945785]: 000077.945784 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::gated_registerFunction: register function AppleUSBMux
+[   77.945791]: 000077.945791 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::startUSBStack: starting usb stack
+[   77.945877]: IOAccessoryUSBConnectShim: chargerFunction: ilim=0mA type=0
+[   77.945903]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   77.946971]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   78.005261]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   78.005276]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.006623]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   78.006667]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+
+[   78.107523]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   78.107599]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000396, newPowerStatus 1, newTimestamp 0, newItemSet <ptr>, newItemTag 0, now 1874582392
+[   78.107605]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.108564]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.194220]: 000078.194218 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 51
+[   78.194265]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   78.194277]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.208797]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   78.208811]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.209284]: 000078.209283 AppleNubSynopsysOTG3Device@51: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   78.209293]: 000078.209292 IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   78.209940]: 000078.209939 AppleNubSynopsysOTG3Device@51: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   78.210000]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   78.210617]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   78.210644]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   78.210654]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000396, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   78.210688]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+
+[   79.071118]: IOReturn AppleUSBDeviceMux::setPropertiesGated(OSObject *) setting debug level to 7
+[   79.192073]: handleConnectResult new session to port 62078 failed: 61
+
+### 13:52:28 lost: The phone stopped answering (last data 13:52:15). Last line: 
+### 13:52:30 waiting: Waiting for the phone to answer over USB SSH…

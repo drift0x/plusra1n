@@ -1,0 +1,4 @@
+[09:18:39] uname: Darwin localhost 21.6.0 Darwin Kernel Version 21.6.0: Fri Mar  6 21:01:24 PST 2026; root:xnu-8020.241.44~1/RELEASE_ARM64_S8000 iPhone8,2
+[09:18:39] names-only tree walk (no properties)...
+[09:18:40] tree: 449 entries,    65536 bytes
+[09:18:40] phone died during the names-only walk

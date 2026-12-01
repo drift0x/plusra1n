@@ -1,0 +1,92 @@
+"""Apple flattened devicetree (as loaded by iBoot): parse and add properties, nothing else.
+
+Layout per node: u32 property count, u32 child count, then each property as name[32], u32 length
+(top bit is a flag) and the value padded to 4 bytes, then the child nodes. A patch may only ADD a
+property that the node lacks; every other byte of the tree is kept, and the result is re-parsed to
+prove that only that property changed.
+"""
+
+import struct
+
+from .core import require
+
+_NAME = 32
+
+
+def _node(blob: bytes, offset: int, path: str, out: list):
+    require(offset + 8 <= len(blob), 'Truncated devicetree node header.')
+    nprops, nchildren = struct.unpack_from('<II', blob, offset)
+    header, cursor, props = offset, offset + 8, {}
+    for _ in range(nprops):
+        require(cursor + _NAME + 4 <= len(blob), 'Truncated devicetree property.')
+        name = blob[cursor:cursor + _NAME].split(b'\0')[0].decode('ascii')
+        length = struct.unpack_from('<I', blob, cursor + _NAME)[0] & 0x7fffffff
+        start = cursor + _NAME + 4
+        require(start + length <= len(blob), 'Devicetree property exceeds the image.')
+        props[name] = blob[start:start + length]
+        cursor = start + ((length + 3) & ~3)
+    me = path + '/' + props.get('name', b'').split(b'\0')[0].decode('ascii', 'replace')
+    out.append({'path': me, 'header': header, 'props_end': cursor, 'props': props})
+    for _ in range(nchildren):
+        cursor = _node(blob, cursor, me, out)
+    return cursor
+
+
+def parse(blob: bytes) -> list[dict]:
+    nodes = []
+    end = _node(blob, 0, '', nodes)
+    require(end <= len(blob) and not blob[end:].strip(b'\0'), 'Unexpected data after the devicetree.')
+    return nodes
+
+
+def find(nodes: list[dict], path: str) -> dict:
+    hits = [n for n in nodes if n['path'] == path]
+    require(len(hits) == 1, f'Devicetree node {path} not found exactly once.')
+    return hits[0]
+
+
+def phandle(nodes: list[dict], path: str) -> int:
+    value = find(nodes, path)['props'].get('AAPL,phandle')
+    require(value is not None and len(value) == 4, f'{path} has no AAPL,phandle.')
+    return struct.unpack('<I', value)[0]
+
+
+def add_property(blob: bytes, path: str, name: str, value: bytes) -> bytes:
+    require(0 < len(name.encode('ascii')) < _NAME, 'Invalid devicetree property name.')
+    nodes = parse(blob)
+    node = find(nodes, path)
+    require(name not in node['props'], f'{path} already has {name}; patches may only add missing properties.')
+    record = name.encode('ascii').ljust(_NAME, b'\0') + struct.pack('<I', len(value)) + value + b'\0' * (-len(value) % 4)
+    at, header = node['props_end'], node['header']
+    nprops = struct.unpack_from('<I', blob, header)[0]
+    patched = bytearray(blob[:at] + record + blob[at:])
+    struct.pack_into('<I', patched, header, nprops + 1)
+    patched = bytes(patched)
+    # Prove the edit: same nodes in the same order, same properties, plus exactly the new one.
+    after = parse(patched)
+    require([n['path'] for n in after] == [n['path'] for n in nodes], 'Devicetree node order changed.')
+    for old, new in zip(nodes, after):
+        expected = dict(old['props'])
+        if old['path'] == path:
+            expected[name] = value
+        require(new['props'] == expected, f'Devicetree properties changed unexpectedly in {old["path"]}.')
+    return patched
+
+
+def function_value(target_phandle: int, function: bytes, argument: int = 0) -> bytes:
+    """A 'function-*' property: target phandle, 4-character function code as stored, argument."""
+    require(len(function) == 4, 'Function codes are 4 bytes.')
+    return struct.pack('<I', target_phandle) + function + struct.pack('<I', argument)
+
+
+def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
+    """Apply reviewed patches from a target's devicetree-patches.json (add-only)."""
+    for patch in patches:
+        nodes = parse(blob)
+        if patch['kind'] == 'add-function':
+            value = function_value(phandle(nodes, patch['target_node']), patch['function'].encode('ascii'),
+                                   int(patch.get('argument', 0)))
+        else:
+            raise ValueError(f"Unknown devicetree patch kind {patch['kind']!r}")
+        blob = add_property(blob, patch['node'], patch['property'], value)
+    return blob

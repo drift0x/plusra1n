@@ -1,0 +1,347 @@
+"""English-only terminal entry point. Device actions are explicit stages."""
+
+import argparse
+import json
+import platform
+import shutil
+from pathlib import Path
+
+from . import __version__
+from .accessibility import Lockdown, enable_assistive_touch
+from .clean import clean
+from .confirm import confirm_preconditions, require_confirmed
+from .core import PortError, Project, require
+from .device import SSH, collect, offer_reboot, query_device
+from .console import paint, say
+from .firmware import fetch_bootstrap, locate_sources, prepare
+from .kernel import import_reference, prepare_bootstrap_donor, prepare_research_input
+from .kernel_chain import rebuild
+from .install import InstallSSH, stage_system_apps, replace_system_apps, reclaim_stock_system, system_role_placeholder, install_rootfs, install_cryptex, install_preboot, finalize_install, verify_ramdisk, installation_lock
+from .install_media import prepare_install, read_media_receipt, verify_media
+from .rootfs_patches import install_patches, verify_patches
+from .rootfs_source import prepare_patches
+from .assets import ASSETS, asset
+from .trollstore import install_trollstore
+from .sshrd import boot, boot_stock_sshrd, build_bootstrap, build_ios16, build_system, forward, prepare_stock_sshrd
+
+
+def parser():
+    root = argparse.ArgumentParser(description="Experimental iPhone 7 Global / iOS 16.1 preparation tool")
+    root.add_argument("--project", type=Path, default=Path(__file__).resolve().parents[2])
+    root.add_argument("--version", action="version", version=__version__)
+    root.add_argument("--target", help="Port target under profiles/targets (default 20B82 / iOS 16.1; also PLUSRA1N_TARGET)")
+    commands = root.add_subparsers(dest="command")
+    survey = commands.add_parser("survey", help="Research: report kernel format and transplant slot/donor kexts for the selected target; no phone required")
+    survey.add_argument("--json", type=Path, help="Also write the full report to this file")
+    commands.add_parser("start", help="Confirm each prerequisite and prepare firmware resources; never boots automatically")
+    commands.add_parser("confirm", help="Confirm every prerequisite individually")
+    commands.add_parser("status", help="Show local progress without exposing device identifiers")
+    commands.add_parser("doctor", help="Check host tools and local resource availability")
+    cleanup = commands.add_parser("clean", help="Remove disposable installation files and logs; preserve boot bundles, device state and IPSWs")
+    cleanup_mode = cleanup.add_mutually_exclusive_group()
+    cleanup_mode.add_argument('--install', action='store_true', help='Reset only installation media and rootfs archives; also preserve logs')
+    cleanup_mode.add_argument('--all', dest='all_files', action='store_true', help='Delete ALL generated state, boot bundles, captured tickets and IPSW archives; preparation must be repeated')
+    commands.add_parser("fetch-bootstrap", help="Fetch only pinned 15.6 SSHRD components; no full 15.6 IPSW or phone required")
+    commands.add_parser("bootstrap-donor", help="Reproduce the exact SSHRD-patched 15.6 donor kernel; no phone required")
+    inputs = commands.add_parser("kernel-input", help="Reproduce a pinned research kernel input, preserving its original patch state")
+    inputs.add_argument("role", choices=["iphone7_bootstrap", "ipad_target", "iphone8_donor"])
+    chain = commands.add_parser("kernel-build", help="Rebuild source kernel stages with full historical raw-hash checkpoints")
+    chain.add_argument("--through", default=None, help="Stop after an explicit checkpoint (default: the target's final stage, HC3 for 16.1)")
+    chain.add_argument("--attempt-unported", action="store_true", help="Research: run stages not yet ported to this target to locate the first mismatch")
+    chain.add_argument("--package", action="store_true", help="Research: also package the --through checkpoint (A9: LZSS IM4P with the KPP trailer kept)")
+    chain.add_argument("--fresh", action="store_true", help="Rebuild in an empty private workspace, reusing only verified IPSW components")
+    source = commands.add_parser("prepare", help="Verify MD5/SHA1 and safely extract pinned IPSW components")
+    source.add_argument("--verify-only", action="store_true")
+    source.add_argument("--allow-missing", action="store_true", help="Verify present files only; this does not complete resource preparation")
+    commands.add_parser("device", help="Query and verify the real device; no fake ECID/serial/nonces")
+    kernel = commands.add_parser("kernel", help="Stage the exact local HC3 development reference")
+    kernel.add_argument("--reference", required=True, type=Path)
+    build = commands.add_parser("build", help="Build an SSHRD or full-iOS boot bundle in an isolated workspace")
+    build.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
+    build.add_argument('--replace', action='store_true', help='A9 research: keep the existing bundle aside (renamed, never deleted) and rebuild')
+    build.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): this SSHRD with only the kernel replaced by TARGET\'s packaged kernel')
+    start = commands.add_parser("boot", help="Explicitly boot an SSHRD or full iOS on its verified device")
+    start.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16"])
+    start.add_argument('--plan', action='store_true', help='A9 research: verify the bundle and print every device step; never touches USB')
+    start.add_argument('--port', type=int, default=2222, help='A9 research: local forwarded SSH port (default: 2222)')
+    start.add_argument('--no-ssh-wait', action='store_true', help='A9 research: send the boot commands but do not wait for SSH')
+    start.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): boot the kernel-swap bundle built with build --kernel-from')
+    start.add_argument('--panic-reboot', action='store_true', help='A9 research (ios16): full boot with debug=, panic-wait-forever=1, wdt=-1 removed (warning: arms the watchdog, which resets the ported kernel at the root mount)')
+    start.add_argument('--panic-hold', action='store_true', help='A9 research (ios16): full boot with only debug= removed (wdt=-1 kept); a kernel panic reboots')
+    capture = commands.add_parser("capture", help="Run mount_filesystems and collect stock SEP/IM4M and D10 hardware resources")
+    capture.add_argument("--port", type=int, default=2222)
+    capture.add_argument("--preboot-hash")
+    capture.add_argument("--already-mounted", action="store_true")
+    capture.add_argument("--existing-forward", action="store_true")
+    ssh = commands.add_parser("ssh", help="Open an interactive root shell through USB; type exit to disconnect")
+    ssh.add_argument("--port", type=int, default=2222, help="Local forwarded SSH port (default: 2222)")
+    ssh.add_argument("--existing-forward", action="store_true", help="Allow reuse of an existing local port forward")
+    ssh.add_argument('--system', action='store_true', help='Compatibility flag; USB SSH accepts changing host keys in both SSHRD and full iOS')
+    assistive = commands.add_parser('assistive-touch', help='Enable the floating Home button in full iOS over USB lockdown; no SSH or iproxy needed')
+    assistive.add_argument('--udid', help='Select a USB device explicitly when multiple devices are attached')
+    commands.add_parser('prepare-stock-sshrd', help='Research (n66): build the phone-free half of the first stock-15.8.8 validation SSHRD (kernel, ramdisk, devicetree, trustcache); never touches the phone')
+    stock_boot = commands.add_parser('boot-stock-sshrd', help='Research (n66): checkm8 + boot the stock-15.8.8 SSHRD from prepare-stock-sshrd and verify SSH over USB; --plan checks everything without the phone')
+    stock_boot.add_argument('--plan', action='store_true', help='Verify the bundle, inputs and tools and print every device step; never touches USB')
+    stock_boot.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222)')
+    stock_boot.add_argument('--no-ssh-wait', action='store_true', help='Send the boot commands but do not wait for SSH')
+    stock_boot.add_argument('--with-sep', action='store_true', help='Research: also send the captured SEP image (rsepfirmware), as the 16.1 SSHRD does')
+    stock_boot.add_argument('--with-rsep', action='store_true', help='Research (H3): send the captured SEP retagged as RestoreSEP (rsep, same ticket) via rsepfirmware')
+    stock_boot.add_argument('--panic-reboot', action='store_true', help='Research (H7): boot with an iBEC whose boot args let a kernel panic reboot (debug=, panic-wait-forever=1 and wdt=-1 removed)')
+    stock_boot.add_argument('--panic-hold', action='store_true', help='Research (H7): boot with an iBEC whose boot args keep a kernel panic on screen (only debug= removed)')
+    stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
+    commands.add_parser('reset-phone-steps', help='After a restore: forget this phone\'s setup progress (saved first); keeps firmware and kernel work')
+    status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')
+    status.add_argument('--expect', choices=['target', 'stock'], default='target',
+                        help='target = the 16.1 ramdisk (default), stock = the stock ramdisk used for capture')
+    commands.add_parser('system-apps', help='Full iOS 16.1 booted: stage the 16.1 builds of the removable Apple apps (Tips, Stocks, Calendar, …) and re-run the update migration at the next boot')
+    live = commands.add_parser('console', help='Live phone console: stream the kernel log (the verbose text on the screen) over USB SSH, save it, and report when the phone stops answering')
+    live.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222; an existing forward is reused)')
+    live.add_argument('--format', choices=['text', 'app'], default='text', help='app: one tab-separated record per line for the Mac app')
+    live.add_argument('--interval', type=float, default=0.25, help='Seconds between kernel-log polls (default 0.25)')
+    bootlog = commands.add_parser('bootlog', help='Research (n66): boot-time logger for the full system (install / remove in the 16.1 SSHRD; fetch after a boot attempt)')
+    bootlog.add_argument('action', choices=['install', 'remove', 'fetch'])
+    bootlog.add_argument('--port', type=int, default=2222)
+    bootlog.add_argument('--existing-forward', action='store_true')
+    commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
+    commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
+    install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
+    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder', 'backboardd-proximity-patch', 'backboardd-proximity-restore', 'virtualaudio-haptics-patch', 'virtualaudio-haptics-restore', 'staged-apps', 'replace-apple-apps'], default='all')
+    install.add_argument('--port', type=int, default=2222)
+    install.add_argument('--host-app', default='Tips', help='trollstore: removable Apple app that hosts the persistence helper')
+    install.add_argument('--existing-forward', action='store_true')
+    install.add_argument('--without-ssh', action='store_true', help='Do not install the optional full-system SSH server')
+    return root
+
+
+def doctor(project: Project):
+    print(f"Host: {platform.system()} {platform.machine()}")
+    for tool in ["irecovery", "gaster", "img4", "img4tool", "iBoot64Patcher", "KPlooshFinder", "Kernel64Patcher3", "kerneldiff", "gtar", "iproxy", "sshpass", "pzb"]:
+        try:
+            print(f"{paint('OK:', 'success')} {tool}: {project.tool(tool)}")
+        except PortError as exc:
+            say(f"MISSING: {exc}", 'error')
+    try:
+        print(f"{paint('OK:', 'success')} ld64.lld: {project.linker()}")
+    except PortError as exc:
+        say(f'MISSING: {exc}', 'error')
+    ready = bool(shutil.which('xcrun'))
+    print(f"{paint('OK:' if ready else 'MISSING:', 'success' if ready else 'error')} xcrun / Xcode iPhoneOS SDK required for kernel helper compilation")
+    for name in ASSETS:
+        try:
+            print(f"{paint('OK:', 'success')} pinned SSHRD resource: {asset(project, name)}")
+        except PortError as exc:
+            say(f'MISSING: {exc}', 'error')
+    try:
+        lockdown = Lockdown(project)
+        for name, loaded in [('libimobiledevice', lockdown.mobile), ('libplist', lockdown.plist)]:
+            print(f"{paint('OK:', 'success')} {name} (AssistiveTouch): {loaded._name}")
+        say('USB lockdown libraries and required APIs loaded successfully.', 'success')
+    except PortError as exc:
+        say(f'MISSING: Optional AssistiveTouch dependency: {exc}', 'error')
+        say('Install/update with: brew install libimobiledevice', 'warning')
+    locate_sources(project, allow_missing=True)
+    print("Device operations are not performed by doctor.")
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        project = Project(args.project, args.target)
+    except PortError as exc:
+        say(str(exc), 'error')
+        return 2
+    if project.research:
+        say(f"RESEARCH TARGET {project.target}: unpinned checkpoints are recorded, not verified. Experimental phone only.", 'warning')
+    try:
+        if args.command is None:
+            say("iPhone 7 Global / iOS 16.1 Port Tool (development preview)", 'title')
+            print("Run './run.sh start' for individual prerequisite confirmations.")
+            print("Run './run.sh doctor' to inspect tools and missing firmware without touching the phone.")
+            print("Run './run.sh prepare-install' before the explicit SSHRD rootfs installation stage.")
+            return 0
+        if args.command == "start":
+            confirm_preconditions(project)
+            prepare(project)
+            say("Resources prepared. Next: './run.sh fetch-bootstrap', then './run.sh kernel-build'. No device action has started.", 'success')
+        elif args.command == "confirm":
+            confirm_preconditions(project)
+        elif args.command == "survey":
+            from .survey import run_survey
+            run_survey(project, args.json)
+        elif args.command == "status":
+            print(json.dumps({key: {"at": value["at"]} for key, value in project.read_state()["stages"].items()}, indent=2))
+        elif args.command == "doctor":
+            doctor(project)
+        elif args.command == "clean":
+            clean(project, install_only=args.install, all_files=args.all_files)
+        elif args.command == "prepare":
+            prepare(project, extract=not args.verify_only, allow_missing=args.allow_missing)
+        elif args.command == "fetch-bootstrap":
+            fetch_bootstrap(project)
+        elif args.command == "bootstrap-donor":
+            fetch_bootstrap(project)
+            prepare_bootstrap_donor(project)
+        elif args.command == "kernel-input":
+            if args.role == "iphone7_bootstrap":
+                fetch_bootstrap(project)
+            prepare_research_input(project, args.role)
+        elif args.command == "kernel-build":
+            rebuild(project, args.through, fresh=args.fresh, attempt_unported=args.attempt_unported, package_checkpoint=args.package)
+        elif args.command == "device":
+            query_device(project)
+        elif args.command == "kernel":
+            import_reference(project, args.reference.expanduser().resolve())
+        elif args.command == "build":
+            if args.stage == 'ios16-sshrd' and args.kernel_from:
+                from .sshrd import build_kernel_swap_sshrd
+                build_kernel_swap_sshrd(project, args.kernel_from, replace=args.replace)
+            elif args.stage == 'ios16-sshrd':
+                build_ios16(project, replace=args.replace)
+            elif args.stage == 'ios16':
+                build_system(project, replace=args.replace)
+            else:
+                require(not args.replace, '--replace is only implemented for the A9 research builders.')
+                build_bootstrap(project)
+        elif args.command == "boot":
+            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold)
+        elif args.command == "capture":
+            # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
+            with forward(project, args.port, use_existing=args.existing_forward):
+                ssh = collect(project, args.port, args.preboot_hash, args.already_mounted)
+                offer_reboot(project, ssh)
+        elif args.command == "ssh":
+            ssh = SSH(project, args.port, system=args.system)
+            with forward(project, args.port, use_existing=args.existing_forward):
+                return ssh.interactive()
+        elif args.command == 'assistive-touch':
+            enable_assistive_touch(project, args.udid)
+        elif args.command == 'prepare-stock-sshrd':
+            prepare_stock_sshrd(project)
+        elif args.command == 'boot-stock-sshrd':
+            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog, with_sep=args.with_sep, with_rsep=args.with_rsep, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold)
+        elif args.command == 'prepare-install':
+            with installation_lock(project):
+                prepare_patches(project)
+                prepare_install(project)
+        elif args.command in ('prepare-rootfs-patches', 'import-rootfs-patches'):
+            with installation_lock(project):
+                prepare_patches(project)
+        elif args.command == 'reset-phone-steps':
+            from .reset import reset_phone_steps
+            reset_phone_steps(project)
+        elif args.command == 'ramdisk-status':
+            import json as _json
+            from .install import ramdisk_status
+            print(_json.dumps(ramdisk_status(project, expect=args.expect)), flush=True)
+        elif args.command == 'system-apps':
+            from .system_apps import stage_system_apps as stage_apps_for_update
+            stage_apps_for_update(project)
+        elif args.command == 'console':
+            from .phone_console import console
+            console(project, port=args.port, fmt=args.format, interval=args.interval)
+        elif args.command == 'bootlog':
+            from .bootlog import install_bootlog, remove_bootlog, fetch_bootlog
+            ssh = InstallSSH(project, args.port)
+            with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                {'install': install_bootlog, 'remove': remove_bootlog, 'fetch': fetch_bootlog}[args.action](project, ssh)
+        elif args.command == 'install':
+            # Check all host inputs before opening a device connection or
+            # offering any destructive action.
+            require_confirmed(project)
+            if args.step == 'trollstore':
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    installed = install_trollstore(project, ssh, args.host_app)
+                return 0 if installed else 3      # nothing installed: tell the app so the switch doesn't flip silently
+            if args.step in ('staged-apps', 'replace-apple-apps'):
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    (stage_system_apps if args.step == 'staged-apps' else replace_system_apps)(project, ssh)
+                return 0
+            if args.step == 'reclaim-stock-system':
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    reclaim_stock_system(project, ssh, verify_media(project))
+                return 0
+            if args.step.endswith(('-patch', '-restore')):
+                from .system_patches import install as install_system_patch
+                name = args.step.rsplit('-', 1)[0]
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    install_system_patch(project, ssh, name, restore=args.step.endswith('restore'))
+                return 0
+            if args.step == 'system-role-placeholder':
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    system_role_placeholder(project, ssh)
+                return 0
+            if args.step == 'finalize':
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    finalize_install(project, ssh)
+                    offer_reboot(project, ssh, completed_stage='install-finalize')
+                return 0
+            say('Using prepared root.dmg.' if args.step == 'rootfs' else 'Checking prepared installation media on the Mac.')
+            media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
+            if args.step in ('all', 'patches'):
+                say('Checking prepared rootfs patch archives on the Mac.')
+            patches = verify_patches(project) if args.step in ('all', 'patches') else None
+            with_ssh = not args.without_ssh
+            ssh = InstallSSH(project, args.port)
+            with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                verify_ramdisk(project, ssh)
+                if args.step in ('all', 'patches') and with_ssh:
+                    import sys
+                    require(sys.stdin.isatty(), 'SSH selection requires an interactive terminal.')
+                    answer = input(paint('Install full-system SSH? Recommended for first-boot setup and debugging. [Y/n]: ', 'warning')).strip().lower()
+                    require(answer in ('', 'y', 'yes', 'n', 'no'), 'Please enter y or n.')
+                    with_ssh = answer not in ('n', 'no')
+                if args.step in ('all', 'patches') and with_ssh:
+                    ssh.script('[ -x /usr/local/bin/dropbearkey ]\n')
+                # `install all` resumes: parts already recorded for the current installation are skipped (an
+                # interrupted run can simply be run again). Single-part steps still run as asked.
+                stages = project.read_state()['stages']
+                current = stages.get('install-rootfs', {}).get('installation_id')
+
+                def done(name):
+                    return args.step == 'all' and current is not None and stages.get(name, {}).get('installation_id') == current
+
+                if args.step == 'rootfs' or (args.step == 'all' and current is None):
+                    install_rootfs(project, ssh, media)
+                elif args.step == 'all':
+                    from .install import verify_target
+                    verify_target(project, ssh)          # the recorded 16.1 volume is still the one on the phone
+                    say('System image already installed for this install; continuing.', 'success')
+                    stages = project.read_state()['stages']
+                if args.step in ('all', 'cryptex'):
+                    if done('install-cryptex'):
+                        say('Cryptexes already installed; continuing.', 'success')
+                    else:
+                        install_cryptex(project, ssh, media)
+                if args.step == 'all':
+                    stage_system_apps(project, ssh)      # idempotent: copies only apps not staged yet
+                if args.step in ('all', 'patches'):
+                    if done('install-patches'):
+                        say('Rootfs patches already installed; continuing.', 'success')
+                    else:
+                        install_patches(project, ssh, patches, with_ssh=with_ssh)
+                if args.step in ('all', 'preboot'):
+                    if done('install-preboot'):
+                        say('Preboot already prepared; continuing.', 'success')
+                    else:
+                        install_preboot(project, ssh)
+            say('Requested installation stage completed. The iPhone remains in SSHRD; full-iOS boot preparation is a separate stage.', 'success')
+        return 0
+    except PortError as exc:
+        say(f"ERROR: {exc}", 'error')
+        return 2
+    except (OSError, ValueError, KeyError) as exc:
+        say(f"ERROR: Local input or state is invalid: {exc}. No subsequent stage will run.", 'error')
+        return 2
+    except (KeyboardInterrupt, EOFError):
+        say("\nStopped by the user. Completed stage records are preserved.", 'warning')
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

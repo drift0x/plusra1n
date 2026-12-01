@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "reference_kernel": "iPad7,5 iPadOS 16.1 20B82 (A10) research input",
+  "kernel": "derived by tools/derive_base_sites_chained.py from the A9 16.1 map; see PORTING_NOTES.md",
+  "sites": {
+    "0xfffffff005795f72": "0xfffffff0059297f2",
+    "0xfffffff005836224": "0xfffffff0059b7238",
+    "0xfffffff005b0f9b4": "0xfffffff005b1d9b4",
+    "0xfffffff005f3a228": "0xfffffff006074228",
+    "0xfffffff005f3bdec": "0xfffffff006075de4",
+    "0xfffffff005f3c1c0": "0xfffffff0060761b8",
+    "0xfffffff005f3e8a0": "0xfffffff006078898",
+    "0xfffffff005f6e61c": "0xfffffff0060e0600",
+    "0xfffffff005f6e620": "0xfffffff0060e0604",
+    "0xfffffff005f6e624": "0xfffffff0060e0608",
+    "0xfffffff00627c1f0": "0xfffffff0064141f0",
+    "0xfffffff00627c2d4": "0xfffffff0064142d4",
+    "0xfffffff00627c79c": "0xfffffff00641479c",
+    "0xfffffff00627e0b4": "0xfffffff0064160a8",
+    "0xfffffff00627e854": "0xfffffff006416848",
+    "0xfffffff00627ea44": "0xfffffff006416a38",
+    "0xfffffff00627f71c": "0xfffffff006417710",
+    "0xfffffff00628e24c": "0xfffffff0064263e4",
+    "0xfffffff006402120": "0xfffffff0065bda44",
+    "0xfffffff006402124": "0xfffffff0065bda48",
+    "0xfffffff0064023a4": "0xfffffff0065bdbcc",
+    "0xfffffff0064023a8": "0xfffffff0065bdbd0",
+    "0xfffffff006b9c454": "0xfffffff006c21454",
+    "0xfffffff006b9c48c": "0xfffffff006c2148c",
+    "0xfffffff006c378a8": "0xfffffff006c4b8a8",
+    "0xfffffff006c39268": "0xfffffff006c4d258",
+    "0xfffffff006c7a228": "0xfffffff006cbf228",
+    "0xfffffff006fbd400": "0xfffffff006fded40",
+    "0xfffffff007072a89": "0xfffffff007073ec5",
+    "0xfffffff007215444": "0xfffffff0071da230",
+    "0xfffffff0075f196c": "0xfffffff00757431c",
+    "0xfffffff0075f1970": "0xfffffff007574320",
+    "0xfffffff0077bb330": "0xfffffff00772b1e0"
+  },
+  "offsets": {
+    "0x24ac4a8": "0x22fd48c"
+  },
+  "resolver": "com.apple.driver.AppleARMPlatform function at reference 0xfffffff005836224 (same instruction bytes, chained)",
+  "original_bytes": {
+    "0xfffffff00627c2d4": "e7470094601202f9200100b400000090",
+    "0xfffffff0075f196c": "263cf797",
+    "0xfffffff0075f1970": "a0110035",
+    "0xfffffff006402124": "20130054",
+    "0xfffffff0064023a4": "600e7037",
+    "0xfffffff0064023a8": "e8a340b908791f12e8a300b9",
+    "0xfffffff006b9c454": "97550094",
+    "0xfffffff006b9c48c": "89550094",
+    "0xfffffff006b9c48c-8": "e1830191e00314aa89550094"
+  },
+  "original_bytes_proofs": {
+    "0xfffffff00627c2d4": [
+      "+0: BL to stubs for the same derived function (0xfffffff005a52224 -> 0xfffffff0059b7238)"
+    ],
+    "0xfffffff0075f196c": [
+      "+0: blr x8 (inline VNOP_IOCTL 0x80046833) -> bl _VNOP_IOCTL(w1 = 0x80046833)"
+    ],
+    "0xfffffff0075f1970": [
+      "+0: cbnz w0 into the anchored root-auth panic block"
+    ],
+    "0xfffffff006402124": [
+      "+0: b.eq skipping the anchored \"not allowed to mount as root\" error"
+    ],
+    "0xfffffff0064023a4": [
+      "+0: tbnz w0, #14 into the anchored read/write error block"
+    ],
+    "0xfffffff0064023a8": [
+      "+0: same sp load/store, offset shifted by -4 units",
+      "+8: same sp load/store, offset shifted by -4 units"
+    ],
+    "0xfffffff006b9c454": [
+      "+0: BL to stubs for the same derived function (0xfffffff005a52224 -> 0xfffffff0059b7238)"
+    ],
+    "0xfffffff006b9c48c": [
+      "+0: BL to stubs for the same derived function (0xfffffff005a52224 -> 0xfffffff0059b7238)"
+    ],
+    "0xfffffff006b9c48c-8": [
+      "+8: BL to stubs for the same derived function (0xfffffff005a52224 -> 0xfffffff0059b7238)"
+    ]
+  },
+  "site_notes": {
+    "0xfffffff00627c2d4": "same shape, different immediates",
+    "0xfffffff0075f196c": "rootful: anchored on its error string",
+    "0xfffffff0075f1970": "rootful: anchored on its error string",
+    "0xfffffff006402120": "rootful: anchored on its error string",
+    "0xfffffff006402124": "rootful: anchored on its error string",
+    "0xfffffff0064023a4": "rootful: anchored on its error string",
+    "0xfffffff0064023a8": "rootful: anchored on its error string",
+    "0xfffffff006b9c454": "same shape, different immediates",
+    "0xfffffff006b9c48c": "same shape, different immediates"
+  }
+}

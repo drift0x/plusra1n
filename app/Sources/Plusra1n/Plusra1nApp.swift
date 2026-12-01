@@ -1,0 +1,93 @@
+import SwiftUI
+
+@main
+struct Plusra1nApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup("Plusra1n") {
+            RootView()
+                .environmentObject(model)
+                .frame(minWidth: 900, minHeight: 620)
+        }
+        .windowToolbarStyle(.unified)
+    }
+}
+
+enum AppSection: String, CaseIterable, Identifiable {
+    // Install first: a new user sets up before Boot does anything.
+    case install = "Install", boot = "Boot", dfu = "DFU guide", extras = "Extras", research = "Research", console = "Console", log = "Log"
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .boot: return "power"
+        case .dfu: return "hand.point.up.left"
+        case .install: return "square.and.arrow.down"
+        case .extras: return "puzzlepiece.extension"
+        case .research: return "flask"
+        case .console: return "terminal"
+        case .log: return "text.alignleft"
+        }
+    }
+}
+
+struct RootView: View {
+    @EnvironmentObject var model: AppModel
+    // PLUSRA1N_SECTION=install (etc.) opens a screen directly: used for screenshots during development.
+    // Otherwise it opens on Install until setup is complete, then on Boot.
+    @State private var section: AppSection? = ProcessInfo.processInfo.environment["PLUSRA1N_SECTION"]
+        .flatMap { name in AppSection.allCases.first { $0.rawValue.lowercased().hasPrefix(name.lowercased()) } }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $section) {
+                ForEach(AppSection.allCases) { item in
+                    Label(item.rawValue, systemImage: item.symbol).tag(item)
+                }
+            }
+            .safeAreaInset(edge: .bottom) { SidebarFooter() }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+        } detail: {
+            switch section ?? (model.nextStep == nil ? .boot : .install) {
+            case .boot: BootView(openDFUGuide: { section = .dfu }, openConsole: { section = .console })
+            case .dfu: DFUGuideView()
+            case .install: InstallView()
+            case .extras: ExtrasView()
+            case .research: ResearchView()
+            case .console: ConsoleView()
+            case .log: LogView()
+            }
+        }
+        .onChange(of: model.progressLoaded) { _, loaded in
+            if loaded && section == nil { section = model.nextStep == nil ? .boot : .install }
+        }
+        .sheet(item: Binding(get: { model.prompt }, set: { if $0 == nil && model.prompt != nil { model.answer(nil) } })) { prompt in
+            PromptSheet(prompt: prompt)
+        }
+        .alert("Something went wrong", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.alert ?? "")
+        }
+    }
+}
+
+struct SidebarFooter: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.up.circle.fill")
+                .font(.title)
+                .foregroundStyle(Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Plusra1n").fontWeight(.bold)
+                Text("\(model.target.version) · \(model.target.kind)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+    }
+}

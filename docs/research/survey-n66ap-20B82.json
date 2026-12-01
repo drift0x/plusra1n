@@ -1,0 +1,277 @@
+{
+  "schema": 1,
+  "at": "2026-11-29T18:26:28.953707+00:00",
+  "target": "n66ap-20B82",
+  "kernels": {
+    "ipad_target": {
+      "filetype": 2,
+      "format": "legacy-prelinked",
+      "xnu": "Darwin Kernel Version 22.1.0: Thu Oct  6 19:32:15 PDT 2022; root:xnu-8792.42.7~1/RELEASE_ARM64_S8000",
+      "kext_count": 221
+    },
+    "iphone7_bootstrap": {
+      "filetype": 2,
+      "format": "legacy-prelinked",
+      "xnu": "Darwin Kernel Version 21.6.0: Fri Mar  6 21:01:24 PST 2026; root:xnu-8020.241.44~1/RELEASE_ARM64_S8000",
+      "kext_count": 219
+    },
+    "iphone8_donor": {
+      "filetype": 2,
+      "format": "legacy-prelinked",
+      "xnu": "Darwin Kernel Version 22.1.0: Thu Oct  6 19:34:18 PDT 2022; root:xnu-8792.42.7~1/RELEASE_ARM64_T8015",
+      "kext_count": 241
+    }
+  },
+  "device": {
+    "product": "iPhone8,2",
+    "model": "n66ap",
+    "cpid": "0x8000",
+    "name": "iPhone 6s Plus (Samsung S8000)"
+  },
+  "transplants": [
+    {
+      "stage": "NT1",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleD2255PMU",
+      "slot": "com.apple.driver.AppleD2365PMU",
+      "donor_present": true,
+      "donor_version": "1.0.1",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT2",
+      "donor_role": "iphone8_donor",
+      "donor": "com.apple.driver.AppleChestnutDisplayPMU",
+      "slot": "com.apple.driver.AppleBasebandN61",
+      "donor_present": true,
+      "donor_version": "1",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT3",
+      "donor_role": "iphone8_donor",
+      "donor": "com.apple.driver.ApplePinotLCD",
+      "slot": "com.apple.driver.usb.cdc.acm",
+      "donor_present": true,
+      "donor_version": "1.0.0",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT4",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleMultitouchSPIN66",
+      "slot": null,
+      "donor_present": true,
+      "donor_version": "5100.27",
+      "native_in_target": false,
+      "slot_present": null,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT5",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleSN2400Charger",
+      "slot": "com.apple.driver.AppleOrion",
+      "donor_present": true,
+      "donor_version": "1.0.1",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT6",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleCS42L71Audio",
+      "slot": "com.apple.driver.AppleDPDisplay",
+      "donor_present": true,
+      "donor_version": "550.3",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    },
+    {
+      "stage": "NT7",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleCS35L19Amp",
+      "slot": "com.apple.driver.AppleCS42L81Audio",
+      "donor_present": true,
+      "donor_version": "550.3",
+      "native_in_target": false,
+      "slot_present": true,
+      "verdict": "PORTABLE: re-derive ABI profile against the new target"
+    }
+  ],
+  "driver_diff": {
+    "phone_only": [
+      {
+        "kext": "com.apple.audio.IOBorealisOwl",
+        "kind": "other",
+        "version": "54.6"
+      },
+      {
+        "kext": "com.apple.driver.AppleBCMWLANFirmware.Hashstore",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleBasebandN71",
+        "kind": "driver",
+        "version": "1.0.0d1"
+      },
+      {
+        "kext": "com.apple.driver.AppleBasebandPCI",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleBasebandPCIMAVControl",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleBasebandPCIMAVPDP",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleC26Charger",
+        "kind": "driver",
+        "version": "1.0.1"
+      },
+      {
+        "kext": "com.apple.driver.AppleCS35L19Amp",
+        "kind": "driver",
+        "version": "550.3"
+      },
+      {
+        "kext": "com.apple.driver.AppleCS42L71Audio",
+        "kind": "driver",
+        "version": "550.3"
+      },
+      {
+        "kext": "com.apple.driver.AppleChestnutDisplayPMU",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleD2255PMU",
+        "kind": "driver",
+        "version": "1.0.1"
+      },
+      {
+        "kext": "com.apple.driver.AppleMultitouchSPIN66",
+        "kind": "driver",
+        "version": "5100.27"
+      },
+      {
+        "kext": "com.apple.driver.ApplePinotLCD",
+        "kind": "driver",
+        "version": "1.0.0"
+      },
+      {
+        "kext": "com.apple.driver.AppleSN2400Charger",
+        "kind": "driver",
+        "version": "1.0.1"
+      },
+      {
+        "kext": "com.apple.driver.ProvInfoIOKit",
+        "kind": "driver",
+        "version": "12.2.0"
+      }
+    ],
+    "ipad_only": [
+      {
+        "kext": "com.apple.driver.AppleALSColorSensor",
+        "kind": "driver",
+        "version": "1.0.0d1"
+      },
+      {
+        "kext": "com.apple.driver.AppleANXDPTX",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleBasebandN61",
+        "kind": "driver",
+        "version": "1.0.0d1"
+      },
+      {
+        "kext": "com.apple.driver.AppleCS42L81Audio",
+        "kind": "driver",
+        "version": "600.99"
+      },
+      {
+        "kext": "com.apple.driver.AppleD2365PMU",
+        "kind": "driver",
+        "version": "1.0.1"
+      },
+      {
+        "kext": "com.apple.driver.AppleDPDisplay",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.AppleEmbeddedBluetoothMultitouch",
+        "kind": "driver",
+        "version": "88"
+      },
+      {
+        "kext": "com.apple.driver.AppleMultitouchSPIC1F15",
+        "kind": "driver",
+        "version": "6110.6"
+      },
+      {
+        "kext": "com.apple.driver.AppleOrion",
+        "kind": "driver",
+        "version": "1.0.0"
+      },
+      {
+        "kext": "com.apple.driver.BCMWLANFirmware4355.Hashstore",
+        "kind": "driver",
+        "version": "1"
+      },
+      {
+        "kext": "com.apple.driver.driverkit.serial",
+        "kind": "driver",
+        "version": "6.0.0"
+      },
+      {
+        "kext": "com.apple.driver.usb.cdc.acm",
+        "kind": "driver",
+        "version": "5.0.0"
+      },
+      {
+        "kext": "com.apple.driver.usb.hsic.cellular",
+        "kind": "driver",
+        "version": "5.0.0"
+      },
+      {
+        "kext": "com.apple.driver.usb.serial",
+        "kind": "driver",
+        "version": "6.0.0"
+      },
+      {
+        "kext": "com.apple.iokit.IODisplayPortFamily",
+        "kind": "family",
+        "version": "1.0.0"
+      },
+      {
+        "kext": "com.apple.iokit.IONetworkFamily",
+        "kind": "family",
+        "version": "1.0"
+      },
+      {
+        "kext": "com.apple.kec.Compression",
+        "kind": "other",
+        "version": "1"
+      }
+    ],
+    "shared": 204
+  }
+}

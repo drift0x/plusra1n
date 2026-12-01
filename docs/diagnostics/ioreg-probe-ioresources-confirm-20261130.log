@@ -1,0 +1,33 @@
+13:09:14 probe IOResources
+   +-o IOResources  <class IOResources, id 0x1000001b8, registered, matched, active,!reachable, busy 0 (717 ms), retain 40>
+13:09:14 probe com_apple_driver_FairPlayIOKit
+   +-o com_apple_driver_FairPlayIOKit  <class com_apple_driver_FairPlayIOKit, id 0x1000001ca, registered, matched, active,!reachable, busy 0 (4 ms), retain 7>
+13:09:14 probe com_apple_driver_KeyDeliveryIOKit
+   +-o com_apple_driver_KeyDeliveryIOKit  <class com_apple_driver_KeyDeliveryIOKit, id 0x1000001be, registered, matched, active,!reachable, busy 0 (52 ms), retain 7>
+13:09:14 probe IOReportHub
+   +-o IOReportHub  <class IOReportHub, id 0x1000001bf, registered, matched, active,!reachable, busy 0 (44 ms), retain 6>
+13:09:15 probe AUC
+   +-o AUC  <class AUC, id 0x1000001c3, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+13:09:15 probe AppleIPAppender
+   +-o AppleIPAppender  <class AppleIPAppender, id 0x1000001c4, registered, matched, active,!reachable, busy 0 (1 ms), retain 12>
+13:09:15 probe AppleMesaResources
+   +-o AppleMesaResources  <class AppleMesaResources, id 0x1000001c5, registered, matched, active,!reachable, busy 0 (2 ms), retain 5>
+13:09:15 probe AppleUSBHostResources
+   +-o AppleUSBHostResources  <class AppleUSBHostResources, id 0x1000001c7, registered, matched, active,!reachable, busy 0 (523 ms), retain 7>
+13:09:15 probe AppleUSBHostResourcesClient
+   +-o AppleUSBHostResourcesClient  <class AppleUSBHostResourcesClient, id 0x1000001e5, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:09:15 probe AppleUSBHostPacketFilter
+   +-o AppleUSBHostPacketFilter  <class AppleUSBHostPacketFilter, id 0x1000001e6, !registered, !matched, active,!reachable, busy 0, retain 4>
+13:09:15 probe IOHDIXController
+   +-o IOHDIXController  <class IOHDIXController, id 0x1000001c9, registered, matched, active,!reachable, busy 0 (4 ms), retain 5>
+13:09:16 probe AppleSSE
+   +-o AppleSSE  <class AppleSSE, id 0x1000001cb, registered, matched, active,!reachable, busy 0 (4 ms), retain 7>
+13:09:16 probe ASIOKit
+   +-o ASIOKit  <class ASIOKit, id 0x1000001cc, registered, matched, active,!reachable, busy 0 (4 ms), retain 5>
+13:09:16 probe IOUserEthernetResource
+   +-o IOUserEthernetResource  <class IOUserEthernetResource, id 0x1000001cd, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+13:09:16 probe IOUSBMassStorageResource
+   +-o IOUSBMassStorageResource  <class IOUSBMassStorageResource, id 0x1000001ce, registered, matched, active,!reachable, busy 0 (4 ms), retain 7>
+13:09:16 probe AGXFirmwareKextG5P
+   +-o AGXFirmwareKextG5P  <class AGXFirmwareKextG5P, id 0x1000001cf, registered, matched, active,!reachable, busy 0 (4 ms), retain 5>
+13:09:16 probe AppleKeyStore

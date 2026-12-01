@@ -1,0 +1,180 @@
+tificationManager::sendMessages(): [Port-Lightning@101/USB2] m_messageQueue->getCapacity(): 2
+
+[ 2768.947706]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending message type 0xe3ff8001 from service USB2@...
+
+[ 2768.947711]: IOPortTransportState::messageClients(): [Port-Lightning@101: USB2] Messaging clients... (messageType: 0xe3ff8001)
+[ 2768.947717]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8001)!
+
+[ 2768.947722]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received kIOPortTransportState_Message_TransportActiveChange from USB2...
+
+[ 2768.947726]: AppleNotificationQueue::processNotifications(): Processing 1 notification(s)...
+[ 2768.947733]: AppleNotificationQueue::processNotifications(): Thread call scheduled!
+[ 2768.947738]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending message type 0xe3ff8000 from service USB2@...
+
+[ 2768.947743]: IOPortTransportState::messageClients(): [Port-Lightning@101: USB2] Messaging clients... (messageType: 0xe3ff8000)
+[ 2768.947748]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8000)!
+
+[ 2768.947752]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending message type 0xe0000130 from service USB2@...
+
+[ 2768.947756]: IOPortTransportState::messageClients(): [Port-Lightning@101: USB2] Messaging clients... (messageType: 0xe0000130)
+[ 2768.947761]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe0000130)!
+
+[ 2768.947766]: IOServiceNotificationManager::handleServiceReregistration(): [Port-Lightning@101/USB2] Re-registering service...
+
+[ 2768.947770]: IOPortTransportState::registerService(): [Port-Lightning@101: USB2] Registering service USB2@... (transportType: 2, provider: Port-Lightning@101)
+[ 2768.947822]: AppleNotificationQueue::_handleNotifications(): Handling notifications...
+[ 2768.947830]: AppleNotificationQueue::_handleNotifications(): Handling notification... (notificationType: 0, count: 1)
+[ 2768.947836]: IOPort::_handleNotification(): [Port-Lightning@101] Handling notification... (notificationType: 0)
+
+[ 2768.957590]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[ 2768.957596]: IOPortTransportStateUSB::setDataRole(): [Port-Lightning@101: USB2] dataRole: 0 [None] -> 1 [Device]
+[ 2768.962883]: IOPortTransportState::setHash(): [Port-Lightning@101: USB2] setHash: NO
+[ 2768.962889]: IOPortTransportState::setMetadata(): [Port-Lightning@101: USB2] Setting metadata... (metadata: NO, metadata.count: 0)
+[ 2768.962894]: IOPortTransportState::handleMetadataChanges(): [Port-Lightning@101: USB2] Handling metadata changes... (shouldReregisterService: NO)
+[ 2768.962899]: IOPortTransportState::_updatePreDefinedMetadataProperties(): [Port-Lightning@101: USB2] Updating pre-defined metadata properties...
+[ 2768.962910]: IOPortTransportState::_updatePreDefinedMetadataProperties(): [Port-Lightning@101: USB2] Updated 0 pre-defined metadata properties!
+[ 2768.962914]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending message type 0xe0000130 from service USB2@...
+
+[ 2768.962919]: IOPortTransportState::messageClients(): [Port-Lightning@101: USB2] Messaging clients... (messageType: 0xe0000130)
+[ 2768.962925]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe0000130)!
+
+[ 2768.962929]: IOServiceNotificationManager::handleServiceReregistration(): [Port-Lightning@101/USB2] Re-registering service...
+
+[ 2768.962933]: IOPortTransportState::registerService(): [Port-Lightning@101: USB2] Registering service USB2@... (transportType: 2, provider: Port-Lightning@101)
+[ 2768.972950]: IOPortTransportStateUSB::setLegacy30PinAccessory(): legacy30PinAccessory: NO
+[ 2768.972956]: IOPortTransportState::handleStateChange(): [Port-Lightning@101: USB2] Handling state change...
+[ 2768.972959]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101/USB2] Enqueueing message type: 0xe3ff8000...
+
+[ 2768.972964]: OSOrderedSetEquality::member(): isMember: NO (anObject: <ptr>, currentObject: 0, memberObject: NO, *memberObject: 0)
+[ 2768.972968]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101/USB2] m_messageQueue->getCount(): 1
+
+[ 2768.972971]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101/USB2] m_messageQueue->getCapacity(): 2
+
+[ 2768.972975]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending 1 message(s)... (m_propertyChanged: NO)
+
+[ 2768.972980]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Cleared message queue!
+
+[ 2768.972983]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] m_messageQueue->getCount(): 0
+
+[ 2768.972986]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] m_messageQueue->getCapacity(): 2
+
+[ 2768.972989]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101/USB2] Sending message type 0xe3ff8000 from service USB2@...
+
+[ 2768.972993]: IOPortTransportState::messageClients(): [Port-Lightning@101: USB2] Messaging clients... (messageType: 0xe3ff8000)
+[ 2768.972999]: IOPort::addTransport_block_invoke_2(): [Port-Lightning@101] Received message from USB2 (messageType: 0xe3ff8000)!
+
+[ 2768.973004]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8014)
+
+[ 2768.973013]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[ 2768.973019]: IOAccessoryUSBConnectShim: AppleUSBCableType USBHost
+[ 2768.977884]: IOAccessoryTRM::_processNotifications(): Processing notifications...
+[ 2768.977895]: IOAccessoryTRM::_handleNotifications(): Handling notifications...
+[ 2768.977899]: IOAccessoryTRM::_handleNotifications(): Handling notification... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[ 2768.977907]: IOAccessoryTRM::_processNotifications(): Thread call scheduled!
+[ 2768.977922]: IOPort::registerService(): [Port-Lightning@101] Registering service Port-Lightning@101...
+
+[ 2768.978295]: Couldn't alloc class "AppleKeyStoreTest"
+[ 2768.992443]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101] Enqueueing message type: 0xe3ff80ca...
+
+[ 2768.992448]: OSOrderedSetEquality::member(): isMember: NO (anObject: <ptr>, currentObject: 0, memberObject: NO, *memberObject: 0)
+[ 2768.992452]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101] m_messageQueue->getCount(): 1
+
+[ 2768.992456]: IOServiceNotificationManager::enqueueMessage(): [Port-Lightning@101] m_messageQueue->getCapacity(): 2
+
+[ 2768.992459]: IOPort::_updateAuthorizationState(): [Port-Lightning@101] Updating authorization state...
+
+[ 2768.992467]: IOPort::_updateAuthorizationState_block_invoke(): [Port-Lightning@101] currentTransport: Port-Lightning@101/USB2, currentAuthorizationRequired: NO, currentAuthorizationPending: NO, currentUserAuthorizationPending: NO, currentSupervisedTransportActive: NO, isActive: YES, isTransportRestricted: NO
+
+[ 2768.992474]: IOPort::_updateAuthorizationState_block_invoke(): [Port-Lightning@101] currentTransport: Port-Lightning@101/AIDBus, currentAuthorizationRequired: NO, currentAuthorizationPending: NO, currentUserAuthorizationPending: NO, currentSupervisedTransportActive: NO, isActive: YES, isTransportRestricted: NO
+
+[ 2768.992480]: IOPort::_updateAuthorizationState_block_invoke(): [Port-Lightning@101] authorizationRequired: NO -> NO, authorizationPending: NO -> NO, userAuthorizationPending: NO -> NO, supervisedTransportActive: NO -> NO
+
+[ 2768.992489]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] Sending 2 message(s)... (m_propertyChanged: YES)
+
+[ 2768.992494]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] Cleared message queue!
+
+[ 2768.992499]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] m_messageQueue->getCount(): 0
+
+[ 2768.992502]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] m_messageQueue->getCapacity(): 2
+
+[ 2768.992507]: IOAccessoryTRM::_handleNotificationGated(): Handling notification (gated)... (notificationType: 5) (m_mgrPrimaryPortID: 1)
+[ 2768.992513]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] Sending message type 0xe3ff80ca from service Port-Lightning@101...
+
+[ 2768.992515]: IOAccessoryTRM::_handleNotificationGated(): Handling Attach/Detach/AccessoryDetected/ConfigChange/USBConnectChange notification... (m_mgrPrimaryPortID: 1)
+[ 2768.992517]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff80ca)
+
+[ 2768.992527]: IOServiceNotificationManager::sendMessages(): [Port-Lightning@101] Sending message type 0xe0000130 from service Port-Lightning@101...
+
+[ 2768.992531]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 2, usbPower: YES, ignoreVbus: NO (m_mgrPrimaryPortID: 1)
+[ 2768.992532]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe0000130)
+
+[ 2768.992536]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): USB active! (m_mgrPrimaryPortID: 1)
+[ 2768.992540]: IOAccessoryTRM::_handleNotificationGated(): supervisedAccessoryAttached: YES, m_status.supervisedAccessoryAttached: NO (m_mgrPrimaryPortID: 1)
+[ 2768.992546]: IOAccessoryTRM::_updateStatusGated(): Updating status...
+[ 2768.992552]: IOAccessoryTRM::_copyID(): digitalID: 10 0C 00 00 00 00 (m_mgrPrimaryPortID: 1)
+[ 2768.992561]: IOAccessoryTRM::_isCachedAccessoryAttached(): cachedAccessoryAttached: NO, idExists: NO (m_mgrPrimaryPortID: 1)
+[ 2768.992565]: IOAccessoryTRM::_updateStatusGated(): m_status.supervisedAccessoryAttached: YES, accessoryIDExists: NO, isCachedAccessoryAttached: NO, m_dockSupportsID: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[ 2768.992570]: IOAccessoryTRM::_updateStatusGated(): *** [Unrestricted] - Allowing All Accessories *** (m_mgrPrimaryPortID: 1)
+[ 2768.992575]: IOAccessoryTRM::_updateStatusGated(): supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1, cacheMiss: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[ 2768.992586]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801f)
+
+[ 2768.992597]: IOAccessoryTRM::_setPropertiesGated(): Setting USB Restricted Mode: NO... (m_mgrPrimaryPortID: 1)
+[ 2768.992681]: PMRD: Added IOAccessoryUSBConnectShim to idle sleep preventers list (Total 3)
+[ 2768.992688]: PMRD: Idle Sleep Preventers: AppleARMBacklight Port-Lightning IOAccessoryUSBConnectShim
+[ 2768.998121]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[ 2768.998132]: IOAccessoryTRM::_setPropertiesGated(): *** supervisedTransportsRestricted: NO *** (m_mgrPrimaryPortID: 1)
+[ 2768.998137]: IOAccessoryTRM::_setPropertiesGated(): Published RM status! (supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1) (m_mgrPrimaryPortID: 1)
+[ 2768.998176]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[ 2768.998712]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[ 2769.003916]: Port-Lightning::handleIDBusCommand: Set InflowDisable for Power Handshake
+[ 2769.009145]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000387, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[ 2769.018626]: Port-Lightning::getVBUSDetect: VBUS=5099mVIOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000387, owner=<ptr> tag=<ptr> itemSet=0 removeTagSet=0
+[ 2769.019156]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000387, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[ 2769.019878]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[ 2769.045240]: Port-Lightning::getVBUSDetect: VBUS=2125mVIOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[ 2769.056250]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[ 2769.057432]: Port-Lightning::setPowerHandshakeState: Clear InflowDisable, Power Handshake completed
+[ 2769.063022]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000387, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[ 2769.063757]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[ 2769.063783]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[ 2769.069267]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[ 2769.069279]: IOAccessoryDock9Pin::runVoltageDetectStateMachineGated: tristar:  ~~~ disabled, _voltageDetectionEnabled 0
+[ 2769.128968]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000387, newPowerStatus 1, newTimestamp 66441227069, newItemSet <ptr>, newItemTag 0, now 66459095246
+[ 2769.128981]: IOAccessoryPowerSource::setPowerStatusGated(): Debouncing power status.
+[ 2769.128986]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000387, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[ 2769.135857]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 0)
+
+[ 2769.141611]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[ 2769.147266]: AppleUSBDeviceMux::message - kMessageInterfaceWasDeActivated
+[ 2769.152826]: AppleUSBDeviceMux::reportStats: USB mux statistics: 
+[ 2769.158353]: USB mux: 6 reads / 0 errors, 7 writes / 0 errors
+[ 2769.158453]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2769.163712]: USB mux: 0 short packets, 0 dups
+[ 2769.163737]: asyncReadComplete:1825 USB read status = 0xe00002eb
+[ 2769.169387]: asyncReadComplete:1825 USB read status = 0xe00002eb
+[ 2769.209489]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 3)
+
+[ 2769.215433]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[ 2769.221820]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 58
+[ 2769.249187]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[ 2769.249195]: IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[ 2769.257198]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[ 2769.263140]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[ 2769.275968]: handleConnectResult new session to port 62078 failed: 61
+[ 2769.285026]: handleConnectResult new session to port 62078 failed: 61
+[ 2769.290956]: handleConnectResult new session to port 62078 failed: 61
+[ 2769.572279]: handleConnectResult new session to port 62078 failed: 61
+[ 2769.594124]: handleConnectResult new session to port 62078 failed: 61
+[ 2769.659513]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2770.160558]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2770.634121]: PMRD: Removed Port-Lightning from idle sleep preventers list (Total 2)
+[ 2770.634162]: PMRD: Idle Sleep Preventers: AppleARMBacklight IOAccessoryUSBConnectShim
+[ 2770.661644]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2771.162803]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2771.663971]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2772.165090]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2772.666253]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+[ 2773.167371]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 1 available events
+

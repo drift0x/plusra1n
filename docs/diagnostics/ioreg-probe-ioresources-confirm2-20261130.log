@@ -1,0 +1,42 @@
+13:18:21 probe AppleCredentialManager
+   +-o AppleCredentialManager  <class AppleCredentialManager, id 0x1000001de, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+13:18:22 probe AppleTemperatureStatistics
+   +-o AppleTemperatureStatistics  <class AppleTemperatureStatistics, id 0x1000001df, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:23 probe IOAudioCodecs
+   +-o IOAudioCodecs  <class IOAudioCodecs, id 0x1000001e0, registered, matched, active,!reachable, busy 0 (2 ms), retain 7>
+13:18:24 probe AppleDiskImagesController
+   +-o AppleDiskImagesController  <class AppleDiskImagesController, id 0x1000001e1, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+13:18:25 probe IONetworkStack
+   +-o IONetworkStack  <class IONetworkStack, id 0x1000002b0, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+13:18:26 probe AppleMobileFileIntegrity
+   +-o AppleMobileFileIntegrity  <class AppleMobileFileIntegrity, id 0x1000002b2, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+13:18:27 probe IOHIDResource
+   +-o IOHIDResource  <class IOHIDResource, id 0x1000002b3, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+13:18:28 probe IOCoreSurfaceRoot
+   +-o IOCoreSurfaceRoot  <class IOSurfaceRoot, id 0x1000002b4, registered, matched, active,!reachable, busy 0 (5 ms), retain 17>
+13:18:29 probe com_apple_filesystems_lifs
+   +-o com_apple_filesystems_lifs  <class com_apple_filesystems_lifs, id 0x1000002b5, registered, matched, active,!reachable, busy 0 (5 ms), retain 7>
+13:18:30 probe AppleFairplayTextCrypter
+   +-o AppleFairplayTextCrypter  <class AppleFairplayTextCrypter, id 0x1000002b6, !registered, !matched, active,!reachable, busy 0, retain 6>
+13:18:31 probe AppleNullTextCrypter
+   +-o AppleNullTextCrypter  <class AppleNullTextCrypter, id 0x1000002b7, !registered, !matched, active,!reachable, busy 0, retain 6>
+13:18:32 probe com_apple_filesystems_apfs
+   +-o com_apple_filesystems_apfs  <class com_apple_filesystems_apfs, id 0x1000002b8, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:33 probe AppleBSDKextStarterTMPFS
+   +-o AppleBSDKextStarterTMPFS  <class AppleBSDKextStarter, id 0x1000002b9, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:35 probe com_apple_AppleFSCompression_AppleFSCompressionTypeZlib
+   +-o com_apple_AppleFSCompression_AppleFSCompressionTypeZlib  <class com_apple_AppleFSCompression_AppleFSCompressionTypeZlib, id 0x1000002ba, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:36 probe AppleBSDKextStarterVPN
+   +-o AppleBSDKextStarterVPN  <class AppleBSDKextStarter, id 0x1000002bb, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:37 probe com_apple_filesystems_hfs
+   +-o com_apple_filesystems_hfs  <class com_apple_filesystems_hfs, id 0x1000002bc, !registered, !matched, active,!reachable, busy 0, retain 5>
+13:18:38 probe IOTimeSyncClockManagerLoader
+   P
+13:18:39 probe IOTimeSyncClockManager
+   +-o IOTimeSyncClockManager  <class IOTimeSyncClockManager, id 0x100000408, !registered, !matched, active,!reachable, busy 0, retain 6>
+13:18:40 probe IOTimeSyncTranslationMach
+   P
+13:18:41 probe IOUserResources
+   +-o IOUserResources  <class IOUserResources, id 0x1000001b9, !registered, !matched, active,!reachable, busy 0, retain 6>
+13:18:42 probe CoreAnalyticsHub
+13:18:43 STALL on 'CoreAnalyticsHub' (ssh: Connection to 127.0.0.1 closed by remote host.)

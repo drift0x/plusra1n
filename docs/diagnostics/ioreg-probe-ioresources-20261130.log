@@ -1,0 +1,10 @@
+13:04:47 probe IOResources
+   +-o IOResources  <class IOResources, id 0x1000001b8, registered, matched, active,!reachable, busy 0 (642 ms), retain 40>
+13:04:47 probe com_apple_driver_FairPlayIOKit
+   +-o com_apple_driver_FairPlayIOKit  <class com_apple_driver_FairPlayIOKit, id 0x1000001ca, registered, matched, active,!reachable, busy 0 (3 ms), retain 7>
+13:04:47 probe com_apple_driver_KeyDeliveryIOKit
+   +-o com_apple_driver_KeyDeliveryIOKit  <class com_apple_driver_KeyDeliveryIOKit, id 0x1000001be, registered, matched, active,!reachable, busy 0 (62 ms), retain 7>
+13:04:48 probe IOReportHub
+   +-o IOReportHub  <class IOReportHub, id 0x1000001bf, registered, matched, active,!reachable, busy 0 (34 ms), retain 6>
+13:04:48 probe CoreAnalyticsHub
+13:04:48 STALL on 'CoreAnalyticsHub' (ssh: Connection to 127.0.0.1 closed by remote host.)

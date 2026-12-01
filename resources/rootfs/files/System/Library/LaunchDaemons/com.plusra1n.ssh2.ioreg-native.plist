@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.plusra1n.ssh2.ioreg-native</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/sbin/ioreg</string>
+		<string>-l</string>
+		<string>-w</string>
+		<string>0</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>UserName</key>
+	<string>root</string>
+	<key>LimitLoadToSessionType</key>
+	<string>System</string>
+	<key>POSIXSpawnType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/private/var/log/ssh2-ioreg-native.txt</string>
+	<key>StandardErrorPath</key>
+	<string>/private/var/log/ssh2-ioreg-native.err</string>
+</dict>
+</plist>

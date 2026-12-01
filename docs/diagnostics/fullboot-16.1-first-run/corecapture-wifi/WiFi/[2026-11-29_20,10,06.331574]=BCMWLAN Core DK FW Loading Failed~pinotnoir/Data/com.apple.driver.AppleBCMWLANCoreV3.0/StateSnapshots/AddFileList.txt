@@ -1,0 +1,19 @@
+History.txt
+_AllPeersVerbose_IO80211PeerManager.txt
+_PrintState_IO80211PeerManager.txt
+CoreState.txt
+InterfaceState_skywalkinfra.txt
+DeviceInfo.xml
+MMIO_Log.txt
+BusState.txt
+CommanderState.txt
+ScanManagerState.txt
+JoinManagerState.txt
+NetManagerState.txt
+BGScanManagerState.txt
+ConfigManagerState.txt
+FaultReportState.txt
+SoC_RAM.bin
+
+
+duration: 14.960493s

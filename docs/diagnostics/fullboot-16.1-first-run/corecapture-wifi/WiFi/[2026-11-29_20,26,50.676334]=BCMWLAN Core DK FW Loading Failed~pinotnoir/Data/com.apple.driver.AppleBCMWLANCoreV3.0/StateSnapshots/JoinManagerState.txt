@@ -1,0 +1,1 @@
+Join Mgr: state=0x00000000 last: started=0.000000000 status=0x0000ffff extended_status=0x0000ffff ssid='' colocScId='' 

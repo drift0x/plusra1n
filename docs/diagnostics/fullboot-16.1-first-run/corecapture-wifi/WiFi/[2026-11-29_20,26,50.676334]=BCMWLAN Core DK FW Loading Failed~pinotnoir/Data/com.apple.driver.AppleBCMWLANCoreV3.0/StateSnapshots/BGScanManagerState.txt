@@ -1,0 +1,1 @@
+BGSCAN: SSID_COUNT=0 BSSID=0 State=Suspended

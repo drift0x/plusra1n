@@ -1,0 +1,180 @@
+InterfaceRole:Infrastructure bsdname:
+fRunning:0 fEnabled:0 fAssociated:0 fSupportsMultiCast:1
+Bssid: 00:00:00:00:00:00
+selfMac: 00:11:22:33:44:55
+fLastEnable:0 ns fLastDisable:0 ns
+fLastSetInterfaceEnable:0 ns fLastSetInterfaceDisable:0 ns
+Dumping TxSubQueue:0 status
+fEnabled:0 fFlowQueue:0 fAc:0
+SingleStats: numMc:0 numInfra:0 numUc:0
+TotalDeQueued:0 TotalStaged:0 TotalDropped:0 lastDequeue:0
+lastdeQueueTime:0 ns lastRequestDequeueTime:0 ns
+logging flowQueue stats
+ifId:0 queueId:0 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Dumping TxSubQueue:1 status
+fEnabled:0 fFlowQueue:0 fAc:1
+SingleStats: numMc:0 numInfra:0 numUc:0
+TotalDeQueued:0 TotalStaged:0 TotalDropped:0 lastDequeue:0
+lastdeQueueTime:0 ns lastRequestDequeueTime:0 ns
+logging flowQueue stats
+ifId:0 queueId:1 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Dumping TxSubQueue:2 status
+fEnabled:0 fFlowQueue:0 fAc:2
+SingleStats: numMc:0 numInfra:0 numUc:0
+TotalDeQueued:0 TotalStaged:0 TotalDropped:0 lastDequeue:0
+lastdeQueueTime:0 ns lastRequestDequeueTime:0 ns
+logging flowQueue stats
+ifId:0 queueId:2 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Dumping TxSubQueue:3 status
+fEnabled:0 fFlowQueue:0 fAc:3
+SingleStats: numMc:0 numInfra:0 numUc:0
+TotalDeQueued:0 TotalStaged:0 TotalDropped:0 lastDequeue:0
+lastdeQueueTime:0 ns lastRequestDequeueTime:0 ns
+logging flowQueue stats
+ifId:0 queueId:3 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Logging TX Completion Queue Status
+TotalCanDequeued:0 TotalEnqueued:0 LastEnqueued:0
+TotalStaged:0 TotalFlushed:0
+lastEnqueueTime:0 ns lastRequestEnqueue:0
+IPC ring not attached
+queueId:4 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Logging RX Completion Queue Status
+TotalCanEnqueue:0 TotalEnqueue:0 LastEqneueud:0
+TotalStaged:0 TotalFlushed:0
+lastEnqueueTime:0 ns lastRequestEnqueue:0
+IPC ring not attached
+queueId:5 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+Logging PCIeSkywalk Adapter Stats
+Logging RX Submission Queue Status
+TotalDequeued:0 TotalStaged:0 Dequeued:0 packetCount:0
+TotalPacketsQueuedFWRing:0 QueuedFWRing0 FlushedPackets:0
+lastdepletedTime:0 depletedState:0
+lastdeQueueTime:0 ns lastRequestDequeueTime:0 ns fwfillTime:0 ns
+IPC ring not attached
+queueId:0 Enable:0
+LastQueueEnable:0 ns LastQueueDisable:0
+fRxDataAvaialbleCount:0
+fPacketCountTotalTXCompCanDrain:0 fPacketCountTotalTXCompDrained:0
+fPacketCountTotalTXCompDropped:0 fPacketCountTotalTXCompStaged:0
+fPacketCountTotalTXCompDrainedByInterface:
+fPacketCountTotalRXCompCanDrain:0 fPacketCountTotalRXCompDrained:0
+fPacketCountTotalRXCompDropped:0 fPacketCountTotalRXCompStaged:0
+fPacketCountTotalRXCompDrainedByInterface:
+fTXTrackerCount:0 fRXTrackerCount:0
+fLastRxRingDrain:0 ns fLastTxRingDrain:0 ns
+PacketPoolStats
+fPacketCountTotalRXFlushed:0 fPacketCountTotalTXFlushed:0
+<unknown> output: U0 (TxReported 0) M0 (TXReported 0) totalout 0, free'd: 0/0 input: U0 M0
+   noack 0 dropped 0
+    lastUcast Tx 52.713 Rx 52.713 RxMacst 52.713 tmr 0 nummbuf 0 alloc 0 reuse 0 numFlushedMbufs 0 (numhighreq 0 numhighdequeue 0) driverCommand 0/0
+    freePools 0 0 0 0 ivars->_num_no_packet_descriptor 0 ivars->_num_fw_packets_freed 0 ivars->_numUnrecognizedPackets 0
+     req=0x0 dp-open 1 scanning 0 sinceStartScan 52713(ms) sinceStopScan 52713(ms) ivars->_num_fwd_packets 0 Monitor=0
+  
+<unknown> peer 15: FF:FF:FF:FF:FF:FF
+   input .... [0 0 0 0]
+   outok .... [0 0 0 0]
+   outerr ... [0 0 0 0]
+   suppress . [0 0 0 0]
+   queue .... [0 0 0 0]
+   pending .. [0 0 0 0]
+   dequeuable [0 0 0 0]
+   in-flight  [0 0 0 0]
+           Last Activity: 52.713 cached 1 txOk 1 txerr 0 txgiveup 0 outok 0 flushed 0
+    tOK=1 cred=[1 0][0] hp=[0 0 0 0] !wtx=[1 1 1 1] dp=1 bm=[0 0 0 0 0]--> [0 0 0 0] 
+           HT: NO, VHT: NO, 
+      pm ivars->state PMOpen credits open -1 close 0 last update 52713ms gen 0 numTx 0 numTxStatus 0/0 numTxStatusError 0 
+         maxTxStatus latency (ms) [0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000]
+
+     data-path history:
+         AC=0: rx [   0    0    0    0    0    0    0    0] tx [   0    0    0    0    0    0    0    0] rxB [      0       0       0       0       0       0       0       0] txB [      0       0       0       0       0       0       0       0]
+        AC=1: rx [   0    0    0    0    0    0    0    0] tx [   0    0    0    0    0    0    0    0] rxB [      0       0       0       0       0       0       0       0] txB [      0       0       0       0       0       0       0       0]
+        AC=2: rx [   0    0    0    0    0    0    0    0] tx [   0    0    0    0    0    0    0    0] rxB [      0       0       0       0       0       0       0       0] txB [      0       0       0       0       0       0       0       0]
+        AC=3: rx [   0    0    0    0    0    0    0    0] tx [   0    0    0    0    0    0    0    0] rxB [      0       0       0       0       0       0       0       0] txB [      0       0       0       0       0       0       0       0]
+            averages: 
+                (Pkt/sec) in    0 out    0   thruput(MBits/sec) In   0.000000 Out   0.000000 
+                (Pkt/sec) in    0 out    0   thruput(MBits/sec) In   0.000000 Out   0.000000 
+                (Pkt/sec) in    0 out    0   thruput(MBits/sec) In   0.000000 Out   0.000000 
+                (Pkt/sec) in    0 out    0   thruput(MBits/sec) In   0.000000 Out   0.000000 
+       pkts sched stats: qt 0 open 0/0 close 0/0 
+       RSSI -100 
+<unknown>
+
+Datapath Stuck Monitor:
+  lastsuccessfulCompletionTime[0]: 000000.000000s
+  successfulCompletionsSinceLastCheck[0]: 0
+  successfulCompletionsSinceLastEnqueue[0]: 0
+  lastFailedCompletionTime[0]: 000000.000000s
+  failedCompletionsSinceLastCheck[0]: 0
+  failedCompletionsSinceLastEnqueue[0]: 0
+  failedCompletionsSinceLastSuccessfulCompletion[0]: 0
+  enqueuedPacketsSinceLastSuccess[0]: 0
+  lastEnqueueTime[0]: 000000.000000s
+  lastEnqueueTimeAtLastCheck[0]: 000000.000000s
+  queuedPacketsAtLastCheck[0]: 0
+  time between most recent enqueue and last check [0] 0ms
+  time between most recent enqueue and now [0] 52713ms
+  lastEnableTime[0]: 000000.000000s - 52713 msec ago
+  lastDisableTime[0]: 000000.000000s - 52713 msec ago
+  lastEvaluationTime[0]: 000000.000000s - 52713 msec ago
+  shouldWatchdog[0]: 0
+
+  lastsuccessfulCompletionTime[1]: 000000.000000s
+  successfulCompletionsSinceLastCheck[1]: 0
+  successfulCompletionsSinceLastEnqueue[1]: 0
+  lastFailedCompletionTime[1]: 000000.000000s
+  failedCompletionsSinceLastCheck[1]: 0
+  failedCompletionsSinceLastEnqueue[1]: 0
+  failedCompletionsSinceLastSuccessfulCompletion[1]: 0
+  enqueuedPacketsSinceLastSuccess[1]: 0
+  lastEnqueueTime[1]: 000000.000000s
+  lastEnqueueTimeAtLastCheck[1]: 000000.000000s
+  queuedPacketsAtLastCheck[1]: 0
+  time between most recent enqueue and last check [1] 0ms
+  time between most recent enqueue and now [1] 52713ms
+  lastEnableTime[1]: 000000.000000s - 52713 msec ago
+  lastDisableTime[1]: 000000.000000s - 52713 msec ago
+  lastEvaluationTime[1]: 000000.000000s - 52713 msec ago
+  shouldWatchdog[1]: 0
+
+  lastsuccessfulCompletionTime[2]: 000000.000000s
+  successfulCompletionsSinceLastCheck[2]: 0
+  successfulCompletionsSinceLastEnqueue[2]: 0
+  lastFailedCompletionTime[2]: 000000.000000s
+  failedCompletionsSinceLastCheck[2]: 0
+  failedCompletionsSinceLastEnqueue[2]: 0
+  failedCompletionsSinceLastSuccessfulCompletion[2]: 0
+  enqueuedPacketsSinceLastSuccess[2]: 0
+  lastEnqueueTime[2]: 000000.000000s
+  lastEnqueueTimeAtLastCheck[2]: 000000.000000s
+  queuedPacketsAtLastCheck[2]: 0
+  time between most recent enqueue and last check [2] 0ms
+  time between most recent enqueue and now [2] 52713ms
+  lastEnableTime[2]: 000000.000000s - 52713 msec ago
+  lastDisableTime[2]: 000000.000000s - 52713 msec ago
+  lastEvaluationTime[2]: 000000.000000s - 52713 msec ago
+  shouldWatchdog[2]: 0
+
+  lastsuccessfulCompletionTime[3]: 000000.000000s
+  successfulCompletionsSinceLastCheck[3]: 0
+  successfulCompletionsSinceLastEnqueue[3]: 0
+  lastFailedCompletionTime[3]: 000000.000000s
+  failedCompletionsSinceLastCheck[3]: 0
+  failedCompletionsSinceLastEnqueue[3]: 0
+  failedCompletionsSinceLastSuccessfulCompletion[3]: 0
+  enqueuedPacketsSinceLastSuccess[3]: 0
+  lastEnqueueTime[3]: 000000.000000s
+  lastEnqueueTimeAtLastCheck[3]: 000000.000000s
+  queuedPacketsAtLastCheck[3]: 0
+  time between most recent enqueue and last check [3] 0ms
+  time between most recent enqueue and now [3] 52713ms
+  lastEnableTime[3]: 000000.000000s - 52713 msec ago
+  lastDisableTime[3]: 000000.000000s - 52713 msec ago
+  lastEvaluationTime[3]: 000000.000000s - 52713 msec ago
+  shouldWatchdog[3]: 0
+

@@ -1,0 +1,530 @@
+21:50:03.325    <Info> idevicerestore 1.0.0-git-ed14f06 (libirecovery 1.4.0, libtatsu 1.1.1)
+21:50:03.342    <Info> Found device in DFU mode
+21:50:03.343    <Info> ECID: 20015998341291
+21:50:03.343    <Info> Identified device as n66ap, iPhone8,2
+21:50:03.343    <Info> Device Product Version: N/A
+21:50:03.343    <Info> Device Product Build: N/A
+21:50:03.343    <Info> Extracting BuildManifest from IPSW
+21:50:03.346    <Info> IPSW Product Version: 15.8.8
+21:50:03.346    <Info> IPSW Product Build: 19H422 Major: 19
+21:50:03.346    <Info> Device supports Image4: true
+21:50:03.346    <Info> Variant: Customer Erase Install (IPSW)
+21:50:03.346    <Info> This restore will erase all device data.
+21:50:03.346    <Info> Checking IPSW for required components...
+21:50:03.347    <Info> All required components found in IPSW
+21:50:03.348    <Info> Getting ApNonce in DFU mode... 49 05 0e 4d 30 16 9f 76 bd 54 d8 ae fb 14 8e 6e 69 b7 12 fe
+21:50:03.348    <Info> Trying to fetch new SHSH blob
+21:50:03.348    <Info> Getting SepNonce in dfu mode... b0 d0 99 fb 05 f5 9a 71 c2 f2 6e d7 c0 76 e4 99 f3 64 42 84
+21:50:03.600    <Info> Received SHSH blobs
+21:50:03.602    <Info> Extracting iBSS.n66.RELEASE.im4p (Firmware/dfu/iBSS.n66.RELEASE.im4p)...
+21:50:03.603    <Info> Personalizing IMG4 component iBSS...
+21:50:03.604    <Info> Sending iBSS (261799 bytes)...
+21:50:05.607    <Info> Nonce: 49 05 0e 4d 30 16 9f 76 bd 54 d8 ae fb 14 8e 6e 69 b7 12 fe
+21:50:05.607    <Info> Extracting iBEC.n66.RELEASE.im4p (Firmware/dfu/iBEC.n66.RELEASE.im4p)...
+21:50:05.609    <Info> Personalizing IMG4 component iBEC...
+21:50:05.609    <Info> Sending iBEC (457815 bytes)...
+21:50:08.366    <Info> INFO: device serial number is XXXXXXXXXXXX
+21:50:08.366    <Info> Recovery Mode Environment:
+21:50:08.368    <Info> iBoot build-version=iBoot-7459.140.15
+21:50:08.370    <Info> iBoot build-style=RELEASE
+21:50:08.380    <Info> Sending RestoreLogo...
+21:50:08.380    <Info> Extracting applelogo@3x~iphone.im4p (Firmware/all_flash/applelogo@3x~iphone.im4p)...
+21:50:08.381    <Info> Personalizing IMG4 component RestoreLogo...
+21:50:08.381    <Info> Sending RestoreLogo (19367 bytes)...
+21:50:08.398    <Info> Extracting 098-68700-067.dmg.trustcache (Firmware/098-68700-067.dmg.trustcache)...
+21:50:08.398    <Info> Personalizing IMG4 component RestoreTrustCache...
+21:50:08.398    <Info> Sending RestoreTrustCache (11292 bytes)...
+21:50:08.403    <Info> ramdisk-size=0x20000000
+21:50:08.403    <Info> Extracting 098-68700-067.dmg (098-68700-067.dmg)...
+21:50:08.556    <Info> Personalizing IMG4 component RestoreRamDisk...
+21:50:08.570    <Info> Sending RestoreRamDisk (113851908 bytes)...
+21:50:14.472    <Info> Extracting DeviceTree.n66ap.im4p (Firmware/all_flash/DeviceTree.n66ap.im4p)...
+21:50:14.485    <Info> Personalizing IMG4 component RestoreDeviceTree...
+21:50:14.485    <Info> Sending RestoreDeviceTree (32233 bytes)...
+21:50:14.497    <Info> Extracting sep-firmware.n66.RELEASE.im4p (Firmware/all_flash/sep-firmware.n66.RELEASE.im4p)...
+21:50:14.503    <Info> Personalizing IMG4 component RestoreSEP...
+21:50:14.504    <Info> Sending RestoreSEP (3221734 bytes)...
+21:50:14.595    <Info> Extracting kernelcache.release.n66 (kernelcache.release.n66)...
+21:50:14.679    <Info> Personalizing IMG4 component RestoreKernelCache...
+21:50:14.680    <Info> Sending RestoreKernelCache (20850159 bytes)...
+21:50:16.825    <Info> Waiting for device to enter restore mode...
+21:50:22.284    <Info> About to restore device... 
+21:50:22.291    <Info> Connecting now...
+21:50:22.295    <Info> Connected to com.apple.mobile.restored, version 15
+21:50:22.295    <Info> Device ffffffffffffffffffffffffffffffff000006be has successfully entered restore mode
+21:50:22.297    <Info> Hardware Information:
+21:50:22.297    <Info> BoardID: 6
+21:50:22.297    <Info> ChipID: 32768
+21:50:22.297    <Info> UniqueChipID: 20015998341291
+21:50:22.297    <Info> ProductionMode: true
+21:50:22.298    <Info> Starting Reverse Proxy
+21:50:22.418    <Info> Device will not use nonce slots.
+21:50:22.419 <Verbose> ReverseProxy[Ctrl]: (status=1) Ready
+21:50:22.423 <Verbose> Checkpoint completed id: 0x655 (is_host_compatible) result=0
+21:50:22.423 <Verbose> Checkpoint started   id: 0x604 (set_weight_from_options)
+21:50:22.424 <Verbose> Checkpoint completed id: 0x604 (set_weight_from_options) result=0
+21:50:22.424 <Verbose> Checkpoint started   id: 0x68F (unknown)
+21:50:22.425 <Verbose> Checkpoint completed id: 0x68F (unknown) result=0
+21:50:22.425 <Verbose> Checkpoint started   id: 0x1800000608 (device_has_hoover)
+21:50:22.427 <Verbose> Checkpoint completed id: 0x1800000608 (device_has_hoover) result=0
+21:50:22.427 <Verbose> Checkpoint started   id: 0x60B (update_ticket)
+21:50:22.428    <Info> About to send RootTicket...
+21:50:22.428    <Info> Sending RootTicket now...
+21:50:22.428    <Info> Done sending RootTicket
+21:50:22.431 <Verbose> Checkpoint completed id: 0x60B (update_ticket) result=0
+21:50:22.431 <Verbose> Checkpoint started   id: 0x60D (wait_for_storage)
+21:50:22.431    <Info> Waiting for NAND (28)
+21:50:22.443 <Verbose> Checkpoint completed id: 0x60D (wait_for_storage) result=0
+21:50:22.443 <Verbose> Checkpoint started   id: 0x60E (update_s3e_firmware)
+21:50:22.443    <Info> Updating NAND Firmware (58)
+21:50:29.795 <Verbose> Checkpoint completed id: 0x60E (update_s3e_firmware) result=0
+21:50:29.796 <Verbose> Checkpoint started   id: 0x10000060F (clear_remap_variable)
+21:50:29.816 <Verbose> Checkpoint completed id: 0x10000060F (clear_remap_variable) result=0
+21:50:29.817 <Verbose> Checkpoint started   id: 0x10000065C (print_nvram_variables)
+21:50:29.837 <Verbose> Checkpoint completed id: 0x10000065C (print_nvram_variables) result=0
+21:50:29.837 <Verbose> Checkpoint started   id: 0x610 (asp_nand_set_writable)
+21:50:29.838 <Verbose> Checkpoint completed id: 0x610 (asp_nand_set_writable) result=0
+21:50:29.839 <Verbose> Checkpoint started   id: 0x100000613 (find_filesystem_partitions)
+21:50:30.113 <Verbose> Checkpoint completed id: 0x100000613 (find_filesystem_partitions) result=0
+21:50:30.113 <Verbose> Checkpoint started   id: 0x67E (unknown)
+21:50:30.113 <Verbose> Checkpoint completed id: 0x67E (unknown) result=0
+21:50:30.113 <Verbose> Checkpoint started   id: 0x609 (load_sep_os)
+21:50:30.256    <Info> About to send NORData...
+21:50:30.256    <Info> Found firmware path Firmware/all_flash
+21:50:30.257    <Info> Getting firmware manifest from build identity
+21:50:30.257    <Info> Extracting LLB.n66.RELEASE.im4p (Firmware/all_flash/LLB.n66.RELEASE.im4p)...
+21:50:30.259    <Info> Personalizing IMG4 component LLB...
+21:50:30.259    <Info> Extracting applelogo@3x~iphone.im4p (Firmware/all_flash/applelogo@3x~iphone.im4p)...
+21:50:30.259    <Info> Personalizing IMG4 component AppleLogo...
+21:50:30.260    <Info> Extracting batterycharging0@3x~iphone.im4p (Firmware/all_flash/batterycharging0@3x~iphone.im4p)...
+21:50:30.260    <Info> Personalizing IMG4 component BatteryCharging0...
+21:50:30.260    <Info> Extracting batterycharging1@3x~iphone.im4p (Firmware/all_flash/batterycharging1@3x~iphone.im4p)...
+21:50:30.261    <Info> Personalizing IMG4 component BatteryCharging1...
+21:50:30.261    <Info> Extracting batteryfull@3x~iphone.im4p (Firmware/all_flash/batteryfull@3x~iphone.im4p)...
+21:50:30.261    <Info> Personalizing IMG4 component BatteryFull...
+21:50:30.261    <Info> Extracting batterylow0@3x~iphone.im4p (Firmware/all_flash/batterylow0@3x~iphone.im4p)...
+21:50:30.262    <Info> Personalizing IMG4 component BatteryLow0...
+21:50:30.262    <Info> Extracting batterylow1@3x~iphone.im4p (Firmware/all_flash/batterylow1@3x~iphone.im4p)...
+21:50:30.262    <Info> Personalizing IMG4 component BatteryLow1...
+21:50:30.262    <Info> Extracting glyphplugin@1920~iphone-lightning.im4p (Firmware/all_flash/glyphplugin@1920~iphone-lightning.im4p)...
+21:50:30.262    <Info> Personalizing IMG4 component BatteryPlugin...
+21:50:30.262    <Info> Extracting DeviceTree.n66ap.im4p (Firmware/all_flash/DeviceTree.n66ap.im4p)...
+21:50:30.262    <Info> Personalizing IMG4 component DeviceTree...
+21:50:30.262    <Info> Extracting recoverymode@1920~iphone-lightning.im4p (Firmware/all_flash/recoverymode@1920~iphone-lightning.im4p)...
+21:50:30.263    <Info> Personalizing IMG4 component RecoveryMode...
+21:50:30.264    <Info> Extracting iBoot.n66.RELEASE.im4p (Firmware/all_flash/iBoot.n66.RELEASE.im4p)...
+21:50:30.266    <Info> Personalizing IMG4 component iBoot...
+21:50:30.266    <Info> Extracting sep-firmware.n66.RELEASE.im4p (Firmware/all_flash/sep-firmware.n66.RELEASE.im4p)...
+21:50:30.270    <Info> Personalizing IMG4 component RestoreSEP...
+21:50:30.271    <Info> Extracting sep-firmware.n66.RELEASE.im4p (Firmware/all_flash/sep-firmware.n66.RELEASE.im4p)...
+21:50:30.274    <Info> Personalizing IMG4 component SEP...
+21:50:30.275    <Info> Sending NORData now...
+21:50:30.596    <Info> Done sending NORData
+21:50:32.777 <Verbose> Checkpoint completed id: 0x609 (load_sep_os) result=0
+21:50:32.777 <Verbose> Checkpoint started   id: 0x693 (unknown)
+21:50:32.777 <Verbose> Checkpoint completed id: 0x693 (unknown) result=0
+21:50:32.778 <Verbose> Checkpoint started   id: 0x665 (unknown)
+21:50:32.778    <Info> Unmounting filesystems (29)
+21:50:32.778    <Info> Unmounting filesystems (29)
+21:50:32.787    <Info> Unmounting filesystems (29)
+21:50:32.787    <Info> Unmounting filesystems (29)
+21:50:32.787    <Info> Unmounting filesystems (29)
+21:50:32.860    <Info> Unmounting filesystems (29)
+21:50:32.861 <Verbose> Checkpoint completed id: 0x665 (unknown) result=0
+21:50:32.861 <Verbose> Checkpoint started   id: 0x614 (mount_system_partition)
+21:50:32.914 <Verbose> Checkpoint completed id: 0x614 (mount_system_partition) result=0
+21:50:32.915 <Verbose> Checkpoint started   id: 0x100000696 (unknown)
+21:50:32.915 <Verbose> Checkpoint completed id: 0x100000696 (unknown) result=0
+21:50:32.916 <Verbose> Checkpoint started   id: 0x6A3 (unknown)
+21:50:32.916 <Verbose> Checkpoint completed id: 0x6A3 (unknown) result=0
+21:50:32.917 <Verbose> Checkpoint started   id: 0x69F (unknown)
+21:50:32.918 <Verbose> Checkpoint completed id: 0x69F (unknown) result=0
+21:50:32.918 <Verbose> Checkpoint started   id: 0x654 (read_previous_os_build_version)
+21:50:32.919 <Verbose> Checkpoint completed id: 0x654 (read_previous_os_build_version) result=0
+21:50:32.919 <Verbose> Checkpoint started   id: 0x100000697 (unknown)
+21:50:32.920 <Verbose> Checkpoint completed id: 0x100000697 (unknown) result=0
+21:50:32.920 <Verbose> Checkpoint started   id: 0x615 (copy_hardware_info)
+21:50:32.921 <Verbose> Checkpoint completed id: 0x615 (copy_hardware_info) result=0
+21:50:32.922 <Verbose> Checkpoint started   id: 0x616 (fdr_create)
+21:50:33.384    <Info> About to send FDR Trust data...
+21:50:33.384    <Info> Sending FDR Trust data now...
+21:50:33.384    <Info> Done sending FDR Trust Data
+21:50:33.388 <Verbose> Checkpoint completed id: 0x616 (fdr_create) result=0
+21:50:33.388 <Verbose> Checkpoint started   id: 0x617 (fdr_save_data)
+21:50:33.396 <Verbose> Checkpoint completed id: 0x617 (fdr_save_data) result=0
+21:50:33.396 <Verbose> Checkpoint started   id: 0x618 (store_baseband_migration)
+21:50:33.402 <Verbose> Checkpoint completed id: 0x618 (store_baseband_migration) result=0
+21:50:33.402 <Verbose> Checkpoint started   id: 0x100000619 (check_for_restore_log)
+21:50:33.402    <Info> Checking for uncollected logs (44)
+21:50:33.403 <Verbose> Checkpoint completed id: 0x100000619 (check_for_restore_log) result=0
+21:50:33.403 <Verbose> Checkpoint started   id: 0x10000061A (check_for_ota_logs)
+21:50:33.403    <Info> Checking for uncollected logs (44)
+21:50:33.960 <Verbose> ReverseProxy[Ctrl]: (status=3) Connect Request
+21:50:33.962 <Verbose> ReverseProxy[Conn]: (status=1) Ready
+21:50:33.963 <Verbose> ReverseProxy[Conn]: (status=2) Terminated
+21:50:34.030 <Verbose> Checkpoint completed id: 0x10000061A (check_for_ota_logs) result=0
+21:50:34.030 <Verbose> Checkpoint started   id: 0x61B (submit_update_stats)
+21:50:34.098 <Verbose> ReverseProxy[Ctrl]: (status=3) Connect Request
+21:50:34.100 <Verbose> ReverseProxy[Conn]: (status=1) Ready
+21:50:34.101 <Verbose> ReverseProxy[Conn]: (status=2) Terminated
+21:50:34.162 <Verbose> Checkpoint completed id: 0x61B (submit_update_stats) result=0
+21:50:34.162 <Verbose> Checkpoint started   id: 0x661 (unknown)
+21:50:34.190 <Verbose> Checkpoint completed id: 0x661 (unknown) result=0
+21:50:34.190 <Verbose> Checkpoint started   id: 0x61D (unmount_unconditionally)
+21:50:34.190    <Info> Unmounting filesystems (29)
+21:50:34.191    <Info> Unmounting filesystems (29)
+21:50:34.191    <Info> Unmounting filesystems (29)
+21:50:34.191    <Info> Unmounting filesystems (29)
+21:50:34.202    <Info> Unmounting filesystems (29)
+21:50:34.260    <Info> Unmounting filesystems (29)
+21:50:34.276 <Verbose> Checkpoint completed id: 0x61D (unmount_unconditionally) result=0
+21:50:34.276 <Verbose> Checkpoint started   id: 0x90000064E (clean_nand)
+21:50:35.199 <Verbose> Checkpoint completed id: 0x90000064E (clean_nand) result=0
+21:50:35.201 <Verbose> Checkpoint started   id: 0x10000061F (format_effaceable_storage)
+21:50:35.237 <Verbose> Checkpoint completed id: 0x10000061F (format_effaceable_storage) result=0
+21:50:35.239 <Verbose> Checkpoint started   id: 0x68A (unknown)
+21:50:35.241 <Verbose> Checkpoint completed id: 0x68A (unknown) result=0
+21:50:35.242 <Verbose> Checkpoint started   id: 0x621 (create_filesystem_partitions)
+21:50:35.243    <Info> Creating partition map (11)
+21:50:35.323 <Verbose> Checkpoint completed id: 0x621 (create_filesystem_partitions) result=0
+21:50:35.325 <Verbose> Checkpoint started   id: 0x100000677 (unknown)
+21:50:35.327 <Verbose> Checkpoint started   id: 0x660 (unknown)
+21:50:35.329 <Verbose> Checkpoint completed id: 0x660 (unknown) result=0
+21:50:35.331 <Verbose> Checkpoint started   id: 0x622 (reload_filesystem_partitions)
+21:50:35.338 <Verbose> Checkpoint completed id: 0x622 (reload_filesystem_partitions) result=0
+21:50:35.339 <Verbose> Checkpoint started   id: 0x65D (delete_mobilebackups)
+21:50:35.340 <Verbose> Checkpoint completed id: 0x65D (delete_mobilebackups) result=0
+21:50:35.341 <Verbose> Checkpoint started   id: 0x160D (unknown)
+21:50:35.342 <Verbose> Checkpoint completed id: 0x160D (unknown) result=0
+21:50:35.344 <Verbose> Checkpoint started   id: 0x658 (unknown)
+21:50:35.347    <Info> Creating filesystem (12)
+21:50:36.098 <Verbose> Checkpoint completed id: 0x658 (unknown) result=0
+21:50:36.098 <Verbose> Checkpoint started   id: 0x659 (unknown)
+21:50:36.103 <Verbose> Checkpoint completed id: 0x659 (unknown) result=0
+21:50:36.103 <Verbose> Checkpoint started   id: 0x65A (unknown)
+21:50:36.104 <Verbose> Checkpoint completed id: 0x65A (unknown) result=0
+21:50:36.104 <Verbose> Checkpoint started   id: 0x65B (unknown)
+21:50:36.255    <Info> About to send filesystem...
+21:50:36.255 <Verbose> Connecting to ASR on port 12345
+21:50:38.262 <Verbose> Retrying connection...
+21:50:38.264    <Info> Connected to ASR
+21:50:38.264    <Info> Validating the filesystem
+21:50:39.518    <Info> Filesystem validated
+21:50:39.518    <Info> Sending filesystem now...
+21:53:20.102    <Info> Done sending filesystem
+21:53:20.381    <Info> Verifying restore (14)
+21:53:47.510 <Verbose> Checkpoint completed id: 0x65B (unknown) result=0
+21:53:47.511 <Verbose> Checkpoint started   id: 0x680 (unknown)
+21:53:47.547 <Verbose> Checkpoint completed id: 0x680 (unknown) result=0
+21:53:47.547 <Verbose> Checkpoint started   id: 0x675 (unknown)
+21:53:47.933 <Verbose> Checkpoint completed id: 0x675 (unknown) result=0
+21:53:47.933 <Verbose> Checkpoint started   id: 0x68C (unknown)
+21:53:48.001 <Verbose> Checkpoint completed id: 0x68C (unknown) result=0
+21:53:48.001 <Verbose> Checkpoint started   id: 0x626 (mount_filesystem_if_fdr)
+21:53:48.002    <Info> Unmounting filesystems (29)
+21:53:48.002    <Info> Unmounting filesystems (29)
+21:53:48.002    <Info> Unmounting filesystems (29)
+21:53:48.002    <Info> Unmounting filesystems (29)
+21:53:48.002    <Info> Unmounting filesystems (29)
+21:53:48.065    <Info> Unmounting filesystems (29)
+21:53:48.109    <Info> Checking filesystems (15)
+21:54:01.612    <Info> Checking filesystems (15)
+21:54:01.697    <Info> Checking filesystems (15)
+21:54:01.971    <Info> Mounting filesystems (16)
+21:54:01.996    <Info> Mounting filesystems (16)
+21:54:02.019    <Info> Mounting filesystems (16)
+21:54:02.042    <Info> Mounting filesystems (16)
+21:54:02.120 <Verbose> Checkpoint completed id: 0x626 (mount_filesystem_if_fdr) result=0
+21:54:02.121 <Verbose> Checkpoint started   id: 0x662 (unknown)
+21:54:02.122 <Verbose> Checkpoint completed id: 0x662 (unknown) result=0
+21:54:02.123 <Verbose> Checkpoint completed id: 0x100000677 (unknown) result=0
+21:54:02.123 <Verbose> Checkpoint started   id: 0xFFFFFFFF0000067A (unknown)
+21:54:02.124 <Verbose> Checkpoint completed id: 0xFFFFFFFF0000067A (unknown) result=0
+21:54:02.125 <Verbose> Checkpoint started   id: 0x67B (unknown)
+21:54:02.125 <Verbose> Checkpoint started   id: 0x100000627 (fdr_restore_saved_data)
+21:54:02.129 <Verbose> Checkpoint completed id: 0x100000627 (fdr_restore_saved_data) result=0
+21:54:02.129 <Verbose> Checkpoint started   id: 0x10000069A (unknown)
+21:54:02.131 <Verbose> Checkpoint completed id: 0x10000069A (unknown) result=0
+21:54:02.131 <Verbose> Checkpoint started   id: 0x69B (unknown)
+21:54:02.278 <Verbose> Checkpoint completed id: 0x69B (unknown) result=0
+21:54:02.279 <Verbose> Checkpoint started   id: 0xFFFFFFFF00000652 (clear_fips_data_file)
+21:54:02.279 <Verbose> Checkpoint completed id: 0xFFFFFFFF00000652 (clear_fips_data_file) result=0
+21:54:02.279 <Verbose> Checkpoint started   id: 0x100000634 (fdr_recover)
+21:54:02.321 <Verbose> Checkpoint completed id: 0x100000634 (fdr_recover) result=0
+21:54:02.321 <Verbose> Checkpoint started   id: 0x10000067D (unknown)
+21:54:02.321 <Verbose> Checkpoint completed id: 0x10000067D (unknown) result=0
+21:54:02.322 <Verbose> Checkpoint started   id: 0x635 (update_device_firmware)
+21:54:02.326 <Verbose> Checkpoint started   id: 0x100001300 (update_iBoot)
+21:54:02.326    <Info> Unknown operation (80)
+21:54:02.327    <Info> Sending IsiBootEANFirmware image list
+21:54:02.328    <Info> Sending IsiBootNonEssentialFirmware image list
+21:54:05.348    <Info> Flashing firmware (18)
+21:54:05.710 <Verbose> Checkpoint completed id: 0x100001300 (update_iBoot) result=0
+21:54:05.710 <Verbose> Checkpoint started   id: 0x100001312 (unknown)
+21:54:05.711    <Info> Unknown operation (80)
+21:54:05.711    <Info> Sending IsEarlyAccessFirmware image list
+21:54:05.712    <Info> Sending IsiBootEANFirmware image list
+21:54:05.713    <Info> Sending IsiBootNonEssentialFirmware image list
+21:54:05.714 <Verbose> Checkpoint completed id: 0x100001312 (unknown) result=0
+21:54:05.715 <Verbose> Checkpoint started   id: 0x130A (install_fud)
+21:54:05.715    <Info> Requesting FUD data (36)
+21:54:05.715    <Info> Found IsFUDFirmware component AOP
+21:54:05.715    <Info> Found IsFUDFirmware component Ap,SystemVolumeCanonicalMetadata
+21:54:05.715    <Info> Found IsFUDFirmware component RestoreTrustCache
+21:54:05.715    <Info> Found IsFUDFirmware component StaticTrustCache
+21:54:05.715    <Info> Found IsFUDFirmware component SystemVolume
+21:54:05.715    <Info> Sending IsFUDFirmware image list
+21:54:05.716    <Info> Extracting aopfw-s8000aop.im4p (Firmware/AOP/aopfw-s8000aop.im4p)...
+21:54:05.723    <Info> Personalizing IMG4 component AOP...
+21:54:05.724    <Info> Sending IsFUDFirmware for AOP...
+21:54:05.749    <Info> Extracting 098-68819-067.dmg.mtree (Firmware/098-68819-067.dmg.mtree)...
+21:54:05.839    <Info> Personalizing IMG4 component Ap,SystemVolumeCanonicalMetadata...
+21:54:05.848    <Info> Sending IsFUDFirmware for Ap,SystemVolumeCanonicalMetadata...
+21:54:07.191    <Info> Extracting 098-68700-067.dmg.trustcache (Firmware/098-68700-067.dmg.trustcache)...
+21:54:07.193    <Info> Personalizing IMG4 component RestoreTrustCache...
+21:54:07.193    <Info> Sending IsFUDFirmware for RestoreTrustCache...
+21:54:07.195    <Info> Extracting 098-68819-067.dmg.trustcache (Firmware/098-68819-067.dmg.trustcache)...
+21:54:07.196    <Info> Personalizing IMG4 component StaticTrustCache...
+21:54:07.196    <Info> Sending IsFUDFirmware for StaticTrustCache...
+21:54:07.200    <Info> Extracting 098-68819-067.dmg.root_hash (Firmware/098-68819-067.dmg.root_hash)...
+21:54:07.201    <Info> Personalizing IMG4 component SystemVolume...
+21:54:07.201    <Info> Sending IsFUDFirmware for SystemVolume...
+21:54:07.205 <Verbose> Checkpoint completed id: 0x130A (install_fud) result=0
+21:54:07.206 <Verbose> Checkpoint started   id: 0x100001301 (update_gas_gauge)
+21:54:07.206    <Info> Updating gas gauge software (47)
+21:54:07.207 <Verbose> Checkpoint completed id: 0x100001301 (update_gas_gauge) result=0
+21:54:07.207 <Verbose> Checkpoint started   id: 0x100001302 (update_ir_mcu)
+21:54:07.209    <Info> Updating gas gauge software (47)
+21:54:07.210 <Verbose> Checkpoint completed id: 0x100001302 (update_ir_mcu) result=0
+21:54:07.210 <Verbose> Checkpoint started   id: 0x100001304 (update_stockholm)
+21:54:07.210    <Info> Updating Stockholm (55)
+21:54:11.274 <Verbose> Checkpoint completed id: 0x100001304 (update_stockholm) result=0
+21:54:11.278 <Verbose> Checkpoint started   id: 0x10000130C (update_aht)
+21:54:11.282    <Info> Requesting FUD data (36)
+21:54:11.282    <Info> Found IsFUDFirmware component AOP
+21:54:11.282    <Info> Found IsFUDFirmware component Ap,SystemVolumeCanonicalMetadata
+21:54:11.282    <Info> Found IsFUDFirmware component RestoreTrustCache
+21:54:11.282    <Info> Found IsFUDFirmware component StaticTrustCache
+21:54:11.282    <Info> Found IsFUDFirmware component SystemVolume
+21:54:11.282    <Info> Sending IsFUDFirmware image list
+21:54:11.285    <Info> Extracting 098-68819-067.dmg.mtree (Firmware/098-68819-067.dmg.mtree)...
+21:54:11.358    <Info> Personalizing IMG4 component Ap,SystemVolumeCanonicalMetadata...
+21:54:11.364    <Info> Sending IsFUDFirmware for Ap,SystemVolumeCanonicalMetadata...
+21:54:12.703    <Info> Extracting 098-68700-067.dmg.trustcache (Firmware/098-68700-067.dmg.trustcache)...
+21:54:12.704    <Info> Personalizing IMG4 component RestoreTrustCache...
+21:54:12.704    <Info> Sending IsFUDFirmware for RestoreTrustCache...
+21:54:12.706    <Info> Extracting 098-68819-067.dmg.root_hash (Firmware/098-68819-067.dmg.root_hash)...
+21:54:12.707    <Info> Personalizing IMG4 component SystemVolume...
+21:54:12.707    <Info> Sending IsFUDFirmware for SystemVolume...
+21:54:12.709 <Verbose> Checkpoint completed id: 0x10000130C (update_aht) result=0
+21:54:12.710 <Verbose> Checkpoint started   id: 0x100001306 (update_tcon)
+21:54:12.710 <Verbose> Checkpoint completed id: 0x100001306 (update_tcon) result=0
+21:54:12.711 <Verbose> Checkpoint started   id: 0x100001307 (update_orion)
+21:54:12.711 <Verbose> Checkpoint completed id: 0x100001307 (update_orion) result=0
+21:54:12.712 <Verbose> Checkpoint started   id: 0x3545303700001308 (update_madea)
+21:54:12.713 <Verbose> Checkpoint completed id: 0x3545303700001308 (update_madea) result=0
+21:54:12.713 <Verbose> Checkpoint started   id: 0x130E (unknown)
+21:54:12.715 <Verbose> Checkpoint completed id: 0x130E (unknown) result=0
+21:54:12.715 <Verbose> Checkpoint started   id: 0x10000130F (unknown)
+21:54:12.716 <Verbose> Checkpoint completed id: 0x10000130F (unknown) result=0
+21:54:12.717 <Verbose> Checkpoint started   id: 0x130B (update_usbc)
+21:54:12.719 <Verbose> Checkpoint completed id: 0x130B (update_usbc) result=0
+21:54:12.720 <Verbose> Checkpoint started   id: 0x100001303 (update_baseband)
+21:54:12.720    <Info> Updating baseband (19)
+21:54:12.723    <Info> About to send BasebandData...
+21:54:12.725    <Info> Sending Baseband TSS request...
+21:54:13.038    <Info> Received Baseband SHSH blobs
+21:54:13.121 <Verbose> Stitching restoresbl1.mbn
+21:54:13.122 <Verbose> Stitching sbl1.mbn
+21:54:13.169    <Info> Sending BasebandData now...
+21:54:14.310    <Info> Done sending BasebandData
+21:54:14.490    <Info> Updating Baseband in progress...
+21:54:14.598    <Info> About to send BasebandData...
+21:54:14.599    <Info> Sending Baseband TSS request...
+21:54:14.824    <Info> Received Baseband SHSH blobs
+21:54:14.883 <Verbose> Stitching restoresbl1.mbn
+21:54:14.884 <Verbose> Stitching sbl1.mbn
+21:54:14.931    <Info> Sending BasebandData now...
+21:54:16.181    <Info> Done sending BasebandData
+21:54:22.477    <Info> Updating Baseband completed.
+21:54:22.478 <Verbose> Checkpoint completed id: 0x100001303 (update_baseband) result=0
+21:54:22.482 <Verbose> Checkpoint started   id: 0x1310 (unknown)
+21:54:22.485 <Verbose> Checkpoint completed id: 0x1310 (unknown) result=0
+21:54:22.488 <Verbose> Checkpoint started   id: 0x6022E80D00001309 (update_se)
+21:54:22.496    <Info> Updating SE Firmware (59)
+21:54:22.497    <Info> Sending FirmwareResponsePreflight now...
+21:54:22.497    <Info> Done sending FirmwareUpdaterPreflight response
+21:54:23.043 <Verbose> Checkpoint completed id: 0x6022E80D00001309 (update_se) result=0
+21:54:23.047 <Verbose> Checkpoint started   id: 0x130D (unknown)
+21:54:23.060 <Verbose> Checkpoint completed id: 0x130D (unknown) result=0
+21:54:23.061 <Verbose> Checkpoint started   id: 0x100001311 (unknown)
+21:54:23.061    <Info> Updating Veridian (66)
+21:54:23.063 <Verbose> Checkpoint completed id: 0x100001311 (unknown) result=0
+21:54:23.065 <Verbose> Checkpoint started   id: 0x100001316 (unknown)
+21:54:23.065    <Info> Unknown operation (79)
+21:54:23.066 <Verbose> Checkpoint completed id: 0x100001316 (unknown) result=0
+21:54:23.068 <Verbose> Checkpoint started   id: 0x1318 (unknown)
+21:54:23.069    <Info> Unknown operation (82)
+21:54:23.071 <Verbose> Checkpoint completed id: 0x1318 (unknown) result=0
+21:54:23.073 <Verbose> Checkpoint completed id: 0x635 (update_device_firmware) result=0
+21:54:23.074 <Verbose> Checkpoint started   id: 0x10000063C (verify_fdr_data)
+21:54:23.125 <Verbose> Checkpoint completed id: 0x10000063C (verify_fdr_data) result=0
+21:54:23.125 <Verbose> Checkpoint started   id: 0x100000668 (unknown)
+21:54:23.126 <Verbose> Checkpoint started   id: 0x1501 (unknown)
+21:54:23.127 <Verbose> Checkpoint completed id: 0x1501 (unknown) result=0
+21:54:23.128 <Verbose> Checkpoint started   id: 0x1500 (unknown)
+21:54:23.128 <Verbose> Checkpoint completed id: 0x1500 (unknown) result=0
+21:54:23.129 <Verbose> Checkpoint started   id: 0x1503 (unknown)
+21:54:23.130 <Verbose> Checkpoint completed id: 0x1503 (unknown) result=0
+21:54:23.131 <Verbose> Checkpoint started   id: 0x1319 (unknown)
+21:54:23.131 <Verbose> Checkpoint completed id: 0x1319 (unknown) result=0
+21:54:23.132 <Verbose> Checkpoint started   id: 0x131A (unknown)
+21:54:23.133 <Verbose> Checkpoint completed id: 0x131A (unknown) result=0
+21:54:23.133 <Verbose> Checkpoint started   id: 0x1504 (unknown)
+21:54:23.133    <Info> Requesting EAN Data (74)
+21:54:23.134 <Verbose> Checkpoint completed id: 0x1504 (unknown) result=0
+21:54:23.135 <Verbose> Checkpoint started   id: 0x1314 (unknown)
+21:54:23.135 <Verbose> Checkpoint completed id: 0x1314 (unknown) result=0
+21:54:23.136 <Verbose> Checkpoint completed id: 0x100000668 (unknown) result=0
+21:54:23.136 <Verbose> Checkpoint started   id: 0x10000063D (fdr_verify_sealed_manifest)
+21:54:23.137 <Verbose> Checkpoint completed id: 0x10000063D (fdr_verify_sealed_manifest) result=0
+21:54:23.138 <Verbose> Checkpoint started   id: 0x66F (unknown)
+21:54:23.921 <Verbose> Checkpoint completed id: 0x66F (unknown) result=0
+21:54:23.923 <Verbose> Checkpoint started   id: 0xFFFFFFFF00000674 (unknown)
+21:54:23.923    <Info> Creating Protected Volume (67)
+21:54:26.411 <Verbose> Checkpoint completed id: 0xFFFFFFFF00000674 (unknown) result=0
+21:54:26.411 <Verbose> Checkpoint started   id: 0x10000065F (unknown)
+21:54:29.200 <Verbose> Checkpoint completed id: 0x10000065F (unknown) result=0
+21:54:29.201 <Verbose> Checkpoint started   id: 0x100000628 (install_kernel_cache)
+21:54:29.203 <Verbose> Checkpoint started   id: 0xE00 (install_kernel_cache)
+21:54:29.210    <Info> About to send KernelCache...
+21:54:29.210    <Info> Extracting kernelcache.release.n66 (kernelcache.release.n66)...
+21:54:29.296    <Info> Personalizing IMG4 component KernelCache...
+21:54:29.298    <Info> Sending KernelCache now...
+21:54:30.154    <Info> Done sending KernelCache
+21:54:30.286    <Info> Installing kernelcache (27)
+21:54:30.616 <Verbose> Checkpoint completed id: 0xE00 (install_kernel_cache) result=0
+21:54:30.619 <Verbose> Checkpoint started   id: 0xE01 (install_secure_vault_daemon)
+21:54:30.620    <Info> About to send DeviceTree...
+21:54:30.620    <Info> Extracting DeviceTree.n66ap.im4p (Firmware/all_flash/DeviceTree.n66ap.im4p)...
+21:54:30.622    <Info> Personalizing IMG4 component DeviceTree...
+21:54:30.622    <Info> Sending DeviceTree now...
+21:54:30.622    <Info> Done sending DeviceTree
+21:54:30.626    <Info> Installing DeviceTree (61)
+21:54:30.630 <Verbose> Checkpoint completed id: 0xE01 (install_secure_vault_daemon) result=0
+21:54:30.633 <Verbose> Checkpoint started   id: 0xE04 (unknown)
+21:54:30.634    <Info> About to send NORData...
+21:54:30.634    <Info> Found firmware path Firmware/all_flash
+21:54:30.634    <Info> Getting firmware manifest from build identity
+21:54:30.635    <Info> Extracting LLB.n66.RELEASE.im4p (Firmware/all_flash/LLB.n66.RELEASE.im4p)...
+21:54:30.636    <Info> Personalizing IMG4 component LLB...
+21:54:30.636    <Info> Extracting applelogo@3x~iphone.im4p (Firmware/all_flash/applelogo@3x~iphone.im4p)...
+21:54:30.637    <Info> Personalizing IMG4 component AppleLogo...
+21:54:30.637    <Info> Extracting batterycharging0@3x~iphone.im4p (Firmware/all_flash/batterycharging0@3x~iphone.im4p)...
+21:54:30.637    <Info> Personalizing IMG4 component BatteryCharging0...
+21:54:30.638    <Info> Extracting batterycharging1@3x~iphone.im4p (Firmware/all_flash/batterycharging1@3x~iphone.im4p)...
+21:54:30.639    <Info> Personalizing IMG4 component BatteryCharging1...
+21:54:30.639    <Info> Extracting batteryfull@3x~iphone.im4p (Firmware/all_flash/batteryfull@3x~iphone.im4p)...
+21:54:30.640    <Info> Personalizing IMG4 component BatteryFull...
+21:54:30.640    <Info> Extracting batterylow0@3x~iphone.im4p (Firmware/all_flash/batterylow0@3x~iphone.im4p)...
+21:54:30.640    <Info> Personalizing IMG4 component BatteryLow0...
+21:54:30.640    <Info> Extracting batterylow1@3x~iphone.im4p (Firmware/all_flash/batterylow1@3x~iphone.im4p)...
+21:54:30.641    <Info> Personalizing IMG4 component BatteryLow1...
+21:54:30.641    <Info> Extracting glyphplugin@1920~iphone-lightning.im4p (Firmware/all_flash/glyphplugin@1920~iphone-lightning.im4p)...
+21:54:30.641    <Info> Personalizing IMG4 component BatteryPlugin...
+21:54:30.641    <Info> Extracting DeviceTree.n66ap.im4p (Firmware/all_flash/DeviceTree.n66ap.im4p)...
+21:54:30.641    <Info> Personalizing IMG4 component DeviceTree...
+21:54:30.641    <Info> Extracting recoverymode@1920~iphone-lightning.im4p (Firmware/all_flash/recoverymode@1920~iphone-lightning.im4p)...
+21:54:30.642    <Info> Personalizing IMG4 component RecoveryMode...
+21:54:30.643    <Info> Extracting iBoot.n66.RELEASE.im4p (Firmware/all_flash/iBoot.n66.RELEASE.im4p)...
+21:54:30.645    <Info> Personalizing IMG4 component iBoot...
+21:54:30.645    <Info> Extracting sep-firmware.n66.RELEASE.im4p (Firmware/all_flash/sep-firmware.n66.RELEASE.im4p)...
+21:54:30.657    <Info> Personalizing IMG4 component RestoreSEP...
+21:54:30.658    <Info> Extracting sep-firmware.n66.RELEASE.im4p (Firmware/all_flash/sep-firmware.n66.RELEASE.im4p)...
+21:54:30.661    <Info> Personalizing IMG4 component SEP...
+21:54:30.662    <Info> Sending NORData now...
+21:54:31.005    <Info> Done sending NORData
+21:54:31.077 <Verbose> Checkpoint completed id: 0xE04 (unknown) result=0
+21:54:31.077 <Verbose> Checkpoint started   id: 0xE05 (unknown)
+21:54:31.077    <Info> About to send SystemImageRootHash...
+21:54:31.077    <Info> Extracting 098-68819-067.dmg.root_hash (Firmware/098-68819-067.dmg.root_hash)...
+21:54:31.077    <Info> Personalizing IMG4 component SystemVolume...
+21:54:31.077    <Info> Sending SystemImageRootHash now...
+21:54:31.078    <Info> Done sending SystemImageRootHash
+21:54:31.079 <Verbose> Checkpoint completed id: 0xE05 (unknown) result=0
+21:54:31.080 <Verbose> Checkpoint started   id: 0xE03 (unknown)
+21:54:31.081 <Verbose> Checkpoint completed id: 0xE03 (unknown) result=0
+21:54:31.082 <Verbose> Checkpoint completed id: 0x100000628 (install_kernel_cache) result=0
+21:54:31.082 <Verbose> Checkpoint started   id: 0x64D (check_mounted)
+21:54:31.083 <Verbose> Checkpoint started   id: 0xF00 (fixup_var)
+21:54:31.083    <Info> Fixing up /var (17)
+21:54:31.083    <Info> Creating system key bag (50)
+21:54:56.064 <Verbose> Checkpoint completed id: 0xF00 (fixup_var) result=0
+21:54:56.065 <Verbose> Checkpoint started   id: 0xF01 (restore_ota_logs)
+21:54:56.069 <Verbose> Checkpoint completed id: 0xF01 (restore_ota_logs) result=0
+21:54:56.070 <Verbose> Checkpoint started   id: 0xF04 (create_partition_mountpoints)
+21:54:56.114 <Verbose> Checkpoint completed id: 0xF04 (create_partition_mountpoints) result=0
+21:54:56.114 <Verbose> Checkpoint started   id: 0xF09 (unknown)
+21:54:56.116 <Verbose> ReverseProxy[Ctrl]: (status=3) Connect Request
+21:54:56.117 <Verbose> ReverseProxy[Conn]: (status=1) Ready
+21:54:56.118 <Verbose> ReverseProxy[Conn]: (status=2) Terminated
+21:54:56.119 <Verbose> Checkpoint completed id: 0xF09 (unknown) result=0
+21:54:56.120 <Verbose> Checkpoint completed id: 0x64D (check_mounted) result=0
+21:54:56.121 <Verbose> Checkpoint started   id: 0x69E (unknown)
+21:54:56.142 <Verbose> Checkpoint completed id: 0x69E (unknown) result=0
+21:54:56.142 <Verbose> Checkpoint started   id: 0x6022E80D0000063B (unknown)
+21:54:56.142 <Verbose> Checkpoint completed id: 0x6022E80D0000063B (unknown) result=0
+21:54:56.143 <Verbose> Checkpoint started   id: 0x639 (persistent_boot_args)
+21:54:56.143    <Info> Modifying persistent boot-args (25)
+21:54:56.164 <Verbose> Checkpoint completed id: 0x639 (persistent_boot_args) result=0
+21:54:56.164 <Verbose> Checkpoint started   id: 0x6022E80D0000065E (update_partitions_for_apfs)
+21:54:56.165 <Verbose> Checkpoint completed id: 0x6022E80D0000065E (update_partitions_for_apfs) result=0
+21:54:56.166 <Verbose> Checkpoint started   id: 0x688 (unknown)
+21:54:56.472 <Verbose> Checkpoint completed id: 0x688 (unknown) result=0
+21:54:56.472 <Verbose> Checkpoint completed id: 0x67B (unknown) result=0
+21:54:56.473 <Verbose> Checkpoint started   id: 0x1600 (unknown)
+21:54:56.474 <Verbose> Checkpoint completed id: 0x1600 (unknown) result=0
+21:54:56.474 <Verbose> Checkpoint started   id: 0x63F (set_boot_command)
+21:54:56.475 <Verbose> Checkpoint completed id: 0x63F (set_boot_command) result=0
+21:54:56.476 <Verbose> Checkpoint started   id: 0x100000640 (set_autoboot_delay)
+21:54:56.551 <Verbose> Checkpoint completed id: 0x100000640 (set_autoboot_delay) result=0
+21:54:56.552 <Verbose> Checkpoint started   id: 0x10000068B (unknown)
+21:54:56.552    <Info> About to send SystemImageCanonicalMetadata...
+21:54:56.552    <Info> Extracting 098-68819-067.dmg.mtree (Firmware/098-68819-067.dmg.mtree)...
+21:54:56.633    <Info> Personalizing IMG4 component Ap,SystemVolumeCanonicalMetadata...
+21:54:56.646    <Info> Sending SystemImageCanonicalMetadata now...
+21:54:57.819    <Info> Done sending SystemImageCanonicalMetadata
+21:55:42.063    <Info> About to send SystemImageRootHash...
+21:55:42.064    <Info> Extracting 098-68819-067.dmg.root_hash (Firmware/098-68819-067.dmg.root_hash)...
+21:55:42.064    <Info> Personalizing IMG4 component SystemVolume...
+21:55:42.064    <Info> Sending SystemImageRootHash now...
+21:55:42.064    <Info> Done sending SystemImageRootHash
+21:55:42.066    <Info> Unmounting filesystems (29)
+21:55:42.066    <Info> Unmounting filesystems (29)
+21:55:42.069    <Info> Unmounting filesystems (29)
+21:55:42.081    <Info> Unmounting filesystems (29)
+21:55:42.088    <Info> Unmounting filesystems (29)
+21:55:42.150    <Info> Unmounting filesystems (29)
+21:55:42.213    <Info> Sealing System Volume (77)
+21:56:24.643 <Verbose> Checkpoint completed id: 0x10000068B (unknown) result=0
+21:56:24.644 <Verbose> Checkpoint started   id: 0x100000669 (unknown)
+21:56:24.810 <Verbose> Checkpoint completed id: 0x100000669 (unknown) result=0
+21:56:24.810 <Verbose> Checkpoint started   id: 0x100000642 (unmount_filesystems)
+21:56:24.810    <Info> Unmounting filesystems (29)
+21:56:24.810    <Info> Unmounting filesystems (29)
+21:56:24.810    <Info> Unmounting filesystems (29)
+21:56:24.811    <Info> Unmounting filesystems (29)
+21:56:24.811    <Info> Unmounting filesystems (29)
+21:56:24.811    <Info> Unmounting filesystems (29)
+21:56:24.818 <Verbose> Checkpoint completed id: 0x100000642 (unmount_filesystems) result=0
+21:56:24.819 <Verbose> Checkpoint started   id: 0x67C (unknown)
+21:56:24.860 <Verbose> Checkpoint completed id: 0x67C (unknown) result=0
+21:56:24.860 <Verbose> Checkpoint started   id: 0x1613 (unknown)
+21:56:24.861 <Verbose> Checkpoint completed id: 0x1613 (unknown) result=0
+21:56:24.862 <Verbose> Checkpoint started   id: 0x647 (cleanup_check_result)
+21:56:24.862 <Verbose> Checkpoint completed id: 0x647 (cleanup_check_result) result=0
+21:56:24.863 <Verbose> Checkpoint started   id: 0x648 (cleanup_send_final_status)
+21:56:24.863    <Info> Got status message
+21:56:24.863    <Info> Status: Restore Finished
+21:56:25.199 <Verbose> ReverseProxy[Ctrl]: (status=2) Terminated
+21:56:25.199    <Info> DONE

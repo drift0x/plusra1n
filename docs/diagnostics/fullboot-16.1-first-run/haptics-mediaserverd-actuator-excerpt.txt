@@ -1,0 +1,126 @@
+Nov 30 16:25:23.454691 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:48    rtaid::DetectorNode:0xe58850ec0] constructed Actuator-Output
+Nov 30 16:25:23.454786 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:126   rtaid::Detector:0xe58850700] Created node Actuator-Output with nodeID 94 - reporting period = 10.000000, sample rate = 48000.000000
+Nov 30 16:25:23.454946 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:48    rtaid::DetectorNode:0xe58937740] constructed Actuator-Input
+Nov 30 16:25:23.455031 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:126   rtaid::Detector:0xe58850700] Created node Actuator-Input with nodeID 95 - reporting period = 10.000000, sample rate = 48000.000000
+Nov 30 16:25:23.457092 mediaserverd(CoreAudio)[666] <Notice>:  HALS_Device::Activate: activating device 93: Actuator
+Nov 30 16:25:23.515323 mediaserverd(CoreFoundation)[666] <Debug>: found no value for key AllowVibeInMultiRoute in CFPrefsSearchListSource<0xe58924d50> (Domain: com.apple.audio.virtualaudio, Container: (null))
+Nov 30 16:25:23.515407 mediaserverd(CoreFoundation)[666] <Debug>: found no value for key AllowVibeInMultiRoute in CFPrefsSearchListSource<0xe58924d50> (Domain: com.apple.audio.virtualaudio, Container: (null))
+Nov 30 16:25:23.546460 mediaserverd(VirtualAudio)[666] <Info>:  DeviceListener_Aspen.cpp:311   AudioObjectID: 93, UID = "Actuator"
+Nov 30 16:25:23.547326 mediaserverd(VirtualAudio)[666] <Info>:  DeviceListener_Aspen.cpp:195   Newly connected device located. UID: "Actuator", AudioObjectID: 93
+Nov 30 16:25:23.547456 mediaserverd(VirtualAudio)[666] <Notice>:         DeviceManager.cpp:276   Handling device state [Added] for Device ID: 93 for UID: Actuator
+Nov 30 16:25:23.547524 mediaserverd(VirtualAudio)[666] <Info>:         DeviceManager.cpp:227   Creating Device ID: 93 with UID: Actuator
+Nov 30 16:25:23.549665 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:92    rtaid::Detector:0xe58850700] Node Actuator-Output with nodeID 94 already present, replacing it
+Nov 30 16:25:23.549753 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:53    rtaid::DetectorNode:0xe58850ec0] destroyed Actuator-Output
+Nov 30 16:25:23.550006 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:48    rtaid::DetectorNode:0xe58850ea0] constructed Actuator-Output
+Nov 30 16:25:23.550082 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:126   rtaid::Detector:0xe58850700] Created node Actuator-Output with nodeID 94 - reporting period = 10.000000, sample rate = 48000.000000
+Nov 30 16:25:23.550153 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:92    rtaid::Detector:0xe58850700] Node Actuator-Input with nodeID 95 already present, replacing it
+Nov 30 16:25:23.550239 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:53    rtaid::DetectorNode:0xe58937740] destroyed Actuator-Input
+Nov 30 16:25:23.550649 mediaserverd(libAudioIssueDetector.dylib)[666] <Info>: [DetectorNode.cpp:48    rtaid::DetectorNode:0xe58851020] constructed Actuator-Input
+Nov 30 16:25:23.550732 mediaserverd(libAudioIssueDetector.dylib)[666] <Notice>: [Detector.cpp:126   rtaid::Detector:0xe58850700] Created node Actuator-Input with nodeID 95 - reporting period = 10.000000, sample rate = 48000.000000
+Nov 30 16:25:23.552386 mediaserverd(VirtualAudio)[666] <Debug>:     Device_HAL_Common.cpp:88    took hog mode on device 93 with UID "Actuator" (our pid = 666)
+Nov 30 16:25:23.552493 mediaserverd(VirtualAudio)[666] <Debug>:     Device_HAL_Common.cpp:100   Created physical device [ id: 93; addr: 0xe588a9860; uid: "Actuator"; streams: {  } ].
+Nov 30 16:25:23.552682 mediaserverd(VirtualAudio)[666] <Notice>:     Device_HAL_Common.cpp:747   Created input stream with ID 95 (0xe588a8ed8) for device [ id: 93; addr: 0xe588a9860; uid: "Actuator"; streams: { i/95/0xe588a8ed8,  } ],
+Nov 30 16:25:23.552891 mediaserverd(VirtualAudio)[666] <Notice>:     Device_HAL_Common.cpp:747   Created output stream with ID 94 (0xe588a8f58) for device [ id: 93; addr: 0xe588a9860; uid: "Actuator"; streams: { i/95/0xe588a8ed8, o/94/0xe588a8f58 } ],
+Nov 30 16:25:23.553385 mediaserverd(VirtualAudio)[666] <Debug>: Device_Actuator_Aspen.cpp:118   Creating Actuator Port
+Nov 30 16:25:23.554246 mediaserverd(CoreFoundation)[666] <Debug>: Bundle: <private>, key: pact, value: (null), table: Localizable, localizationName: (null), result: Actuator
+Nov 30 16:25:23.554543 mediaserverd(CoreFoundation)[666] <Debug>: Bundle: <private>, key: pact, value: (null), table: Localizable, localizationName: (null), result: Actuator
+Nov 30 16:25:23.554636 mediaserverd(VirtualAudio)[666] <Error>: ActuatorSettingsFactory_Aspen.cpp:227   EXCEPTION (std::logic_error): "Invalid Product Type"
+Nov 30 16:25:23.554716 mediaserverd(VirtualAudio)[666] <Error>:         DeviceManager.cpp:287   Could not add PhysicalDevice ID: 93 UID: Actuator. Reason: Invalid Product Type
+Nov 30 16:25:23.559473 mediaserverd(VirtualAudio)[666] <Info>:  DeviceListener_Aspen.cpp:311   AudioObjectID: 93, UID = "Actuator"
+Nov 30 16:25:23.581836 mediaserverd(VirtualAudio)[666] <Notice>:          CPMSInterface.mm:97    CPMS for Haptics is unsupported
+Nov 30 16:25:23.587630 mediaserverd(VirtualAudio)[666] <Info>:  DeviceListener_Aspen.cpp:311   AudioObjectID: 93, UID = "Actuator"
+Nov 30 16:25:23.590418 mediaserverd(VirtualAudio)[666] <Info>:  DeviceListener_Aspen.cpp:195   Newly connected device located. UID: "Actuator", AudioObjectID: 93
+Nov 30 16:25:23.590517 mediaserverd(VirtualAudio)[666] <Notice>:         DeviceManager.cpp:276   Handling device state [Added] for Device ID: 93 for UID: Actuator
+Nov 30 16:25:23.590603 mediaserverd(VirtualAudio)[666] <Info>:         DeviceManager.cpp:227   Creating Device ID: 93 with UID: Actuator
+Nov 30 16:25:23.601840 mediaserverd(CoreFoundation)[666] <Debug>: found no value for key vibeIntensity in CFPrefsPlistSource<0xe589067a0> (Domain: com.apple.mediaexperience, User: kCFPreferencesCurrentUser, ByHost: No, Container: (null), Contents Need Refresh: No)
+Nov 30 16:25:23.637876 mediaserverd(MediaExperience)[666] <Notice>: -CMSMDevState- cmsmdevicestate_UpdateVibrateOnRing: Vibrate on ring preference changed to: ON
+Nov 30 16:25:23.638278 mediaserverd(MediaExperience)[666] <Notice>: -CMSMDevState- cmsmdevicestate_UpdateVibrateOnSilent: Vibrate on silent preference changed to: ON
+Nov 30 16:25:23.645741 mediaserverd(libVibeSynthEngine.dylib)[666] <Notice>:       VibeSynthEngine.cpp:30    Using Legacy Vibe Engine
+Nov 30 16:25:23.703289 mediaserverd(MediaExperience)[666] <Notice>: -CMVAEndptMgr- vaemUpdateConnectedOutputPortsList: New wired port: Name: 'Actuator' PortType: tcap Port=151
+Nov 30 16:25:23.863302 mediaserverd(AudioToolbox)[666] <Notice>:    HapticServerManager.mm:30    Initialize: === Initializing Haptic 2.0 Engine ===
+Nov 30 16:25:23.864030 mediaserverd(CoreFoundation)[666] <Debug>: found no value for key hapticvibe_verbose in CFPrefsSearchListSource<0xe5880b060> (Domain: com.apple.coreaudio, Container: (null))
+Nov 30 16:25:23.864837 mediaserverd(AudioToolbox)[666] <Info>: ProductTuningAdjustmentManager.mm:24    ProductTuningAdjustmentManager: Preparing HapticEngine per-product tuning for 'N66'
+Nov 30 16:25:23.864994 mediaserverd(AudioToolbox)[666] <Debug>:           HapticSynth.cpp:96    HapticSynth: creating HapticSynth with RunMode 0x2
+Nov 30 16:25:23.865181 mediaserverd(AudioToolbox)[666] <Debug>:           AQMixEngine.cpp:775   ->AQMEDevice(0xe58b43910)::AddIOClient <SynthNodeClient@0xe58b49e30 mHaptic 0>
+Nov 30 16:25:23.870032 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:64    AUHapticSynth::AUHapticSynth(0xe5906a840) [1104 bytes]
+Nov 30 16:25:23.870285 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:277   AUHapticSynth::GetPropertyInfo returning -10879
+Nov 30 16:25:23.870364 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:103   AUHapticSynth::SetBusCount(0xe5906a840, scope 2, inCount 2)
+Nov 30 16:25:23.870890 mediaserverd(AudioToolbox)[666] <Debug>:         AVHapticServer.mm:1972  -[AVHapticServer addProcessEntry:]: New client added to PID 666 with index 0
+Nov 30 16:25:23.870956 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1975  -[AVHapticServer addProcessEntry:]: New client ID: 0x100029a
+Nov 30 16:25:23.871017 mediaserverd(AudioToolbox)[666] <Debug>:         AVHapticServer.mm:1697  -[AVHapticServer setupSSSClient]: Setting up persistant client for SSS: ID: 0x100029a
+Nov 30 16:25:23.871168 mediaserverd(AudioToolbox)[666] <Debug>:         AVHapticServer.mm:1746  -[AVHapticServer incrementInit:]: init count now 1 -- initializing and loading synth
+Nov 30 16:25:23.871229 mediaserverd(AudioToolbox)[666] <Info>:           HapticSynth.cpp:133   initialize: initializing synth
+Nov 30 16:25:23.871300 mediaserverd(AudioToolbox)[666] <Info>:           HapticSynth.cpp:136   initialize: initializing outputs
+Nov 30 16:25:23.871499 mediaserverd(AudioToolbox)[666] <Notice>:           HapticSynth.cpp:147   operator(): Setting HapticSynth AU audio output bus format to 2-chan, SR 48000.000000
+Nov 30 16:25:23.871624 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:80    AUHapticSynth::Initialize(0xe5906a840)
+Nov 30 16:25:23.873762 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:277   AUHapticSynth::GetPropertyInfo returning -10879
+Nov 30 16:25:23.873835 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:103   AUHapticSynth::SetBusCount(0xe5906a840, scope 3, inCount 6)
+Nov 30 16:25:23.874278 mediaserverd(AudioToolbox)[666] <Info>:           HapticSynth.cpp:186   initialize: Done initializing
+Nov 30 16:25:23.874347 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1722  -[AVHapticServer loadSynthPreset]: Product: 'N66'
+Nov 30 16:25:23.874445 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1725  -[AVHapticServer loadSynthPreset]: Product does not support closed loop haptics, loading generic config
+Nov 30 16:25:23.874550 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:197   loadPresetDictionary: Cleaning out all old preset data
+Nov 30 16:25:23.874612 mediaserverd(libEmbeddedSystemAUs.dylib)[666] <Debug>:         AUHapticSynth.cpp:384   AUHapticSynth::SetProperty: kAUSamplerProperty_Clean - cleaning AU
+Nov 30 16:25:23.879554 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:234   loadPresetDictionary: Preset has 5 events
+Nov 30 16:25:23.879615 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:257   loadPresetDictionary: No top-level type ID -- we'll search in the Layers
+Nov 30 16:25:23.879695 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:264   loadPresetDictionary: Event has 4 layers
+Nov 30 16:25:23.879745 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:308   walkLayerList: Layer name: Default
+Nov 30 16:25:23.879834 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:314   walkLayerList: Found layer ID: 127
+Nov 30 16:25:23.879898 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:324   walkLayerList: Key will be 127
+Nov 30 16:25:23.879981 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.880676 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:504   walkLayerList: Adding new Locality: Default
+Nov 30 16:25:23.880745 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:529   walkLayerList: Default Transient Sharpness for Locality Default is 0.000000
+Nov 30 16:25:23.880830 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:551   walkLayerList: Default Transient Intensity for Locality Default is 0.000000
+Nov 30 16:25:23.881725 mediaserverd(AudioToolbox)[666] <Error>:    HapticSynth_Parser.cpp:639   walkZoneList: Empty zones array
+Nov 30 16:25:23.881806 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:308   walkLayerList: Layer name: Audio Sine Enveloped
+Nov 30 16:25:23.881856 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:314   walkLayerList: Found layer ID: 1
+Nov 30 16:25:23.881938 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:324   walkLayerList: Key will be 1
+Nov 30 16:25:23.881988 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.884647 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:653   walkZoneList: Found zone ID: 127
+Nov 30 16:25:23.884705 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:659   walkZoneList: Zone velocity range: 127-127
+Nov 30 16:25:23.885757 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.885828 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:308   walkLayerList: Layer name: Audio Sine Transient
+Nov 30 16:25:23.885895 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:314   walkLayerList: Found layer ID: 2
+Nov 30 16:25:23.885956 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:324   walkLayerList: Key will be 2
+Nov 30 16:25:23.886039 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.889914 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:653   walkZoneList: Found zone ID: 127
+Nov 30 16:25:23.889953 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:659   walkZoneList: Zone velocity range: 127-127
+Nov 30 16:25:23.890925 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.891011 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:308   walkLayerList: Layer name: Audio Click
+Nov 30 16:25:23.891089 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:314   walkLayerList: Found layer ID: 43
+Nov 30 16:25:23.891151 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:324   walkLayerList: Key will be 43
+Nov 30 16:25:23.891223 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.914111 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:653   walkZoneList: Found zone ID: 127
+Nov 30 16:25:23.914173 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:659   walkZoneList: Zone velocity range: 127-127
+Nov 30 16:25:23.915300 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.915427 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:246   loadPresetDictionary: ID: 32512 (0x7f00)
+Nov 30 16:25:23.915492 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:254   loadPresetDictionary: audio: 1 haptic: 0 keynum: 0 velocity: 127
+Nov 30 16:25:23.915578 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:264   loadPresetDictionary: Event has 1 layers
+Nov 30 16:25:23.915651 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.921571 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.921646 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:246   loadPresetDictionary: ID: 32557 (0x7f2d)
+Nov 30 16:25:23.921704 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:254   loadPresetDictionary: audio: 1 haptic: 1 keynum: 45 velocity: 127
+Nov 30 16:25:23.921788 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:264   loadPresetDictionary: Event has 1 layers
+Nov 30 16:25:23.921859 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.927861 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.927926 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:246   loadPresetDictionary: ID: 29485 (0x732d)
+Nov 30 16:25:23.927994 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:254   loadPresetDictionary: audio: 1 haptic: 1 keynum: 45 velocity: 115
+Nov 30 16:25:23.928070 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:264   loadPresetDictionary: Event has 1 layers
+Nov 30 16:25:23.928164 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.934985 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to 0.000000 dB (linear 1.0000)
+Nov 30 16:25:23.935058 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:246   loadPresetDictionary: ID: 32556 (0x7f2c)
+Nov 30 16:25:23.935470 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:254   loadPresetDictionary: audio: 1 haptic: 0 keynum: 44 velocity: 127
+Nov 30 16:25:23.935554 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:264   loadPresetDictionary: Event has 1 layers
+Nov 30 16:25:23.935621 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:345   walkLayerList: Layer type: Audio
+Nov 30 16:25:23.952076 mediaserverd(AudioToolbox)[666] <Debug>:    HapticSynth_Parser.cpp:734   walkZoneList: Setting zone gain to -21.000000 dB (linear 0.0891)
+Nov 30 16:25:23.952257 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1764  -[AVHapticServer incrementInit:]: _runningChannelIDCount at 0x700
+Nov 30 16:25:23.953711 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1674  -[AVHapticServer init]: Server ready
+Nov 30 16:25:24.148378 mediaserverd(CoreFoundation)[666] <Debug>: found no value for key EnableWakeGestureHaptic in CFPrefsPlistSource<0xe58c0ac80> (Domain: com.apple.CoreMotion, User: kCFPreferencesCurrentUser, ByHost: No, Container: (null), Contents Need Refresh: No)
+Nov 30 16:25:26.340449 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727936, interruptionCommand 256
+Nov 30 16:25:26.341035 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727937, interruptionCommand 256
+Nov 30 16:25:26.341840 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727938, interruptionCommand 256
+Nov 30 16:25:26.343763 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727939, interruptionCommand 256
+Nov 30 16:25:26.386115 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727940, interruptionCommand 256
+Nov 30 16:25:26.388181 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727941, interruptionCommand 256
+Nov 30 16:25:27.381015 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727942, interruptionCommand 256
+Nov 30 16:25:27.425655 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727943, interruptionCommand 256
+Nov 30 16:25:27.429905 mediaserverd(AudioToolbox)[666] <Info>:         AVHapticServer.mm:1930  -[AVHapticServer HandleInterruptionForSessionID:command:dictionary:]: Session ID 2727944, interruptionCommand 256

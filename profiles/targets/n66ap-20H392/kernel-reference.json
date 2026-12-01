@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "variant": "n66 research",
+ "image_md5": null,
+ "image_sha256": null,
+ "image_size": null,
+ "raw_sha256": null,
+ "raw_size": null,
+ "release_ready_clean_rebuilder": false,
+ "research_input_raw_sha256": {
+  "ipad_target": null,
+  "iphone7_bootstrap": null,
+  "iphone8_donor": null
+ },
+ "input_recipes": {
+  "iphone7_bootstrap": {
+   "mode": "pristine",
+   "pristine_raw_sha256": null
+  },
+  "ipad_target": {
+   "mode": "KPlooshFinder",
+   "pristine_raw_sha256": null
+  },
+  "iphone8_donor": {
+   "mode": "pristine",
+   "pristine_raw_sha256": null
+  }
+ },
+ "im4p_sha256": null
+}

@@ -1,0 +1,179 @@
+"""Small, reviewed binary patches to the installed 16.1 system (research, n66).
+
+backboardd-proximity (2026-11-30, PORTING_NOTES "backboardd crash ROOT CAUSE"): on the iPhone 6s Plus the proximity
+sensor is part of the touch controller. Its HID service advertises proximity (usage 0xFF00/8) but, being plugin-backed,
+can never expose the `Placement` property that iOS 16 expects from a discrete prox sensor. backboardd's proximity
+instantiate block (0x100043680) then returns nil, and -applyUIMode: sent to that empty slot aborts backboardd in a loop
+(blank screen). The patch NOPs the two branches that send "no Placement" / "Placement != 1" to the nil path
+(0x1000436c4 cbz, 0x1000436d4 b.ne), so a proximity wrapper is created as for a top-placed sensor.
+
+virtualaudio-haptics (2026-11-30, PORTING_NOTES "Taptic Engine"): no vibration. The HAL plug-in VirtualAudio maps the
+MGGetProductType code to a product enum and switches on it to build the actuator settings. iOS 16 dropped the case for
+the 6s Plus (MG product 0x0f16befd → enum 104), so it throws "Invalid Product Type" and mediaserverd discards the
+Actuator device ("vibrator is not initialized"). In iOS 15.8.8 that product shared one actuator case with another
+product pair (15.8.8 enums 94 and 96); in 16.1 that pair's case still exists (enum 106, 0x33fec4). The patch points jump
+table entry 104 at it: one 16-bit entry (0x4f436c, written as its aligned 32-bit word with entry 105 unchanged).
+
+The patched binary is re-signed ad hoc on the Mac with Apple's own codesign, matching the original signature shape
+(identifier com.apple.backboardd, the original entitlements, 4 KB code pages, adhoc flag). Install keeps the original
+beside it (backboardd.plusra1n-orig) and `restore` puts it back.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import plistlib
+import shlex
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .confirm import confirm_action
+from .console import say
+from .core import Project, require
+
+NOP = 0xd503201f
+
+PATCHES = {
+    'backboardd-proximity': {
+        'path': 'usr/libexec/backboardd',
+        'identifier': 'com.apple.backboardd',
+        'original_sha256': '636a605a903541a09908d53ba0cf10770b88893ab61394e620e64d5729a56245',
+        # (file offset, original instruction word, replacement)
+        'edits': [(0x436c4, 0xb40007a0, NOP),    # cbz x0, 0x1000437b8   (Placement missing)
+                  (0x436d4, 0x54000721, NOP)],   # b.ne 0x1000437b8      (Placement != 1)
+        'restart': 'backboardd',
+    },
+    'virtualaudio-haptics': {
+        'path': 'Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio',
+        'identifier': 'com.apple.audio.CoreAudio.VirtualAudio',
+        'original_sha256': 'de3455faeecf315b5a9f28128e4e1324ea660d12f50969ca4b517c2bd70fb7a6',
+        # jump table at 0x4f429c (halfword offsets from 0x33f948): entry 104 0x196 (throw) -> 0x15f (0x33fec4)
+        'edits': [(0x4f436c, 0x01960196, 0x0196015f)],
+        'restart': 'mediaserverd',
+    },
+}
+
+
+def patch_bytes(data: bytes, spec: dict) -> bytes:
+    """Apply the instruction edits after checking the original hash and every original word. Pure."""
+    require(hashlib.sha256(data).hexdigest() == spec['original_sha256'], 'The original binary is not the expected 16.1 build.')
+    out = bytearray(data)
+    for offset, original, replacement in spec['edits']:
+        require(struct.unpack_from('<I', out, offset)[0] == original,
+                f'Unexpected instruction at {offset:#x}; refusing to patch.')
+        struct.pack_into('<I', out, offset, replacement)
+    changed = [i for i in range(len(data)) if data[i] != out[i]]
+    require(len(changed) <= 4 * len(spec['edits']), 'The patch changed more than the listed instructions.')
+    return bytes(out)
+
+
+def folder(project: Project) -> Path:
+    path = project.work / 'system-patches'
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def original_from_media(project: Project, spec: dict, destination: Path):
+    """Copy the original file out of the install image (root.dmg), mounted read-only on the Mac."""
+    from .install_media import media_folder
+    image = media_folder(project) / 'root.dmg'
+    require(image.is_file(), 'The install image root.dmg is missing (prepare-install).')
+    attach = subprocess.run(['hdiutil', 'attach', '-readonly', '-nobrowse', '-noverify', '-noautoopen', str(image)],
+                            capture_output=True, text=True, timeout=300)
+    require(attach.returncode == 0, 'Could not mount root.dmg read-only.')
+    mount = [line.split('\t')[-1].strip() for line in attach.stdout.splitlines() if '/Volumes/' in line][-1]
+    try:
+        destination.write_bytes((Path(mount) / spec['path']).read_bytes())
+    finally:
+        subprocess.run(['hdiutil', 'detach', mount, '-quiet'], timeout=120)
+
+
+def build(project: Project, name: str) -> dict:
+    """Phone-free: original from the install image → patched → re-signed. Returns the receipt."""
+    spec = PATCHES[name]
+    work = folder(project)
+    original = work / f'{name}.original'
+    if not original.is_file() or hashlib.sha256(original.read_bytes()).hexdigest() != spec['original_sha256']:
+        original_from_media(project, spec, original)
+    data = original.read_bytes()
+    patched = patch_bytes(data, spec)
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        unsigned, ents = Path(temp) / 'binary', Path(temp) / 'entitlements.plist'
+        unsigned.write_bytes(patched)
+        extracted = subprocess.run(['codesign', '-d', '--entitlements', ':-', str(original)], capture_output=True, timeout=60)
+        require(extracted.returncode == 0, 'Could not read the original signature.')
+        has_entitlements = bool(extracted.stdout.strip())       # plug-ins (dylibs) carry none
+        command = ['codesign', '-f', '-s', '-', '-i', spec['identifier'], '--pagesize', '4096']
+        if has_entitlements:
+            ents.write_bytes(extracted.stdout)
+            command += ['--entitlements', str(ents), '--generate-entitlement-der']
+        sign = subprocess.run(command + [str(unsigned)], capture_output=True, text=True, timeout=120)
+        require(sign.returncode == 0, f'codesign failed: {sign.stderr.strip()}')
+        verify = subprocess.run(['codesign', '--verify', str(unsigned)], capture_output=True, timeout=60)
+        require(verify.returncode == 0, 'The re-signed binary does not verify.')
+        check = subprocess.run(['codesign', '-d', '--entitlements', ':-', str(unsigned)], capture_output=True, timeout=60)
+        if has_entitlements:
+            require(plistlib.loads(check.stdout) == plistlib.loads(extracted.stdout), 'Entitlements changed while re-signing.')
+        else:
+            require(not check.stdout.strip(), 'Re-signing added entitlements to a binary that had none.')
+        signed = unsigned.read_bytes()
+    for offset, _, replacement in spec['edits']:
+        require(struct.unpack_from('<I', signed, offset)[0] == replacement, 'Signing moved the patched code.')
+    out = work / f'{name}.patched'
+    out.write_bytes(signed)
+    receipt = {'name': name, 'path': spec['path'], 'original_sha256': spec['original_sha256'],
+               'patched_sha256': hashlib.sha256(signed).hexdigest(), 'edits': [hex(o) for o, _, _ in spec['edits']]}
+    say(f"{name}: patched and re-signed ({receipt['patched_sha256'][:16]}…), original {spec['original_sha256'][:16]}…", 'success')
+    return receipt
+
+
+def remote_sha256(ssh, path: str) -> str | None:
+    """Hash a file on the phone by streaming it to the Mac (the ramdisk has no shasum)."""
+    result = subprocess.run([ssh.project.tool('sshpass'), '-e', 'ssh', *ssh.options(), '-p', str(ssh.port), 'root@127.0.0.1',
+                             f'[ -f {shlex.quote(path)} ] && /bin/cat {shlex.quote(path)} || echo __MISSING__'],
+                            capture_output=True, env=ssh.environment(), timeout=300)
+    require(result.returncode == 0, f'Could not read {path} on the phone.')
+    if result.stdout.strip() == b'__MISSING__':
+        return None
+    return hashlib.sha256(result.stdout).hexdigest()
+
+
+def install(project: Project, ssh, name: str, *, restore=False):
+    """From the 16.1 SSHRD: put the patched file in place (original kept as <file>.plusra1n-orig), or restore it."""
+    from .install import verify_target, TARGET
+    spec = PATCHES[name]
+    receipt = None if restore else build(project, name)
+    verify_target(project, ssh)                 # identity, ramdisk root, recorded install, /mnt8 mounted rw
+    live = f'{TARGET}/{spec["path"]}'
+    backup = live + '.plusra1n-orig'
+    current, saved = remote_sha256(ssh, live), remote_sha256(ssh, backup)
+    if restore:
+        require(saved == spec['original_sha256'], 'No verified original backup on the phone; nothing to restore.')
+        confirm_action(f'Put the original {spec["path"]} back on the installed 16.1 system.', 'RESTORE ' + name.upper())
+        ssh.script(f'cp -p {shlex.quote(backup)} {shlex.quote(live)}\nsync\n')
+        require(remote_sha256(ssh, live) == spec['original_sha256'], 'Restore did not produce the original file.')
+        project.record(f'system-patch-{name}', {'state': 'restored'})
+        say(f'{spec["path"]} restored to the original.', 'success')
+        return
+    if current == receipt['patched_sha256']:
+        say(f'{spec["path"]} is already patched. Nothing to do.', 'success')
+        project.record(f'system-patch-{name}', {'state': 'installed', **receipt})
+        return
+    require(current == spec['original_sha256'], f'{spec["path"]} on the phone is neither the original nor this patch; stopping.')
+    require(saved in (None, spec['original_sha256']), 'An unexpected backup file exists; stopping.')
+    say(f'PATCH: {spec["path"]} on the installed 16.1 system ({4 * len(spec["edits"])} bytes, re-signed); original kept as '
+        f'{Path(backup).name}.', 'warning')
+    confirm_action(f'Replace {spec["path"]} on the installed 16.1 system with the patched build. The original is kept '
+                   f'beside it and `install {name}-restore` puts it back.', 'PATCH ' + name.upper())
+    if saved is None:
+        ssh.script(f'cp -p {shlex.quote(live)} {shlex.quote(backup)}\nsync\n')
+        require(remote_sha256(ssh, backup) == spec['original_sha256'], 'Backup copy does not match the original.')
+    staging = live + '.plusra1n-new'
+    ssh.upload(folder(project) / f'{name}.patched', staging)
+    ssh.script(f'chmod 755 {shlex.quote(staging)}\nchown 0:0 {shlex.quote(staging)}\n'
+               f'mv {shlex.quote(staging)} {shlex.quote(live)}\nsync\n')
+    require(remote_sha256(ssh, live) == receipt['patched_sha256'], 'The installed file does not match the patched build.')
+    project.record(f'system-patch-{name}', {'state': 'installed', **receipt})
+    say(f'{spec["path"]} patched (original kept as {Path(backup).name}).', 'success')

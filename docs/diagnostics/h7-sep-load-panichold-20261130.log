@@ -1,0 +1,109 @@
+[14:12:09] uname: Darwin localhost 21.6.0 Darwin Kernel Version 21.6.0: Fri Mar  6 21:01:24 PST 2026; root:xnu-8020.241.44~1/RELEASE_ARM64_S8000 iPhone8,2
+[14:12:09] rsepfirmware on nub: 
+[14:12:09] sep-booted before:   |   "sep-booted" = No
+[14:12:09] kernel log since boot (SEP lines):
+[   50.218991]: reservePinsForType: UNSUPPORTED!releasePinsForType: UNSUPPORTED!IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+disk0s1s3: xART
+disk0s1s6: Preboot
+/dev/disk0s1s6 on /mnt6 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+/dev/disk0s1s3 on /mnt7 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+-rw-r--r--  1 root  wheel  3221734 Nov 30 03:39 /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4
+[14:12:13] gigalocker-init:
+seputil: Gigalocker file (/mnt7/EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl) exists
+seputil: Gigalocker initialization completed
+[14:12:13] seputil --load /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4 (start)
+sepi digest (20 bytes): 233d327cf37febdeb42e840f881ea163921d8231
+sepi nonce (20 bytes): a9738eee4504c20ea2b450a174171ab99861a173
+rsep digest (20 bytes): 03500e05594052d38e7b507f4c638b52642f8263
+rsep nonce (20 bytes): a9738eee4504c20ea2b450a174171ab99861a173
+LOAD_RETURNED
+[14:12:20] +5s usb=0 kex_exchange_identification: read: Connection reset by peer 
+[14:12:20] SSH gone
+[14:12:20] --- kernel log (deduplicated stream, SEP-related tail):
+
+[   50.284709]: IOAccessoryTRM::_setPropertiesGated(): Setting USB Restricted Mode: NO... (m_mgrPrimaryPortID: 1)
+[   50.284715]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[   50.284718]: IOAccessoryTRM::_setPropertiesGated(): *** supervisedTransportsRestricted: NO *** (m_mgrPrimaryPortID: 1)
+[   50.284721]: IOAccessoryTRM::_setPropertiesGated(): Published RM status! (supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1) (m_mgrPrimaryPortID: 1)
+[   50.284739]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff80ca)
+[   50.285093]: IOTimeSyncClockManager::init created and initing
+[   50.285101]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   50.285429]: PMRD: Added IOAccessoryUSBConnectShim to idle sleep preventers list (Total 2)
+[   50.285436]: PMRD: Idle Sleep Preventers: AppleARMBacklight IOAccessoryUSBConnectShim
+[   50.285504]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   50.286945]: Port-Lightning::setPowerHandshakeState: Clear InflowDisable, Power Handshake completed
+[   50.286961]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[   50.287714]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   50.287739]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   50.287779]: IOAccessoryDock9Pin::runVoltageDetectStateMachineGated: tristar:  ~~~ disabled, _voltageDetectionEnabled 0
+[   50.309504]: 000050.309504 wlan0.A[26] setChipEventLogFlags@34880:Setting Chip event fChipEventLogFlags to 0x0
+[   50.344891]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   50.344905]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.346249]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   50.346288]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   50.347459]: 000050.347458 wlan0.A[27] start@2340:Checking firmware loaded[0]
+[   50.347483]: 000050.347483 wlan0.A[28] start@2356: Request WiFiFirmwareLoader notification
+[   50.347498]: 000050.347498 wlan0.A[29] start@2383: WiFi driver started
+[   50.347865]: IOTimeSyncClockManager::init created and initing
+[   50.347874]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   50.348057]: TimeSyncTime is mach_absolute_time nanoseconds
+[   50.348061]: TimeSyncTime is mach_absolute_time nanoseconds
+[   50.348403]: IOTimeSyncClockManager::init created and initing
+[   50.348414]: IOTimeSyncClockManager::init created and initing
+[   50.348425]: IOTimeSyncClockManager::start starting
+[   50.447230]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x1000003da, newPowerStatus 1, newTimestamp 0, newItemSet <ptr>, newItemTag 0, now 1210733514
+[   50.447237]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.447913]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   50.448226]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.517048]: 000050.517047 AppleBasebandN71::enablePCIPort: enable: 1, ret: 0x00000000
+[   50.534061]: 000050.534059 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 71
+[   50.534204]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   50.534220]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.546726]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   50.546741]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.547194]: 000050.547193 AppleNubSynopsysOTG3Device@71: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   50.547204]: 000050.547203 IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   50.547856]: 000050.547855 AppleNubSynopsysOTG3Device@71: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   50.547929]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   50.548509]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   50.548543]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   50.548552]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x1000003da, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.548588]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   50.652064]: handleConnectResult new session to port 62078 failed: 61
+[   50.660293]: handleConnectResult new session to port 62078 failed: 61
+[   50.660484]: handleConnectResult new session to port 62078 failed: 61
+[   50.660555]: handleConnectResult new session to port 62078 failed: 61
+[   51.593138]: handleConnectResult new session to port 62078 failed: 61
+[   51.610391]: handleConnectResult new session to port 62078 failed: 61
+[   56.736168]: handleConnectResult new session to port 62078 failed: 61
+[   61.879990]: handleConnectResult new session to port 62078 failed: 61
+[   63.602922]: release type: RestoreSystem Policy: ioreg(57) deny(1) iokit-open-user-client AppleNVMeUpdateUC
+This must be in your com.apple.security.iokit-user-client-class entitlement.System Policy: ioreg(57) deny(1) iokit-open-user-client AppleNVMeUpdateUC
+This must be in your com.apple.security.iokit-user-client-class entitlement.
+[   64.468108]: dev_init:314: disk0s1 device accelerated crypto: 3 (compiled @ Mar  6 2026 21:02:19)
+[   64.477773]: dev_init:317: disk0s1 device_handle block size 4096 block count 3906239 features 22 internal solidstate
+[   64.488477]: nx_mount:1184: disk0s1 initializing cache w/hash_size 4096 and cache size 10064
+[   64.516444]: nx_mount:1460: disk0s1 checkpoint search: largest xid 1152, best xid 1152 @ 15
+[   64.526085]: nx_mount:1462: disk0s1 reloading after unclean unmount, checkpoint xid 1152, superblock xid 1103
+[   64.537017]: apfs_log_mount_unmount:1889: disk0s1s6 mounting volume Preboot, requested by: mount_apfs (pid 92); parent: sh (pid 91)
+[   64.556390]: handle_mount:655: disk0s1s6 vol-uuid: 61706673-7575-6964-0010-766F6C756D05 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[   64.566455]: handle_mount:668: disk0s1s6 setting dev block size to 4096 from 512
+[   64.576426]: nx_volume_group_update:7756: disk0s1s6 Volume Preboot role 10 Not a System or data volume
+[   64.611812]: apfs_log_mount_unmount:1889: disk0s1s3 mounting volume xART, requested by: mount_apfs (pid 93); parent: sh (pid 91)
+[   64.631967]: handle_mount:655: disk0s1s3 vol-uuid: 61706673-7575-6964-0100-766F6C756D02 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[   64.642035]: handle_mount:668: disk0s1s3 setting dev block size to 4096 from 512
+[   64.652324]: nx_volume_group_update:7756: disk0s1s3 Volume xART role 100 Not a System or data volume
+[   67.010079]: handleConnectResult new session to port 62078 failed: 61
+[   68.230177]: void AppleSEPFirmware::_copyInFirmware(IOMemoryDescriptor *): sepos_va:<ptr> sepos_avail_size: 0xf00000
+[   68.243000]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   68.254046]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   68.265164]: void AppleSEPBooter::_bootAction(void *, void *): Platform doesn't support SEPROM iBIC retrieval
+[   68.276407]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 1
+[   68.287226]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted Tz0
+[   68.297939]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   68.308562]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   68.319098]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): SEP booting
+[   68.330154]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): Shmbuf for SEP: { slave addr = 0x817340000, size = 0x5a000 }
+[   69.345186]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted IMG4
+[   69.365748]: AppleSEPManager starting trace boot timer
+Connection to 127.0.0.1 closed by remote host.

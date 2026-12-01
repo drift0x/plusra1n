@@ -1,0 +1,164 @@
+onGated(): Handling Attach/Detach/AccessoryDetected/ConfigChange/USBConnectChange notification... (m_mgrPrimaryPortID: 1)
+[   48.861803]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): usbConnectType: 2, usbPower: YES, ignoreVbus: NO (m_mgrPrimaryPortID: 1)
+[   48.861806]: IOAccessoryTRM::_isSupervisedAccessoryAttached(): USB active! (m_mgrPrimaryPortID: 1)
+[   48.861808]: IOAccessoryTRM::_handleNotificationGated(): supervisedAccessoryAttached: YES, m_status.supervisedAccessoryAttached: NO (m_mgrPrimaryPortID: 1)
+[   48.861810]: IOAccessoryTRM::_updateStatusGated(): Updating status...
+[   48.861815]: IOAccessoryTRM::_copyID(): digitalID: 10 0C 00 00 00 00 (m_mgrPrimaryPortID: 1)
+[   48.861820]: IOAccessoryTRM::_isCachedAccessoryAttached(): cachedAccessoryAttached: NO, idExists: NO (m_mgrPrimaryPortID: 1)
+[   48.861823]: IOAccessoryTRM::_updateStatusGated(): m_status.supervisedAccessoryAttached: YES, accessoryIDExists: NO, isCachedAccessoryAttached: NO, m_dockSupportsID: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[   48.861827]: IOAccessoryTRM::_updateStatusGated(): *** [Unrestricted] - Allowing All Accessories *** (m_mgrPrimaryPortID: 1)
+[   48.861830]: IOAccessoryTRM::_updateStatusGated(): supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1, cacheMiss: YES, previousSupervisedTransportsRestricted: NO (m_mgrPrimaryPortID: 1)
+[   48.861838]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801f)
+
+[   48.861844]: IOAccessoryTRM::_setPropertiesGated(): Setting USB Restricted Mode: NO... (m_mgrPrimaryPortID: 1)
+[   48.861850]: IOAccessoryUSBConnectShim::publishResourcesGated(): _restrictedMode: NO
+[   48.861854]: IOAccessoryTRM::_setPropertiesGated(): *** supervisedTransportsRestricted: NO *** (m_mgrPrimaryPortID: 1)
+[   48.861857]: IOAccessoryTRM::_setPropertiesGated(): Published RM status! (supervisedTransportsRestricted: NO, supervisedAccessoryAttached: YES, state: 1, gracePeriodReason: 1) (m_mgrPrimaryPortID: 1)
+[   48.861882]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   48.861890]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   48.863038]: PMRD: Added IOAccessoryUSBConnectShim to idle sleep preventers list (Total 1)
+[   48.863045]: PMRD: Idle Sleep Preventers: IOAccessoryUSBConnectShim
+[   48.863047]: PMRD: changePowerStateWithTagTo(ON_STATE, 650003)
+[   48.863064]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x650003
+[   48.863067]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   48.863522]: Port-Lightning::setPowerHandshakeState: Clear InflowDisable, Power Handshake completed
+[   48.863535]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+[   48.864417]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   48.864446]: IOAccessoryDock9Pin::handleIDBusCommandForMagicPullDown: !supportsHvc
+[   48.864469]: IOAccessoryDock9Pin::runVoltageDetectStateMachineGated: tristar:  ~~~ disabled, _voltageDetectionEnabled 0
+[   48.864490]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   48.890925]: Codec:startInternal <ptr> PanicAction RegisterAppleExternalPowerProvider::init(inOwner=AppleCS42L71Audio, inExternalPowerProvider=AppleAE2MCA) registered external power provider getState=0x1e pwrFlags=0x8000* AppleCS42L71Audio::addPowerProvider [powerProvider=AppleAE2MCA]  was added succesfully
+[   48.905810]: [36mMC1 CS42L71 start success[0m
+[   48.905918]: AppleExternalPowerProvider::matchingNotificationHandlerGated(inService=AppleCS42L71Audio[<ptr>], _externalPowerProvider=<ptr>) [Owner=Voice, externalPowerProvider=AppleCS42L71Audio, _externalPowerProviderPowerFlags=0x8000AppleExternalPowerProvider::matchingNotificationHandlerGated(inService=AppleCS42L71Audio[<ptr>], _externalPowerProvider=<ptr>) [Owner=Reference, externalPowerProvider=AppleCS42L71Audio, _externalPowerProviderPowerFlags=0x8000PMRD: power event 7 args 0x7227308ea9e176e9 0x0
+[   48.905976]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x660064
+[   48.905993]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   48.973072]: IOTimeSyncClockManagerLoader::probe TimeSyncTime not ready yet
+[   48.973084]: Couldn't alloc class "AppleKeyStoreTest"
+[   49.075454]: uint32_t AppleEmbeddedNVMeNVRAM::GetNVRAMSize()::564:NVRAM size is 8192 bytes
+[   49.077138]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1622:allocateAll 1
+[   49.077144]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1622:allocateAll 1
+[   49.077533]: IOTimeSyncClockManagerLoader::probe TimeSyncTime not ready yet
+[   49.077541]: Couldn't alloc class "AppleKeyStoreTest"
+[   49.078157]: AppleARMBacklight::start: Pre-strobe iDAC=1973 default 
+[   49.080169]: AppleARMBacklight::armFunctionCallback: Using 1 Backlight Controllers
+[   49.080951]: AppleARMBacklight::armFunctionCallback: Dual backlight controller system
+[   49.082454]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x670064
+[   49.082459]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   49.082506]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x2) tag 0x680064
+[   49.082509]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   49.082554]: PMRD: Added AppleARMBacklight to idle sleep preventers list (Total 2)
+[   49.082559]: PMRD: Idle Sleep Preventers: IOAccessoryUSBConnectShim AppleARMBacklight
+[   49.085656]: PMRD: power event 7 args 0x7227308ea9e17789 0x0
+[   49.085664]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x690064
+[   49.085682]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   49.085755]: IOMFB setup_table: Could not find table 'display-backlight-compensation' in registry. Using default table.
+[   49.085762]: IOMFB setup_table: Could not find table 'display-backlight-compensation' in registry. Using default table.
+[   49.091054]: dev_init:296: disk0s1 device accelerated crypto: 0 (compiled @ Oct  6 2022 19:29:38)
+[   49.091061]: dev_init:299: disk0s1 device_handle block size 4096 block count 3906239 features 0 internal 
+[   49.091352]: nx_mount:1224: disk0s1 initializing cache w/hash_size 4096 and cache size 10064
+[   49.106747]: Detect Complete:0 confidence:CompleteFinalnx_mount:1553: disk0s1 checkpoint search: largest xid 18613, best xid 18613 @ 97
+[   49.119558]: nx_mount:1555: disk0s1 reloading after unclean unmount, checkpoint xid 18613, superblock xid 18393
+[   49.119572]: nx_mount:1580: disk0s1 stable checkpoint indices: desc 96 data 9594
+[   49.121344]: import_iboot_forwarded_roothash:3261: importing root hash (basesystem ? 0)...
+[   49.121355]: apfs_extract_root_hash_arm:11960: could not retrieve system-volume-auth-blob from device tree
+[   49.121360]: import_iboot_forwarded_roothash:3266: apfs_extract_root_hash_and_manifest failed with error: No such file or directory (2)
+[   49.124454]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 2, NSTYPE - 2
+[   49.124461]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 2, NSTYPE - 2
+[   49.125481]: PMRD: power event 7 args 0x7227308ea9e17829 0x0
+[   49.125491]: PMRD: PowerChangeOverride (ON_STATE->ON_STATE, f, 0x302) tag 0x6a0064
+[   49.125506]: PMRD: PowerChangeDone: ON_STATE->ON_STATE
+[   49.127553]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 3, NSTYPE - 3
+[   49.127560]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 3, NSTYPE - 3
+[   49.129917]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 6, NSTYPE - 6
+[   49.129924]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 6, NSTYPE - 6
+[   49.132003]: [effaceable:INIT] found current generation, 190, in group 0
+[   49.132012]: [effaceable:INIT] started
+[   49.132132]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 7, NSTYPE - 8
+[   49.132137]: virtual bool AppleEmbeddedNVMeController::AllocateNodes(bool)::1649:Creating blockdevice with NSID - 7, NSTYPE - 8
+[   49.132491]: virtual IOReturn AppleNVMeNamespaceDevice::GetDeviceProperties()::272: Logical Blocks Size = 4096 
+ virtual IOReturn AppleNVMeNamespaceDevice::GetDeviceProperties()::272: Logical Blocks Size = 4096 
+ virtual IOReturn AppleNVMeNamespaceDevice::GetDeviceProperties()::275: Block Count = 256 
+ virtual IOReturn AppleNVMeNamespaceDevice::GetDeviceProperties()::275: Block Count = 256 
+ virtual bool AppleNVMeNamespaceDevice::start(IOService *)::111:NVMe Namespace Device registration done for NSID: 7, NSTYPE: 8
+[   49.132591]: virtual bool AppleNVMeNamespaceDevice::start(IOService *)::111:NVMe Namespace Device registration done for NSID: 7, NSTYPE: 8
+[   49.132593]: virtual bool AppleEmbeddedNVMeController::StartController()::1591:Setting NAND status to Ready
+[   49.132597]: virtual bool AppleEmbeddedNVMeController::StartController()::1591:Setting NAND status to Ready
+[   49.132619]: virtual bool IONVMeController::start(IOService *)::849:Successfully initialized NVMe drive
+[   49.132623]: virtual bool IONVMeController::start(IOService *)::849:Successfully initialized NVMe drive
+[   49.179251]: AppleBiometricSensor: start(): SensorStatus:    16B | 80 20 00 10 00 00 00 00 60 00 00 00 51 33 00 00 
+[   49.179398]: AppleMesaShim:0x1000003d7 start
+
+[   49.240758]: start: exit, success=1start: exitfree: AppleSPIBiometricSensor::freefree: AppleSPIBiometricSensor::freeTimeSyncTime is mach_absolute_time nanoseconds
+[   49.589085]: TimeSyncTime is mach_absolute_time nanoseconds
+[   49.589513]: Couldn't alloc class "AppleKeyStoreTest"
+[   49.589619]: IOTimeSyncClockManager::init created and initing
+[   49.589635]: IOTimeSyncClockManager::start starting
+[   49.589649]: Assert: orderedLookup->getCount() > 0 (value 0x0 0),  file: /Library/Caches/com.apple.xbs/Sources/TimeSync_kext/IOTimeSyncFamily/IOTimeSyncClockManager.cpp, line: 1097
+[   49.589681]:   IOTimeSyncTranslationMach(0xffffffffffffffff): Set lock state to locked.
+[   49.589702]: IOTimeSyncClockManager::start ending
+[   51.025058]: Reinit'd ND information for interface lo0
+[   51.025116]: Reinit'd ND information for interface lo0
+[   51.643245]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::createUSBDevice: configuration: Apple Mobile Device
+[   51.650078]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::createUSBDevice:    interface: AppleUSBMux
+[   51.651905]: AppleUSBDeviceMux build: Oct  9 2022 20:06:38
+[   51.651996]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::gated_registerFunction: register function AppleUSBMux
+[   51.652002]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::startUSBStack: starting usb stack
+[   51.652109]: IOAccessoryUSBConnectShim: chargerFunction: ilim=0mA type=0
+[   51.652136]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   51.652294]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 5 of phy <ptr> requesting a service level of kAppleUSBPhyServiceEnabledAndClocked
+[   51.652299]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enableDeviceClock(<ptr>, 0x00000002)
+[   51.652305]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enablyPhyPower(<ptr>, 0x00000010)
+[   51.652310]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000010
+[   51.652315]: AppleS5L8960XUSBPhy::setPower: power level from 0 to 4
+[   51.653155]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   51.653224]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   51.653478]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: calling clearPortReset(<ptr>, 5)
+
+[   51.653484]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 5 of phy <ptr> is now kAppleUSBPhyServiceEnabledAndClocked
+[   51.760920]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 1 of phy <ptr> requesting a service level of kAppleUSBPhyServiceEnabledAndClocked
+[   51.783307]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enableDeviceClock(<ptr>, 0x00000002)
+[   51.791136]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: enable: calling enablyPhyPower(<ptr>, 0x00000008)
+[   51.798480]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000008
+[   51.805652]: AppleS5L8960XUSBPhy::enableDeviceMode: enable: 1
+[   51.813013]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000010
+[   51.820334]: AppleS5L8960XUSBPhy::enablePhyPower: <ptr> with mask 0x00000000
+[   51.834478]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: calling clearPortReset(<ptr>, 1)
+
+[   51.842467]: AppleUSBPhyServiceClient[<ptr>]::requestPhyServiceLevel: port 1 of phy <ptr> is now kAppleUSBPhyServiceEnabledAndClocked
+[   51.842639]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   51.849900]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   51.850918]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   51.850984]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   51.850989]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+
+[   51.952051]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000361, newPowerStatus 1, newTimestamp 0, newItemSet <ptr>, newItemTag 0, now 1246849221
+[   51.952058]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   51.958876]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 0)
+
+[   51.966380]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[   51.966433]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   51.973792]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   52.032187]: AppleUSBPhyServiceClient[<ptr>]::setOTGConnectionSpeed: calling setOTGConnectionSpeed(<ptr>, 3)
+
+[   52.039794]: AppleS5L8960XUSBPhy::setOTGConnectionSpeed: disabling DM pulldown resistor
+[   52.047804]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 77
+[   52.047836]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   52.055546]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   52.058538]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   52.058931]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   52.058937]: IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   52.059949]: AppleNubSynopsysOTGDevice@0: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   52.059998]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   52.097385]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   52.098763]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   52.098788]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   52.098881]: IOPortTransportState::setAuthenticationRequired(): [Port-Lightning@101: USB2] authRequired: NO
+[   52.098887]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+
+[   52.106487]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000361, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   52.714020]: IOReturn AppleUSBDeviceMux::setPropertiesGated(OSObject *) setting debug level to 7
+

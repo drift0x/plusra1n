@@ -1,0 +1,533 @@
+{
+ "schema": 1,
+ "scope": "N66 15.8.8 -> A9 iPad 16.1 ABI mappings for NT1; addresses only, no driver bytes. Derived and proven by tools/derive_d2255_bindings.py. Target side carried to the new build by tools/rechain_bindings.py.",
+ "bindings": {
+  "0xfffffff005b2e318": "0xfffffff0059b6f48",
+  "0xfffffff005b2e358": "0xfffffff0059b6f88",
+  "0xfffffff005b2e4d0": "0xfffffff0059b7100",
+  "0xfffffff005b2e608": "0xfffffff0059b7238",
+  "0xfffffff005b2e928": "0xfffffff0059b7558",
+  "0xfffffff005b2e9b4": "0xfffffff0059b75e4",
+  "0xfffffff005b3e39c": "0xfffffff0059c85d4",
+  "0xfffffff005b3e3bc": "0xfffffff0059c85f4",
+  "0xfffffff005b3e434": "0xfffffff0059c866c",
+  "0xfffffff005b3e468": "0xfffffff0059c86a0",
+  "0xfffffff005b3e700": "0xfffffff0059c8938",
+  "0xfffffff005b3e978": "0xfffffff0059c8bb0",
+  "0xfffffff005b3ec94": "0xfffffff0059c8ec0",
+  "0xfffffff005b3ecd8": "0xfffffff0059c8f04",
+  "0xfffffff005b3ed68": "0xfffffff0059c8f94",
+  "0xfffffff005c801dc": "0xfffffff005f1d1dc",
+  "0xfffffff005d62348": "0xfffffff005f14370",
+  "0xfffffff005d62368": "0xfffffff005f14390",
+  "0xfffffff005d62430": "0xfffffff005f14458",
+  "0xfffffff005d62444": "0xfffffff005f1446c",
+  "0xfffffff005d6245c": "0xfffffff005f14484",
+  "0xfffffff005d62460": "0xfffffff005f14488",
+  "0xfffffff005d62480": "0xfffffff005f144a8",
+  "0xfffffff005d624a4": "0xfffffff005f144cc",
+  "0xfffffff005d624c8": "0xfffffff005f144f0",
+  "0xfffffff005d62510": "0xfffffff005f14538",
+  "0xfffffff00692c000": "0xfffffff006bb6000",
+  "0xfffffff00692c2a8": "0xfffffff006bb62ac",
+  "0xfffffff00692c2e8": "0xfffffff006bb62ec",
+  "0xfffffff00692c7d4": "0xfffffff006bb67d4",
+  "0xfffffff00692c83c": "0xfffffff006bb683c",
+  "0xfffffff00692c898": "0xfffffff006bb6898",
+  "0xfffffff00692cb1c": "0xfffffff006bb6b20",
+  "0xfffffff00692ccf8": "0xfffffff006bb6d00",
+  "0xfffffff00692ceec": "0xfffffff006bb6ef4",
+  "0xfffffff00692cf58": "0xfffffff006bb6f60",
+  "0xfffffff00692cfd4": "0xfffffff006bb6fdc",
+  "0xfffffff00692d18c": "0xfffffff006bb7194",
+  "0xfffffff00692d1b8": "0xfffffff006bb71c0",
+  "0xfffffff00692d244": "0xfffffff006bb7248",
+  "0xfffffff00692d2d0": "0xfffffff006bb72d0",
+  "0xfffffff00692d3c0": "0xfffffff006bb73bc",
+  "0xfffffff00692d400": "0xfffffff006bb73fc",
+  "0xfffffff00692d764": "0xfffffff006bb7760",
+  "0xfffffff00692d798": "0xfffffff006bb7794",
+  "0xfffffff00692d800": "0xfffffff006bb77fc",
+  "0xfffffff006d1afa8": "0xfffffff006ce7620",
+  "0xfffffff006d21ba0": "0xfffffff006cee960",
+  "0xfffffff006f8b2d0": "0xfffffff006fd2a50",
+  "0xfffffff0079a6c00": "0xfffffff007a05c58",
+  "0xfffffff0079a6c08": "0xfffffff007a05c60",
+  "0xfffffff0079a6c10": "0xfffffff007a05c68",
+  "0xfffffff0079a7038": "0xfffffff007a060b8",
+  "0xfffffff0079a7448": "0xfffffff007a064f0",
+  "0xfffffff0079a7450": "0xfffffff007a064f8",
+  "0xfffffff0079a7458": "0xfffffff007a06500",
+  "0xfffffff0079a7460": "0xfffffff007a06508",
+  "0xfffffff0079a7468": "0xfffffff007a06510",
+  "0xfffffff0079a7470": "0xfffffff007a06518",
+  "0xfffffff0079a7478": "0xfffffff007a06520",
+  "0xfffffff0079a7480": "0xfffffff007a06528",
+  "0xfffffff0079a7488": "0xfffffff007a06530",
+  "0xfffffff0079a74d8": "0xfffffff007a06580",
+  "0xfffffff0079a74e0": "0xfffffff007a06588",
+  "0xfffffff0079b0720": "0xfffffff007a611e0",
+  "0xfffffff0079b07a8": "0xfffffff007a61268",
+  "0xfffffff007a54318": "0xfffffff007ac2e18",
+  "0xfffffff007a54320": "0xfffffff007ac2e20"
+ },
+ "private_virtual_targets": {
+  "0xfffffff005b2e35c": "0xfffffff0059b6f8c",
+  "0xfffffff005b2e360": "0xfffffff0059b6f90",
+  "0xfffffff005b2e3a4": "0xfffffff0059b6fd4",
+  "0xfffffff005b2e8fc": "0xfffffff0059b752c",
+  "0xfffffff005b2e928": "0xfffffff0059b7558",
+  "0xfffffff005b2e9b4": "0xfffffff0059b75e4",
+  "0xfffffff005b3e3c0": "0xfffffff0059c85f8",
+  "0xfffffff005b3e3c4": "0xfffffff0059c85fc",
+  "0xfffffff005b3e3c8": "0xfffffff0059c8600",
+  "0xfffffff005b3e434": "0xfffffff0059c866c",
+  "0xfffffff005b3e468": "0xfffffff0059c86a0",
+  "0xfffffff005b3e6f8": "0xfffffff0059c8930",
+  "0xfffffff005b3e700": "0xfffffff0059c8938",
+  "0xfffffff005b3e764": "0xfffffff0059c899c",
+  "0xfffffff005b3eaf4": "0xfffffff0059c8d20",
+  "0xfffffff005b3ec94": "0xfffffff0059c8ec0",
+  "0xfffffff005b3ecd8": "0xfffffff0059c8f04",
+  "0xfffffff005b3ed28": "0xfffffff0059c8f54",
+  "0xfffffff005b3ed5c": "0xfffffff0059c8f88",
+  "0xfffffff005b3ed68": "0xfffffff0059c8f94",
+  "0xfffffff00692c2ec": "0xfffffff006bb62f0",
+  "0xfffffff00692c2f0": "0xfffffff006bb62f4",
+  "0xfffffff00692c334": "0xfffffff006bb6338",
+  "0xfffffff00692c460": "0xfffffff006bb6464",
+  "0xfffffff00692c7d4": "0xfffffff006bb67d4",
+  "0xfffffff00692c7dc": "0xfffffff006bb67dc",
+  "0xfffffff00692c7e8": "0xfffffff006bb67e8",
+  "0xfffffff00692c898": "0xfffffff006bb6898",
+  "0xfffffff00692cb1c": "0xfffffff006bb6b20",
+  "0xfffffff00692cfd4": "0xfffffff006bb6fdc",
+  "0xfffffff00692d028": "0xfffffff006bb7030",
+  "0xfffffff00692d030": "0xfffffff006bb7038",
+  "0xfffffff00692d18c": "0xfffffff006bb7194",
+  "0xfffffff00692d400": "0xfffffff006bb73fc",
+  "0xfffffff00692d798": "0xfffffff006bb7794",
+  "0xfffffff00692d8b8": "0xfffffff006bb78b4",
+  "0xfffffff00692dcac": "0xfffffff006bb7cb0",
+  "0xfffffff00692dcb8": "0xfffffff006bb7cbc",
+  "0xfffffff00692dcc0": "0xfffffff006bb7cc4",
+  "0xfffffff00692dcc8": "0xfffffff006bb7ccc",
+  "0xfffffff00692dcd4": "0xfffffff006bb7cd8",
+  "0xfffffff00692dcdc": "0xfffffff006bb7ce0",
+  "0xfffffff00692dce8": "0xfffffff006bb7cec",
+  "0xfffffff00692dcf4": "0xfffffff006bb7cf8",
+  "0xfffffff00692dd00": "0xfffffff006bb7d04",
+  "0xfffffff00692dd0c": "0xfffffff006bb7d10",
+  "0xfffffff00692dd14": "0xfffffff006bb7d18"
+ },
+ "rechain": {
+  "0xfffffff005a51f34": {
+   "new": "0xfffffff0059b6f48",
+   "how": "code: only candidate whose 4 mapped references agree"
+  },
+  "0xfffffff005a51f74": {
+   "new": "0xfffffff0059b6f88",
+   "how": "code: only candidate whose 5 mapped references agree"
+  },
+  "0xfffffff005a51f78": {
+   "new": "0xfffffff0059b6f8c",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff005a51f7c": {
+   "new": "0xfffffff0059b6f90",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff005a51fc0": {
+   "new": "0xfffffff0059b6fd4",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff005a520ec": {
+   "new": "0xfffffff0059b7100",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a52224": {
+   "new": "0xfffffff0059b7238",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a52518": {
+   "new": "0xfffffff0059b752c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a52544": {
+   "new": "0xfffffff0059b7558",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a525d0": {
+   "new": "0xfffffff0059b75e4",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff005a635d4": {
+   "new": "0xfffffff0059c85d4",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a635f4": {
+   "new": "0xfffffff0059c85f4",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005a635f8": {
+   "new": "0xfffffff0059c85f8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a635fc": {
+   "new": "0xfffffff0059c85fc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63600": {
+   "new": "0xfffffff0059c8600",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005a6366c": {
+   "new": "0xfffffff0059c866c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a636a0": {
+   "new": "0xfffffff0059c86a0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63930": {
+   "new": "0xfffffff0059c8930",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63938": {
+   "new": "0xfffffff0059c8938",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a6399c": {
+   "new": "0xfffffff0059c899c",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63bb0": {
+   "new": "0xfffffff0059c8bb0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63d24": {
+   "new": "0xfffffff0059c8d20",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63ec4": {
+   "new": "0xfffffff0059c8ec0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63f08": {
+   "new": "0xfffffff0059c8f04",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63f58": {
+   "new": "0xfffffff0059c8f54",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63f8c": {
+   "new": "0xfffffff0059c8f88",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005a63f98": {
+   "new": "0xfffffff0059c8f94",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f903d8": {
+   "new": "0xfffffff005f14370",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f903f8": {
+   "new": "0xfffffff005f14390",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005f904c0": {
+   "new": "0xfffffff005f14458",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f904d4": {
+   "new": "0xfffffff005f1446c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f904ec": {
+   "new": "0xfffffff005f14484",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f904f0": {
+   "new": "0xfffffff005f14488",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f90510": {
+   "new": "0xfffffff005f144a8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f90534": {
+   "new": "0xfffffff005f144cc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f90558": {
+   "new": "0xfffffff005f144f0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f905a0": {
+   "new": "0xfffffff005f14538",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f991d4": {
+   "new": "0xfffffff005f1d1dc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6000": {
+   "new": "0xfffffff006bb6000",
+   "how": "code: first function of the kext, 7 identical instructions"
+  },
+  "0xfffffff006bc62a8": {
+   "new": "0xfffffff006bb62ac",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc62e8": {
+   "new": "0xfffffff006bb62ec",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff006bc62ec": {
+   "new": "0xfffffff006bb62f0",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff006bc62f0": {
+   "new": "0xfffffff006bb62f4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6334": {
+   "new": "0xfffffff006bb6338",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff006bc6460": {
+   "new": "0xfffffff006bb6464",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc67d8": {
+   "new": "0xfffffff006bb67d4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc67e0": {
+   "new": "0xfffffff006bb67dc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc67ec": {
+   "new": "0xfffffff006bb67e8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6840": {
+   "new": "0xfffffff006bb683c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc689c": {
+   "new": "0xfffffff006bb6898",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff006bc6b20": {
+   "new": "0xfffffff006bb6b20",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff006bc6cfc": {
+   "new": "0xfffffff006bb6d00",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6ef0": {
+   "new": "0xfffffff006bb6ef4",
+   "how": "code: unique masked match, 9 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6f5c": {
+   "new": "0xfffffff006bb6f60",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc6fd8": {
+   "new": "0xfffffff006bb6fdc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc702c": {
+   "new": "0xfffffff006bb7030",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7034": {
+   "new": "0xfffffff006bb7038",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7190": {
+   "new": "0xfffffff006bb7194",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc71bc": {
+   "new": "0xfffffff006bb71c0",
+   "how": "code: run of 3 identical helpers mapped by order"
+  },
+  "0xfffffff006bc7248": {
+   "new": "0xfffffff006bb7248",
+   "how": "code: run of 3 identical helpers mapped by order"
+  },
+  "0xfffffff006bc72d4": {
+   "new": "0xfffffff006bb72d0",
+   "how": "code: run of 3 identical helpers mapped by order"
+  },
+  "0xfffffff006bc73c4": {
+   "new": "0xfffffff006bb73bc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7404": {
+   "new": "0xfffffff006bb73fc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7768": {
+   "new": "0xfffffff006bb7760",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc779c": {
+   "new": "0xfffffff006bb7794",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7804": {
+   "new": "0xfffffff006bb77fc",
+   "how": "code: 2 masked candidates; neighbour shift -0x10008 on both sides picks one"
+  },
+  "0xfffffff006bc78bc": {
+   "new": "0xfffffff006bb78b4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7cb8": {
+   "new": "0xfffffff006bb7cb0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7cc4": {
+   "new": "0xfffffff006bb7cbc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7ccc": {
+   "new": "0xfffffff006bb7cc4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7cd4": {
+   "new": "0xfffffff006bb7ccc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7ce0": {
+   "new": "0xfffffff006bb7cd8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7ce8": {
+   "new": "0xfffffff006bb7ce0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7cf4": {
+   "new": "0xfffffff006bb7cec",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7d00": {
+   "new": "0xfffffff006bb7cf8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7d0c": {
+   "new": "0xfffffff006bb7d04",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7d18": {
+   "new": "0xfffffff006bb7d10",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006bc7d20": {
+   "new": "0xfffffff006bb7d18",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006cf35a0": {
+   "new": "0xfffffff006ce7620",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (10 in the old build)"
+  },
+  "0xfffffff006cfa8e0": {
+   "new": "0xfffffff006cee960",
+   "how": "structure: anchor 0xfffffff006cfa858 -> 0xfffffff006cee8d8 (by reference), same word kinds"
+  },
+  "0xfffffff006fd5bd0": {
+   "new": "0xfffffff006fd2a50",
+   "how": "data: same offset in com.apple.driver.AppleDialogPMU __DATA_CONST (equal size)"
+  },
+  "0xfffffff007a55c58": {
+   "new": "0xfffffff007a05c58",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (8 in the old build)"
+  },
+  "0xfffffff007a55c60": {
+   "new": "0xfffffff007a05c60",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (6 in the old build)"
+  },
+  "0xfffffff007a55c68": {
+   "new": "0xfffffff007a05c68",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (42 in the old build)"
+  },
+  "0xfffffff007a560b8": {
+   "new": "0xfffffff007a060b8",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (3 in the old build)"
+  },
+  "0xfffffff007a564f0": {
+   "new": "0xfffffff007a064f0",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a564f8": {
+   "new": "0xfffffff007a064f8",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56500": {
+   "new": "0xfffffff007a06500",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56508": {
+   "new": "0xfffffff007a06508",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56510": {
+   "new": "0xfffffff007a06510",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56518": {
+   "new": "0xfffffff007a06518",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56520": {
+   "new": "0xfffffff007a06520",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56528": {
+   "new": "0xfffffff007a06528",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56530": {
+   "new": "0xfffffff007a06530",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56580": {
+   "new": "0xfffffff007a06580",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007a56588": {
+   "new": "0xfffffff007a06588",
+   "how": "structure: anchor 0xfffffff007a564c8 -> 0xfffffff007a064c8 (by reference), same word kinds"
+  },
+  "0xfffffff007aafee0": {
+   "new": "0xfffffff007a611e0",
+   "how": "data: same offset in com.apple.driver.AppleARMPMU __DATA (equal size)"
+  },
+  "0xfffffff007aaff68": {
+   "new": "0xfffffff007a61268",
+   "how": "data: same offset in com.apple.driver.AppleARMPMU __DATA (equal size)"
+  },
+  "0xfffffff007b11018": {
+   "new": "0xfffffff007ac2e18",
+   "how": "data: same offset in com.apple.driver.AppleDialogPMU __DATA (equal size)"
+  },
+  "0xfffffff007b11020": {
+   "new": "0xfffffff007ac2e20",
+   "how": "data: same offset in com.apple.driver.AppleDialogPMU __DATA (equal size)"
+  }
+ },
+ "rechain_unmapped": [],
+ "config": {
+  "callback_target": "0xfffffff005f14538",
+  "removed_relocations": 944,
+  "slide_offsets": 351741,
+  "kext_count": 220
+ },
+ "config_note": "20H392 target-side NT1 values: callback target rechained from 16.1 0xfffffff005f905a0; counts from the 20H392 input by the formula that reproduces the 16.1 values (D2365 fixups 943, slide offsets 348841, 221 kexts)."
+}

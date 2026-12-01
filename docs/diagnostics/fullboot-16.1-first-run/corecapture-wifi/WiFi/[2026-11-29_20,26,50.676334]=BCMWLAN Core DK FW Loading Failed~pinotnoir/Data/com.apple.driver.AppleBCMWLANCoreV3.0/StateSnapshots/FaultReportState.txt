@@ -1,0 +1,7 @@
+-------------- Fault Report State ------------- 
+BCMWLAN Core DK FW Loading Failed~pinotnoir
+AppleBCMWLANCore.cpp:55667:setAndBootInfraInterface_block_
+Timestamp: 46.980373
+PC: 0x0 LR: 0x0
+fAction 0x4
+fEventID 0x4334ba04

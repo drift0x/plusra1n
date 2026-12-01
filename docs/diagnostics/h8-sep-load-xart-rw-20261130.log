@@ -1,0 +1,380 @@
+[14:18:01] uname: Darwin localhost 21.6.0 Darwin Kernel Version 21.6.0: Fri Mar  6 21:01:24 PST 2026; root:xnu-8020.241.44~1/RELEASE_ARM64_S8000 iPhone8,2
+[14:18:02] rsepfirmware on nub: 
+[14:18:02] sep-booted before:   |   "sep-booted" = No
+[14:18:02] kernel log since boot (SEP lines):
+[   47.092041]: Detect Complete:0 confidence:CompleteFinalreleasePinsForType: UNSUPPORTED!IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=<ptr> itemSet=<ptr> removeTagSet=0
+disk0s1s3: xART
+disk0s1s6: Preboot
+[14:18:02] xART mount: rw
+/dev/disk0s1s6 on /mnt6 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+/dev/disk0s1s3 on /mnt7 (apfs, local, nosuid, journaled, noatime, nobrowse)
+-rw-r--r--  1 root  wheel  3221734 Nov 30 03:39 /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4
+[14:18:06] gigalocker-init:
+seputil: Gigalocker file (/mnt7/EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl) exists
+seputil: Gigalocker initialization completed
+[14:18:06] seputil --load /mnt6/1111111111111111111111111111111111111111/usr/standalone/firmware/sep-firmware.img4 (start)
+sepi digest (20 bytes): 233d327cf37febdeb42e840f881ea163921d8231
+sepi nonce (20 bytes): a9738eee4504c20ea2b450a174171ab99861a173
+rsep digest (20 bytes): 03500e05594052d38e7b507f4c638b52642f8263
+rsep nonce (20 bytes): a9738eee4504c20ea2b450a174171ab99861a173
+LOAD_RETURNED
+[14:18:13] +5s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:18] +10s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:23] +15s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:29] +20s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:34] +25s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:39] +30s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:44] +35s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:50] +40s usb=1 UP   |   "sep-booted" = Yes 
+[14:18:55] +45s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:00] +50s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:05] +55s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:11] +60s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:16] +65s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:21] +70s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:26] +75s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:32] +80s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:37] +85s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:42] +90s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:47] +95s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:53] +100s usb=1 UP   |   "sep-booted" = Yes 
+[14:19:58] +105s usb=1 UP   |   "sep-booted" = Yes 
+[14:20:03] +110s usb=1 UP   |   "sep-booted" = Yes 
+[14:20:09] +115s usb=1 UP   |   "sep-booted" = Yes 
+[14:20:14] +120s usb=1 UP   |   "sep-booted" = Yes 
+[14:20:14] --- kernel log (deduplicated stream, SEP-related tail):
+[   47.526858]: IOTimeSyncClockManager::init created and initing
+[   47.526867]: IOTimeSyncClockManager::probe TimeSyncTime not ready yet
+[   47.620133]: 000047.620131 AppleBasebandN71::enablePCIPort: enable: 1, ret: 0x00000000
+[   48.153817]: TimeSyncTime is mach_absolute_time nanoseconds
+[   48.153830]: TimeSyncTime is mach_absolute_time nanoseconds
+[   48.154350]: IOTimeSyncClockManager::init created and initing
+[   48.154368]: IOTimeSyncClockManager::init created and initing
+[   48.154381]: IOTimeSyncClockManager::start starting
+[   49.140485]: 000049.140481 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::createUSBDevice: configuration: Apple Mobile Device
+[   49.140505]: 000049.140504 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::createUSBDevice:    interface: AppleUSBMux
+[   49.142336]: AppleUSBDeviceMux build: Mar  6 2026 21:17:29
+[   49.142420]: 000049.142418 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::gated_registerFunction: register function AppleUSBMux
+[   49.142427]: 000049.142427 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::startUSBStack: starting usb stack
+[   49.142517]: IOAccessoryUSBConnectShim: chargerFunction: ilim=0mA type=0
+[   49.142541]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.143616]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+
+[   49.201388]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   49.201402]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.202764]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   49.202808]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   49.303728]: IOAccessoryPowerSource::setPowerStatusGated(): id:0x100000395, newPowerStatus 1, newTimestamp 0, newItemSet <ptr>, newItemTag 0, now 1183289480
+[   49.303735]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.304725]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   49.304743]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.393175]: 000049.393174 AppleNubSynopsysOTG3Device@0: IOUSBDeviceController::setupDeviceSetAddress: setting USB device address 84
+[   49.393222]: IOAccessoryUSBConnectShim: chargerFunction: ilim=100mA type=0
+[   49.393235]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.406170]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   49.406184]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   49.407218]: 000049.407216 AppleNubSynopsysOTG3Device@84: IOUSBDeviceController::setupDriverRequest: kVendorRequestSelectExtendedFunction: Did not find configuration for function 3
+[   49.407227]: 000049.407226 IOUSBDeviceControlRequest: IOUSBDeviceControlRequest::stallSetupRequest: c0 52 0000 0003 0001
+[   49.408073]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff801c)
+[   49.408113]: IOPort::messageClients(): [Port-Lightning@101] Messaging clients... (messageType: 0xe3ff8015)
+[   49.409411]: 000049.409409 AppleNubSynopsysOTG3Device@84: IOUSBDeviceController::setupDeviceSetConfiguration: configuration 0 -> 1
+[   49.409461]: AppleUSBDeviceMux::message - kMessageInterfaceWasActivated
+[   49.409510]: IOAccessoryUSBConnectShim: chargerFunction: ilim=2100mA type=0
+[   49.409521]: IOAccessoryPowerSource::createPowerSourceItemsInternal(): id:0x100000395, owner=<ptr> tag=0 itemSet=<ptr> removeTagSet=0
+[   50.215532]: IOReturn AppleUSBDeviceMux::setPropertiesGated(OSObject *) setting debug level to 7
+[   50.352279]: handleConnectResult new session to port 62078 failed: 61
+[   54.616853]: handleConnectResult new session to port 62078 failed: 61
+[   59.750180]: handleConnectResult new session to port 62078 failed: 61
+[   64.834911]: handleConnectResult new session to port 62078 failed: 61
+[   69.989648]: handleConnectResult new session to port 62078 failed: 61
+[   75.156137]: handleConnectResult new session to port 62078 failed: 61
+[   80.274918]: handleConnectResult new session to port 62078 failed: 61
+[   85.378644]: handleConnectResult new session to port 62078 failed: 61
+[   90.506519]: handleConnectResult new session to port 62078 failed: 61
+[   92.457302]: release type: RestoreSystem Policy: ioreg(394) deny(1) iokit-open-user-client AppleNVMeUpdateUC
+This must be in your com.apple.security.iokit-user-client-class entitlement.System Policy: ioreg(394) deny(1) iokit-open-user-client AppleNVMeUpdateUC
+This must be in your com.apple.security.iokit-user-client-class entitlement.
+[   93.285320]: dev_init:314: disk0s1 device accelerated crypto: 3 (compiled @ Mar  6 2026 21:02:19)
+[   93.294359]: dev_init:317: disk0s1 device_handle block size 4096 block count 3906239 features 22 internal solidstate
+[   93.304187]: nx_mount:1184: disk0s1 initializing cache w/hash_size 4096 and cache size 10064
+[   93.331277]: nx_mount:1460: disk0s1 checkpoint search: largest xid 1152, best xid 1152 @ 15
+[   93.340177]: nx_mount:1462: disk0s1 reloading after unclean unmount, checkpoint xid 1152, superblock xid 1103
+[   93.350476]: apfs_log_mount_unmount:1889: disk0s1s6 mounting volume Preboot, requested by: mount_apfs (pid 429); parent: sh (pid 428)
+[   93.368299]: handle_mount:655: disk0s1s6 vol-uuid: 61706673-7575-6964-0010-766F6C756D05 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[   93.377612]: handle_mount:668: disk0s1s6 setting dev block size to 4096 from 512
+[   93.386809]: nx_volume_group_update:7756: disk0s1s6 Volume Preboot role 10 Not a System or data volume
+[   93.435256]: spaceman_metazone_init:191: disk0s1 metazone for device 0 of size 131072 blocks (encrypted: 3775167-3840703 unencrypted: 3840703-3906239)
+[   93.445017]: spaceman_datazone_init:625: disk0s1 allocation zone on dev 0 for allocations of 1 blocks starting at paddr 32768
+[   93.454836]: spaceman_datazone_init:625: disk0s1 allocation zone on dev 0 for allocations of 2 blocks starting at paddr 2129920
+[   93.464647]: spaceman_datazone_init:625: disk0s1 allocation zone on dev 0 for allocations of 3 blocks starting at paddr 98304
+[   93.474365]: spaceman_datazone_init:625: disk0s1 allocation zone on dev 0 for allocations of 4 blocks starting at paddr 131072
+[   93.484304]: dev_dump:256: Aggregate constructed: dev=<ptr> di=0 dv_num_slice=15 dv_num_slice_blk=262144 dv_num_lslice_blk=236223
+[   93.488399]: spaceman_scan_free_blocks:3172: disk0s1 scan took 0.003961 s (no trims)
+[   93.506594]: apfs_log_mount_unmount:1889: disk0s1s3 mounting volume xART, requested by: mount_apfs (pid 430); parent: sh (pid 428)
+[   93.526086]: handle_mount:655: disk0s1s3 vol-uuid: 61706673-7575-6964-0100-766F6C756D02 block size: 4096 block count: 3906239 (unencrypted; flags: 0x1; features: 8.0.2)
+[   93.535823]: handle_mount:668: disk0s1s3 setting dev block size to 4096 from 512
+[   93.545742]: nx_volume_group_update:7756: disk0s1s3 Volume xART role 100 Not a System or data volume
+[   93.557650]: spaceman_scan_free_blocks:3154: disk0s1 scan took 0.059231 s, trims took 0.056573 s
+[   93.567572]: spaceman_scan_free_blocks:3156: disk0s1 1500230 blocks free in 3662 extents
+[   93.577810]: spaceman_scan_free_blocks:3164: disk0s1 1500230 blocks trimmed in 3662 extents (15 us/trim, 64730 trims/s)
+[   93.588166]: spaceman_scan_free_blocks:3167: disk0s1 trim distribution 1:1798 2+:806 4+:570 16+:242 64+:88 256+:158
+[   95.625373]: handleConnectResult new session to port 62078 failed: 61
+[   97.158316]: void AppleSEPFirmware::_copyInFirmware(IOMemoryDescriptor *): sepos_va:<ptr> sepos_avail_size: 0xf00000
+[   97.170902]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   97.181129]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   97.191411]: void AppleSEPBooter::_bootAction(void *, void *): Platform doesn't support SEPROM iBIC retrieval
+[   97.201852]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 1
+[   97.211811]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted Tz0
+[   97.221597]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   97.231315]: void AppleSEPBooter::_bootAction(void *, void *): SEP status: 2
+[   97.240966]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): SEP booting
+[   97.251259]: IOReturn AppleSEPBooter::bootSEP(AppleSEPFirmware *, bool, AppleSEPSharedMemoryBuffer *, bool): Shmbuf for SEP: { slave addr = 0x81a824000, size = 0x5a000 }
+[   98.270387]: void AppleSEPBooter::_bootAction(void *, void *): SEP accepted IMG4
+[   98.289793]: AppleSEPManager starting trace boot timer
+[   98.695114]: void AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive
+[   98.705222]: static IOService *AppleSEPManager::getReadableNvram(): Waiting for IODTNVRAM
+[   98.705260]: apfs_rawdev_create:658: disk0s1s3 Enable bypass mode on inode 16 on xART@disk0s1 as 2.0
+[   98.726111]: static IOService *AppleSEPManager::getReadableNvram(): Got IODTNVRAM OK
+[   98.748454]: IOReturn AppleSEPARTStorage::handle_first_connected(): Sending MANIFEST with timeout
+[   99.357994]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x0000010000000213
+[   99.370176]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART with CRC: 0x4704
+[   99.380494]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x0000010160000113
+[   99.391490]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched USER-xART with CRC: 0xff71
+[   99.401749]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x00000001c0000313
+[   99.409149]: start <- provider:<ptr>
+[   99.409171]: MCDataMessaging::initWithService <- 
+[   99.409174]: IOBiometricService::start -> result:1
+[   99.409178]: IOSEPBiometricService::sksQueueInit <- 
+[   99.409180]: IOSEPBiometricService::sksQueueInit -> err:0x0
+[   99.409198]: IOSEPBiometricService::start -> result:1
+[   99.409204]: IOBioArrayQueue::init -> <1:Image>: result:1 (_capacity:5, _releaseWhenFull:0)
+[   99.409216]: installHomeButtonListener <- 
+[   99.409876]: homeButtonServiceMatchingNotification: 
+[   99.409891]: ButtonStates: 0 Index: 0 State: 0ButtonStates: 0 Index: 1 State: 0ButtonStates: 0 Index: 2 State: 0ButtonStates: 0 Index: 3 State: 0ButtonStates: 0 Index: 4 State: 1installHomeButtonListener -> ok:1
+[   99.409952]: mesaServiceNotificationHandlerGated <- refCon:0, newService:<ptr>
+[   99.409956]: mesaInit <- newService:<ptr>
+[   99.409976]: Create: AppleBiometricSensorEventSource::Create: es=<ptr>Create: AppleBiometricSensorEventSource::Create: result=1MCDataMessaging::messageClients <- type:0xe3ff800d, version:1, argument:0, argSize:0, argData:0, msgAbsTime:0
+[   99.409991]: MCDataMessaging::messageClients -> 0x0
+[   99.409993]: mesaInit -> result:1
+[   99.409995]: mesaServiceNotificationHandlerGated -> result:1
+[   99.410018]: updateScanningProperty <- _sensorState:0, _fingerOn:0, _signalQualityLevel:0 _hvBoost:0
+[   99.410022]: updateScanningProperty -> void
+[   99.410024]: start -> result:1
+[   99.410116]: setPowerState <- newstate:1, device:<ptr>
+[   99.410121]: setPowerStateGated <- newstate:<ptr>(1)
+[   99.410125]: sensorDisable <- disable:0
+[   99.410127]: sensorDisable -> 
+[   99.410130]: setPowerStateGated: Power ON now = 2385843116 (99 s)
+[   99.410133]: IOSEPBiometricService::powerOn <- 
+[   99.410136]: IOBiometricService::powerOn <- 
+[   99.410138]: IOBiometricService::powerOn -> err:0x0
+[   99.410147]: IOSEPBiometricService::powerOn -> err:0x0
+[   99.410150]: setPowerStateGated -> err:0x0
+[   99.410152]: setPowerState -> err:0x0
+[   99.411954]: SEP EP 8 enabled
+[   99.411968]: void AppleSEPManager::_updateDeviceTree(): updateDeviceTreeThread started
+[   99.412414]: AppleBiometricServices::start <- provider:<ptr>
+[   99.412434]: AppleBiometricServices::start -> result:1
+[   99.412553]: static void AppleSEPManager::_updateDeviceTreeThread(void *): updateDeviceTree Success
+[   99.442470]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[   99.452649]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000413
+[   99.462859]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[   99.473036]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000513
+[   99.483123]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[   99.493142]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000613
+[   99.503159]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched SEP-xART Locker with CRC: 0x8bb7
+[   99.513060]: void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Replied to xART app: 0x000001006f000713
+[   99.518218]: AppleSEPKeyStore:3063:0: SEP timeout multiplier = 1
+[   99.518257]: SEP EP 18 enabled
+[   99.519589]: AppleSEPKeyStore:6204:0: negotiated to ipc header theirs:v2, ours:v2 -> negotiated:v2
+[   99.545661]: AppleSEPKeyStore:6174:0: re-seeded prng with 65 bytes
+[  100.711557]: handleConnectResult new session to port 62078 failed: 61
+[  103.456287]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  103.456306]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  103.456314]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  103.456319]: AppleBiometricServicesUserClient::start -> success:1
+[  103.456388]: System Policy: ioreg(655) deny(1) iokit-open-user-client AppleBiometricServicesUserClient
+This must be in your com.apple.security.iokit-user-client-class entitlement.System Policy: ioreg(655) deny(1) iokit-open-user-client AppleBiometricServicesUserClient
+[  103.474777]: AppleBiometricServicesUserClient::clientClose <- 
+[  103.474823]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  103.474919]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  105.977270]: handleConnectResult new session to port 62078 failed: 61
+[  106.808740]: IOAccessoryDock9Pin::runAllowedFeaturesAvailableTimedOutGated: tristar: giving up on _allowedFeaturesAvailable
+[  108.299757]: AppleSEPTraceBuffer finished boot timer setting periodic poll to 500000
+[  108.742279]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  108.742300]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  108.742310]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  108.742314]: AppleBiometricServicesUserClient::start -> success:1
+[  108.742382]: AppleBiometricServicesUserClient::clientClose <- 
+[  108.742428]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  108.742458]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  111.436640]: handleConnectResult new session to port 62078 failed: 61
+[  113.979173]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  113.979194]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  113.979204]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  113.979209]: AppleBiometricServicesUserClient::start -> success:1
+[  113.979274]: AppleBiometricServicesUserClient::clientClose <- 
+[  113.979318]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  113.979408]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  116.980000]: handleConnectResult new session to port 62078 failed: 61
+[  119.245299]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  119.245322]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  119.245330]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  119.245334]: AppleBiometricServicesUserClient::start -> success:1
+[  119.245406]: AppleBiometricServicesUserClient::clientClose <- 
+[  119.245457]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  119.245485]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  122.495888]: handleConnectResult new session to port 62078 failed: 61
+[  124.497546]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  124.497567]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  124.497577]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  124.497581]: AppleBiometricServicesUserClient::start -> success:1
+[  124.497645]: AppleBiometricServicesUserClient::clientClose <- 
+[  124.497694]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  124.497731]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  127.939451]: handleConnectResult new session to port 62078 failed: 61
+[  129.792073]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  129.792095]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  129.792104]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  129.792108]: AppleBiometricServicesUserClient::start -> success:1
+[  129.792173]: AppleBiometricServicesUserClient::clientClose <- 
+[  129.792216]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  129.792244]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  133.547931]: handleConnectResult new session to port 62078 failed: 61
+[  135.031553]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  135.031574]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  135.031583]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  135.031587]: AppleBiometricServicesUserClient::start -> success:1
+[  135.031652]: AppleBiometricServicesUserClient::clientClose <- 
+[  135.031695]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  135.031805]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  138.839980]: handleConnectResult new session to port 62078 failed: 61
+[  140.299922]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  140.299942]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  140.299951]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  140.299955]: AppleBiometricServicesUserClient::start -> success:1
+[  140.300023]: AppleBiometricServicesUserClient::clientClose <- 
+[  140.300071]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  140.304093]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  144.308830]: handleConnectResult new session to port 62078 failed: 61
+[  145.539132]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  145.539152]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  145.539160]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  145.539164]: AppleBiometricServicesUserClient::start -> success:1
+[  145.539228]: AppleBiometricServicesUserClient::clientClose <- 
+[  145.539272]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  145.539366]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  149.675041]: handleConnectResult new session to port 62078 failed: 61
+[  150.800081]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  150.800103]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  150.800112]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  150.800116]: AppleBiometricServicesUserClient::start -> success:1
+[  150.800181]: AppleBiometricServicesUserClient::clientClose <- 
+[  150.800225]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  150.800315]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  154.899053]: handleConnectResult new session to port 62078 failed: 61
+[  156.082343]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  156.082364]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  156.082373]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  156.082377]: AppleBiometricServicesUserClient::start -> success:1
+[  156.082444]: AppleBiometricServicesUserClient::clientClose <- 
+[  156.082489]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  156.082604]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  160.045034]: handleConnectResult new session to port 62078 failed: 61
+[  161.367266]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  161.367286]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  161.367294]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  161.367297]: AppleBiometricServicesUserClient::start -> success:1
+[  161.367366]: AppleBiometricServicesUserClient::clientClose <- 
+[  161.367409]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  161.367504]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  165.556821]: handleConnectResult new session to port 62078 failed: 61
+[  166.665957]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  166.665979]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  166.665987]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  166.665991]: AppleBiometricServicesUserClient::start -> success:1
+[  166.666058]: AppleBiometricServicesUserClient::clientClose <- 
+[  166.666102]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  166.666193]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  167.527382]: 000167.527381 wlan0.A[30] handleAdjustBusy@1551:AdjustBusy timeout in 120000 ms! busystate 0
+[  170.957533]: handleConnectResult new session to port 62078 failed: 61
+[  171.886408]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  171.886429]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  171.886438]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  171.886442]: AppleBiometricServicesUserClient::start -> success:1
+[  171.886505]: AppleBiometricServicesUserClient::clientClose <- 
+[  171.886551]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  171.886653]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  176.509460]: handleConnectResult new session to port 62078 failed: 61
+[  177.133087]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  177.133108]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  177.133116]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  177.133120]: AppleBiometricServicesUserClient::start -> success:1
+[  177.133182]: AppleBiometricServicesUserClient::clientClose <- 
+[  177.133226]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  177.133331]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  181.615338]: handleConnectResult new session to port 62078 failed: 61
+[  182.404492]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  182.404512]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  182.404521]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  182.404525]: AppleBiometricServicesUserClient::start -> success:1
+[  182.404593]: AppleBiometricServicesUserClient::clientClose <- 
+[  182.404638]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  182.404733]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  186.761902]: handleConnectResult new session to port 62078 failed: 61
+[  187.671017]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  187.671039]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  187.671049]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  187.671053]: AppleBiometricServicesUserClient::start -> success:1
+[  187.671125]: AppleBiometricServicesUserClient::clientClose <- 
+[  187.671181]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  187.673203]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  191.902819]: handleConnectResult new session to port 62078 failed: 61
+[  192.918306]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  192.918326]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  192.918335]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  192.918339]: AppleBiometricServicesUserClient::start -> success:1
+[  192.918404]: AppleBiometricServicesUserClient::clientClose <- 
+[  192.918449]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  192.918485]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  196.994713]: handleConnectResult new session to port 62078 failed: 61
+[  198.219946]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  198.219967]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  198.219976]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  198.219980]: AppleBiometricServicesUserClient::start -> success:1
+[  198.220043]: AppleBiometricServicesUserClient::clientClose <- 
+[  198.220088]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  198.220179]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  202.108253]: handleConnectResult new session to port 62078 failed: 61
+[  203.462764]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  203.462785]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  203.462795]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  203.462799]: AppleBiometricServicesUserClient::start -> success:1
+[  203.462867]: AppleBiometricServicesUserClient::clientClose <- 
+[  203.462917]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  203.463006]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  207.254482]: handleConnectResult new session to port 62078 failed: 61
+[  208.744976]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  208.744996]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  208.745007]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  208.745012]: AppleBiometricServicesUserClient::start -> success:1
+[  208.745079]: AppleBiometricServicesUserClient::clientClose <- 
+[  208.745125]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  208.745235]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  212.406504]: handleConnectResult new session to port 62078 failed: 61
+[  213.982401]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  213.982423]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  213.982431]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  213.982435]: AppleBiometricServicesUserClient::start -> success:1
+[  213.982500]: AppleBiometricServicesUserClient::clientClose <- 
+[  213.982544]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  213.982653]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  217.532903]: handleConnectResult new session to port 62078 failed: 61
+[  219.233171]: AppleBiometricServicesUserClient::initWithTask <- owningTask:<ptr>, securityToken:<ptr>, type:0, properties:0
+[  219.233191]: AppleBiometricServicesUserClient::initWithTask -> success:1
+[  219.233199]: AppleBiometricServicesUserClient::start <- provider:<ptr>
+[  219.233204]: AppleBiometricServicesUserClient::start -> success:1
+[  219.233268]: AppleBiometricServicesUserClient::clientClose <- 
+[  219.233315]: AppleBiometricServicesUserClient::clientClose -> kIOReturnSuccess
+[  219.233404]: AppleBiometricServicesUserClient::stop <- provider:<ptr> --> super::stop
+[  222.699277]: handleConnectResult new session to port 62078 failed: 61

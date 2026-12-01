@@ -1,0 +1,68 @@
+Power State Transitions [ts, current --> next, type, src line]:
+  1: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  2: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  3: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  4: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  5: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  6: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  7: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  8: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+  9: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 10: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 11: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 12: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 13: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 14: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 15: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 16: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 17: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 18: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 19: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 20: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 21: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 22: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 23: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 24: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 25: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 26: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 27: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 28: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 29: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 30: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+ 31: [000000.000000,                  Off --> Off                 , (unknown), 0] 
+
+
+PowerState: Current=On, LastRequest=Off, ForceAlwaysOnCt=0, DWState=1, DSEntryReqCt=0, InDS=0, Device DS Exit@000000.000000, Host DS Exit@000000.000000, Last D3 Entry ACK@000000.000000, Bus State:4 ,HostReadyNotifyTS=0
+Host DS Exit Statistics: Total: 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 } 
+Deep Sleep: State:ENABLED, Counters: Entry: 0, Exit 0 Last: Entry Request: 000000.000000, Entry ACKed: 000000.000000, Exit Notification: 000000.000000
+INT State at Exit:0x0, INT State at Power Change:0x0. Waiters: DSEx=0 D3En=0 State[0 0 0 0 0]
+MSI: Last: 000000.000000 to 000000.000000; LAST H2D DB: at=000000.000000. CtrlCompl@lastMSI: {0,0}, ringDrain=000000.000000, cbReportStart=000000.000000, cbReportComplete=000000.000000
+LAST IOCTL Request Send(000000.000000): 0, IOCTL Request Complete Received(000000.000000), IOCTL Buffer Complete Received(000000.000000) : 0, transactionID 0 
+Interrupt Counts: H2D: DB=0 D2H: ctf=0 ct=0 MaxRetry=0 D3Ack=0 DSReq=0 DSEx=0 DB=0 DBNoWork=0
+IPC: cm=0 cmbf=0 evbuf=0 tsb=0 rxbf=0 tx=0 flc=0 fld=0 bb=0
+TRK: cTx=0 cRx=0 pTx=0 pRx=0 cF=0 dF=0 cH2D=0 dH2D=0 cD2H=0 dD2H=0 PND: c=0 CMP: c=0 RX: c=0 e=0
+Primary Interrupt Pending 0, MSIEpoch 0
+Epochs -> ControlRingSignal : 0, ControlRingService: 0, ReportCompleteSignal: 0, ReportCompleteService : 0
+IPC RequestIOTx ts=0
+ivars->fMSIDeltaTimeUS=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,]; sum=0,cnt=0; min=4294967295; max=0
+[ivars->fDoorbellRinger] lastServed: start=000000.000000 end=000000.000000 cancel: 000000.000000 request: any=000000.000000 timer=000000.000000 for=000000.000000 no sched: last=000000.000000 debounced detect: last=000000.000000
+Doorbell records:
+[0]: count=0, type=0, success=0 timestamp=000000.000000
+[1]: count=0, type=0, success=0 timestamp=000000.000000
+[2]: count=0, type=0, success=0 timestamp=000000.000000
+[3]: count=0, type=0, success=0 timestamp=000000.000000
+[4]: count=0, type=0, success=0 timestamp=000000.000000
+[5]: count=0, type=0, success=0 timestamp=000000.000000
+[6]: count=0, type=0, success=0 timestamp=000000.000000
+[7]: count=0, type=0, success=0 timestamp=000000.000000
+[8]: count=0, type=0, success=0 timestamp=000000.000000
+[9]: count=0, type=0, success=0 timestamp=000000.000000
+[10]: count=0, type=0, success=0 timestamp=000000.000000
+[11]: count=0, type=0, success=0 timestamp=000000.000000
+[12]: count=0, type=0, success=0 timestamp=000000.000000
+[13]: count=0, type=0, success=0 timestamp=000000.000000
+[14]: count=0, type=0, success=0 timestamp=000000.000000
+[15]: count=0, type=0, success=0 timestamp=000000.000000
+[ivars->fDoorbellRinger] Scheduled=0, ScheduledDeltaUS=0, Last Ring=000000.000000, Next Ring=000000.000000
+Last Chipset Power Off=000000.000000, Last Chipset Power On=000037.703697
+$

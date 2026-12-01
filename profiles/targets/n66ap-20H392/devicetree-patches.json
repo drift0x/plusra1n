@@ -1,0 +1,20 @@
+{
+ "schema": 1,
+ "note": "Add-only patches to the phone's own 15.8.8 devicetree for the 16.1 SSHRD. Each patch adds one property the phone tree lacks and the iPad 5 16.1 tree has. One variable per boot test; see PORTING_NOTES session 4.",
+ "patches": [
+  {
+   "id": "DT1_tristar_power_supply_change",
+   "kind": "add-function",
+   "node": "/device-tree/arm-io/i2c1/tristar",
+   "property": "function-power_supply_change",
+   "target_node": "/device-tree/charger",
+   "function": "Iump",
+   "argument": 0,
+   "source": "iPad 5 J71s 16.1 DeviceTree: /device-tree/arm-io/i2c0/tristar function-power_supply_change = <phandle of /device-tree/charger, 'Iump' (u32 'pmuI'), 0>",
+   "hypothesis": "H-PSC: the 16.1 accessory stack needs the TriStar->charger power-supply-change hook to publish the USB-host power item (2100 mA). Without it the NT6 ramdisk shows IOAccessoryUSBCurrentLimit 0 and does not charge.",
+   "safety": "Notification hook only; current limits stay with the same drivers. Watch IsCharging / AdapterDetails / temperature on the first boot.",
+   "enabled": false,
+   "result": "2026-11-29 boot test: boots and is stable to SSH, but no change to charging (still no USB-host power item, USB2 transport 'Not Ready', 0 mA). H-PSC alone is falsified; disabled."
+  }
+ ]
+}

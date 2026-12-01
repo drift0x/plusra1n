@@ -1,0 +1,12 @@
+Nov 30 12:11:08.470471 -0800 000044.594295 InterfaceLogs<I>[1] [dk] initProviderAndPoolAndQueueInfo@148:initProviderAndPoolAndQueueInfo: Done txSub 0x8e8929028 for ifId 0 queueId 0 ac 0, ivars->fRequeuePacketRefList:0x0
+Nov 30 12:11:08.470648 -0800 000044.594473 InterfaceLogs<I>[2] [dk] initProviderAndPoolAndQueueInfo@148:initProviderAndPoolAndQueueInfo: Done txSub 0x8e8929678 for ifId 0 queueId 1 ac 1, ivars->fRequeuePacketRefList:0x0
+Nov 30 12:11:08.470823 -0800 000044.594649 InterfaceLogs<I>[3] [dk] initProviderAndPoolAndQueueInfo@148:initProviderAndPoolAndQueueInfo: Done txSub 0x8e8929da8 for ifId 0 queueId 2 ac 2, ivars->fRequeuePacketRefList:0x0
+Nov 30 12:11:08.470991 -0800 000044.594817 InterfaceLogs<I>[4] [dk] initProviderAndPoolAndQueueInfo@148:initProviderAndPoolAndQueueInfo: Done txSub 0x8e892a4b8 for ifId 0 queueId 3 ac 3, ivars->fRequeuePacketRefList:0x0
+Nov 30 12:11:08.471323 -0800 000044.595150 InterfaceLogs<I>[5] [dk] disable@187:Disabling Tx Submission Queue
+Nov 30 12:11:08.471329 -0800 000044.595158 InterfaceLogs<I>[6] [dk] disable@187:Disabling Tx Submission Queue
+Nov 30 12:11:08.471335 -0800 000044.595164 InterfaceLogs<I>[7] [dk] disable@187:Disabling Tx Submission Queue
+Nov 30 12:11:08.471340 -0800 000044.595169 InterfaceLogs<I>[8] [dk] disable@187:Disabling Tx Submission Queue
+Nov 30 12:11:08.471347 -0800 000044.595175 InterfaceLogs<I>[9] [dk] disable@425:Disable called on already disabled TxCompletionQ 
+Nov 30 12:11:08.471353 -0800 000044.595182 InterfaceLogs<I>[10] [dk] disable@751:Disable called on already disabled RxCompletionQ
+Nov 30 12:11:08.486492 -0800 000044.610315 InterfaceLogs<I>[11] [dk] printDataPath@907:Enter InterfaceRole:Infrastructure bsdname:
+Nov 30 12:11:11.481927 -0800 InterfaceLogs<E>[12] CAPTURE

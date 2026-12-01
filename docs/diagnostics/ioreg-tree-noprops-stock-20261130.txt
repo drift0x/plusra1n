@@ -1,0 +1,449 @@
++-o Root  <class IORegistryEntry, id 0x100000100, retain 31>
+  +-o N66AP  <class IOPlatformExpertDevice, id 0x1000001b3, registered, matched, active,!reachable, busy 2 (20120 ms), retain 28>
+    +-o options  <class IODTNVRAM, id 0x10000010c, registered, matched, active,!reachable, busy 0 (1036 ms), retain 11>
+    | +-o IODTNVRAMDiags  <class IODTNVRAMDiags, id 0x1000001b4, registered, matched, active,!reachable, busy 0 (982 ms), retain 6>
+    | +-o options-common  <class IODTNVRAMVariables, id 0x1000001b5, registered, matched, active,!reachable, busy 0 (981 ms), retain 6>
+    +-o AppleARMPE  <class AppleARMPE, id 0x1000001b6, registered, matched, active,!reachable, busy 1 (19137 ms), retain 24>
+    | +-o IOSystemStateNotification  <class IOSystemStateNotification, id 0x1000001ba, registered, matched, active,!reachable, busy 0 (46 ms), retain 6>
+    | +-o IOPMrootDomain  <class IOPMrootDomain, id 0x1000001bb, registered, matched, active,!reachable, busy 0 (46 ms), retain 57>
+    | | +-o IORootParent  <class IORootParent, id 0x1000001bc, !registered, !matched, active,!reachable, busy 0, retain 7>
+    | +-o cpu0@0  <class IOPlatformDevice, id 0x10000010e, registered, matched, active,!reachable, busy 0 (424 ms), retain 7>
+    | | +-o AppleARMCPU  <class AppleARMCPU, id 0x1000001d7, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o IOCPUInterruptController  <class IOCPUInterruptController, id 0x1000001db, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | +-o cpu1@1  <class IOPlatformDevice, id 0x10000010f, registered, matched, active,!reachable, busy 0 (419 ms), retain 7>
+    | | +-o AppleARMCPU  <class AppleARMCPU, id 0x1000001d8, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | +-o cpus  <class IOPlatformDevice, id 0x10000010d, registered, matched, active,!reachable, busy 0 (47 ms), retain 8>
+    | +-o pram@7F374000  <class IOPlatformDevice, id 0x100000112, registered, matched, active,!reachable, busy 0 (47 ms), retain 6>
+    | +-o vram@7D25C000  <class IOPlatformDevice, id 0x100000113, registered, matched, active,!reachable, busy 0 (53 ms), retain 7>
+    | +-o arm-io@2240000  <class IOPlatformDevice, id 0x100000114, registered, matched, active,!reachable, busy 1 (19151 ms), retain 74>
+    | | +-o AppleS8000IO  <class AppleS8000IO, id 0x1000001d9, registered, matched, active,!reachable, busy 1 (19069 ms), retain 74>
+    | |   +-o aic@E100000  <class AppleARMIODevice, id 0x100000115, registered, matched, active,!reachable, busy 0 (315 ms), retain 9>
+    | |   | +-o AppleInterruptController  <class AppleInterruptController, id 0x1000001dc, registered, matched, active,!reachable, busy 0 (0 ms), retain 11>
+    | |   +-o aic-timebase@E101000  <class AppleARMIODevice, id 0x100000116, registered, matched, active,!reachable, busy 0 (13 ms), retain 7>
+    | |   +-o pmgr@E000000  <class AppleARMIODevice, id 0x100000117, registered, matched, active,!reachable, busy 0 (489 ms), retain 10>
+    | |   | +-o AppleS8000PMGR  <class AppleS8000PMGR, id 0x1000001dd, registered, matched, active,!reachable, busy 0 (412 ms), retain 22>
+    | |   |   +-o soc-tuner  <class ApplePMGRNub, id 0x100000118, registered, matched, active,!reachable, busy 0 (412 ms), retain 8>
+    | |   |   | +-o AppleS8000SOCTuner  <class AppleS8000SOCTuner, id 0x100000221, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |   +-o clpc@2010000  <class ApplePMGRNub, id 0x100000119, registered, matched, active,!reachable, busy 0 (193 ms), retain 8>
+    | |   |     +-o AppleS8000CLPC  <class AppleS8000CLPC, id 0x10000024e, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o nco@E044000  <class AppleARMIODevice, id 0x10000011a, registered, matched, active,!reachable, busy 0 (89 ms), retain 8>
+    | |   | +-o AppleS5L8960XNCO  <class AppleS5L8960XNCO, id 0x1000001e3, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   +-o nco@E044000  <class AppleARMIODevice, id 0x10000011b, registered, matched, active,!reachable, busy 0 (91 ms), retain 8>
+    | |   | +-o AppleS5L8960XNCO  <class AppleS5L8960XNCO, id 0x1000001e4, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o wdt@102B0000  <class AppleARMIODevice, id 0x10000011c, registered, matched, active,!reachable, busy 0 (418 ms), retain 8>
+    | |   | +-o AppleARMWatchdogTimer  <class AppleARMWatchdogTimer, id 0x1000001e6, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o gpio@F100000  <class AppleARMIODevice, id 0x10000011d, registered, matched, active,!reachable, busy 0 (315 ms), retain 8>
+    | |   | +-o AppleS5L8960XGPIOIC  <class AppleS5L8960XGPIOIC, id 0x1000001e5, registered, matched, active,!reachable, busy 0 (0 ms), retain 54>
+    | |   +-o mcc@0  <class AppleARMIODevice, id 0x10000011e, registered, matched, active,!reachable, busy 0 (122 ms), retain 8>
+    | |   | +-o AppleS8000MemCacheController  <class AppleS8000MemCacheController, id 0x1000001f0, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o error-handler@0  <class AppleARMIODevice, id 0x10000011f, registered, matched, active,!reachable, busy 0 (336 ms), retain 8>
+    | |   | +-o AppleS8000PlatformErrorHandler  <class AppleS8000PlatformErrorHandler, id 0x1000001ee, !registered, !matched, active,!reachable, busy 0, retain 4>
+    | |   +-o dwi@E200000  <class AppleARMIODevice, id 0x100000120, registered, matched, active,!reachable, busy 0 (306 ms), retain 8>
+    | |   | +-o AppleS8000DWI  <class AppleS8000DWI, id 0x1000001ea, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o pwm@A118000  <class AppleARMIODevice, id 0x100000121, registered, matched, active,!reachable, busy 0 (106 ms), retain 8>
+    | |   | +-o AppleS5L8920XPWM  <class AppleS5L8920XPWM, id 0x1000001e9, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o aes@A108000  <class AppleARMIODevice, id 0x100000122, registered, matched, active,!reachable, busy 0 (533 ms), retain 8>
+    | |   | +-o AppleS8000AESAccelerator  <class AppleS8000AESAccelerator, id 0x1000001ef, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o aop@10800000  <class AppleARMIODevice, id 0x100000123, registered, matched, active,!reachable, busy 0 (334 ms), retain 9>
+    | |   | +-o AppleA7IOPV2  <class AppleA7IOPV2, id 0x1000001ed, !registered, !matched, active,!reachable, busy 0 (18 ms), retain 5>
+    | |   |   +-o iop-aop-nub  <class AppleA7IOPNub, id 0x100000124, registered, matched, active,!reachable, busy 0 (18 ms), retain 14>
+    | |   |     +-o RTBuddy  <class RTBuddy, id 0x10000025f, registered, matched, active,!reachable, busy 0 (6 ms), retain 7>
+    | |   |     | +-o RTBuddyService  <class RTBuddyService, id 0x100000278, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |     |   +-o AppleSPUFirmwareService  <class AppleSPUFirmwareService, id 0x10000027a, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |     |     +-o AppleFirmwareUpdateKext  <class AppleFirmwareUpdateKext, id 0x10000027c, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   |     +-o AppleSPUTimesyncV2  <class AppleSPUTimesyncV2, id 0x100000261, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+    | |   +-o aop-gpio@100F0000  <class AppleARMIODevice, id 0x10000012b, registered, matched, active,!reachable, busy 0 (315 ms), retain 8>
+    | |   | +-o AppleS5L8960XGPIOIC  <class AppleS5L8960XGPIOIC, id 0x1000001e8, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o sep@DA00000  <class AppleARMIODevice, id 0x10000012c, registered, matched, active,!reachable, busy 0 (343 ms), retain 9>
+    | |   | +-o AppleA7IOPV2  <class AppleA7IOPV2, id 0x1000001e7, !registered, !matched, active,!reachable, busy 0 (26 ms), retain 5>
+    | |   |   +-o iop-sep-nub  <class AppleA7IOPNub, id 0x10000012d, registered, matched, active,!reachable, busy 0 (26 ms), retain 8>
+    | |   |     +-o AppleSEPManager  <class AppleSEPManager, id 0x10000027e, registered, matched, active,!reachable, busy 0 (4 ms), retain 13>
+    | |   |       +-o AppleSEPARTService  <class AppleSEPARTService, id 0x10000028a, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |       +-o NVMeSEPNotifier  <class NVMeSEPNotifier, id 0x10000028b, !registered, !matched, active,!reachable, busy 0, retain 4>
+    | |   +-o sio@AE00000  <class AppleARMIODevice, id 0x10000012f, registered, matched, active,!reachable, busy 0 (345 ms), retain 9>
+    | |   | +-o AppleA7IOPV2  <class AppleA7IOPV2, id 0x100000239, !registered, !matched, active,!reachable, busy 0 (25 ms), retain 5>
+    | |   |   +-o iop-sio-nub  <class AppleA7IOPNub, id 0x100000130, registered, matched, active,!reachable, busy 0 (25 ms), retain 8>
+    | |   |     +-o AppleSmartIO  <class AppleSmartIO, id 0x100000277, registered, matched, active,!reachable, busy 0 (7 ms), retain 29>
+    | |   |       +-o sio-dma  <class AppleSmartIODMANub, id 0x100000131, registered, matched, active,!reachable, busy 0 (6 ms), retain 8>
+    | |   |         +-o IODMAController00000032  <class AppleSmartIODMAController, id 0x100000285, registered, matched, active,!reachable, busy 0 (3 ms), retain 25>
+    | |   +-o uart0@A0C0000  <class AppleARMIODevice, id 0x100000132, registered, matched, active,!reachable, busy 0 (325 ms), retain 9>
+    | |   | +-o AppleSerialShim  <class AppleSerialShim, id 0x100000237, registered, matched, active,!reachable, busy 0 (6 ms), retain 5>
+    | |   +-o uart1@A0C4000  <class AppleARMIODevice, id 0x100000134, registered, matched, active,!reachable, busy 0 (532 ms), retain 9>
+    | |   | +-o AppleSamsungSerial  <class AppleSamsungSerial, id 0x100000240, !registered, !matched, active,!reachable, busy 0 (184 ms), retain 6>
+    | |   |   +-o bluetooth  <class AppleSimpleUARTSync, id 0x100000135, registered, matched, active,!reachable, busy 0 (184 ms), retain 11>
+    | |   |     +-o AppleOnboardSerialBSDClient  <class AppleOnboardSerialBSDClient, id 0x100000292, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   |     +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x100000293, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |     +-o BTReset  <class BTReset, id 0x100000294, !registered, !matched, active,!reachable, busy 0, retain 4>
+    | |   +-o uart3@A0CC000  <class AppleARMIODevice, id 0x100000136, registered, matched, active,!reachable, busy 0 (543 ms), retain 9>
+    | |   | +-o AppleSamsungSerial  <class AppleSamsungSerial, id 0x100000236, !registered, !matched, active,!reachable, busy 0 (198 ms), retain 7>
+    | |   |   +-o stockholm  <class AppleSimpleUARTSync, id 0x100000137, registered, matched, active,!reachable, busy 0 (198 ms), retain 11>
+    | |   |     +-o AppleOnboardSerialBSDClient  <class AppleOnboardSerialBSDClient, id 0x10000028e, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   |     +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x10000028f, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |     +-o AppleStockholmControl  <class AppleStockholmControl, id 0x100000290, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o uart4@A0D0000  <class AppleARMIODevice, id 0x100000138, registered, matched, active,!reachable, busy 1 (19147 ms), retain 9>
+    | |   | +-o AppleSamsungSerial  <class AppleSamsungSerial, id 0x100000255, !registered, !matched, active,!reachable, busy 1 (18793 ms), retain 7>
+    | |   |   +-o wlan  <class AppleSimpleUARTSync, id 0x100000139, registered, matched, active,!reachable, busy 1 (18793 ms), retain 17>
+    | |   |     +-o AppleOnboardSerialBSDClient  <class AppleOnboardSerialBSDClient, id 0x10000029c, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   |     +-o AppleOLYHAL  <class AppleOLYHAL, id 0x10000029d, registered, matched, active,!reachable, busy 0 (1 ms), retain 8>
+    | |   |     | +-o CCLogPipe  <class CCLogPipe, id 0x10000037f, registered, matched, active,!reachable, busy 0 (1 ms), retain 10>
+    | |   |     |   +-o CCLogStream  <class CCLogStream, id 0x100000380, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |     +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x10000029e, registered, matched, active,!reachable, busy 0 (1 ms), retain 5>
+    | |   |     +-o AppleBCMWLANBusInterfacePCIe  <class AppleBCMWLANBusInterfacePCIe, id 0x10000029f, registered, matched, active,!reachable, busy 1 (18624 ms), retain 30>
+    | |   |       +-o CCLogPipe  <class CCLogPipe, id 0x100000382, registered, matched, active,!reachable, busy 0 (1 ms), retain 11>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x100000383, registered, matched, active,!reachable, busy 0 (0 ms), retain 25>
+    | |   |       +-o CCLogPipe  <class CCLogPipe, id 0x100000384, registered, matched, active,!reachable, busy 0 (2 ms), retain 23>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x10000038e, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x10000038f, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x100000390, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x1000003fa, registered, matched, active,!reachable, busy 0 (1 ms), retain 7>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x1000003fe, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       +-o CCDataPipe  <class CCDataPipe, id 0x100000385, registered, matched, active,!reachable, busy 0 (1 ms), retain 11>
+    | |   |       | +-o CCDataStream  <class CCDataStream, id 0x100000386, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   |       |   +-o CCFaultReporter  <class CCFaultReporter, id 0x1000003c8, !registered, !matched, active,!reachable, busy 0, retain 12>
+    | |   |       +-o CCLogPipe  <class CCLogPipe, id 0x1000003c9, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   |       | +-o CCLogStream  <class CCLogStream, id 0x1000003ca, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       +-o CCDataPipe  <class CCDataPipe, id 0x1000003cb, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   |       | +-o CCDataStream  <class CCDataStream, id 0x1000003cc, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       +-o AppleBCMWLANCore  <class AppleBCMWLANCore, id 0x1000003ef, registered, matched, active,!reachable, busy 1 (17787 ms), retain 27>
+    | |   |         +-o CCLogPipe  <class CCLogPipe, id 0x1000003f1, registered, matched, active,!reachable, busy 0 (6 ms), retain 10>
+    | |   |         | +-o CCIOReporterLogStream  <class CCIOReporterLogStream, id 0x1000003f2, registered, matched, active,!reachable, busy 0 (6 ms), retain 7>
+    | |   |         +-o CCLogPipe  <class CCLogPipe, id 0x1000003f3, registered, matched, active,!reachable, busy 0 (2 ms), retain 13>
+    | |   |         | +-o CCLogStream  <class CCLogStream, id 0x1000003f4, registered, matched, active,!reachable, busy 0 (1 ms), retain 7>
+    | |   |         | +-o CCLogStream  <class CCLogStream, id 0x1000003f5, registered, matched, active,!reachable, busy 0 (2 ms), retain 7>
+    | |   |         +-o IOImageLoader  <class IOImageLoader, id 0x1000003f6, registered, matched, active,!reachable, busy 0 (3 ms), retain 7>
+    | |   |         | +-o AppleBCMWLANFirmware_Hashstore  <class AppleBCMWLANFirmware_Hashstore, id 0x1000003f9, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |         +-o CCLogPipe  <class CCLogPipe, id 0x1000003fb, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   |         | +-o CCLogStream  <class CCLogStream, id 0x1000003fc, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |         +-o AppleBCMWLANCoreFirmwareLoader  <class AppleBCMWLANCoreFirmwareLoader, id 0x1000003ff, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o uart5@A0D4000  <class AppleARMIODevice, id 0x10000013a, registered, matched, active,!reachable, busy 0 (536 ms), retain 9>
+    | |   | +-o AppleSamsungSerial  <class AppleSamsungSerial, id 0x100000254, !registered, !matched, active,!reachable, busy 0 (216 ms), retain 7>
+    | |   |   +-o gas-gauge  <class AppleSimpleUARTSync, id 0x10000013b, registered, matched, active,!reachable, busy 0 (216 ms), retain 11>
+    | |   |     +-o AppleOnboardSerialBSDClient  <class AppleOnboardSerialBSDClient, id 0x10000026b, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   |     +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x10000026c, registered, matched, active,!reachable, busy 0 (1 ms), retain 5>
+    | |   |     +-o AppleHDQGasGaugeControl  <class AppleHDQGasGaugeControl, id 0x10000026d, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o uart6@A0D8000  <class AppleARMIODevice, id 0x10000013c, registered, matched, active,!reachable, busy 0 (556 ms), retain 9>
+    | |   | +-o AppleSamsungSerial  <class AppleSamsungSerial, id 0x100000235, !registered, !matched, active,!reachable, busy 0 (237 ms), retain 7>
+    | |   |   +-o iap  <class AppleSimpleUARTSync, id 0x10000013d, registered, matched, active,!reachable, busy 0 (237 ms), retain 13>
+    | |   |     +-o AppleOnboardSerialBSDClient  <class AppleOnboardSerialBSDClient, id 0x100000268, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   |     +-o IOSerialBSDClient  <class IOSerialBSDClient, id 0x100000269, registered, matched, active,!reachable, busy 0 (1 ms), retain 5>
+    | |   |     +-o IOAccessoryPortSerialSync@1  <class IOAccessoryPortSerialSync, id 0x10000026a, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o spi1@A084000  <class AppleARMIODevice, id 0x10000013e, registered, matched, active,!reachable, busy 0 (586 ms), retain 9>
+    | |   | +-o AppleSamsungSPIController  <class AppleSamsungSPIController, id 0x100000234, !registered, !matched, active,!reachable, busy 0 (267 ms), retain 5>
+    | |   |   +-o audio-codec@0  <class AppleARMSPIDevice, id 0x10000013f, registered, matched, active,!reachable, busy 0 (267 ms), retain 8>
+    | |   |     +-o AppleCS42L71Audio  <class AppleCS42L71Audio, id 0x100000274, registered, matched, active,!reachable, busy 0 (3 ms), retain 18>
+    | |   |       +-o AppleCS42L71MikeyBus  <class AppleCS42L71MikeyBus, id 0x100000388, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |       | +-o IOMikeyBusDockPort  <class IOMikeyBusDockPort, id 0x1000003ac, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |       +-o AppleCS42L71Mikey  <class AppleCS42L71Mikey, id 0x100000389, registered, matched, active,!reachable, busy 0 (2 ms), retain 10>
+    | |   |         +-o IOHIDInterface  <class IOHIDInterface, id 0x10000038c, registered, matched, active,!reachable, busy 0 (1 ms), retain 7>
+    | |   +-o spi2@A088000  <class AppleARMIODevice, id 0x100000140, registered, matched, active,!reachable, busy 0 (801 ms), retain 9>
+    | |   | +-o AppleSamsungSPIController  <class AppleSamsungSPIController, id 0x100000244, !registered, !matched, active,!reachable, busy 0 (452 ms), retain 5>
+    | |   |   +-o multi-touch@0  <class AppleARMSPIDevice, id 0x100000141, registered, matched, active,!reachable, busy 0 (452 ms), retain 10>
+    | |   |     +-o AppleMultitouchN1SPI  <class AppleMultitouchN1SPI, id 0x100000295, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o spi3@A08C000  <class AppleARMIODevice, id 0x100000142, registered, matched, active,!reachable, busy 0 (531 ms), retain 9>
+    | |   | +-o AppleSamsungSPIController  <class AppleSamsungSPIController, id 0x10000023d, !registered, !matched, active,!reachable, busy 0 (183 ms), retain 5>
+    | |   |   +-o mesa@0  <class AppleARMSPIDevice, id 0x100000143, registered, matched, active,!reachable, busy 0 (183 ms), retain 8>
+    | |   |     +-o AppleSandDollar  <class AppleSandDollar, id 0x1000002a3, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |       +-o AppleMesaShim  <class AppleMesaShim, id 0x100000391, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o otgphyctrl@C000030  <class AppleARMIODevice, id 0x100000144, registered, matched, active,!reachable, busy 0 (238 ms), retain 8>
+    | |   | +-o AppleS5L8960XUSBPhy  <class AppleS5L8960XUSBPhy, id 0x10000023e, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   +-o usb-complex@C900000  <class AppleARMIODevice, id 0x100000145, registered, matched, active,!reachable, busy 0 (317 ms), retain 11>
+    | |   | +-o AppleS5L8960XUSBArbitrator  <class AppleS5L8960XUSBArbitrator, id 0x10000023c, registered, matched, active,!reachable, busy 0 (84 ms), retain 12>
+    | |   |   +-o usb-device@100000  <class AppleEmbeddedUSBNub, id 0x100000146, registered, matched, active,!reachable, busy 0 (83 ms), retain 13>
+    | |   |     +-o AppleNubSynopsysOTG3Device@24  <class AppleNubSynopsysOTG3Device, id 0x10000037c, registered, matched, active,!reachable, busy 0 (65 ms), retain 9>
+    | |   |       +-o AppleUSBMux@0  <class IOUSBDeviceInterface, id 0x100000409, registered, matched, active,!reachable, busy 0 (61 ms), retain 8>
+    | |   |         +-o AppleUSBDeviceMux  <class AppleUSBDeviceMux, id 0x10000040b, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o i2c0@A110000  <class AppleARMIODevice, id 0x10000014b, registered, matched, active,!reachable, busy 0 (484 ms), retain 11>
+    | |   | +-o AppleS5L8940XI2CController  <class AppleS5L8940XI2CController, id 0x100000251, !registered, !matched, active,!reachable, busy 0 (165 ms), retain 7>
+    | |   |   +-o pmu@74  <class AppleARMIICDevice, id 0x10000014c, registered, matched, active,!reachable, busy 0 (165 ms), retain 8>
+    | |   |   | +-o AppleD2255PMU  <class AppleD2255PMU, id 0x100000272, registered, matched, active,!reachable, busy 0 (34 ms), retain 175>
+    | |   |   |   +-o AppleD2255PMURTC  <class AppleD2255PMURTC, id 0x1000002aa, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d1, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d2, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d3, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d6, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d7, registered, matched, active,!reachable, busy 0 (3 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002d9, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002da, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002db, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002dc, registered, matched, active,!reachable, busy 0 (10 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002dd, registered, matched, active,!reachable, busy 0 (10 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002de, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002df, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e0, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e1, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e2, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e3, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e4, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e5, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e6, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e7, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e8, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002e9, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002ea, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002eb, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002ec, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002ed, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002ee, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002ef, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002f0, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002f1, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x1000002f2, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f3, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f4, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f5, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f6, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f7, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f8, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002f9, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002fa, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002fb, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002fc, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002fd, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002fe, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x1000002ff, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x100000300, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x100000301, registered, matched, active,!reachable, busy 0 (8 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x100000302, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x100000303, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000304, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000305, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000306, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000307, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000308, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000309, registered, matched, active,!reachable, busy 0 (7 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030a, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030b, registered, matched, active,!reachable, busy 0 (6 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030c, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030d, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030e, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x10000030f, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000310, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000311, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000312, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000313, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000314, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000315, registered, matched, active,!reachable, busy 0 (5 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000316, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000317, registered, matched, active,!reachable, busy 0 (4 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000318, registered, matched, active,!reachable, busy 0 (3 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000319, registered, matched, active,!reachable, busy 0 (3 ms), retain 6>
+    | |   |   +-o display-pmu@27  <class AppleARMIICDevice, id 0x10000014d, registered, matched, active,!reachable, busy 0 (33 ms), retain 8>
+    | |   |   | +-o AppleChestnutDisplayPMU  <class AppleChestnutDisplayPMU, id 0x100000281, registered, matched, active,!reachable, busy 0 (7 ms), retain 7>
+    | |   |   +-o lm3539@62  <class AppleARMIICDevice, id 0x10000014e, registered, matched, active,!reachable, busy 0 (74 ms), retain 8>
+    | |   |     +-o AppleLMBacklight  <class AppleLMBacklight, id 0x10000027d, registered, matched, active,!reachable, busy 0 (22 ms), retain 6>
+    | |   +-o i2c1@A111000  <class AppleARMIODevice, id 0x10000014f, registered, matched, active,!reachable, busy 0 (542 ms), retain 12>
+    | |   | +-o AppleS5L8940XI2CController  <class AppleS5L8940XI2CController, id 0x10000024f, !registered, !matched, active,!reachable, busy 0 (223 ms), retain 8>
+    | |   |   +-o audio-speaker@40  <class AppleARMIICDevice, id 0x100000150, registered, matched, active,!reachable, busy 0 (180 ms), retain 9>
+    | |   |   | +-o AppleCS35L19Amp  <class AppleCS35L19Amp, id 0x10000027f, registered, matched, active,!reachable, busy 0 (0 ms), retain 13>
+    | |   |   +-o audio-actuator@41  <class AppleARMIICDevice, id 0x100000151, registered, matched, active,!reachable, busy 0 (85 ms), retain 10>
+    | |   |   | +-o AppleCS35L19Amp  <class AppleCS35L19Amp, id 0x100000279, registered, matched, active,!reachable, busy 0 (0 ms), retain 14>
+    | |   |   +-o tigris@75  <class AppleARMIICDevice, id 0x100000152, registered, matched, active,!reachable, busy 0 (217 ms), retain 8>
+    | |   |   | +-o AppleSN2400Charger  <class AppleSN2400Charger, id 0x100000288, registered, matched, active,!reachable, busy 0 (2 ms), retain 24>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000360, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000361, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000362, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000363, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUTempSensor  <class AppleARMPMUTempSensor, id 0x100000365, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000366, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000368, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+    | |   |   |   +-o AppleARMPMUPowerSensor  <class AppleARMPMUPowerSensor, id 0x100000369, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   +-o tristar@1A  <class AppleARMIICDevice, id 0x100000153, registered, matched, active,!reachable, busy 0 (197 ms), retain 8>
+    | |   |     +-o Port-Lightning@101  <class AppleTriStarBuiltIn, id 0x100000287, registered, matched, active,!reachable, busy 0 (14 ms), retain 32>
+    | |   |       +-o AppleCBTL1610  <class AppleCBTL1610, id 0x10000032a, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |       +-o IOAccessoryUSBConnectShim  <class IOAccessoryUSBConnectShim, id 0x100000377, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |       +-o IOAccessoryTRM  <class IOAccessoryTRM, id 0x100000378, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |       +-o IOAccessoryUSBPowerSourceDetect  <class IOAccessoryUSBPowerSourceDetect, id 0x1000003a0, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       +-o AIDBus  <class IOPortTransportState, id 0x1000003a1, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   |       +-o USB2  <class IOPortTransportStateUSB2, id 0x1000003a2, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o i2c2@A112000  <class AppleARMIODevice, id 0x100000154, registered, matched, active,!reachable, busy 0 (343 ms), retain 11>
+    | |   | +-o AppleS5L8940XI2CController  <class AppleS5L8940XI2CController, id 0x10000022d, !registered, !matched, active,!reachable, busy 0 (21 ms), retain 7>
+    | |   |   +-o als@29  <class AppleARMIICDevice, id 0x100000155, registered, matched, active,!reachable, busy 0 (27 ms), retain 7>
+    | |   |   +-o display-eeprom@51  <class AppleARMIICDevice, id 0x100000156, registered, matched, active,!reachable, busy 0 (14 ms), retain 9>
+    | |   |   | +-o AppleARMI2CEEPROM  <class AppleARMI2CEEPROM, id 0x100000282, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   |   +-o display-eeprom-data@0  <class AppleARMNORFlashDevice, id 0x100000157, registered, matched, active,!reachable, busy 0 (1 ms), retain 8>
+    | |   |   |     +-o AppleDiagnosticDataAccessReadOnly  <class AppleDiagnosticDataAccessReadOnly, id 0x100000284, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o lm3539-1@62  <class AppleARMIICDevice, id 0x100000158, registered, matched, active,!reachable, busy 0 (20 ms), retain 8>
+    | |   |     +-o AppleLMBacklight  <class AppleLMBacklight, id 0x100000276, registered, matched, active,!reachable, busy 0 (2 ms), retain 6>
+    | |   +-o mipi-dsim@6600000  <class AppleARMIODevice, id 0x100000159, registered, matched, active,!reachable, busy 0 (393 ms), retain 9>
+    | |   | +-o AppleSynopsysMIPIDSIController  <class AppleSynopsysMIPIDSIController, id 0x10000022c, registered, matched, active,!reachable, busy 0 (85 ms), retain 6>
+    | |   |   +-o lcd  <class AppleARMMIPIDSIDevice, id 0x10000015a, registered, matched, active,!reachable, busy 0 (85 ms), retain 8>
+    | |   |     +-o ApplePinotLCD  <class ApplePinotLCD, id 0x10000025d, registered, matched, active,!reachable, busy 0 (27 ms), retain 6>
+    | |   +-o disp0@6200000  <class AppleARMIODevice, id 0x10000015b, registered, matched, active,!reachable, busy 0 (481 ms), retain 10>
+    | |   | +-o AppleMobileADBE0  <class AppleMobileADBE0, id 0x10000021e, registered, matched, active,!reachable, busy 0 (0 ms), retain 10>
+    | |   | +-o ADBEParamFIFO  <class ADBEParamFIFO, id 0x1000002ce, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   | +-o ADPParamFIFO  <class ADPParamFIFO, id 0x1000002cf, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o dart-disp0@6304000  <class AppleARMIODevice, id 0x10000015c, registered, matched, active,!reachable, busy 0 (336 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x10000021d, registered, matched, active,!reachable, busy 0 (20 ms), retain 7>
+    | |   |   +-o mapper-disp0@0  <class IODARTMapperNub, id 0x10000015d, registered, matched, active,!reachable, busy 0 (3 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x10000026e, registered, matched, active,!reachable, busy 0 (0 ms), retain 37>
+    | |   +-o scaler0@7900000  <class AppleARMIODevice, id 0x10000015e, registered, matched, active,!reachable, busy 0 (464 ms), retain 9>
+    | |   | +-o AppleM2ScalerCSCDriver  <class AppleM2ScalerCSCDriver, id 0x100000222, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o dart-scaler@7908000  <class AppleARMIODevice, id 0x10000015f, registered, matched, active,!reachable, busy 0 (341 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x10000021c, registered, matched, active,!reachable, busy 0 (26 ms), retain 7>
+    | |   |   +-o mapper-scaler@0  <class IODARTMapperNub, id 0x100000160, registered, matched, active,!reachable, busy 0 (19 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x10000027b, registered, matched, active,!reachable, busy 0 (10 ms), retain 38>
+    | |   +-o jpeg@7B00000  <class AppleARMIODevice, id 0x100000161, registered, matched, active,!reachable, busy 0 (460 ms), retain 9>
+    | |   | +-o AppleJPEGDriver  <class AppleJPEGDriver, id 0x100000216, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o dart-jpeg@7B04000  <class AppleARMIODevice, id 0x100000162, registered, matched, active,!reachable, busy 0 (327 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x100000215, registered, matched, active,!reachable, busy 0 (12 ms), retain 7>
+    | |   |   +-o mapper-jpeg@0  <class IODARTMapperNub, id 0x100000163, registered, matched, active,!reachable, busy 0 (6 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000270, registered, matched, active,!reachable, busy 0 (2 ms), retain 53>
+    | |   +-o isp@5B00000  <class AppleARMIODevice, id 0x100000164, registered, matched, active,!reachable, busy 0 (495 ms), retain 8>
+    | |   | +-o AppleH6CamIn  <class AppleH6CamIn, id 0x100000241, registered, matched, active,!reachable, busy 0 (0 ms), retain 7>
+    | |   +-o dart-isp@5B22000  <class AppleARMIODevice, id 0x100000165, registered, matched, active,!reachable, busy 0 (345 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x100000214, registered, matched, active,!reachable, busy 0 (26 ms), retain 10>
+    | |   |   +-o mapper-isp@0  <class IODARTMapperNub, id 0x100000166, registered, matched, active,!reachable, busy 0 (26 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000273, registered, matched, active,!reachable, busy 0 (13 ms), retain 90>
+    | |   +-o ave@7CD0000  <class AppleARMIODevice, id 0x100000167, registered, matched, active,!reachable, busy 0 (470 ms), retain 9>
+    | |   | +-o AppleAVEDriver  <class AppleAVEDriver, id 0x100000253, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o dart-ave@7C30000  <class AppleARMIODevice, id 0x100000168, registered, matched, active,!reachable, busy 0 (341 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x10000024d, registered, matched, active,!reachable, busy 0 (15 ms), retain 7>
+    | |   |   +-o mapper-ave@0  <class IODARTMapperNub, id 0x100000169, registered, matched, active,!reachable, busy 0 (14 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000275, registered, matched, active,!reachable, busy 0 (4 ms), retain 7>
+    | |   +-o vxd@7F00000  <class AppleARMIODevice, id 0x10000016a, registered, matched, active,!reachable, busy 0 (494 ms), retain 8>
+    | |   | +-o AppleD5500  <class AppleD5500, id 0x10000021b, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o sgx@1000000  <class AppleARMIODevice, id 0x10000016b, registered, matched, active,!reachable, busy 0 (483 ms), retain 8>
+    | |   | +-o AGXAcceleratorG5P_C0  <class AGXAcceleratorG5P_C0, id 0x10000021a, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o i2s-switch@A003000  <class AppleARMIODevice, id 0x10000016c, registered, matched, active,!reachable, busy 0 (135 ms), retain 8>
+    | |   | +-o AppleAE2I2SSwitch3  <class AppleAE2I2SSwitch3, id 0x10000020a, registered, matched, active,!reachable, busy 0 (0 ms), retain 14>
+    | |   +-o mca0@A0A0000  <class AppleARMIODevice, id 0x10000016d, registered, matched, active,!reachable, busy 0 (352 ms), retain 9>
+    | |   | +-o AppleAE2MCA  <class AppleAE2MCA, id 0x100000208, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   +-o audio-codec@1310  <class AppleARMIISDevice, id 0x10000016e, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |     +-o Codec  <class AppleEmbeddedAudioDevice, id 0x10000038a, registered, matched, active,!reachable, busy 0 (1 ms), retain 11>
+    | |   +-o mca1@A0A4000  <class AppleARMIODevice, id 0x10000016f, registered, matched, active,!reachable, busy 0 (361 ms), retain 9>
+    | |   | +-o AppleAE2MCA  <class AppleAE2MCA, id 0x100000242, registered, matched, active,!reachable, busy 0 (12 ms), retain 9>
+    | |   |   +-o audio-actuator@1210  <class AppleARMIISDevice, id 0x100000170, registered, matched, active,!reachable, busy 0 (12 ms), retain 9>
+    | |   |     +-o Actuator  <class AppleEmbeddedAudioDevice, id 0x1000002a6, registered, matched, active,!reachable, busy 0 (12 ms), retain 11>
+    | |   +-o mca2@A0A8000  <class AppleARMIODevice, id 0x100000171, registered, matched, active,!reachable, busy 0 (381 ms), retain 10>
+    | |   | +-o AppleAE2MCA  <class AppleAE2MCA, id 0x100000206, registered, matched, active,!reachable, busy 0 (33 ms), retain 11>
+    | |   |   +-o audio-codec-reference@1210  <class AppleARMIISDevice, id 0x100000172, registered, matched, active,!reachable, busy 0 (33 ms), retain 9>
+    | |   |   | +-o Reference  <class AppleSecondaryAudio, id 0x100000296, registered, matched, active,!reachable, busy 0 (31 ms), retain 17>
+    | |   |   +-o audio-speaker@1210  <class AppleARMIISDevice, id 0x100000173, registered, matched, active,!reachable, busy 0 (0 ms), retain 9>
+    | |   |     +-o Speaker  <class AppleEmbeddedAudioDevice, id 0x100000373, registered, matched, active,!reachable, busy 0 (0 ms), retain 11>
+    | |   +-o mca3@A0AC000  <class AppleARMIODevice, id 0x100000174, registered, matched, active,!reachable, busy 0 (370 ms), retain 9>
+    | |   | +-o AppleAE2MCA  <class AppleAE2MCA, id 0x10000021f, registered, matched, active,!reachable, busy 0 (23 ms), retain 8>
+    | |   |   +-o audio-baseband-voice@0  <class AppleARMIISDevice, id 0x100000175, registered, matched, active,!reachable, busy 0 (23 ms), retain 9>
+    | |   |     +-o Baseband Voice  <class AppleSecondaryAudio, id 0x1000002a0, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o mca4@A0B0000  <class AppleARMIODevice, id 0x100000176, registered, matched, active,!reachable, busy 0 (381 ms), retain 9>
+    | |   | +-o AppleAE2MCA  <class AppleAE2MCA, id 0x100000218, registered, matched, active,!reachable, busy 0 (30 ms), retain 8>
+    | |   |   +-o audio-codec-voice@1201  <class AppleARMIISDevice, id 0x100000177, registered, matched, active,!reachable, busy 0 (35 ms), retain 9>
+    | |   |     +-o Voice  <class AppleSecondaryAudio, id 0x100000297, registered, matched, active,!reachable, busy 0 (28 ms), retain 11>
+    | |   +-o swcpt@F00000  <class AppleARMIODevice, id 0x100000178, registered, matched, active,!reachable, busy 0 (158 ms), retain 7>
+    | |   +-o apcie@10000000  <class AppleARMIODevice, id 0x100000179, registered, matched, active,!reachable, busy 0 (1124 ms), retain 14>
+    | |   | +-o AppleS8000PCIe  <class AppleS8000PCIe, id 0x100000217, registered, matched, active,!reachable, busy 0 (668 ms), retain 15>
+    | |   |   +-o pci-bridge0@0  <class IOPCIDevice, id 0x1000002bd, registered, matched, active,!reachable, busy 0 (665 ms), retain 11>
+    | |   |   | +-o IOPP  <class IOPCI2PCIBridge, id 0x1000002c4, registered, matched, active,!reachable, busy 0 (665 ms), retain 10>
+    | |   |   |   +-o s3e@0  <class IOPCIDevice, id 0x1000002c0, registered, matched, active,!reachable, busy 0 (665 ms), retain 14>
+    | |   |   |     +-o AppleEmbeddedNVMeController  <class AppleEmbeddedNVMeController, id 0x1000002cb, registered, matched, active,!reachable, busy 0 (569 ms), retain 26>
+    | |   |   |       +-o AppleEmbeddedNVMeTemperatureSensor  <class AppleEmbeddedNVMeTemperatureSensor, id 0x100000396, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       +-o AppleEmbeddedNVMeNVRAM  <class AppleEmbeddedNVMeNVRAM, id 0x100000398, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |   |       +-o NS_01@1  <class IOEmbeddedNVMeBlockDevice, id 0x100000399, registered, matched, active,!reachable, busy 0 (564 ms), retain 7>
+    | |   |   |       | +-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0x10000039c, registered, matched, active,!reachable, busy 0 (563 ms), retain 8>
+    | |   |   |       |   +-o APPLE SSD AP0016K Media  <class IOMedia, id 0x10000039d, registered, matched, active,!reachable, busy 0 (563 ms), retain 11>
+    | |   |   |       |     +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x10000039e, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |     +-o IOGUIDPartitionScheme  <class IOGUIDPartitionScheme, id 0x1000003a3, !registered, !matched, active,!reachable, busy 0 (541 ms), retain 5>
+    | |   |   |       |       +-o Container@1  <class IOMedia, id 0x1000003a9, registered, matched, active,!reachable, busy 0 (541 ms), retain 11>
+    | |   |   |       |         +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003aa, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |         +-o AppleAPFSContainer  <class AppleAPFSContainer, id 0x1000003ab, registered, matched, active,!reachable, busy 0 (1 ms), retain 13>
+    | |   |   |       |           +-o Data@2  <class AppleAPFSVolume, id 0x1000003ce, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003d5, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o xART@3  <class AppleAPFSVolume, id 0x1000003cf, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003d6, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o Baseband Data@4  <class AppleAPFSVolume, id 0x1000003d0, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003d7, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o Hardware@5  <class AppleAPFSVolume, id 0x1000003d1, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003d8, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o Preboot@6  <class AppleAPFSVolume, id 0x1000003d2, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003d9, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o Update@7  <class AppleAPFSVolume, id 0x1000003d3, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |           | +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003da, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       |           +-o Xystem@8  <class AppleAPFSVolume, id 0x1000003d4, registered, matched, active,!reachable, busy 0 (1 ms), retain 9>
+    | |   |   |       |             +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003db, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       +-o NS_02@2  <class IOEmbeddedNVMeBlockDevice, id 0x1000003dc, registered, matched, active,!reachable, busy 0 (2 ms), retain 7>
+    | |   |   |       | +-o IOBlockStorageDriver  <class IOBlockStorageDriver, id 0x1000003dd, registered, matched, active,!reachable, busy 0 (2 ms), retain 8>
+    | |   |   |       |   +-o APPLE SSD AP0016K Media  <class IOMedia, id 0x1000003de, registered, matched, active,!reachable, busy 0 (2 ms), retain 10>
+    | |   |   |       |     +-o IOMediaBSDClient  <class IOMediaBSDClient, id 0x1000003df, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       +-o AppleEmbeddedNVMeDiagnostics  <class AppleEmbeddedNVMeDiagnostics, id 0x1000003e4, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       | +-o AppleDiagnosticDataAccessReadOnly  <class AppleDiagnosticDataAccessReadOnly, id 0x100000284, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   |       +-o NS_06@6  <class IONVMeEffaceableDevice, id 0x1000003e6, registered, matched, active,!reachable, busy 0 (1 ms), retain 7>
+    | |   |   |       | +-o AppleEffaceableBlockDevice  <class AppleEffaceableBlockDevice, id 0x1000003e7, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |   |       +-o NS_07  <class AppleNVMeNamespaceDevice, id 0x1000003e9, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   |   +-o pci-bridge1@1  <class IOPCIDevice, id 0x1000002be, registered, matched, active,!reachable, busy 0 (3 ms), retain 11>
+    | |   |   | +-o IOPP  <class IOPCI2PCIBridge, id 0x1000002c7, registered, matched, active,!reachable, busy 0 (2 ms), retain 10>
+    | |   |   |   +-o wlan@0  <class IOPCIDevice, id 0x1000003c2, registered, matched, active,!reachable, busy 0 (1 ms), retain 16>
+    | |   |   +-o pci-bridge2@2  <class IOPCIDevice, id 0x1000002bf, registered, matched, active,!reachable, busy 0 (4 ms), retain 11>
+    | |   |     +-o IOPP  <class IOPCI2PCIBridge, id 0x1000002c9, registered, matched, active,!reachable, busy 0 (3 ms), retain 10>
+    | |   |       +-o baseband-pcie@0  <class IOPCIDevice, id 0x100000401, registered, matched, active,!reachable, busy 0 (2 ms), retain 14>
+    | |   |         +-o AppleBasebandPCI  <class AppleBasebandPCI, id 0x100000403, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o dart-apcie0@1008000  <class AppleARMIODevice, id 0x100000180, registered, matched, active,!reachable, busy 0 (322 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x100000233, registered, matched, active,!reachable, busy 0 (7 ms), retain 15>
+    | |   |   +-o mapper-apcie0@0  <class IODARTMapperNub, id 0x100000181, registered, matched, active,!reachable, busy 0 (7 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000263, registered, matched, active,!reachable, busy 0 (6 ms), retain 39>
+    | |   +-o nvme-mmu0@1004000  <class AppleARMIODevice, id 0x100000182, registered, matched, active,!reachable, busy 0 (330 ms), retain 8>
+    | |   | +-o AppleNVMeMMU  <class AppleNVMeMMU, id 0x100000231, registered, matched, active,!reachable, busy 0 (14 ms), retain 54>
+    | |   +-o dart-apcie1@2008000  <class AppleARMIODevice, id 0x100000183, registered, matched, active,!reachable, busy 0 (340 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x100000213, registered, matched, active,!reachable, busy 0 (26 ms), retain 13>
+    | |   |   +-o mapper-apcie1@0  <class IODARTMapperNub, id 0x100000184, registered, matched, active,!reachable, busy 0 (26 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000289, registered, matched, active,!reachable, busy 0 (2 ms), retain 16>
+    | |   +-o dart-apcie2@3008000  <class AppleARMIODevice, id 0x100000185, registered, matched, active,!reachable, busy 0 (331 ms), retain 9>
+    | |   | +-o AppleS5L8960XDART  <class AppleS5L8960XDART, id 0x100000212, registered, matched, active,!reachable, busy 0 (18 ms), retain 9>
+    | |   |   +-o mapper-apcie2@0  <class IODARTMapperNub, id 0x100000186, registered, matched, active,!reachable, busy 0 (17 ms), retain 8>
+    | |   |     +-o IODARTMapper  <class IODARTMapper, id 0x100000280, registered, matched, active,!reachable, busy 0 (0 ms), retain 11>
+    | |   +-o amc@0  <class AppleARMIODevice, id 0x100000187, registered, matched, active,!reachable, busy 0 (225 ms), retain 9>
+    | |   | +-o AMCTempSensor  <class AMCTempSensor, id 0x10000023a, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o sochot0@E0C4000  <class AppleARMIODevice, id 0x100000188, registered, matched, active,!reachable, busy 0 (329 ms), retain 8>
+    | |   | +-o AppleSocHot  <class AppleSocHot, id 0x100000232, registered, matched, active,!reachable, busy 0 (9 ms), retain 6>
+    | |   +-o sochot1@2230000  <class AppleARMIODevice, id 0x100000189, registered, matched, active,!reachable, busy 0 (192 ms), retain 8>
+    | |   | +-o AppleSocHot  <class AppleSocHot, id 0x10000022a, !registered, !matched, active,!reachable, busy 0, retain 5>
+    | |   +-o tempsensor0@E0C0000  <class AppleARMIODevice, id 0x10000018a, registered, matched, active,!reachable, busy 0 (341 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x100000223, registered, matched, active,!reachable, busy 0 (1 ms), retain 14>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000224, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000225, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000226, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o tempsensor1@E0C0000  <class AppleARMIODevice, id 0x10000018b, registered, matched, active,!reachable, busy 0 (330 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x10000020b, registered, matched, active,!reachable, busy 0 (1 ms), retain 14>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x10000020c, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x10000020d, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x10000020e, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o tempsensor2@E0C0000  <class AppleARMIODevice, id 0x10000018c, registered, matched, active,!reachable, busy 0 (330 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x1000001f8, registered, matched, active,!reachable, busy 0 (1 ms), retain 14>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001f9, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001fa, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001fb, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o tempsensor3@2230000  <class AppleARMIODevice, id 0x10000018d, registered, matched, active,!reachable, busy 0 (339 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x1000001ff, registered, matched, active,!reachable, busy 0 (1 ms), retain 14>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000200, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000201, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000202, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o tempsensor4@2230000  <class AppleARMIODevice, id 0x10000018e, registered, matched, active,!reachable, busy 0 (340 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x1000001f1, registered, matched, active,!reachable, busy 0 (2 ms), retain 15>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001f2, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001f3, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x1000001f4, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o tempsensor5@2230000  <class AppleARMIODevice, id 0x10000018f, registered, matched, active,!reachable, busy 0 (328 ms), retain 8>
+    | |   | +-o AppleT700XTempSensor  <class AppleT700XTempSensor, id 0x100000246, registered, matched, active,!reachable, busy 0 (1 ms), retain 14>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000247, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000248, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   |   +-o AppleMobsiTmpSADC  <class AppleMobsiTmpSADC, id 0x100000249, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   +-o dietempctl0  <class AppleARMIODevice, id 0x100000190, registered, matched, active,!reachable, busy 0 (250 ms), retain 8>
+    | |   | +-o AppleDieTempController  <class AppleDieTempController, id 0x100000245, registered, matched, active,!reachable, busy 0 (1 ms), retain 13>
+    | |   +-o vtempctl0  <class AppleARMIODevice, id 0x100000191, registered, matched, active,!reachable, busy 0 (203 ms), retain 8>
+    | |   | +-o AppleVTempDispatcher  <class AppleVTempDispatcher, id 0x100000230, registered, matched, active,!reachable, busy 0 (0 ms), retain 5>
+    | |   +-o cpu-debug-interface  <class AppleARMIODevice, id 0x100000192, registered, matched, active,!reachable, busy 0 (201 ms), retain 8>
+    | |     +-o AppleARMLightEmUp  <class AppleARMLightEmUp, id 0x10000022f, !registered, !matched, active,!reachable, busy 0, retain 4>
+    | +-o buttons  <class IOPlatformDevice, id 0x100000193, registered, matched, active,!reachable, busy 0 (520 ms), retain 8>
+    | | +-o AppleM68Buttons  <class AppleM68Buttons, id 0x1000001d4, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | +-o dock  <class IOPlatformDevice, id 0x100000194, registered, matched, active,!reachable, busy 0 (45 ms), retain 7>
+    | +-o charger  <class IOPlatformDevice, id 0x100000195, registered, matched, active,!reachable, busy 0 (520 ms), retain 7>
+    | | +-o AppleARMPMUCharger  <class AppleARMPMUCharger, id 0x1000001d6, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   +-o AppleARMPMUAccessoryPS  <class AppleARMPMUAccessoryPS, id 0x10000037e, !registered, !matched, active,!reachable, busy 0, retain 6>
+    | +-o backlight  <class IOPlatformDevice, id 0x100000196, registered, matched, active,!reachable, busy 0 (638 ms), retain 7>
+    | | +-o AppleARMBacklight  <class AppleARMBacklight, id 0x1000001d3, registered, matched, active,!reachable, busy 0 (8 ms), retain 9>
+    | +-o baseband  <class IOPlatformDevice, id 0x100000197, registered, matched, active,!reachable, busy 0 (1415 ms), retain 7>
+    | | +-o AppleBasebandN71  <class AppleBasebandN71, id 0x1000001da, registered, matched, active,!reachable, busy 0 (663 ms), retain 9>
+    | |   +-o AppleBasebandPCIMAVControl  <class AppleBasebandPCIMAVControl, id 0x1000003af, registered, matched, active,!reachable, busy 0 (2 ms), retain 20>
+    | |   | +-o AppleBasebandPCITraceBackendRaw  <class AppleBasebandPCITraceBackendRaw, id 0x1000003b1, registered, matched, active,!reachable, busy 0 (1 ms), retain 6>
+    | |   | +-o AppleBasebandPCIBHIDevice  <class AppleBasebandPCIBHIDevice, id 0x100000405, registered, matched, active,!reachable, busy 0 (0 ms), retain 8>
+    | |   |   +-o AppleBasebandPCIBHIInterface  <class AppleBasebandPCIBHIInterface, id 0x100000406, registered, matched, active,!reachable, busy 0 (0 ms), retain 6>
+    | |   +-o AppleBasebandPCIMAVPDPManager  <class AppleBasebandPCIMAVPDPManager, id 0x1000003b0, registered, matched, active,!reachable, busy 0 (658 ms), retain 15>
+    | |     +-o pdp_ip0  <class AppleBasebandPCIPDPSkywalkInterface, id 0x100000

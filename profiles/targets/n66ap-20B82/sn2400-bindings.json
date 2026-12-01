@@ -1,0 +1,50 @@
+{
+ "schema": 1,
+ "scope": "N66 15.8.8 -> A9 iPad 16.1 SN2400 private bindings for NT5; addresses only. Derived and proven by tools/derive_sn2400_bindings.py.",
+ "bindings": {
+  "0xfffffff005b2e4d0": "0xfffffff005a520ec",
+  "0xfffffff005b2e608": "0xfffffff005a52224",
+  "0xfffffff005b2e928": "0xfffffff005a52544",
+  "0xfffffff005b2e9b4": "0xfffffff005a525d0",
+  "0xfffffff005c801dc": "0xfffffff005f991d4",
+  "0xfffffff005d62348": "0xfffffff005f903d8",
+  "0xfffffff005d62368": "0xfffffff005f903f8",
+  "0xfffffff005d62430": "0xfffffff005f904c0",
+  "0xfffffff005d62444": "0xfffffff005f904d4",
+  "0xfffffff005d6245c": "0xfffffff005f904ec",
+  "0xfffffff005d62460": "0xfffffff005f904f0",
+  "0xfffffff005d624a4": "0xfffffff005f90534",
+  "0xfffffff005d624c8": "0xfffffff005f90558",
+  "0xfffffff005d6252c": "0xfffffff005f905bc",
+  "0xfffffff005d62548": "0xfffffff005f905d8",
+  "0xfffffff006d1bb00": "0xfffffff006cf40f8",
+  "0xfffffff0079a6c00": "0xfffffff007a55c58",
+  "0xfffffff0079a6c08": "0xfffffff007a55c60",
+  "0xfffffff0079b0720": "0xfffffff007aafee0",
+  "0xfffffff0079b07a0": "0xfffffff007aaff60"
+ },
+ "checks": {
+  "dispatcher_0": [
+   "0xfffffff005d6252c",
+   "0xfffffff005f905bc"
+  ],
+  "dispatcher_1": [
+   "0xfffffff005d62548",
+   "0xfffffff005f905d8"
+  ],
+  "alloc": [
+   "0xfffffff005d62398",
+   "0xfffffff005f90428"
+  ],
+  "vtable": [
+   "0xfffffff006dbf9f8",
+   "0xfffffff006e2ca38",
+   46
+  ],
+  "cell": [
+   "0xfffffff0079b07a0",
+   "0xfffffff007aaff60"
+  ],
+  "smc_slot": "0xfffffff006e36a80"
+ }
+}

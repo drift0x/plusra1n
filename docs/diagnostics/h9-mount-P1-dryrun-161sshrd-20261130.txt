@@ -1,0 +1,14 @@
+ALIVE
+/dev/disk1s6 on /mnt6 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+/dev/disk1s3 on /mnt7 (apfs, local, nosuid, journaled, noatime, nobrowse)
+/dev/disk1s8 on /mnt1 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+=== dry run: /mnt1/sbin/mount -d -v -P 1
+failed to get boot device - No such file or directory
+failed to get boot device - No such file or directory
+mount: data volume missing, but not required in env: 1
+exec: mount_hfs -o rw -o update /dev/md0 /
+call: mount bindfs /usr/standalone/firmware 100019 /private/preboot/1111111111111111111111111111111111111111/usr/standalone/firmwareexit=0
+=== mounts after
+/dev/disk1s6 on /mnt6 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)
+/dev/disk1s3 on /mnt7 (apfs, local, nosuid, journaled, noatime, nobrowse)
+/dev/disk1s8 on /mnt1 (apfs, local, nosuid, read-only, journaled, noatime, nobrowse)

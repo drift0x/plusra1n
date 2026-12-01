@@ -1,0 +1,208 @@
+Nov 30 12:11:08.285162 -0800 000044.408975 wlan0<E>[1] [dk] Start_Impl@293:Bus Interface start
+Nov 30 12:11:08.285739 -0800 000044.409557 wlan0<A>[2] [dk] start@1723:Deep Sleep is ENABLED
+Nov 30 12:11:08.289743 -0800 000044.413545 wlan0<A>[3] [dk] start@1897:Starting PCIe 
+Nov 30 12:11:08.318382 -0800 000044.442202 wlan0<A>[4] [dk] start@2032:Raised AdjustBusy(+1), GetBusyState() -> 1
+Nov 30 12:11:08.318396 -0800 000044.442222 wlan0<A>[5] [dk] waitForDeviceReady@20398:AppleBCMWLANBusInterfacePCIe read config
+Nov 30 12:11:08.318436 -0800 000044.442263 wlan0<A>[6] [dk] waitForDeviceReady@20416:AppleBCMWLANBusInterfacePCIe read config success: productID 0x43a3
+Nov 30 12:11:08.318449 -0800 000044.442277 wlan0<A>[7] [dk] identifyDevice@4367:2:0:0 - Bus 2, Device 0, Function 0
+Nov 30 12:11:08.318509 -0800 000044.442336 wlan0<A>[8] [dk] identifyDevice@4402:ID: vendor 0x14e4, device 0x43a3, revision 0X8
+Nov 30 12:11:08.318517 -0800 000044.442344 wlan0<A>[9] [dk] identifyDevice@4403:ID: class 0, subsystemVendor 0x106b, subsystem 0X10FE
+Nov 30 12:11:08.318519 -0800 000044.442352 wlan0<C>[10] [dk] identifyDevice@4404:Driver: 0x8e8812178
+Nov 30 12:11:08.323374 -0800 000044.447205 wlan0<I>[11] [dk] parseOTPTuple@547:Manufacturer: "s=C5"
+Nov 30 12:11:08.323376 -0800 000044.447209 wlan0<I>[12] [dk] parseOTPTuple@548:Product:      "M=BLMA m=5.3   V=u"
+Nov 30 12:11:08.323377 -0800 000044.447210 wlan0<I>[13] [dk] parseOTPTuple@549:ProductInfo0: ""
+Nov 30 12:11:08.323378 -0800 000044.447211 wlan0<I>[14] [dk] parseOTPTuple@550:ProductInfo1: ""
+Nov 30 12:11:08.323380 -0800 000044.447213 wlan0<I>[15] [dk] parseOTPTuple@556: Skipping OTP Tuple 0x80, size 9
+Nov 30 12:11:08.323382 -0800 000044.447215 wlan0<N>[16] [dk] parseOTPData@492:355 - End of OTP 0xFF.
+Nov 30 12:11:08.323384 -0800 000044.447217 wlan0<I>[17] [dk] Start_Impl@20634:Bus PCIe init success
+Nov 30 12:11:08.323452 -0800 000044.447271 wlan0<A>[18] [dk] Start_Impl@20641:Successfully created System State Notification Service
+Nov 30 12:11:08.323455 -0800 000044.447287 wlan0<I>[19] [dk] startOLYHAL@20809:Create platform function
+Nov 30 12:11:08.323492 -0800 000044.447325 wlan0<I>[20] [dk] startOLYHAL@20815:Platform interface 0x8e8910be8
+Nov 30 12:11:08.323493 -0800 000044.447326 wlan0<I>[21] [dk] startOLYHAL@20817:Create PERST# port
+Nov 30 12:11:08.323523 -0800 000044.447356 wlan0<I>[22] [dk] startOLYHAL@20823:Port interface 0x8e8910c78
+Nov 30 12:11:08.323784 -0800 000044.447617 wlan0<I>[23] [dk] startOLYHAL@20854:OLYHALKextToDextQueue 0x8e8837f38
+Nov 30 12:11:08.324076 -0800 000044.447908 wlan0<I>[24] [dk] startOLYHAL@20867:CreateActionPortErrorMsgHandler action 0x8e8910db8
+Nov 30 12:11:08.324122 -0800 000044.447955 wlan0<I>[25] [dk] startOLYHAL@20880:CreateActionPortEventMsgHandler action 0x8e8910ec8
+Nov 30 12:11:08.324124 -0800 000044.447957 wlan0<I>[26] [dk] deferredStart@2478:startOLYHAL finished with status 0x0
+Nov 30 12:11:08.325358 -0800 000044.449189 wlan0<I>[27] [dk] deferredStart@2731:deferredStart: kIOPCIConfigurationOffsetCommand before: 0x100002 
+Nov 30 12:11:08.325362 -0800 000044.449194 wlan0<I>[28] [dk] deferredStart@2734:deferredStart: kIOPCIConfigurationOffsetCommand : enable BME
+Nov 30 12:11:08.325569 -0800 000044.449387 wlan0<A>[29] [dk] deferredStart@2775: Registering service
+Nov 30 12:11:08.326759 -0800 000044.450583 wlan0<A>[30] [dk] createFirmwareLogger@15940: CCFlags: 0x80000000000, CCLevel: 127 ConsoleFlags: 0x0, ConsoleLevel: -1
+Nov 30 12:11:08.328378 -0800 000044.452203 wlan0<A>[31] [dk] deferredStart@2862:Lowered AdjustBusy(-1), GetBusyState() -> 0
+Nov 30 12:11:08.370888 -0800 000044.494691 wlan0<A>[32] [dk] SetPowerState_Impl@14231:DK: SetPowerState BusInterfacePCIe  2
+Nov 30 12:11:08.370894 -0800 000044.494726 wlan0<I>[33] [dk] SetPowerState_Impl@14236:DK: powerState 2 appleBcmWLANPowerState 1
+Nov 30 12:11:08.370928 -0800 000044.494761 wlan0<C>[34] [dk] SetPowerStateGated_Impl@14581:Power transition before init (Off --> On)
+Nov 30 12:11:08.370939 -0800 000044.494763 wlan0<A>[35] [dk] SetPowerState_Impl@14251:DK: SetPowerState BusInterfacePCIe 2 complete
+Nov 30 12:11:08.370947 -0800 000044.494774 wlan0<A>[36] [dk] SetPowerState_Impl_block_invoke@14259:Reregistering Bus Driver
+Nov 30 12:11:08.418185 -0800 000044.542014 wlan0<N>[37] [dk] sendBootCheckPointToCoreAnalytics@881:Driver is not ready try again later
+Nov 30 12:11:08.418197 -0800 000044.542030 wlan0<N>[38] [dk] sendBootCheckPointToCoreAnalytics@881:Driver is not ready try again later
+Nov 30 12:11:08.418277 -0800 000044.542100 wlan0<A>[39] [dk] Start_Impl@55456:Start done
+Nov 30 12:11:08.419221 -0800 000044.543043 wlan0<A>[40] [dk] Start_Impl@55461:ReporterProxy Create Successful
+Nov 30 12:11:08.419253 -0800 000044.543080 wlan0<A>[41] [dk] start@1924:core common start
+Nov 30 12:11:08.425852 -0800 000044.549682 wlan0<N>[42] [dk] parseOTPTuple@386: Skipping CIS Tuple 0x15, size 29
+Nov 30 12:11:08.425856 -0800 000044.549689 wlan0<N>[43] [dk] parseOTPTuple@382: BCOM Private 0x80, size 9.
+Nov 30 12:11:08.425858 -0800 000044.549691 wlan0<N>[44] [dk] parseBCOMPrivateTuple@485:@0 - Apple Private CIS 0x83, size 8.
+Nov 30 12:11:08.425861 -0800 000044.549694 wlan0<N>[45] [dk] parseApplePrivateCIS@597: @0 - Module Serial number in tuple 0x0C:, tupleLink 6
+Nov 30 12:11:08.425904 -0800 000044.549737 wlan0<A>[46] wlan  (6)
+wlan 0000: 67 02 30 c0 00 5b  | g.0..[
+Nov 30 12:11:08.425966 -0800 000044.549798 wlan0<N>[47] [dk] parseOTPData@492:355 - End of OTP 0xFF.
+Nov 30 12:11:08.426063 -0800 000044.549896 wlan0<N>[48] [dk] gatherMacAddress@824:WiFi Mac Addr in device tree: 00:11:22:33:44:55
+Nov 30 12:11:08.426091 -0800 000044.549923 wlan0<N>[49] [dk] gather24GHzTxCal@884:No 'tx-calibration-2.4' property in device tree.
+Nov 30 12:11:08.426118 -0800 000044.549951 wlan0<N>[50] [dk] gather50GHzTxCal@972:No 'tx-calibration-5.0' property in device tree.
+Nov 30 12:11:08.426193 -0800 000044.550026 wlan0<A>[51] wlan RSSI Rx 2.4GHz calibration data (80)
+wlan 0000: 06 0d 00 00 00 00 00 00 08 11 00 00 00 00 00 00 09 0f 00 00 00 00 00 00 0b 13 00 00 00 00 00 00  | ................................
+wlan 0032: 08 10 00 00 00 00 00 00 09 13 00 00 00 00 00 00 0d 12 00 00 00 00 00 00 0e 14 00 00 00 00 00 00  | ................................
+wlan 0064: 12 18 00 00 00 00 00 00 13 1c 00 00 00 00 00 00  | ................
+Nov 30 12:11:08.426241 -0800 000044.550073 wlan0<A>[52] wlan RSSI Rx 5GHz calibration data (96)
+wlan 0000: fe fe 00 00 00 00 00 00 00 00 00 00 ff 06 00 00 00 00 00 00 00 00 00 00 fc 03 00 00 00 00 00 00  | ................................
+wlan 0032: 00 00 00 00 fb 00 00 00 00 00 00 00 00 00 00 00 fa 04 00 00 00 00 00 00 00 00 00 00 fc 00 00 00  | ................................
+wlan 0064: 00 00 00 00 00 00 00 00 fb 08 00 00 00 00 00 00 00 00 00 00 fd 02 00 00 00 00 00 00 00 00 00 00  | 
+Nov 30 12:11:08.426285 -0800 000044.550117 wlan0<N>[53] [dk] gatherRxTempCal@1279: Found rx calibration temperature in device tree: 
+Nov 30 12:11:08.426287 -0800 000044.550120 wlan0<A>[54] wlan  (1)
+wlan 0000: 1a  | .
+Nov 30 12:11:08.426331 -0800 000044.550164 wlan0<A>[55] wlan freq-group-2g-calibration (8)
+wlan 0000: 08 01 91 2a 23 b3 c4 00  | ...*#...
+Nov 30 12:11:08.426334 -0800 000044.550167 wlan0<N>[56] [dk] generateData@1382:Generating a BT addr 1d:91:48:c6:a6:53
+Nov 30 12:11:08.426352 -0800 000044.550170 wlan0<A>[57] [dk] getProvisionedData@306:WiFi MAC Address: 00:11:22:33:44:55, HW[ 00:00:00:00:00:00 ]
+Nov 30 12:11:08.426695 -0800 000044.550527 wlan0<C>[58] [dk] startDextHealthTimer@34059:Start Dext health timer
+Nov 30 12:11:08.428472 -0800 000044.552291 wlan0<A>[59] [dk] setRateThreshold@326:Applying command rate threshold of 0 commands within 0 ms
+Nov 30 12:11:08.430801 -0800 000044.554632 wlan0<I>[60] [dk] generateFileName@3371:Obtained module info from busInterface is s=C5, M=BLMA m=5.3   V=u
+Nov 30 12:11:08.430985 -0800 000044.554817 wlan0<N>[61] [dk] populateRequestedFiles@2817:FW C-4350__s-C5/pinotnoir.trx
+Nov 30 12:11:08.431026 -0800 000044.554849 wlan0<A>[62] [dk] isSecureBootEnabled@7643:Secure Boot is not supported
+Nov 30 12:11:08.431028 -0800 000044.554861 wlan0<N>[63] [dk] populateRequestedFiles@2838:CLM C-4350__s-C5/pinotnoir.clmb
+Nov 30 12:11:08.431034 -0800 000044.554867 wlan0<N>[64] [dk] populateRequestedFiles@2846:Tx Cap C-4350__s-C5/pinotnoir.txcb
+Nov 30 12:11:08.431038 -0800 000044.554871 wlan0<N>[65] [dk] populateRequestedFiles@2862:NVRAM C-4350__s-C5/P-pinotnoir_M-BLMA_V-u__m-5.3.txt
+Nov 30 12:11:08.431110 -0800 000044.554942 wlan0<A>[66] [dk] canSkipVerification@5445: internal:1, sip:0, embedded:0, wlan.factory[0x00000000], allow:0, skipVerification:0
+Nov 30 12:11:08.431655 -0800 000044.555486 wlan0<N>[67] [dk] driverKitProcessPlatformConfig@5187:Image verification, rv:-536870165, skipVerification:0
+Nov 30 12:11:08.431669 -0800 000044.555491 wlan0<E>[68] [dk] driverKitProcessPlatformConfig@5191:PlatformConfig.plist validation failed
+Nov 30 12:11:08.431685 -0800 000044.555517 wlan0<I>[69] [dk] driverKitProcessPlatformConfig@5224:rc:0
+Nov 30 12:11:08.431693 -0800 000044.555519 wlan0<A>[70] [dk] driverkitAllocSkywalkBusResources@5123:AppleBCMWLANCore:driverkitAllocSkywalkBusResources: driverKitProcessPlatformConfig() rc:0
+Nov 30 12:11:08.432511 -0800 000044.556327 wlan0<A>[71] [dk] allocateSkywalkBusResource@19721:Skywalk resources txLlwQueueSize 1536 txQueueSize 768 rxQueueSize 2048 skywalkPacketPoolSize 8192
+Nov 30 12:11:08.440704 -0800 000044.564525 wlan0<A>[72] [dk] start@2518:Checking firmware loaded[0]
+Nov 30 12:11:08.440795 -0800 000044.564620 wlan0<A>[73] [dk] start@2566: WiFi driver started
+Nov 30 12:11:08.440939 -0800 000044.564763 wlan0<A>[74] [dk] Start_Impl@55474:Successfully created System State Notification Service
+Nov 30 12:11:08.440948 -0800 000044.564774 wlan0<A>[75] [dk] Start_Impl@55503:Skipping setting up listeners for Audio Notifications! No Audio Protector created
+Nov 30 12:11:08.440955 -0800 000044.564783 wlan0<A>[76] [dk] Start_Impl@55514:wlan core start done 0x0
+Nov 30 12:11:08.461235 -0800 000044.585036 wlan0<A>[77] [dk] SetPowerState_Impl@36679:DK: SetPowerState Core 2
+Nov 30 12:11:08.461241 -0800 000044.585074 wlan0<N>[78] [dk] SetPowerStateGated@36744: powerState 2, fStateFlags 0x60
+Nov 30 12:11:08.461243 -0800 000044.585076 wlan0<N>[79] [dk] SetPowerStateGated@36750:Received power state change before driver has initialized, ignoring 0x00000060
+Nov 30 12:11:08.461251 -0800 000044.585077 wlan0<A>[80] [dk] SetPowerState_Impl@36685:DK: SetPowerState Core 2 complete retval 0
+Nov 30 12:11:08.461253 -0800 000044.585086 wlan0<C>[81] [dk] SetPowerState_Impl_block_invoke@36690:Trigger powerOn Skywalk interfaces
+Nov 30 12:11:08.461932 -0800 000044.585764 wlan0<I>[82] [dk] initWithProviderAndParameters@154:Skywalk interface allocation success
+Nov 30 12:11:08.469017 -0800 000044.592847 wlan0<I>[83] [dk] apple80211SkywalkRequest@51825:Rejecting ioctl 12(APPLE80211_IOC_CARD_CAPABILITIES), error 0x1(0x1 (UNDEFINED)) (state 0x60)
+Nov 30 12:11:08.469036 -0800 000044.592868 io80211<N>[84] Family Skywalk Interface start done
+Nov 30 12:11:08.469065 -0800 000044.592898 io80211<N>[85] setPeerManagerLogFlags[5959] logflags: 226000400004
+Nov 30 12:11:08.469071 -0800 000044.592904 io80211<N>[86] setPeerManagerLogFlags[5966] fPcapLogStream is NULL
+Nov 30 12:11:08.470011 -0800 000044.593843 controller<E>[87] DKReporter::IO80211ScanManager::createReportersAndLegend(2156) createReportersAndLegend returned ret 0 getOSSetcount 2 ivars->_controller 0x8e883c8a8
+Nov 30 12:11:08.470067 -0800 000044.593899 wlan0<I>[88] [dk] apple80211SkywalkRequest@51825:Rejecting ioctl 12(APPLE80211_IOC_CARD_CAPABILITIES), error 0x1(0x1 (UNDEFINED)) (state 0x60)
+Nov 30 12:11:08.470177 -0800 000044.594001 wlan0<A>[89] [dk] initWithProviderAndQueueInfo@97:initWithProviderAndQueueInfo: flowQ 0x8e8928f68 IfID:0 ac:0 
+Nov 30 12:11:08.470179 -0800 000044.594012 wlan0<I>[90] [dk] initWithProviderAndQueueInfo@68:initWithProviderAndQueueInfo
+Nov 30 12:11:08.470181 -0800 000044.594014 wlan0<I>[91] [dk] registerSkywalkInterface@454:mc queue 0x8e8928ec8
+Nov 30 12:11:08.471285 -0800 000044.595112 wlan0<A>[92] [dk] setNoBSDAttach@1164:Setting 'deferBSDAttach'
+Nov 30 12:11:08.471304 -0800 000044.595131 wlan0<A>[93] [dk] setNoBSDAttach@1182:registering infra interface
+Nov 30 12:11:08.471558 -0800 000044.595391 wlan0<A>[94] [dk] canSkipVerification@5445: internal:1, sip:0, embedded:0, wlan.factory[0x00000000], allow:0, skipVerification:0
+Nov 30 12:11:08.471573 -0800 000044.595399 wlan0<A>[95] [dk] isLimitedAggregationSupported@3038:isLimitedAggregationSupported: No
+Nov 30 12:11:08.472020 -0800 000044.595843 wlan0<A>[96] [dk] removeWpsHashMap@1099:Total deleted extra nodes: 0
+Nov 30 12:11:08.472029 -0800 000044.595855 wlan0<A>[97] [dk] buildWPSRollingHash@1075:buildWPSRollingHash: Could not build WPS information hash map
+Nov 30 12:11:08.472036 -0800 000044.595864 wlan0<A>[98] [dk] init@952:6GHz Roaming override boot-arg not present. f6GHzRoamingEnabledByBootarg : [1]
+Nov 30 12:11:08.472137 -0800 000044.595970 wlan0<N>[99] [dk] gatherParameterData@1368: region info: LL/A
+Nov 30 12:11:08.472299 -0800 000044.596131 wlan0<I>[100] [dk] gatherParameterData@1398:gatherParameterData: WiFiRoam : 5GHz BSS preference read. rssi threshold : [-70] and adjustment : [30]
+Nov 30 12:11:08.472450 -0800 000044.596274 wlan0<A>[101] [dk] gatherParameterData@1429:Using default power to duty cycle table.
+Nov 30 12:11:08.472813 -0800 000044.596646 wlan0<N>[102] [dk] gatherKvrParameterData@1739:EnterpriseEnhancementParams: Failed to read params. Defaulting to OFF 
+Nov 30 12:11:08.472824 -0800 000044.596649 wlan0<A>[103] [dk] gatherKvrParameterData@1771:EnterpriseEnhancementParams: enhancedDisAssociationInfo:0 beaconReporting:0 osVersionReporting:0!
+Nov 30 12:11:08.472866 -0800 000044.596698 wlan0<N>[104] [dk] gatherKvrParameterData@1776:FastEnterpriseNwSupportEnabled is enabled 
+Nov 30 12:11:08.472897 -0800 000044.596730 wlan0<N>[105] [dk] gatherKvrParameterData@1787:VoiceEnterpriseNwSupportEnabled is True 
+Nov 30 12:11:08.472926 -0800 000044.596759 wlan0<N>[106] [dk] gatherKvrParameterData@1794:fWnmSupportEnabled is True 
+Nov 30 12:11:08.472956 -0800 000044.596788 wlan0<N>[107] [dk] readEnhancedRoamingProperty@1830:Link loss suppression (fEnabledEnhancedRoaming) is True 
+Nov 30 12:11:08.473785 -0800 000044.597617 wlan0<N>[108] [dk] populatePlatformProperties@2003:DynSAR: Power boost control not enabled in plist
+Nov 30 12:11:08.473815 -0800 000044.597648 wlan0<N>[109] [dk] populatePlatformProperties@2030:txSDB: dyn txsdb enabled 0, static txsdb enabled 0
+Nov 30 12:11:08.473922 -0800 000044.597740 wlan0<A>[110] [dk] populatePlatformProperties@2086:WiFiRoam : 6GHz support defaults to disable for platform, 0
+Nov 30 12:11:08.473931 -0800 000044.597757 wlan0<A>[111] [dk] gatherParameterData@1658: bypassing EDT roam profiles. Using default
+Nov 30 12:11:08.473938 -0800 000044.597766 wlan0<A>[112] [dk] gatherParameterData@1664: bypassing EDT roam profiles. Using default preset
+Nov 30 12:11:08.473942 -0800 000044.597775 wlan0<I>[113]  default PS Params flags = 0x0003, pm2SleepRet = 60
+Nov 30 12:11:08.473948 -0800 000044.597781 wlan0<I>[114]  default extended DTIM params from device tree: flags = 0x0000, count = 1, inactivity = 4000 ms
+Nov 30 12:11:08.473949 -0800 000044.597782 wlan0<I>[115]  real time PS Params flags = 0x0003, pm2SleepRet = 200
+Nov 30 12:11:08.473950 -0800 000044.597783 wlan0<I>[116]  real time extended DTIM params from device tree: flags = 0x0000, count = 1, inactivity = 4000 ms
+Nov 30 12:11:08.473976 -0800 000044.597809 wlan0<I>[117] WOMP Disabled
+Nov 30 12:11:08.473977 -0800 000044.597810 wlan0<I>[118] Region Info LL/A
+Nov 30 12:11:08.473979 -0800 000044.597812 wlan0<I>[119] Prefer 5GHz threshold parameters from device tree: rssiThreshold = -70 rssiAdjustment = 30
+Nov 30 12:11:08.473980 -0800 000044.597813 wlan0<I>[120] Prefer 6GHz threshold parameters from device tree: rssiThreshold = 0 rssiAdjustment = 0
+Nov 30 12:11:08.473981 -0800 000044.597814 wlan0<I>[121] default roam params from device tree: flags = 0x0001 fullRoamScanPeriod = 90 partialRoamScanPeriod = 30
+Nov 30 12:11:08.473982 -0800 000044.597815 wlan0<I>[122] 	roamResetRSSIDelta = 7 fullRoamScanCount = 2 txFailTrigger = 0
+Nov 30 12:11:08.473983 -0800 000044.597816 wlan0<I>[123] 	2.4 GHz: rssiTrigger = -75 rssiQualDelta = 20
+Nov 30 12:11:08.473984 -0800 000044.597817 wlan0<I>[124] 	5 GHz: rssiTrigger = -75 rssiQualDelta = 10
+Nov 30 12:11:08.473986 -0800 000044.597819 wlan0<I>[125] Enterprise roam params from device tree: flags = 0x0001 fullRoamScanPeriod = 90 partialRoamScanPeriod = 30
+Nov 30 12:11:08.473987 -0800 000044.597820 wlan0<I>[126] 	roamResetRSSIDelta = 7 fullRoamScanCount = 2 txFailTrigger = 0
+Nov 30 12:11:08.473988 -0800 000044.597821 wlan0<I>[127] 	2.4 GHz: rssiTrigger = -70 rssiQualDelta = 12
+Nov 30 12:11:08.473989 -0800 000044.597822 wlan0<I>[128] 	5 GHz: rssiTrigger = -70 rssiQualDelta = 12
+Nov 30 12:11:08.473991 -0800 000044.597824 wlan0<I>[129] WiFiRoam : 2.4GHz Roam profile[0]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-70,50)
+Nov 30 12:11:08.473994 -0800 000044.597826 wlan0<I>[130] WiFiRoam : 2.4GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-70,50)
+Nov 30 12:11:08.473995 -0800 000044.597828 wlan0<I>[131] 5GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+Nov 30 12:11:08.473997 -0800 000044.597830 wlan0<I>[132] WiFiRoam : 2.4GHz Roam profile[1]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-65,50)
+Nov 30 12:11:08.473999 -0800 000044.597832 wlan0<I>[133] 5GHz Roam profile[1]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+Nov 30 12:11:08.474001 -0800 000044.597834 wlan0<I>[134] WiFiRoam : 2.4GHz Roam profile[2]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-65,50)
+Nov 30 12:11:08.474002 -0800 000044.597835 wlan0<I>[135] WiFiRoam : 2.4GHz Roam profile[2]: RSSI:[-75,-128], Flag:0x14, ScanParams:(2,90,30,2,180), Candidate:(12,-65,50)
+Nov 30 12:11:08.474004 -0800 000044.597837 wlan0<I>[136] 5GHz Roam profile[2]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+Nov 30 12:11:08.474005 -0800 000044.597838 wlan0<I>[137] WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-10,-50], Flag:0xc, ScanParams:(2,1200,180,2,600), Candidate:(20,-70,50)
+Nov 30 12:11:08.474007 -0800 000044.597840 wlan0<I>[138] WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-50,-70], Flag:0xc, ScanParams:(2,1200,180,2,360), Candidate:(15,-70,50)
+Nov 30 12:11:08.474008 -0800 000044.597841 wlan0<I>[139] WiFiRoam : 2.4GHz Roam profile[3]: RSSI:[-70,-128], Flag:0x10, ScanParams:(2,90,30,1,30), Candidate:(12,-70,50)
+Nov 30 12:11:08.474010 -0800 000044.597843 wlan0<I>[140] 5GHz Roam profile[3]: RSSI:[-70,-75], Flag:0x0, ScanParams:(1,90,30,2,30), Candidate:(30,-128,0)
+Nov 30 12:11:08.474011 -0800 000044.597844 wlan0<I>[141] 5GHz Roam profile[3]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,2,2,30), Candidate:(12,-84,10)
+Nov 30 12:11:08.474013 -0800 000044.597846 wlan0<I>[142] WiFiRoam : 2.4GHz Roam profile[4]: RSSI:[-110,-128], Flag:0x0, ScanParams:(2,90,30,2,180), Candidate:(12,-70,50)
+Nov 30 12:11:08.474015 -0800 000044.597848 wlan0<I>[143] 5GHz Roam profile[4]: RSSI:[-110,-128], Flag:0x0, ScanParams:(2,90,30,2,180), Candidate:(12,-128,10)
+Nov 30 12:11:08.474016 -0800 000044.597849 wlan0<I>[144]  AWDL Always ON: N/A   Priv Elect: N/A   Restricted to infra channel:  N/A  Restricted Feature Set: N/A   Elect Metric: 0 
+Nov 30 12:11:08.474017 -0800 000044.597850 wlan0<I>[145] DFS Proxy Support Enabled:NO 	
+Nov 30 12:11:08.474019 -0800 000044.597851 wlan0<I>[146] Motion Profile States from device tree: frozen = 0 Moving = 16384  walking = 32768  driving = 49152
+Nov 30 12:11:08.474020 -0800 000044.597853 wlan0<I>[147] Motion Profile Configured GPIO Pins used for Mapping: Low Significant Bit = 14 High Significant Bit = 15
+Nov 30 12:11:08.474021 -0800 000044.597854 wlan0<I>[148] DFRTS Params: Low FRTS Value = 60 High FRTS Value = 200  Logic = 2  Packet Threshold = 5
+Nov 30 12:11:08.474022 -0800 000044.597855 wlan0<I>[149] ivars->fMIMOPowerSaveEnabled 1
+Nov 30 12:11:08.474023 -0800 000044.597856 wlan0<I>[150] OCL Config in Device Tree:NO 	
+Nov 30 12:11:08.474024 -0800 000044.597857 wlan0<I>[151] OCLAWDL Config in Device Tree:NO 	
+Nov 30 12:11:08.474024 -0800 000044.597857 wlan0<I>[152] Ranging Config: bitflips 10
+Nov 30 12:11:08.474026 -0800 000044.597859 wlan0<I>[153] EnabledAutoCountry=1, Ignore11dPwrCtrl=0, EnabledEnhancedLocale=1, EnabledEnhancedRoaming=1, ivars->fMaxSTAs=5 ivars->fNoWAPI=0 EnhTrgDisc=1
+Nov 30 12:11:08.474027 -0800 000044.597860 wlan0<I>[154] ivars->fListenInterval=20
+Nov 30 12:11:08.474028 -0800 000044.597861 wlan0<I>[155] Tethering is enabled per Device Tree
+Nov 30 12:11:08.474029 -0800 000044.597862 wlan0<I>[156] VO Bloack Ack is disabled
+Nov 30 12:11:08.474030 -0800 000044.597863 wlan0<I>[157] ivars->fEnterpriseEnhancementParams State: EnahncedDisAssoc:0 BeaconReporting:0 osVersionInfo:0
+Nov 30 12:11:08.474031 -0800 000044.597864 wlan0<I>[158] TxFail Event Supported:NO 	
+Nov 30 12:11:08.474032 -0800 000044.597865 wlan0<I>[159] Tx Power Cap Control: Enable 
+Nov 30 12:11:08.474033 -0800 000044.597866 wlan0<I>[160] Tx Power Cap version: 2 
+Nov 30 12:11:08.474034 -0800 000044.597867 wlan0<I>[161] Tx Power Cap slot: 5 
+Nov 30 12:11:08.474035 -0800 000044.597868 wlan0<I>[162] Tx Power Cap config: 2 
+Nov 30 12:11:08.474036 -0800 000044.597869 wlan0<I>[163] Tx Power Cap config: 2 
+Nov 30 12:11:08.474036 -0800 000044.597869 wlan0<I>[164] Tx Power Cap config: 2 
+Nov 30 12:11:08.474037 -0800 000044.597870 wlan0<I>[165] Tx Power Cap config: 2 
+Nov 30 12:11:08.474038 -0800 000044.597871 wlan0<I>[166] Tx Power Cap config: 2 
+Nov 30 12:11:08.474048 -0800 000044.597873 wlan0<A>[167] flags 0 fullRoamScanPeriod 0 partialRoamScanPeriod 0 roamResetRSSIDelta 0 fullRoamScanCount 0 txFailTrigger 0 2.4GHz=[rssiTrigger 0 rssiQualDelta 0] 5GHz=[rssiTrigger 0 rssiQualDelta 0]
+Nov 30 12:11:08.474077 -0800 000044.597904 wlan0<A>[168] 2.4GHz Roam profile[0]: RSSI:[-10,-75], Flag:0xc, ScanParams:(2,3000,180,2,1200), Candidate:(20,-70,50)
+Nov 30 12:11:08.474085 -0800 000044.597913 wlan0<A>[169] 2.4GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-70,50)
+Nov 30 12:11:08.474091 -0800 000044.597920 wlan0<A>[170] 5GHz Roam profile[0]: RSSI:[-75,-128], Flag:0x10, ScanParams:(2,90,30,2,180), Candidate:(12,-84,10)
+Nov 30 12:11:08.474820 -0800 000044.598641 wlan0<A>[171] [dk] initWithDriver@994:Setting AVC advisory notification periodicity to 300
+Nov 30 12:11:08.475000 -0800 000044.598827 wlan0<A>[172] [dk] initWithDriver@158:Override Adaptive Roaming support: 1
+Nov 30 12:11:08.475031 -0800 000044.598858 wlan0<A>[173] [dk] getProvisionedData@306:WiFi MAC Address: 00:11:22:33:44:55, HW[ 00:00:00:00:00:00 ]
+Nov 30 12:11:08.475039 -0800 000044.598867 wlan0<A>[174] [dk] initAfterIORegUpdated@1890:Starting with MAC Address: 00:11:22:33:44:55, HW[ 00:11:22:33:44:55 ]
+Nov 30 12:11:08.475045 -0800 000044.598874 wlan0<A>[175] [dk] initAfterIORegUpdated@1894:Init Delay time is is 000000.036305 seconds
+Nov 30 12:11:08.476379 -0800 000044.600203 wlan0<A>[176] [dk] isSecureBootEnabled@7643:Secure Boot is not supported
+Nov 30 12:11:08.485222 -0800 000044.609050 wlan0<N>[177] [dk] prepareImageMap@6621:Image verification, rv:-536870165, skipVerification:0
+Nov 30 12:11:08.485252 -0800 000044.609059 wlan0<A>[178] [dk] prepareImageMap@6625:File validation failed
+Nov 30 12:11:08.485312 -0800 000044.609138 wlan0<A>[179] [dk] driverKitChipBoot@5091:Failed to prepare the ChipImage, iorc[0xe00002c2]
+Nov 30 12:11:08.485314 -0800 000044.609147 wlan0<I>[180] [dk] driverKitChipBoot@5112:AppleBCMWLANCore:driverKitChipBoot: iorc[0xe00002c2]
+Nov 30 12:11:08.485325 -0800 000044.609151 wlan0<E>[181] [dk] setAndBootInfraInterface@55664:AppleBCMWLANCore:setAndBootInfraInterface: interfaceId 0 failed to boot. trying wifiFirmwareLoader.
+Nov 30 12:11:08.487901 -0800 000044.611725 wlan0<A>[182] [dk] checkAPBAccessibility@18830:APB errorlogstatus wrapper reg non-zero: 0x1
+Nov 30 12:11:08.487956 -0800 000044.611788 wlan0<C>[183] [dk] checkAPBAccessibility@18858:CB0 Wrapper Register Offset 0x800 Value 0x0
+Nov 30 12:11:08.487960 -0800 000044.611792 wlan0<C>[184] [dk] checkAPBAccessibility@18858:CB0 Wrapper Register Offset 0x804 Value 0x0
+Nov 30 12:11:08.487963 -0800 000044.611796 wlan0<C>[185] [dk] checkAPBAccessibility@18858:CB0 Wrapper Register Offset 0x808 Value 0x1
+Nov 30 12:11:08.487967 -0800 000044.611800 wlan0<C>[186] [dk] checkAPBAccessibility@18858:CB0 Wrapper Register Offset 0x80c Value 0x0
+Nov 30 12:11:08.487971 -0800 000044.611803 wlan0<C>[187] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x900 Value 0x40
+Nov 30 12:11:08.487974 -0800 000044.611807 wlan0<C>[188] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x904 Value 0x0
+Nov 30 12:11:08.487977 -0800 000044.611810 wlan0<C>[189] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x908 Value 0x1
+Nov 30 12:11:08.487981 -0800 000044.611814 wlan0<C>[190] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x90c Value 0x18000190
+Nov 30 12:11:08.487984 -0800 000044.611817 wlan0<C>[191] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x910 Value 0x0
+Nov 30 12:11:08.487988 -0800 000044.611821 wlan0<C>[192] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x914 Value 0x60006
+Nov 30 12:11:08.487991 -0800 000044.611824 wlan0<C>[193] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x918 Value 0x0
+Nov 30 12:11:08.487994 -0800 000044.611827 wlan0<C>[194] [dk] checkAPBAccessibility@18866:CB0 Wrapper Register Offset 0x91c Value 0x121203
+Nov 30 12:11:08.488293 -0800 000044.612119 wlan0<A>[195] [dk] collectImmediateFaultDataCallback@18578:Bus is not accessible ivars->fBackplane 1 fInD3 0 ivars->fChipHalted 0 fLinkDownFailure 0
+Nov 30 12:11:08.507743 -0800 000044.631572 wlan0<C>[196] [dk] collectDeferredFaultDataCallback@18950:SoCRAM dump(Deferred CB): needsFullCapture=1, shouldDeferError=1, Code=e3ff853f
+Nov 30 12:11:08.507750 -0800 000044.631583 wlan0<C>[197] [dk] checkTCMAccessibility@18665:configSpace accessible
+Nov 30 12:11:11.477042 -0800 000047.600871 wlan0<C>[198] [dk] attachSoCRAMFile@18024:SoCRAM dump collected, size = 786432
+Nov 30 12:11:11.479103 -0800 wlan0<E>[199] CAPTURE
