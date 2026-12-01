@@ -9,6 +9,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Plusra1n"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"   # drawn by tools/make-icon.swift
+if [ -x "../run.sh" ] && [ -d "../src/plusra1n" ]; then
+  COPYFILE_DISABLE=1 tar -czf "$APP/Contents/Resources/engine.tar.gz" -C ..     run.sh pyproject.toml LICENSE THIRD_PARTY.md src profiles resources tools Darwin inputs
+fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

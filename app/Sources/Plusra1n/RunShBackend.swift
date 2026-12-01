@@ -11,7 +11,8 @@ struct EnginePrompt: Identifiable, Equatable {
     let context: [String]     // the engine's lines just before it (what the action does)
 }
 
-/// Finds the Plusra1n checkout: $PLUSRA1N_ROOT, then the folders above the app bundle, then ~/Plusra1n.
+/// Finds the Plusra1n engine: $PLUSRA1N_ROOT, then parent folders above the app bundle, then ~/Plusra1n.
+/// If none exists and the app bundles engine.tar.gz in Contents/Resources, unpacks it into ~/Plusra1n.
 enum EngineLocator {
     static func root() -> URL? {
         let fm = FileManager.default
@@ -26,7 +27,28 @@ enum EngineLocator {
             if ok(url) { return url }
         }
         let home = fm.homeDirectoryForCurrentUser.appendingPathComponent("Plusra1n")
-        return ok(home) ? home : nil
+        if ok(home) { return home }
+        if let archive = Bundle.main.resourceURL?.appendingPathComponent("engine.tar.gz"),
+           fm.fileExists(atPath: archive.path) {
+            if unpack(archive: archive, to: home, fm: fm), ok(home) {
+                return home
+            }
+        }
+        return nil
+    }
+
+    private static func unpack(archive: URL, to dest: URL, fm: FileManager) -> Bool {
+        do {
+            try fm.createDirectory(at: dest, withIntermediateDirectories: true)
+            let proc = Process()
+            proc.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+            proc.arguments = ["-xzf", archive.path, "-C", dest.path]
+            try proc.run()
+            proc.waitUntilExit()
+            return proc.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 }
 
