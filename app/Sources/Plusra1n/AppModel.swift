@@ -407,21 +407,27 @@ final class AppModel: ObservableObject {
         runMaintenance("reset-phone-steps", title: "Start over")
     }
 
-    /// Erase-restores the iPhone to stock iOS 15.8.8. Uses idevicerestore when it is installed; otherwise opens
-    /// Finder and sets a non-error notice (never the "Something went wrong" alert).
-    func restoreStock() {
+    /// Erase-restores the iPhone to stock iOS 15.8.8. `ipswPath` is a user-chosen local IPSW (nil means
+    /// use a bundled 15.8.8 IPSW if present, otherwise download Apple's latest). Uses idevicerestore
+    /// when it is installed; otherwise opens Finder and sets a non-error notice (never the
+    /// "Something went wrong" alert).
+    func restoreStock(ipswPath: String? = nil) {
         perform { [self] in
             notice = nil
             beginAction("restore-stock", title: "Restoring to stock iOS 15.8.8…")
             defer { endAction("restore-stock") }
-            let result = try await backend.restoreStock { line in
+            let result = try await backend.restoreStock(ipswPath: ipswPath) { line in
                 Task { @MainActor in self.receive(line) }
             }
             switch result {
             case .completed:
                 append("Restore to stock iOS 15.8.8 finished. Activate 15.8.8 to the Home Screen (no passcode) before starting Plusra1n.", .success)
-            case .openedFinder:
-                notice = "Finder was opened — select your iPhone in the sidebar and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore."
+            case .openedFinder(let revealed):
+                if let revealed {
+                    notice = "Finder was opened and your IPSW was revealed at \(revealed). Select your iPhone in the sidebar, Option-click Restore iPhone…, and choose that file. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore."
+                } else {
+                    notice = "Finder was opened — select your iPhone in the sidebar and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore."
+                }
             }
         }
     }

@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 
 struct InstallView: View {
     @EnvironmentObject var model: AppModel
@@ -6,6 +8,7 @@ struct InstallView: View {
 
     @State private var confirmReset = false
     @State private var confirmRestore = false
+    @State private var selectedIPSW: URL?
     @State private var stackExpanded = false
     @State private var expandedStepIDs: Set<String> = []
 
@@ -64,7 +67,10 @@ struct InstallView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ProgressStrip(action: "restore-stock")
                 HStack(spacing: 12) {
-                    Button("Restore to stock 15.8.8…") { confirmRestore = true }
+                    Button("Restore to stock 15.8.8…") {
+                        prepareRestoreSheet()
+                        confirmRestore = true
+                    }
                         .buttonStyle(.bordered)
                         .disabled(model.busy)
                     Spacer()
@@ -72,12 +78,6 @@ struct InstallView: View {
                         .buttonStyle(.link).font(.caption)
                         .disabled(model.busy)
                 }
-            }
-            .confirmationDialog("Restore iPhone to stock iOS 15.8.8?", isPresented: $confirmRestore) {
-                Button("Restore iPhone", role: .destructive) { model.restoreStock() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This erases the iPhone and installs stock iOS 15.8.8. After the restore, walk through Setup Assistant to the Home Screen with no passcode before starting Plusra1n.")
             }
             .confirmationDialog("Start the setup over?", isPresented: $confirmReset) {
                 Button("Start over") { model.resetPhoneSteps() }
@@ -98,6 +98,23 @@ struct InstallView: View {
         .onChange(of: focusedID) { _, id in
             if let id { expandedStepIDs.remove(id) }
         }
+        .sheet(isPresented: $confirmRestore) {
+            RestoreStockSheet(ipsw: $selectedIPSW) {
+                confirmRestore = false
+                model.restoreStock(ipswPath: selectedIPSW?.path)
+            } onCancel: {
+                confirmRestore = false
+            }
+        }
+    }
+
+    /// Prefills the restore sheet with the usual local 15.8.8 IPSW when it is already in ~/Plusra1n.
+    /// A previously chosen file is kept if it still exists.
+    private func prepareRestoreSheet() {
+        if let selectedIPSW, FileManager.default.fileExists(atPath: selectedIPSW.path) { return }
+        let fallback = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Plusra1n/inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw")
+        selectedIPSW = FileManager.default.fileExists(atPath: fallback.path) ? fallback : nil
     }
 
     private var stepsStack: some View {
@@ -394,5 +411,104 @@ private func stepStatusColor(_ step: InstallStep) -> Color {
     case .failed: return Theme.bad
     case .pending where step.repeatable && step.lastRun != nil: return Theme.accent
     case .pending: return .secondary
+    }
+}
+
+/// Confirmation sheet for Restore to stock 15.8.8: pick a local IPSW, or fall back to Apple's latest.
+private struct RestoreStockSheet: View {
+    @Binding var ipsw: URL?
+    var onRestore: () -> Void
+    var onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 30))
+                    .foregroundStyle(Color.red)
+                Text("Restore iPhone to stock iOS 15.8.8?")
+                    .font(.title2.weight(.semibold))
+            }
+            Text("This erases the iPhone and installs stock iOS 15.8.8. After the restore, walk through Setup Assistant to the Home Screen with no passcode before starting Plusra1n.")
+                .font(.body)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Firmware").font(.headline)
+                if let ipsw {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "doc.fill")
+                            .foregroundStyle(Theme.accent)
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ipsw.lastPathComponent)
+                                .font(.body.weight(.medium))
+                                .textSelection(.enabled)
+                            Text(ipsw.deletingLastPathComponent().path)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                                .lineLimit(2)
+                                .truncationMode(.middle)
+                        }
+                        Spacer(minLength: 8)
+                    }
+                    Button("Use Apple's latest") { self.ipsw = nil }
+                        .buttonStyle(.link)
+                        .font(.callout)
+                } else {
+                    Text("No local IPSW selected (will download latest 15.8.8 from Apple)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                Button("Choose IPSW…") { chooseIPSW() }
+                    .buttonStyle(.bordered)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.quaternary))
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Restore iPhone", role: .destructive, action: onRestore)
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+            }
+        }
+        .padding(24)
+        .frame(width: 520)
+        .interactiveDismissDisabled()
+    }
+
+    /// Opens a file picker that always lets the user choose a `.ipsw` (never greyed out).
+    private func chooseIPSW() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.title = "Choose IPSW"
+        panel.prompt = "Choose"
+        panel.allowsOtherFileTypes = true
+        // Also allow .item / .data so an unrecognized .ipsw is never greyed out.
+        var types: [UTType] = [.item, .data]
+        if let ipswType = UTType(filenameExtension: "ipsw") {
+            types.insert(ipswType, at: 0)
+        }
+        panel.allowedContentTypes = types
+        if let dir = ipsw?.deletingLastPathComponent(), FileManager.default.fileExists(atPath: dir.path) {
+            panel.directoryURL = dir
+        } else {
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let candidates = [
+                home.appendingPathComponent("Plusra1n/inputs/ipsw"),
+                home.appendingPathComponent("Downloads"),
+            ]
+            panel.directoryURL = candidates.first { FileManager.default.fileExists(atPath: $0.path) }
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            ipsw = url
+        }
     }
 }

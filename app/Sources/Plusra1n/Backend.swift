@@ -25,8 +25,10 @@ protocol Plusra1nBackend {
     /// Folder where the engine saves console sessions (any session, terminal or app); nil if there is none.
     func consoleFolder(target: PortTarget) -> URL?
     /// Erase-restores the iPhone to stock iOS 15.8.8 with idevicerestore when it is installed.
+    /// `ipswPath` is a user-chosen local IPSW; when it is nil the engine uses a bundled 15.8.8 IPSW if
+    /// present, otherwise downloads the latest signed IPSW from Apple (`-l`).
     /// Returns `.openedFinder` (not a failure) when the tool is missing and Finder was opened instead.
-    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult
+    func restoreStock(ipswPath: String?, log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult
 }
 
 struct BackendError: LocalizedError {
@@ -35,9 +37,11 @@ struct BackendError: LocalizedError {
 }
 
 /// Outcome of Restore to stock iOS 15.8.8. `.openedFinder` is a successful fallback, not a failure.
+/// When Finder was opened after the user picked a local IPSW, `ipswPath` is that file so the app can
+/// tell them to Option-click Restore iPhone… and choose it.
 enum RestoreStockResult: Equatable {
     case completed
-    case openedFinder
+    case openedFinder(ipswPath: String?)
 }
 
 /// Fake engine with realistic timings so every screen can be built and tested
@@ -116,8 +120,12 @@ final class MockBackend: Plusra1nBackend {
         log(LogLine(text: "\(step.title) finished.", tone: .success))
     }
 
-    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
-        log(LogLine(text: "idevicerestore -y -e (preview)", tone: .info))
+    func restoreStock(ipswPath: String?, log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
+        if let ipswPath, !ipswPath.isEmpty {
+            log(LogLine(text: "idevicerestore -y -e \(URL(fileURLWithPath: ipswPath).lastPathComponent) (preview)", tone: .info))
+        } else {
+            log(LogLine(text: "idevicerestore -y -e (preview)", tone: .info))
+        }
         for percent in stride(from: 10, through: 100, by: 18) {
             log(LogLine(text: "Progress: \(percent)%", tone: .info))
             try await Task.sleep(nanoseconds: 350_000_000)

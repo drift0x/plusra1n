@@ -98,14 +98,14 @@ final class RunShBackend: Plusra1nBackend {
         try await engine(target, step.id.split(separator: " ").map(String.init), log: log)
     }
 
-    func restoreStock(log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
+    func restoreStock(ipswPath: String?, log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult {
+        let ipsw = try resolveStockIPSW(ipswPath)
         guard let tool = Self.findIdeviceRestore(root: root) else {
-            return openFinderForRestore(log: log)
+            return openFinderForRestore(ipsw: ipsw, log: log)
         }
-        let ipsw = root.appendingPathComponent("inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw")
         // -y skips idevicerestore's own confirmation: the app already asked with a destructive dialog.
         let arguments: [String]
-        if FileManager.default.fileExists(atPath: ipsw.path) {
+        if let ipsw {
             arguments = ["-y", "-e", ipsw.path]
             log(LogLine(text: "\(tool) -y -e \(ipsw.lastPathComponent)", tone: .info))
         } else {
@@ -114,6 +114,22 @@ final class RunShBackend: Plusra1nBackend {
         }
         try await runIdeviceRestore(tool: tool, arguments: arguments, log: log)
         return .completed
+    }
+
+    /// A user-chosen IPSW if that path exists; otherwise the bundled 15.8.8 IPSW under the engine root;
+    /// otherwise nil (idevicerestore should fetch Apple's latest with `-l`). A chosen path that is
+    /// missing is an error rather than a silent download.
+    private func resolveStockIPSW(_ ipswPath: String?) throws -> URL? {
+        let fm = FileManager.default
+        if let ipswPath, !ipswPath.isEmpty {
+            guard fm.fileExists(atPath: ipswPath) else {
+                throw BackendError(message: "The selected IPSW isn't there: \(ipswPath)")
+            }
+            return URL(fileURLWithPath: ipswPath)
+        }
+        let bundled = root.appendingPathComponent("inputs/ipsw/iPhone_5.5_15.8.8_19H422_Restore.ipsw")
+        if fm.fileExists(atPath: bundled.path) { return bundled }
+        return nil
     }
 
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
@@ -299,12 +315,17 @@ final class RunShBackend: Plusra1nBackend {
         }
     }
 
-    /// Looks for idevicerestore in the usual Homebrew paths, the engine's Darwin folder, then PATH.
+    /// Looks for idevicerestore in the usual Homebrew paths, a user install under
+    /// ~/Developer/idevicerestore-src/install/bin, the engine's Darwin folder, then PATH.
+    /// Never hardcodes a username: the Developer path is resolved from the current home directory.
     private static func findIdeviceRestore(root: URL) -> String? {
         let fm = FileManager.default
+        let homeTool = fm.homeDirectoryForCurrentUser
+            .appendingPathComponent("Developer/idevicerestore-src/install/bin/idevicerestore").path
         var candidates = [
             "/opt/homebrew/bin/idevicerestore",
             "/usr/local/bin/idevicerestore",
+            homeTool,
             root.appendingPathComponent("Darwin/idevicerestore").path,
         ]
         let pathEnv = ProcessInfo.processInfo.environment["PATH"] ?? ""
@@ -320,14 +341,20 @@ final class RunShBackend: Plusra1nBackend {
     }
 
     /// Opens Finder so the user can Restore iPhone… from the sidebar. This is a successful fallback, not an error.
-    private func openFinderForRestore(log: @escaping (LogLine) -> Void) -> RestoreStockResult {
+    /// When a local IPSW was chosen, that file is revealed and the log tells the user to Option-click Restore iPhone….
+    private func openFinderForRestore(ipsw: URL?, log: @escaping (LogLine) -> Void) -> RestoreStockResult {
+        if let ipsw, FileManager.default.fileExists(atPath: ipsw.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([ipsw])
+            log(LogLine(text: "idevicerestore isn't installed. Your IPSW was revealed in Finder at \(ipsw.path). Select your iPhone in the sidebar, Option-click Restore iPhone…, and choose that file. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore.", tone: .info))
+            return .openedFinder(ipswPath: ipsw.path)
+        }
         let opened = openFinder()
         if opened {
             log(LogLine(text: "idevicerestore isn't installed. Finder was opened — select your iPhone in the sidebar and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore.", tone: .info))
         } else {
             log(LogLine(text: "idevicerestore isn't installed. Open Finder, select your iPhone in the sidebar, and click Restore iPhone…. After the restore, activate iOS 15.8.8 to the Home Screen (no passcode) before starting Plusra1n. To restore from the app next time, install idevicerestore with brew install idevicerestore.", tone: .info))
         }
-        return .openedFinder
+        return .openedFinder(ipswPath: nil)
     }
 
     private func openFinder() -> Bool {
@@ -357,6 +384,13 @@ final class RunShBackend: Plusra1nBackend {
         let extras = ["/opt/homebrew/bin", "/usr/local/bin"]
         let existing = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = (extras + [existing]).joined(separator: ":")
+        // A prefix install (e.g. ~/Developer/idevicerestore-src/install/bin) may keep dylibs in ../lib.
+        // GUI apps don't inherit a shell's DYLD_LIBRARY_PATH, so set it from the binary's own prefix.
+        let libDir = URL(fileURLWithPath: tool).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lib")
+        if FileManager.default.fileExists(atPath: libDir.path) {
+            let existingDyld = env["DYLD_LIBRARY_PATH"] ?? ""
+            env["DYLD_LIBRARY_PATH"] = ([libDir.path, existingDyld]).filter { !$0.isEmpty }.joined(separator: ":")
+        }
         process.environment = env
         let pipe = Pipe()
         process.standardOutput = pipe
