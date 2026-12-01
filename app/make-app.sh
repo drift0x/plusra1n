@@ -11,6 +11,7 @@ cp "$BIN" "$APP/Contents/MacOS/Plusra1n"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"   # drawn by tools/make-icon.swift
 if [ -x "../run.sh" ] && [ -d "../src/plusra1n" ]; then
   COPYFILE_DISABLE=1 tar -czf "$APP/Contents/Resources/engine.tar.gz" -C ..     run.sh pyproject.toml LICENSE THIRD_PARTY.md src profiles resources tools Darwin inputs
+  shasum -a 256 "$APP/Contents/Resources/engine.tar.gz" | awk '{print $1}' > "$APP/Contents/Resources/engine.tar.gz.sha256"
 fi
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

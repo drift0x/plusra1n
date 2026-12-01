@@ -27,14 +27,21 @@ enum EngineLocator {
             if ok(url) { return url }
         }
         let home = fm.homeDirectoryForCurrentUser.appendingPathComponent("Plusra1n")
-        if ok(home) { return home }
         if let archive = Bundle.main.resourceURL?.appendingPathComponent("engine.tar.gz"),
            fm.fileExists(atPath: archive.path) {
-            if unpack(archive: archive, to: home, fm: fm), ok(home) {
-                return home
+            let isGitCheckout = fm.fileExists(atPath: home.appendingPathComponent(".git").path)
+            let bundledHash = (Bundle.main.resourceURL?.appendingPathComponent("engine.tar.gz.sha256"))
+                .flatMap { try? String(contentsOf: $0, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let stampURL = home.appendingPathComponent(".engine-sha256")
+            let installedHash = try? String(contentsOf: stampURL, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+            let needsUnpack = !ok(home) || (!isGitCheckout && bundledHash != nil && installedHash != bundledHash)
+            if needsUnpack {
+                if unpack(archive: archive, to: home, fm: fm) {
+                    if let bundledHash { try? bundledHash.write(to: stampURL, atomically: true, encoding: .utf8) }
+                }
             }
         }
-        return nil
+        return ok(home) ? home : nil
     }
 
     private static func unpack(archive: URL, to dest: URL, fm: FileManager) -> Bool {

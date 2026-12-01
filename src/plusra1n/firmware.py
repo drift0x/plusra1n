@@ -7,7 +7,9 @@ from .console import say
 import hashlib
 import plistlib
 import shutil
+import subprocess
 import tempfile
+import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -30,11 +32,60 @@ def safe_member(name: str) -> str:
     return str(path)
 
 
-def locate_sources(project: Project, *, allow_missing=False) -> dict:
+def download_source(project: Project, source: dict, destination: Path) -> Path:
+    url = source.get("url")
+    require(bool(url), f"No download URL configured for {source['filename']}. Place it in {destination.parent} and run 'prepare' again.")
+    curl = shutil.which("curl") or "/usr/bin/curl"
+    require(Path(curl).is_file(), "curl is required to download IPSW firmware automatically.")
+    expected_size = source.get("size")
+    needed_bytes = (expected_size if expected_size is not None else 6 * 1024**3) + 512 * 1024**2
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    part = destination.with_name(destination.name + ".part")
+    already = part.stat().st_size if part.is_file() else 0
+    free = shutil.disk_usage(destination.parent).free
+    require(free + already >= needed_bytes,
+            f"Insufficient free space to download {source['filename']}; need {max(needed_bytes - already, 0) // 1024**2} MiB free.")
+    size_label = f" ({expected_size / 1024**3:.2f} GB)" if expected_size else ""
+    if already > 0:
+        say(f"Resuming download of {source['filename']}{size_label} from {already / 1024**3:.2f} GB...", 'info')
+    else:
+        say(f"Downloading {source['filename']}{size_label} from Apple...", 'info')
+    cmd = [curl, "-fL", "--retry", "3", "--retry-delay", "2", "--continue-at", "-",
+           "--silent", "--show-error", "-o", str(part), url]
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    last_pct = -1
+    last_log = time.monotonic()
+    while proc.poll() is None:
+        time.sleep(2.0)
+        if part.is_file():
+            got = part.stat().st_size
+            now = time.monotonic()
+            if expected_size:
+                pct = min(99, int(got * 100 // expected_size))
+                if pct >= last_pct + 5 or (now - last_log) >= 20:
+                    say(f"Downloading {source['filename']}: {got / 1024**3:.2f} / {expected_size / 1024**3:.2f} GB ({pct}%)", 'info')
+                    last_pct = pct
+                    last_log = now
+            elif (now - last_log) >= 15:
+                say(f"Downloading {source['filename']}: {got / 1024**3:.2f} GB...", 'info')
+                last_log = now
+    err = (proc.stderr.read() or "").strip() if proc.stderr else ""
+    if proc.returncode != 0:
+        detail = f": {err}" if err else f" (exit {proc.returncode})"
+        raise PortError(f"Failed to download {source['filename']}{detail}")
+    require(part.is_file() and part.stat().st_size > 0, f"Download produced an empty file: {source['filename']}")
+    part.replace(destination)
+    say(f"Downloaded {source['filename']}.", 'success')
+    return destination
+
+
+def locate_sources(project: Project, *, allow_missing=False, auto_download=False) -> dict:
     directory = project.root / "inputs/ipsw"
     result = {}
     for source in project.sources:
         path = directory / source["filename"]
+        if not path.is_file() and source["required"] and auto_download and source.get("url"):
+            download_source(project, source, path)
         if path.is_file():
             result[source["role"]] = path
         elif source["required"]:
@@ -149,9 +200,9 @@ def extract_source(project: Project, path: Path, source: dict, hashes: dict, man
             raise
 
 
-def prepare(project: Project, *, extract=True, allow_missing=False):
+def prepare(project: Project, *, extract=True, allow_missing=False, auto_download=True):
     project.initialize()
-    located = locate_sources(project, allow_missing=allow_missing)
+    located = locate_sources(project, allow_missing=allow_missing, auto_download=auto_download and not allow_missing)
     report = {}
     for source in project.sources:
         if source["role"] not in located:
