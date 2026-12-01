@@ -143,6 +143,20 @@ def doctor(project: Project):
     print("Device operations are not performed by doctor.")
 
 
+
+def _ensure_install_media(project: Project, *, full: bool = True):
+    try:
+        return verify_media(project) if full else read_media_receipt(project)
+    except PortError as exc:
+        if 'prepare-install' not in str(exc):
+            raise
+        say('Installation media not prepared yet; preparing it now...', 'info')
+        with installation_lock(project):
+            prepare_patches(project)
+            prepare_install(project)
+        return verify_media(project) if full else read_media_receipt(project)
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
@@ -259,9 +273,10 @@ def main(argv=None):
                     (stage_system_apps if args.step == 'staged-apps' else replace_system_apps)(project, ssh)
                 return 0
             if args.step == 'reclaim-stock-system':
+                media = _ensure_install_media(project, full=True)
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
-                    reclaim_stock_system(project, ssh, verify_media(project))
+                    reclaim_stock_system(project, ssh, media)
                 return 0
             if args.step.endswith(('-patch', '-restore')):
                 from .system_patches import install as install_system_patch
@@ -282,16 +297,7 @@ def main(argv=None):
                     offer_reboot(project, ssh, completed_stage='install-finalize')
                 return 0
             say('Using prepared root.dmg.' if args.step == 'rootfs' else 'Checking prepared installation media on the Mac.')
-            try:
-                media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
-            except PortError as exc:
-                if 'prepare-install' not in str(exc):
-                    raise
-                say('Installation media not prepared yet; preparing it now...', 'info')
-                with installation_lock(project):
-                    prepare_patches(project)
-                    prepare_install(project)
-                media = read_media_receipt(project) if args.step == 'rootfs' else verify_media(project)
+            media = _ensure_install_media(project, full=(args.step != 'rootfs'))
             if args.step in ('all', 'patches'):
                 say('Checking prepared rootfs patch archives on the Mac.')
                 try:
