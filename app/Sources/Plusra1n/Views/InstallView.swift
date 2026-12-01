@@ -30,10 +30,24 @@ struct InstallView: View {
         Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that changes the phone asks first.") {
             if let waiting = model.waitingForDFUStep {
                 Card {
-                    Label("Next: \(waiting). Put the iPhone in DFU (\(model.dfuTiming.summary)). It continues by itself.",
-                          systemImage: "hand.tap")
-                        .font(.callout).foregroundStyle(Theme.accent)
+                    HStack(alignment: .center, spacing: 12) {
+                        Image(systemName: "hand.tap.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Put your iPhone in DFU mode")
+                                .font(.headline)
+                            Text("Next: \(waiting). \(model.dfuTiming.summary). It continues automatically once DFU is detected.")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button("Cancel") { model.cancelDFUWait() }
+                            .buttonStyle(.bordered)
+                    }
                 }
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.accent.opacity(0.6), lineWidth: 1.5))
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             if let focused {

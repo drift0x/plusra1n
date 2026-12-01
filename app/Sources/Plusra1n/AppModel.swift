@@ -247,7 +247,9 @@ final class AppModel: ObservableObject {
         guard !busy else { return }
         busy = true
         Task {
-            do { try await work() } catch {
+            do { try await work() } catch is CancellationError {
+                append("Cancelled.", .info)
+            } catch {
                 append(error.localizedDescription, .error)
                 alert = error.localizedDescription
             }
@@ -464,14 +466,6 @@ final class AppModel: ObservableObject {
         }
         guard let boot = steps.first(where: { $0.id == InstallStep.bootStepID(for: kind) }) else { return }
         append("\(step.title) needs the \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk, which isn't running. Booting it first.", .info)
-        if device != .dfu {
-            waitingForDFUStep = boot.title
-            defer { waitingForDFUStep = nil }
-            while device != .dfu {
-                try await Task.sleep(nanoseconds: 1_000_000_000)
-                device = await backend.deviceState()
-            }
-        }
         try await execute(boot)
         for _ in 0..<30 {                       // give SSH a moment to come up after the boot
             if await backend.ramdiskReadiness(target: target, expect: kind).ready { return }
@@ -480,7 +474,40 @@ final class AppModel: ObservableObject {
         throw BackendError(message: "The \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk booted but isn't answering yet. Try the step again in a moment.")
     }
 
+    private func waitForDFU(stepTitle: String) async throws {
+        guard !isMock else { return }
+        // Always re-check USB instead of trusting a cached `.dfu` state from an earlier step.
+        let initial = await backend.deviceState()
+        if initial != device { device = initial }
+        if initial != .none && AppModel.key(initial) != AppModel.key(lastSeen) { lastSeen = initial }
+        if device == .dfu { return }
+
+        dfuWaitCancelled = false
+        waitingForDFUStep = stepTitle
+        append("Waiting for DFU before \(stepTitle) (\(dfuTiming.summary))…", .info)
+        defer {
+            waitingForDFUStep = nil
+            dfuWaitCancelled = false
+        }
+        while device != .dfu {
+            if dfuWaitCancelled { throw CancellationError() }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            if dfuWaitCancelled { throw CancellationError() }
+            let state = await backend.deviceState()
+            if state != device { device = state }
+            if state != .none && AppModel.key(state) != AppModel.key(lastSeen) { lastSeen = state }
+        }
+        append("DFU detected. Starting \(stepTitle).", .success)
+    }
+
+    func cancelDFUWait() {
+        dfuWaitCancelled = true
+    }
+
     private func execute(_ step: InstallStep) async throws {
+        if step.repeatable && step.needsPhone {
+            try await waitForDFU(stepTitle: step.title)
+        }
         try await ensureRamdisk(for: step)
         guard let index = steps.firstIndex(where: { $0.id == step.id }) else { return }
         steps[index].state = .running
@@ -496,7 +523,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    @Published var waitingForDFUStep: String?   // set while "Continue setup" waits for DFU before a phone boot
+    @Published var waitingForDFUStep: String?   // set while waiting for DFU before a phone boot
+    private var dfuWaitCancelled = false
 
     /// One press for the whole setup: runs every remaining step in order. Before a step that boots the phone it
     /// waits for DFU (the DFU steps show on screen) and carries on by itself. Stops on the first error or a
@@ -504,14 +532,6 @@ final class AppModel: ObservableObject {
     func continueSetup() {
         perform { [self] in
             while let next = nextStep {
-                if next.repeatable && next.needsPhone && device != .dfu && !isMock {
-                    waitingForDFUStep = next.title
-                    defer { waitingForDFUStep = nil }
-                    while device != .dfu {
-                        try await Task.sleep(nanoseconds: 1_000_000_000)
-                        device = await backend.deviceState()
-                    }
-                }
                 try await execute(next)
             }
             append("Setup finished. Boot from the Boot screen.", .success)
