@@ -16,6 +16,15 @@ from .signing import verify_detached
 CACHE = 'System/Library/xpc/launchd.plist'
 
 
+def launchd_service_count(project, ssh):
+    # Expected final launchd service count. Base (without-ssh) comes from the rootfs
+    # reference profile (fallback 503 for the original 20B82 recipe); with-ssh adds the
+    # three com.plusra1n.ssh* jobs.
+    lock = load_json(project.profile_path('rootfs-reference.json'))
+    base = lock.get('launchd_services', 503)
+    return base + 3 if ssh else base
+
+
 def launchd_job(path):
     # jetsamproperties.<board>.plist lives beside the jobs but is memory-limit data, not a job.
     return path.startswith('System/Library/LaunchDaemons/') and \
@@ -82,7 +91,7 @@ def import_patches(project: Project, source_tree: Path):
         cache_data = (stage / CACHE).read_bytes()
         cache = plistlib.loads(cache_data)
         jobs = cache['LaunchDaemons']
-        require(len(jobs) == (506 if ssh else 503), 'Unexpected final launchd service count.')
+        require(len(jobs) == launchd_service_count(project, ssh), 'Unexpected final launchd service count.')
         for row in records:
             if launchd_job(row['path']):
                 require(jobs['/' + row['path']] == plistlib.loads((stage / row['path']).read_bytes()),
@@ -149,7 +158,7 @@ def verify_patches(project):
                     small[member.name] = b''.join(content)
         verify_detached(small[CACHE + '.sig'], small[CACHE])
         jobs = plistlib.loads(small[CACHE])['LaunchDaemons']
-        require(len(jobs) == (506 if name == 'with-ssh' else 503), 'Unexpected final launchd service count.')
+        require(len(jobs) == launchd_service_count(project, name == 'with-ssh'), 'Unexpected final launchd service count.')
         for path, data in small.items():
             if launchd_job(path):
                 require(jobs['/' + path] == plistlib.loads(data), 'A staged launchd job differs from its signed cache.')

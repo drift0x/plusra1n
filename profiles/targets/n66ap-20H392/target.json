@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "name": "iPhone 6s Plus N66AP (Samsung S8000) / iOS 16.7.16 20H392 (RESEARCH, kernel only)",
+  "name": "iPhone 6s Plus N66AP (Samsung S8000) / iOS 16.7.16 20H392",
   "research": true,
   "device": {
     "product": "iPhone8,2",
@@ -26,11 +26,9 @@
   },
   "roles_note": "Role names are inherited from the iPhone 7 engine: \"iphone7_bootstrap\" and \"iphone7_restore\" mean this phone's own stock firmware here.",
   "ramdisk_boot_args": "rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1",
-  "system_boot_args": "rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1",
+  "system_boot_args": "rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1",
   "known_limitations": [
-    "KERNEL-ONLY RESEARCH TARGET: 16.7.16 kernels are fetched by range request (tools/research/ipsw_partial.py); no IPSW, rootfs or boot bundle yet. All 16.1-specific profiles (base sites, bindings, ABI maps) are copies and must be re-derived for 20H392.",
     "Only iPhone8,2 with board N66AP is accepted by this target; the other A9 chip variant has its own target.",
-    "Full-system behavior (Wi-Fi, SEP, passcode) is documented on the n66ap-20B82 / n66map-20B82 iOS 16.1 targets, not on this kernel-swap target.",
     "A computer-assisted DFU boot is required after every restart or power loss."
   ]
 }

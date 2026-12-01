@@ -24,9 +24,15 @@ struct PortTarget: Identifiable, Hashable {
                    note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch, Wi-Fi and sound work; vibration and Bluetooth not yet."),
         PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
-        PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .research,
+        PortTarget(id: "20H392", version: "iOS 16.7.16", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .research,
+                   engineBuild: "20H392", bootCommand: ["boot", "ios16", "--panic-hold"],
+                   note: "Experimental full iOS 16.7.16 port (20H392). Kernel hardware-verified; initial rootfs ships stock Wi-Fi/dyld/locationd for first-boot testing."),
+        PortTarget(id: "20H392-sshrd", version: "iOS 16.7.16", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .research,
+                   engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"],
+                   note: "SSH ramdisk with the ported iOS 16.7.16 kernel. RAM only."),
+        PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .working,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392"],
-                   note: "The 16.1 ramdisk with only the 16.7.16 kernel swapped in. RAM only, never booted yet."),
+                   note: "The 16.1 ramdisk with only the 16.7.16 kernel swapped in. Hardware-verified booting on iPhone 6s Plus (RAM only)."),
     ]
 
     var name: String { "\(version) \(kind.lowercased())" }

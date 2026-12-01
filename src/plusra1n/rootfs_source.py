@@ -44,7 +44,7 @@ def checked_file(root, relative, size, sha256):
 def recipes(project):
     data = load_json(project.profile_path('rootfs-recipes.json'))
     lock = load_json(project.profile_path('rootfs-reference.json'))
-    require(data.get('schema') == 1 and data.get('build') == '20B82' and data.get('stock_build') == '19H422',
+    require(data.get('schema') == 1 and data.get('build') == project.profile['target']['build'] and data.get('stock_build') == '19H422',
             'Unexpected rootfs recipe version.')
     expected = {row['path']: row for row in lock['files']}
     require(len(data['files']) == len(expected) == len({row['path'] for row in data['files']}), 'Duplicate or missing rootfs recipes.')
