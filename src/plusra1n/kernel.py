@@ -169,6 +169,7 @@ def import_reference(project: Project, source: Path):
 def reference(project: Project) -> Path:
     stage = project.stage("kernel")
     lock = load_json(project.profile_path("kernel-reference.json"))
+    require(bool(stage.get("image")), "Kernel is not packaged with a device ticket yet. Run capture, then rebuild the bundle.")
     path = Path(stage["image"])
     require(stage['mode'] in {'verified-local-reference', 'source-rebuilt'}, 'Unknown staged kernel mode.')
     expected = stage['image_hashes']['sha256'] if stage['mode'] == 'source-rebuilt' else lock['image_sha256']

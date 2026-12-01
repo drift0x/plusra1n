@@ -181,9 +181,17 @@ def build_ios16_a9(project: Project, *, replace=False):
     bundle, _, generic = check_stock_sshrd(project)
     chain = check_stock_chain(project, generic)
     require(chain is not None, 'No verified 15.8.8 iBSS/iBEC chain. Run boot-stock-sshrd once (it decrypts and keeps them).')
-    kernel = reference(project)
     kstage = project.stage('kernel')
-    require(kstage.get('ticket_kind') == 'captured-device', 'Re-package the kernel after capture: kernel-build --through NT6 --package.')
+    if kstage.get('ticket_kind') != 'captured-device' or not kstage.get('image'):
+        raw_path = kstage.get('raw')
+        require(bool(raw_path) and Path(raw_path).is_file(),
+                'Re-package the kernel after capture: kernel-build --through NT7 --package.')
+        say('Packaging rebuilt kernel with the captured device ticket...', 'info')
+        from .kernel_image import package as package_kernel
+        package_kernel(project, Path(raw_path))
+        kstage = project.stage('kernel')
+    kernel = reference(project)
+    require(kstage.get('ticket_kind') == 'captured-device', 'Re-package the kernel after capture: kernel-build --through NT7 --package.')
     for name in ('RestoreRamDisk', 'RestoreTrustCache'):
         resource(project, 'ipad_target', name)
     destination = project.output / 'ios16-sshrd'
