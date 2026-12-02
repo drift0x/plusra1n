@@ -16,6 +16,7 @@ struct StepProgress: Equatable {
 /// Turns the engine's output lines into a `StepProgress`. It is plain Foundation (no UI) so it stays easy to test.
 ///
 /// Understood, in this order:
+///  - the engine's overall progress lines: `Progress: 37% · text` (sticky until the next one)
 ///  - IPSW download lines from firmware.py: `Downloading X: 2.10 / 5.00 GB (42%) at 12.3 MB/s`
 ///  - any line with a percentage (`42%`, `42.5%`)
 ///  - stage lines (`step 2 of 5`, `stage 3/9`, `[2/7]`), which keep their fraction until the next stage line
@@ -36,6 +37,12 @@ struct ProgressTracker {
         if isCommand {
             leavePercent()
             progress.statusText = Self.commandStatus(text)
+        } else if let overall = Self.parseOverall(text) {
+            // The engine's own overall progress: a position the bar keeps between command lines.
+            stageFraction = overall.fraction
+            progress.fraction = overall.fraction
+            progress.statusText = overall.status
+            percentDriven = false
         } else if let download = Self.parseDownload(text) {
             progress.fraction = download.fraction
             progress.statusText = download.status
@@ -83,6 +90,13 @@ struct ProgressTracker {
         if text.contains("[") && text.contains("]") { return true }
         if lower.contains("complete") && lower.contains("updat") { return true }
         return text.range(of: #"^\s*\d{1,3}(?:\.\d+)?\s?%\s*$"#, options: .regularExpression) != nil
+    }
+
+    /// The engine's `Progress: 37% · Uploading root.dmg (1.4 / 3.4 GB)` lines (console.progress).
+    static func parseOverall(_ text: String) -> (fraction: Double, status: String)? {
+        guard let groups = text.captureGroups(#"^Progress: (\d{1,3})% · (.+)$"#), groups.count >= 3,
+              let percent = Double(groups[1]), percent <= 100 else { return nil }
+        return (percent / 100, concise(groups[2]) + "…")
     }
 
     static func parseDownload(_ text: String) -> (fraction: Double, status: String)? {

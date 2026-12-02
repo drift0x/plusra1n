@@ -358,6 +358,17 @@ def main(argv=None):
                         return installed_patches_are_current(project, patches)
                     return True
 
+                # Share of the progress bar per part (the system image upload dominates).
+                from .console import progress, set_span
+                parts = {'rootfs': (0.0, 0.55), 'cryptex': (0.55, 0.77), 'apps': (0.77, 0.88), 'patches': (0.88, 0.97),
+                         'preboot': (0.97, 1.0)}
+
+                def part(name, text):
+                    if args.step == 'all':
+                        set_span(*parts[name])
+                        progress(0, text)
+
+                part('rootfs', 'Installing the system image')
                 if args.step == 'rootfs' or (args.step == 'all' and current is None):
                     install_rootfs(project, ssh, media)
                 elif args.step == 'all':
@@ -365,11 +376,13 @@ def main(argv=None):
                     verify_target(project, ssh)          # the recorded 16.1 volume is still the one on the phone
                     say('System image already installed for this install; continuing.', 'success')
                     stages = project.read_state()['stages']
+                part('cryptex', 'Installing the Cryptex files')
                 if args.step in ('all', 'cryptex'):
                     if done('install-cryptex'):
                         say('Cryptexes already installed; continuing.', 'success')
                     else:
                         install_cryptex(project, ssh, media)
+                part('apps', 'Staging the iOS 16 Apple apps')
                 if args.step == 'all':
                     if done('install-staged-apps'):
                         say('Apple apps already staged for this install; continuing.', 'success')
@@ -380,16 +393,20 @@ def main(argv=None):
                             stage_system_apps(project, ssh)
                         except PortError as error:
                             say(f'Could not stage the Apple apps ({error}). Continuing; repair them later from Research.', 'warning')
+                part('patches', 'Applying the system patches')
                 if args.step in ('all', 'patches'):
                     if done('install-patches'):
                         say('Rootfs patches already installed; continuing.', 'success')
                     else:
                         install_patches(project, ssh, patches, with_ssh=with_ssh)
+                part('preboot', 'Preparing the boot partition')
                 if args.step in ('all', 'preboot'):
                     if done('install-preboot'):
                         say('Preboot already prepared; continuing.', 'success')
                     else:
                         install_preboot(project, ssh)
+                if args.step == 'all':
+                    progress(1.0, 'Installed')
             say('Requested installation stage completed. The iPhone remains in SSHRD; full-iOS boot preparation is a separate stage.', 'success')
         return 0
     except PortError as exc:

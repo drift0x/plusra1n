@@ -5,6 +5,8 @@ import fcntl
 import plistlib
 import re
 import shlex
+import subprocess
+import threading
 import tempfile
 import time
 import uuid
@@ -12,7 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .confirm import confirm_action, require_confirmed
-from .console import say
+from .console import progress, say, sub_span
 from .core import PortError, Project, require, save_json
 from .img4 import PREBOOT_HASH_RE
 from .device import SSH
@@ -134,8 +136,34 @@ class InstallSSH(SSH):
         require(Path(source).is_file(), f'Missing upload source: {source}')
         require(destination.startswith('/mnt8/') and '\n' not in destination,
                 'Unexpected installation upload path.')
-        say(f'Uploading: {Path(source).name}')
-        self.transfer(Path(source).absolute(), 'root@127.0.0.1:' + shlex.quote(destination), timeout=timeout)
+        name = Path(source).name
+        say(f'Uploading: {name}')
+        total = Path(source).stat().st_size
+        stop = threading.Event()
+        watcher = threading.Thread(target=self._watch_upload, args=(name, destination, total, stop), daemon=True)
+        watcher.start()
+        try:
+            self.transfer(Path(source).absolute(), 'root@127.0.0.1:' + shlex.quote(destination), timeout=timeout)
+        finally:
+            stop.set()
+            watcher.join(timeout=15)
+        progress(1.0, f'Uploaded {name}')
+
+    def _watch_upload(self, name, destination, total, stop):
+        """Report the upload's progress from the file's growing size on the phone (its own SSH connection; scp itself
+        is untouched). Any failure here only means no percentage is shown."""
+        command = [self.project.tool('sshpass'), '-e', 'ssh', *self.options(), '-p', str(self.port), 'root@127.0.0.1',
+                   '/bin/ls -ln ' + shlex.quote(destination)]
+        gb = total / 1024**3
+        while not stop.wait(3):
+            try:
+                result = subprocess.run(command, capture_output=True, text=True, timeout=10, env=self.environment())
+                sent = int(result.stdout.split()[4])
+            except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+                continue
+            if 0 < sent <= total and not stop.is_set():
+                size = f'{sent / 1024**3:.1f} / {gb:.1f} GB' if gb >= 1 else f'{sent // 1024**2} / {total // 1024**2} MB'
+                progress(sent / total, f'Uploading {name} ({size})')
 
     def target_version(self):
         with tempfile.TemporaryDirectory(prefix='install-version-', dir=self.project.work) as temp:
@@ -507,7 +535,9 @@ def install_rootfs(project, ssh, media):
     require(created['volumes'][8]['role'] == 4 and created['volumes'][8]['name'] == 'Xystem', 'New disk1s8 has an unexpected name or role.')
     mount_target(ssh)
     root = media_folder(project) / 'root.dmg'
-    ssh.upload(root, TARGET + '/root.dmg')
+    with sub_span(0.0, 0.85):                        # the image upload is most of this part
+        ssh.upload(root, TARGET + '/root.dmg')
+    progress(0.88, 'Converting the system image')
     ssh.run('/bin/sync')
     unmount_container(ssh)
     require(inspect(ssh) == created, 'Container layout changed before invert.')
@@ -578,8 +608,9 @@ def install_cryptex(project, ssh, media):
     stage = verify_target(project, ssh)
     previous = project.read_state()['stages'].get('install-cryptex', {})
     require(previous.get('installation_id') != stage['installation_id'], 'Both Cryptex archives are already installed for this target.')
-    for key in ('system', 'app'):
+    for number, key in enumerate(('system', 'app')):
         item = media['artifacts'][key]
+        span = sub_span(number / 2, (number + 0.7) / 2)  # each archive: upload, then extraction
         path = TARGET + '/' + item['filename']
         local = media_folder(project) / item['filename']
         # Reuse an earlier upload only when it is complete: an interrupted scp leaves a cut-off archive behind.
@@ -590,7 +621,9 @@ def install_cryptex(project, ssh, media):
             if remote:
                 say(f'Replacing an incomplete earlier upload of {item["filename"]}.', 'warning')
                 ssh.run('/bin/rm -f ' + shlex.quote(path))
-            ssh.upload(local, path)
+            with span:
+                ssh.upload(local, path)
+        progress((number + 0.75) / 2, f'Extracting the {key} Cryptex files')
         say(f'Extracting {key} Cryptex files into /mnt8.')
         ssh.script(cryptex_extract_script(item['entries'], path), timeout=1800,
                    label=f'ssh: prepare Cryptex directories; tar -zxpf {path} -C /mnt8', live=True)

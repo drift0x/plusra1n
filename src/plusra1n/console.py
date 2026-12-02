@@ -15,3 +15,38 @@ def paint(message, tone='info', stream=None):
 
 def say(message, tone='info'):
     print(paint(message, tone), flush=True)
+
+
+# Overall progress for long commands. The app turns "Progress: N% · text" lines into its progress bar (and keeps
+# them out of the Log). A command sets the share of the bar each part owns (span); work inside a part reports its own
+# 0..1 and lands inside that share, so the bar only moves forward.
+_span = (0.0, 1.0)
+
+
+def progress(inner, text):
+    start, end = _span
+    fraction = start + (end - start) * max(0.0, min(1.0, float(inner)))
+    print(f'Progress: {round(fraction * 100)}% · {text}', flush=True)
+
+
+def set_span(start, end):
+    global _span
+    _span = (max(0.0, start), min(1.0, end))
+
+
+class sub_span:
+    """Narrow the current span to [a, b] of itself for a block (e.g. the upload inside the system-image part)."""
+
+    def __init__(self, a, b):
+        self.a, self.b = a, b
+
+    def __enter__(self):
+        global _span
+        self.saved = _span
+        start, end = _span
+        _span = (start + (end - start) * self.a, start + (end - start) * self.b)
+
+    def __exit__(self, *exc):
+        global _span
+        _span = self.saved
+        return False

@@ -4,6 +4,12 @@ All notable changes to Plusra1n are documented in this file.
 
 ## Unreleased
 
+### Changed
+- **A real progress bar for "Install to disk1s8":** instead of a bar sweeping back and forth for most of the install,
+  the engine reports overall progress: each part owns a share weighted by how long it takes, the system-image and
+  Cryptex uploads show live percentages (read from the file's size on the phone; the transfer itself is unchanged), and
+  the bar holds its position between steps instead of falling back to the animation.
+
 ### Added
 - The Install screen warns up front when the phone is on iOS 15 with a passcode (the install can't write to its data
   while it's locked), instead of failing partway.

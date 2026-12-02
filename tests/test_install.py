@@ -664,3 +664,26 @@ class DetectExistingPlusra1nTests(unittest.TestCase):
         prior = detect_existing_plusra1n(ssh, mount)
         self.assertTrue(prior['existing_plusra1n'])
         self.assertEqual(prior['xystem_volume'], 'Xystem')
+
+
+class OverallProgressTests(unittest.TestCase):
+    """install all reports one bar: each part owns a share, and work inside a part lands inside that share."""
+
+    def test_parts_and_sub_spans_only_move_forward(self):
+        import io
+        from contextlib import redirect_stdout
+        from plusra1n import console
+        out = io.StringIO()
+        with redirect_stdout(out):
+            console.set_span(0.0, 0.55)
+            console.progress(0, 'Installing the system image')
+            with console.sub_span(0.0, 0.85):
+                console.progress(0.5, 'Uploading root.dmg (1.7 / 3.4 GB)')
+                console.progress(1.0, 'Uploaded root.dmg')
+            console.progress(0.88, 'Converting the system image')
+            console.set_span(0.55, 0.77)
+            console.progress(0, 'Installing the Cryptex files')
+            console.set_span(0.0, 1.0)
+        values = [int(line.split('%')[0].split()[-1]) for line in out.getvalue().splitlines()]
+        self.assertEqual(values, [0, 23, 47, 48, 55])
+        self.assertTrue(all(line.startswith('Progress: ') and ' · ' in line for line in out.getvalue().splitlines()))
