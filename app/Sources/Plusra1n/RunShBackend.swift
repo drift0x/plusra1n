@@ -195,6 +195,10 @@ final class RunShBackend: Plusra1nBackend {
         let stages = state(target)
         var out: [String: Date] = [:]
         for (name, record) in stages {
+            // The engine accepts confirmations for 24 h (confirm.py require_confirmed): show it pending once expired,
+            // so Continue setup asks again instead of failing later with "Confirmations expired".
+            if name == "confirmation", let time = record["unix_time"] as? Double,
+               Date().timeIntervalSince1970 - time > 24 * 3600 { continue }
             if let at = record["at"] as? String { out[name] = iso.date(from: at) ?? Date.distantPast }
         }
         // After an app update that changes rootfs-reference.json, staged or installed

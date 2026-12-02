@@ -482,22 +482,27 @@ final class AppModel: ObservableObject {
     private func ensureRamdisk(for step: InstallStep) async throws {
         guard let kind = step.ramdisk, !isMock else { return }
         var status = await backend.ramdiskReadiness(target: target, expect: kind)
-        for _ in 0..<5 where status.state == .busy {    // the background check may hold the port for a moment
+        for _ in 0..<30 where status.state == .busy {   // the background check can hold the port for up to ~50 s
             try await Task.sleep(nanoseconds: 2_000_000_000)
             status = await backend.ramdiskReadiness(target: target, expect: kind)
         }
         if status.ready { return }
+        // Never reboot a ramdisk just because the check couldn't run: that sends the user to DFU for nothing.
+        if status.state == .busy {
+            throw BackendError(message: "Couldn't check the phone (the USB connection is in use). Try the step again in a moment.")
+        }
+        let name = kind == "stock" ? "stock" : "iOS \(target.version)"
         if status.state == .stuck {
             append("The ramdisk isn't responding properly; booting it again.", .warning)
         }
         guard let boot = steps.first(where: { $0.id == InstallStep.bootStepID(for: kind) }) else { return }
-        append("\(step.title) needs the \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk, which isn't running. Booting it first.", .info)
+        append("\(step.title) needs the \(name) ramdisk, which isn't running. Booting it first.", .info)
         try await execute(boot)
         for _ in 0..<30 {                       // give SSH a moment to come up after the boot
             if await backend.ramdiskReadiness(target: target, expect: kind).ready { return }
             try await Task.sleep(nanoseconds: 2_000_000_000)
         }
-        throw BackendError(message: "The \(kind == "stock" ? "stock" : "iOS 16.1") ramdisk booted but isn't answering yet. Try the step again in a moment.")
+        throw BackendError(message: "The \(name) ramdisk booted but isn't answering yet. Try the step again in a moment.")
     }
 
     private func waitForDFU(stepTitle: String) async throws {
@@ -531,6 +536,7 @@ final class AppModel: ObservableObject {
     }
 
     private func execute(_ step: InstallStep) async throws {
+        if step.id == "confirm" { attestationsAccepted = false }      // a new confirmation is asked, not reused
         if step.repeatable && step.needsPhone {
             try await waitForDFU(stepTitle: step.title)
         }

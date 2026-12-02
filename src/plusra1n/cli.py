@@ -361,7 +361,15 @@ def main(argv=None):
                     else:
                         install_cryptex(project, ssh, media)
                 if args.step == 'all':
-                    stage_system_apps(project, ssh)      # idempotent: copies only apps not staged yet
+                    if done('install-staged-apps'):
+                        say('Apple apps already staged for this install; continuing.', 'success')
+                    else:
+                        # Staging the 16.x Apple apps needs the SEP and Data. If that fails, finish the system install anyway:
+                        # the apps can be repaired later from the Research screen; patches and Preboot are what the phone needs.
+                        try:
+                            stage_system_apps(project, ssh)
+                        except PortError as error:
+                            say(f'Could not stage the Apple apps ({error}). Continuing; repair them later from Research.', 'warning')
                 if args.step in ('all', 'patches'):
                     if done('install-patches'):
                         say('Rootfs patches already installed; continuing.', 'success')
