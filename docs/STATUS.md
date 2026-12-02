@@ -60,6 +60,8 @@ grew out of is paused in-tree.
   Wi-Fi, camera, and TrollStore; the TSMC (`n66map-20H392`) target exists but has not been run on a TSMC phone.
   `WL3` (the 16.1 Wi-Fi dext allowlist edit) is **not needed** on 16.7.16: the image check it works around is skipped
   by `ioimageloader.debug.csr-access=1`, and 16.7.16 already loads Wi-Fi firmware without it.
+- Touch ID: enrolls and matches, but the owner reports it stops recognizing after one or two unlocks. Three
+  hypotheses and a 2-minute on-device test to tell them apart: [research/TOUCHID.md](research/TOUCHID.md).
 - Bluetooth: the firmware **is** present (built into the iPad's `BlueTool` as the 6s Plus "Pinotnoir" BCM4350C5
   images). The one failure we logged predates the Wi-Fi fix: BlueTool couldn't read the Wi-Fi vendor, so it couldn't
   choose Murata vs USI. Re-check on device; see [research/BLUETOOTH.md](research/BLUETOOTH.md).

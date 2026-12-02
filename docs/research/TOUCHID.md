@@ -1,0 +1,50 @@
+# Touch ID: "works once or twice, then stops recognizing the finger" — off-device analysis
+
+**Date:** 2026-12-02. Reported by the owner on the 16.x port; analysed without the phone. Inputs: the phone's 15.8.8 and
+the iPad 5's 16.7.16 DeviceTrees, both kernels, and the saved ioreg dumps in `docs/diagnostics/`.
+
+## What is healthy
+- At boot the stack matches stock 15.8.8: `AppleMesa` `MesaSelfTest = "OK"`, `mesaType = 2` (the 6s Plus's
+  2nd-gen sensor), `AppleMesaSEPDriver` and `AppleBiometricServices` active, SEP endpoint `sbio` up, enrollment works.
+- The 16.x Touch ID kexts understand every property of the phone's sensor node: `mesaType`, `function-bb_gpio`,
+  `function-mesa_pwr` / `function-mesa_pwr1v8`, `time-between-scans`, `scan-timer-reset-time` (same strings in the
+  15.8.8 and 16.7.16 `AppleBiometricSensor` / `AppleMesaSEPDriver`).
+- "Old-generation Touch ID" is not a cause by itself: the same sensor works reliably on stock 15.8.8.
+
+## What is unusual about this port
+1. **Version mix.** Matching runs in the SEP, which boots the phone's own **15.8.8 sepOS** (the only SEP firmware
+   the phone accepts; the iPad's 16.x SEP is signed for another board, so it cannot be swapped in). Everything above it
+   (kernel driver, `biometrickitd`, BiometricKit) is **iOS 16**. Enrollment and matching talk to the SEP's `sbio` app
+   across that version gap.
+2. **Sensor power path.** The sensor's two rails are switched through the PMU (`function-mesa_pwr` → D2255 rail 0x0c,
+   `function-mesa_pwr1v8` → rail 0x0e). On the port, the phone's D2255 PMU driver code runs transplanted inside the
+   iPad's D2365 driver slot (`d2255-bindings.json`). The iPad's own node also has `power-off-delay` (1000 ms); the
+   phone's doesn't. At boot iBoot leaves the rails on, so the first power-off/on cycle is the first real test of
+   that path.
+
+## Hypotheses
+- **H-TID1: the sensor doesn't come back after it's powered down** (idle, screen lock, sleep). It works while still
+  powered from boot, then dies until reboot. Fits "once or twice, then stops", especially if it fails after the
+  screen has been off.
+- **H-TID2: template update across the 15/16 version gap.** After each successful unlock iOS refines the stored
+  template. If iOS 16 userland and the 15.8.8 `sbio` disagree on that step, the template could drift or corrupt, so
+  later touches stop matching even though the sensor reads fine.
+- **H-TID3: normal iOS policy, not a bug.** Touch ID turns off after 5 failed tries, after a restart, and after 48 h
+  without the passcode. The lock screen then asks for the passcode.
+
+## The test that separates them (2 minutes, on the phone)
+When it stops working:
+1. **Does the lock screen still react** to a touch (the "try again" shake / attempt counted)?
+   - No reaction at all → the sensor isn't scanning → **H-TID1**.
+   - It shakes / says try again → the sensor reads but doesn't match → **H-TID2** (or H-TID3 if it asks for the passcode).
+2. **What brings it back?** Reboot only → H-TID1. Deleting and re-adding the fingerprint (works again for 1–2 unlocks,
+   then fails) → H-TID2. Entering the passcode → H-TID3.
+3. Over SSH, right after it stops: `ioreg -l -w0 -c AppleMesa | grep -E 'mesa-state|MesaSelfTest|Power'`, and the
+   syslog (`idevicesyslog | grep -iE 'biometrickit|mesa|sbio|template'`) while touching the sensor.
+
+## Likely fixes, per outcome
+- H-TID1: trace `AppleBiometricSensor` power-off/on through the transplanted D2255 `Lump` rail function; the
+  candidates are a missing binding in that path or the missing power-off delay. Fixable in the kernel profile.
+- H-TID2: find which `sbio` command fails (the syslog above); a userland or kernel shim to skip template updates
+  is likely possible, since the SEP firmware itself can't be replaced.
+- H-TID3: nothing to fix.
