@@ -207,6 +207,16 @@ class TsmcDerivationTests(unittest.TestCase):
             self.assertEqual(text, (folder / name).read_text(),
                              f'{name}: rerun tools/derive_tsmc_target.py n66ap-20H392 n66map-20H392')
 
+    def test_ios17_tsmc_kernel_target_is_in_sync_with_the_samsung_one(self):
+        folder = ROOT / 'profiles/targets/n66map-21H461'
+        derived = self.load().derive('n66ap-21H461', 'n66map-21H461')
+        self.assertEqual(sorted(derived), sorted(p.name for p in folder.glob('*.json')))
+        for name, text in derived.items():
+            self.assertEqual(text, (folder / name).read_text(),
+                             f'{name}: rerun tools/derive_tsmc_target.py n66ap-21H461 n66map-21H461')
+        # The iPad 6 (A10) has no Samsung/TSMC split: the kernel source stays J71b on both boards.
+        self.assertEqual(Project(ROOT, 'n66map-21H461').profile['target']['resource_model'], 'j71bap')
+
     def test_16_7_16_tsmc_target_pairs_with_the_j71t_board(self):
         project = Project(ROOT, 'n66map-20H392')
         self.assertEqual((project.profile['device']['model'], project.profile['device']['cpid']), ('n66map', '0x8003'))

@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "name": "iPhone 6s Plus N66AP (Samsung S8000) / iOS 17.7.11 21H461 kernel (RESEARCH)",
+  "research": true,
+  "device": {
+    "product": "iPhone8,2",
+    "model": "n66ap",
+    "cpid": "0x8000",
+    "name": "iPhone 6s Plus (Samsung S8000)"
+  },
+  "stock": {
+    "version": "15.8.8",
+    "build": "19H422"
+  },
+  "target": {
+    "role": "ipad_target",
+    "version": "17.7.11",
+    "build": "21H461",
+    "resource_product": "iPad7,5",
+    "resource_model": "j71bap"
+  },
+  "kernel_only": true,
+  "roles_note": "Kernel research target: only the iPad 6 (A10) iOS 17.7.11 kernel is used, CTRR-disabled and packaged without a KPP monitor for an A9 kernel-test boot on the 16.1 SSH ramdisk. No rootfs, install or full-system boot.",
+  "known_limitations": [
+    "Research only: boots the iOS 17 kernel with the iOS 16.1 SSH ramdisk (RAM only, nothing is written to the phone). Expected to stop at platform init until the A9 SoC drivers are re-hosted (docs/research/ios17/).",
+    "Only iPhone8,2 with board N66AP is accepted by this target; the other A9 chip variant has its own target."
+  ]
+}

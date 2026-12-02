@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "retrieved": "2026-12-02",
+  "sources": [
+    {
+      "role": "ipad_target",
+      "product": "iPad7,5",
+      "version": "17.7.11",
+      "build": "21H461",
+      "model": "j71bap",
+      "required": true,
+      "filename": "iPad_64bit_TouchID_ASTC_17.7.11_21H461_Restore.ipsw",
+      "size": 6849577393,
+      "md5": "83b4286d4c3254d8d0f851cb0f7866e5",
+      "sha1": "a3ea217602a044f8ee9e482652e1ade5a6b5b849",
+      "sha256": "ef62bc3b566ea10c7cdf10d3de42e3532dca74ed5aef0f15ca62872df8bfc88a",
+      "url": "https://updates.cdn-apple.com/2025SpringFCS/fullrestores/122-77020/D8DBC7A6-00AE-468D-8580-7FE5656EAE45/iPad_64bit_TouchID_ASTC_17.7.11_21H461_Restore.ipsw",
+      "checksum_source": "https://api.ipsw.me/v4/device/iPad7,5?type=ipsw",
+      "note": "Only the kernelcache is fetched (partial zip); the full IPSW is never downloaded.",
+      "kernelcache": {
+        "member": "kernelcache.release.ipad7b",
+        "size": 15904979,
+        "sha256": "d8bf55e70926245a939771e868dda36ffccb95e8428a13fb310a3d600d0a8679"
+      }
+    }
+  ]
+}

@@ -17,7 +17,8 @@ struct PortTarget: Identifiable, Hashable {
         case planned = "Planned"
     }
 
-    /// iPhone 6s Plus. iOS 16 is the ceiling: the A9 iPad 5 never got iPadOS 17.
+    /// iPhone 6s Plus. iOS 16 runs fully; iOS 17 has no A9 donor (no A9 device ever got it), so only a kernel test
+    /// with the A10 iPad 6 kernel exists so far (docs/research/ios17/).
     static let all: [PortTarget] = [
         PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16", "--panic-hold"],
@@ -33,6 +34,9 @@ struct PortTarget: Identifiable, Hashable {
         PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .working,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392"],
                    note: "The 16.1 ramdisk with only the 16.7.16 kernel swapped in. Hardware-verified booting on iPhone 6s Plus (RAM only)."),
+        PortTarget(id: "21H461-kernel", version: "iOS 17.7.11", kind: "Kernel test", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "First iOS 17 experiment: the 16.1 ramdisk with the iPad 6 iOS 17 kernel (CTRR disabled, no KPP monitor). Downloads only the kernel (~16 MB) the first time. RAM only; expected to stop early (the A9 drivers aren't ported yet); the phone shows verbose text, so film the screen to see how far it gets."),
     ]
 
     var name: String { "\(version) \(kind.lowercased())" }

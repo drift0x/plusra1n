@@ -96,6 +96,8 @@ def parser():
     stock_boot.add_argument('--panic-hold', action='store_true', help='Research (H7): boot with an iBEC whose boot args keep a kernel panic on screen (only debug= removed)')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
     commands.add_parser('reset-phone-steps', help='After a restore: forget this phone\'s setup progress (saved first); keeps firmware and kernel work')
+    ios17 = commands.add_parser('ios17-kernel', help='Research (iOS 17 kernel targets): fetch the iPad iOS 17 kernel, disable CTRR and package it without a KPP monitor for an A9 kernel-test boot; no phone required')
+    ios17.add_argument('--format', choices=['lzss', 'plain'], default='lzss', help='lzss: Apple\'s A9 kernel format without the monitor (default); plain: uncompressed fallback')
     status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')
     status.add_argument('--expect', choices=['target', 'stock'], default='target',
                         help='target = the 16.1 ramdisk (default), stock = the stock ramdisk used for capture')
@@ -256,6 +258,9 @@ def main(argv=None):
         elif args.command in ('prepare-rootfs-patches', 'import-rootfs-patches'):
             with installation_lock(project):
                 prepare_patches(project)
+        elif args.command == 'ios17-kernel':
+            from .kernel_ios17 import build_ios17_kernel
+            build_ios17_kernel(project, fmt=args.format)
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)

@@ -1,0 +1,152 @@
+"""Build the iOS 17 kernel for an A9 kernel-test boot: CTRR disabled, packaged WITHOUT a KPP monitor.
+
+Why no monitor (docs/research/ios17/IBEC_NO_KPP.md): the 6s Plus iBEC (iBoot-7459.140.15) looks for a KPP monitor
+appended to the kernelcache and, when there is none, skips all monitor/TZ0 setup and enters the kernel directly. The
+A10 iOS 17 kernel has no monitor (it relies on CTRR, which `kernel_ctrr` neutralises), so no iBoot patch is needed.
+
+Formats (`--format`):
+- `lzss` (default): Apple's A9 kernel format exactly -- a thin Mach-O in a `complzss` payload -- minus the 0xC000
+  monitor trailer. Built by img4lib itself (`-P` byte patch over Apple's IM4P, `-J` LZFSE->LZSS, `-T rkrn`).
+- `plain`: the patched kernel stored uncompressed (`-R`). The fallback experiment if iBoot refuses the first.
+
+Every output is decoded again and compared byte for byte with the intended kernel before it is recorded. The result
+is recorded as this target's `kernel` stage, so `boot ios16-sshrd --kernel-from <this target>` (on the 16.1 target)
+builds a kernel-swap bundle with the phone's own ticket and boots it. RAM only. UNVERIFIED on hardware.
+"""
+import hashlib
+import shutil
+import struct
+import tempfile
+import zlib
+from pathlib import Path
+
+from .console import say
+from .core import Project, digest_file, load_json, publish_replacing, require
+from .img4 import im4p_type
+
+FORMATS = ('lzss', 'plain')
+LZSS_HEADER = 0x180
+
+
+def kernel_source(project: Project) -> dict:
+    source = next((row for row in project.sources if row.get('role') == 'ipad_target' and 'kernelcache' in row), None)
+    require(source is not None, f'{project.target} has no pinned iOS 17 kernelcache source.')
+    return source
+
+
+def fetch_kernel(project: Project) -> Path:
+    """The pinned iPad kernelcache IM4P, fetched from Apple's IPSW by partial download (about 16 MB)."""
+    source = kernel_source(project)
+    spec = source['kernelcache']
+    folder = project.work / 'kernel-inputs'
+    path = folder / spec['member']
+    if path.is_file() and digest_file(path, ('sha256',))['sha256'] == spec['sha256']:
+        return path
+    folder.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix='.kernel-', dir=folder))
+    try:
+        say(f"Downloading only the iOS {source['version']} kernel ({spec['size'] // 1024**2} MB) from Apple's IPSW...", 'info')
+        # pzb strips directory prefixes, so it runs in a private folder.
+        project.run([project.tool('pzb'), '-g', spec['member'], '-o', 'kernel.download', source['url']], cwd=staging, timeout=900)
+        downloaded = staging / 'kernel.download'
+        require(downloaded.is_file() and downloaded.stat().st_size == spec['size'],
+                'The downloaded kernel has the wrong size. Check the internet connection and try again.')
+        require(digest_file(downloaded, ('sha256',))['sha256'] == spec['sha256'],
+                'The downloaded kernel does not match its pinned checksum; refusing to use it.')
+        downloaded.replace(path)
+        return path
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def fat_slice(data: bytes) -> tuple[int, int]:
+    """(offset, size) of the single arm64 slice in a fat kernel, or (0, len) for a thin one."""
+    if data[:4] != bytes.fromhex('cafebabe'):
+        require(data[:4] == bytes.fromhex('cffaedfe'), 'The kernel is not an arm64 Mach-O.')
+        return 0, len(data)
+    count = struct.unpack_from('>I', data, 4)[0]
+    require(count == 1, f'Expected one slice in the fat kernel, found {count}.')
+    _, _, offset, size, _ = struct.unpack_from('>5I', data, 8)
+    require(data[offset:offset + 4] == bytes.fromhex('cffaedfe') and offset + size == len(data), 'Unexpected fat kernel layout.')
+    return offset, size
+
+
+def complzss_layout(payload_field: bytes) -> dict:
+    """Header of a complzss payload, checked for the monitor-less layout (stream ends the payload, no trailer)."""
+    require(payload_field.startswith(b'complzss') and len(payload_field) >= LZSS_HEADER, 'Not a complzss payload.')
+    _, adler, size, packed, _ = struct.unpack('>8sIIII', payload_field[:24])
+    trailer = len(payload_field) - (LZSS_HEADER + packed)
+    require(trailer == 0, f'The complzss payload carries a {trailer}-byte trailer; the iOS 17 kernel must have no monitor.')
+    return {'adler32': adler, 'size': size, 'packed': packed}
+
+
+def payload_field(im4p: bytes) -> bytes:
+    from .img4 import children
+    rows = children(im4p)
+    require(rows[0][1] == b'IM4P' and rows[3][0] == 4, 'Unexpected IM4P layout.')
+    return rows[3][1]
+
+
+def build_ios17_kernel(project: Project, *, fmt: str = 'lzss') -> dict:
+    from .kc import KC
+    from .kernel_ctrr import apply_ctrr_disable
+    from .kernel_image import bpatch
+    require(fmt in FORMATS, f'Unknown kernel format {fmt!r}; use one of {", ".join(FORMATS)}.')
+    require(project.research and project.profile['target']['version'].startswith('17'),
+            'This builder is for the iOS 17 kernel research targets.')
+    profile = load_json(project.profile_path('ctrr-disable.json'))
+    source_im4p = fetch_kernel(project)
+    img4 = project.tool('img4')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='ios17-kernel-', dir=parent))
+    try:
+        original = work / 'original.fat'
+        project.run([img4, '-i', source_im4p, '-o', original])
+        data = original.read_bytes()
+        offset, size = fat_slice(data)
+        patched = apply_ctrr_disable(data, KC(original), profile)
+        sites = len(profile['sites'])
+        if fmt == 'lzss':
+            # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
+            (work / 'kernel.bpatch').write_text(bpatch(data, patched))
+            out = work / 'kernelcache.im4p'
+            project.run([img4, '-i', source_im4p, '-o', out, '-T', 'rkrn', '-P', work / 'kernel.bpatch', '-J'])
+            expected = patched[offset:offset + size]
+        else:
+            (work / 'patched.fat').write_bytes(patched)
+            out = work / 'kernelcache.im4p'
+            project.run([img4, '-i', source_im4p, '-o', out, '-T', 'rkrn', '-R', work / 'patched.fat'])
+            expected = patched
+        payload = out.read_bytes()
+        require(im4p_type(payload) == 'rkrn', 'The packaged kernel is not type rkrn.')
+        decoded = work / 'decoded.raw'
+        project.run([img4, '-i', out, '-o', decoded])
+        require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
+        info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites,
+                'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
+        if fmt == 'lzss':
+            header = complzss_layout(payload_field(payload))
+            require(header['size'] == len(expected) and header['adler32'] == zlib.adler32(expected),
+                    'The complzss header does not describe the patched kernel.')
+            info['lzss_packed_size'] = header['packed']
+        images = work / 'images'
+        images.mkdir()
+        shutil.copyfile(out, images / 'kernelcache.im4p')
+        destination = project.output / 'kernel'
+        kept = publish_replacing(images, destination)
+        if kept:
+            say(f'Previous kernel kept aside (not deleted): {kept}', 'info')
+    except BaseException:
+        say(f'Build workspace retained: {work}', 'info')
+        raise
+    shutil.rmtree(work, ignore_errors=True)
+    final = destination / 'kernelcache.im4p'
+    record = {'im4p': str(final), 'im4p_sha256': hashlib.sha256(payload).hexdigest(),
+              'raw_sha256': hashlib.sha256(expected).hexdigest(), **info}
+    project.record('kernel', record)
+    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, no KPP monitor, {sites} CTRR sites disabled): {final}",
+        'success')
+    say(f"Next: on the iOS 16.1 target, boot ios16-sshrd --kernel-from {project.target} (RAM only). RESEARCH, never booted.",
+        'info')
+    return record
