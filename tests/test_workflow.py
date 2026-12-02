@@ -271,7 +271,8 @@ class StageSafetyTests(unittest.TestCase):
             project.record('boot-bootstrap', {'commands_sent': True})
             with patch('plusra1n.device.require_confirmed'), patch('plusra1n.device.SSH') as constructor, patch('plusra1n.device.select_sep', side_effect=PortError('stop before SEP transfer')):
                 ssh = constructor.return_value
-                ssh.run.side_effect = ['15.6\n', '/dev/disk0s1s6 on /mnt6 (apfs, local)\n', 'A'*96, '']
+                # sw_vers, mount, the two apfs.util name probes (disk1s1, disk1s8), /mnt6/active, find
+                ssh.run.side_effect = ['15.6\n', '/dev/disk0s1s6 on /mnt6 (apfs, local)\n', '', '', 'A'*96, '']
                 ssh.download.side_effect = lambda source,destination: destination.write_bytes(plistlib.dumps({
                     'ProductVersion': '15.8.8', 'ProductBuildVersion': '19H422'}, fmt=plistlib.FMT_BINARY))
                 with self.assertRaisesRegex(PortError, 'stop before SEP transfer'):
