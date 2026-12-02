@@ -48,3 +48,21 @@ When it stops working:
 - H-TID2: find which `sbio` command fails (the syslog above); a userland or kernel shim to skip template updates
   is likely possible, since the SEP firmware itself can't be replaced.
 - H-TID3: nothing to fix.
+
+## New symptom (2026-12-02, 16.7.16): the enrolled fingerprint is gone after a restart
+After a reboot Touch ID "doesn't even try" (no attempt, as if nothing were enrolled), so enrollment itself does not
+persist across our tethered boot. That points away from H-TID1/2 (which assume a template exists) toward:
+
+- **H-TID4: the SEP can't commit the template's anti-replay record.** Biometric templates are SEP-encrypted and kept
+  with an anti-replay counter in the xART volume. In the ramdisk we mount xART read-write before starting the SEP; if
+  the booted full system doesn't have xART mounted writable, a new enrollment's record isn't saved, and at the next
+  boot the SEP discards the template. Telling check: **does the passcode survive the same restart?** (It did on 16.1.)
+  If the passcode survives but the fingerprint doesn't, the template store specifically is not persisting.
+
+On the booted system (read-only):
+```sh
+/sbin/mount | grep -iE 'xart|disk1s[0-9]'          # is xART mounted, and read-write?
+ls -la /private/xarts 2>&1 | head                   # anti-replay store present?
+find /private/var -maxdepth 6 -iname '*iometric*' 2>/dev/null | head   # where enrollment data lives
+```
+Then enroll a finger, check the same paths for new/changed files, reboot, and compare.
