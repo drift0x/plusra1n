@@ -99,7 +99,7 @@ class PasswordTests(unittest.TestCase):
             save_json(p.root / 'logs/last-command.json', {'returncode': 255, 'stderr': 'Permission denied (publickey,password).'})
             p.run = Mock(side_effect=PortError('failed'))
             with patch('plusra1n.device.sys.stdin.isatty', return_value=False), \
-                 patch('plusra1n.device.getpass.getpass') as ask, self.assertRaisesRegex(PortError, 'interactive terminal'):
+                 patch('plusra1n.device.getpass.getpass') as ask, self.assertRaisesRegex(PortError, 'keeps refusing the SSH login'):
                 SSH(p, 2222).run('true')
             ask.assert_not_called()
 

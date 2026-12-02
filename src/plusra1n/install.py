@@ -627,11 +627,7 @@ def ramdisk_status(project, port=2225, expect='target') -> dict:
     state: ready | no-phone | not-ramdisk | stuck | busy."""
     import socket
     from .sshrd import forward
-    try:
-        with socket.create_connection(('127.0.0.1', port), timeout=0.3):
-            return {'state': 'busy', 'detail': f'Port {port} is in use by another tool.'}
-    except OSError:
-        pass
+    # forward() clears a leftover forward of our own on this port; only a foreign one is "busy".
     try:
         with forward(project, port):
             ssh = InstallSSH(project, port)
@@ -660,6 +656,8 @@ def ramdisk_status(project, port=2225, expect='target') -> dict:
             return {'state': 'ready', 'detail': 'Ramdisk is up and responsive.', 'sep': sep_booted(ssh),
                     'data': (DATA_DEVICE, DATA_MOUNT) in mounted}
     except PortError as error:
+        if 'already in use' in str(error):
+            return {'state': 'busy', 'detail': f'Port {port} is in use by another tool.'}
         return {'state': 'no-phone', 'detail': str(error)}
 
 

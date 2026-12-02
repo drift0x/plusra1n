@@ -256,10 +256,22 @@ final class AppModel: ObservableObject {
         log.append(LogLine(text: text, tone: tone))
     }
 
+    /// The running action (engine command, boot, setup), so Stop can cancel it.
+    private var running: Task<Void, Never>?
+
+    /// Stop whatever is running: the engine gets Ctrl-C (closes its USB forward cleanly) and the app is usable again.
+    func stopRunning() {
+        guard let running else { return }
+        append("Stopping…", .warning)
+        dfuWaitCancelled = true
+        running.cancel()
+    }
+
     private func perform(_ work: @MainActor @escaping () async throws -> Void) {
         guard !busy, !updater.isWorking else { return }
         busy = true
-        Task {
+        ramdisk = RamdiskReadiness()                     // a running action can change what the phone is running
+        running = Task {
             do { try await work() } catch is CancellationError {
                 append("Cancelled.", .info)
             } catch {
@@ -267,6 +279,7 @@ final class AppModel: ObservableObject {
                 alert = error.localizedDescription
             }
             if let id = activeAction { endAction(id) }
+            running = nil
             busy = false
             await refreshDevice()
             await refreshProgress()

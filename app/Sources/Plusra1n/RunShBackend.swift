@@ -343,14 +343,21 @@ final class RunShBackend: Plusra1nBackend {
             let data = handle.availableData
             if !data.isEmpty { reader.feed(data) }
         }
-        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-            do { try process.run() } catch { continuation.resume(throwing: error) }
+        // Plusra1n.app can't answer a password prompt: tell the engine so it stops with a message instead.
+        process.environment = ProcessInfo.processInfo.environment.merging(["PLUSRA1N_APP": "1"]) { $1 }
+        let status: Int32 = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                do { try process.run() } catch { continuation.resume(throwing: error) }
+            }
+        } onCancel: {
+            if process.isRunning { process.interrupt() }   // Ctrl-C: the engine unwinds and closes its forward
         }
         try? tty.close()
         usleep(200_000)                                  // let the last output drain
         output.readabilityHandler = nil
         reader.flush()
+        if Task.isCancelled { throw CancellationError() }
         guard status == 0 else {
             throw BackendError(message: reader.lastError ?? "The engine stopped (exit \(status)). See the Log.")
         }

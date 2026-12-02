@@ -163,6 +163,12 @@ def _ensure_install_media(project: Project, *, full: bool = True):
 
 
 def main(argv=None):
+    import signal
+    # The app stops a run with SIGTERM/SIGINT: turn SIGTERM into Ctrl-C so `finally` blocks run (they close the
+    # iproxy forwards; a forward left behind blocks every later step on that port).
+    def _stop(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, _stop)
     args = parser().parse_args(argv)
     try:
         project = Project(args.project, args.target)

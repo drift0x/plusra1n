@@ -109,7 +109,10 @@ class SSH:
                     say('The phone refused an SSH login; trying again.', 'warning')
                     time.sleep(3)
                     continue
-                require(sys.stdin.isatty(), 'SSH authentication failed. Rerun in an interactive terminal to enter the password.')
+                # Plusra1n.app runs the engine in a terminal it can't type a password into: stop with a message.
+                require(sys.stdin.isatty() and not os.environ.get('PLUSRA1N_APP'),
+                        'The phone keeps refusing the SSH login. Reboot the ramdisk (DFU, then run the step again); '
+                        'if it persists, the phone may have a changed root password.')
                 say('SSH authentication failed. Enter the current root password to retry.', 'warning')
                 password = getpass.getpass('Root SSH password (hidden; Ctrl-C cancels): ')
                 require(bool(password), 'Password entry cancelled; no retry was started.')

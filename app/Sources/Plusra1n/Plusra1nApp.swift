@@ -57,6 +57,14 @@ struct RootView: View {
         } detail: {
             detail
                 .safeAreaInset(edge: .top, spacing: 0) { UpdateBanner(updater: model.updater) }
+                .toolbar {
+                    if model.busy {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button { model.stopRunning() } label: { Label("Stop", systemImage: "stop.circle") }
+                                .help("Stop the running step. The phone is left as it is; run the step again to continue.")
+                        }
+                    }
+                }
         }
         .onChange(of: model.progressLoaded) { _, loaded in
             if loaded && section == nil { section = model.nextStep == nil ? .boot : .install }
