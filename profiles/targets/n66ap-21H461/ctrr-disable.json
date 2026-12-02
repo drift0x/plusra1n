@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "note": "Neutralise the A10 CTRR/KTRR read-only region lockdown so the iPadOS 17 (21H461) A10 kernel can run on the A9 6s Plus, which has no CTRR hardware (it uses KPP, the 0xC000 trailer). 6 lockdown writes (S3_4_C15_C2_2/3/4) become NOP; 10 bound reads (S3_4_C15_C2_0/1) become MOV #0. Mirrors the KTRR-disable checkra1n/palera1n use. UNVERIFIED: never boot-tested (no A9 iOS 17 hardware path yet). Derived from ipad7b 17.7.11 by docs/research/ios17/FEASIBILITY.md.",
+ "reference_kernel": "kernelcache.release.ipad7b (iPadOS 17.7.11 / 21H461, A10)",
+ "sites": [
+  {
+   "va": "0xfffffff0071d045c",
+   "expected": "0xd51cf271",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  },
+  {
+   "va": "0xfffffff0071d0460",
+   "expected": "0xd51cf293",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  },
+  {
+   "va": "0xfffffff0071d0468",
+   "expected": "0xd51cf251",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  },
+  {
+   "va": "0xfffffff0073246cc",
+   "expected": "0xd53cf20c",
+   "replacement": "0xd280000c",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff0073246d0",
+   "expected": "0xd53cf22d",
+   "replacement": "0xd280000d",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff007324730",
+   "expected": "0xd53cf20b",
+   "replacement": "0xd280000b",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff007324734",
+   "expected": "0xd53cf22c",
+   "replacement": "0xd280000c",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff00732860c",
+   "expected": "0xd53cf20b",
+   "replacement": "0xd280000b",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff007328610",
+   "expected": "0xd53cf22c",
+   "replacement": "0xd280000c",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff007328670",
+   "expected": "0xd53cf20b",
+   "replacement": "0xd280000b",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff007328674",
+   "expected": "0xd53cf22c",
+   "replacement": "0xd280000c",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff00732a610",
+   "expected": "0xd53cf208",
+   "replacement": "0xd2800008",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff00732a614",
+   "expected": "0xd53cf229",
+   "replacement": "0xd2800009",
+   "kind": "read_zero",
+   "reason": "read CTRR region bound -> 0 (A9 has no CTRR; region treated as unlocked)"
+  },
+  {
+   "va": "0xfffffff00733223c",
+   "expected": "0xd51cf268",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  },
+  {
+   "va": "0xfffffff007332240",
+   "expected": "0xd51cf289",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  },
+  {
+   "va": "0xfffffff007332248",
+   "expected": "0xd51cf248",
+   "replacement": "0xd503201f",
+   "kind": "nop_write",
+   "reason": "CTRR lockdown write -> NOP (A9 uses KPP; no CTRR hardware)"
+  }
+ ]
+}
