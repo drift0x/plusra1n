@@ -19,6 +19,12 @@ if [ -x "../run.sh" ] && [ -d "../src/plusra1n" ]; then
   rm -rf "$STAGE"
   shasum -a 256 "$APP/Contents/Resources/engine.tar.gz" | awk '{print $1}' > "$APP/Contents/Resources/engine.tar.gz.sha256"
 fi
+# App version: PLUSRA1N_VERSION, else the CI tag (GITHUB_REF_NAME), else the newest v* tag, else 0.0.0.
+# The in-app updater compares this with release tags, so it must match the tag being released.
+# In GitHub Actions a tag build sets GITHUB_REF_NAME (e.g. v0.1.1); checkouts there have no tags to describe.
+case "${GITHUB_REF_NAME:-}" in v*) TAG_VERSION="${GITHUB_REF_NAME#v}" ;; *) TAG_VERSION="" ;; esac
+VERSION="${PLUSRA1N_VERSION:-${TAG_VERSION:-$(git -C .. describe --tags --abbrev=0 --match 'v*' 2>/dev/null | sed 's/^v//')}}"
+VERSION="${VERSION:-0.0.0}"
 # UTC build time: the in-app updater compares it with the release DMG's upload time to spot a rebuilt same-version DMG.
 BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -31,7 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>Plusra1n</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>Plusra1nBuildDate</key><string>$BUILD_DATE</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -2,6 +2,32 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## v0.1.1 (Beta) — 2026-12-02
+
+Stability release, plus "download the app and install, nothing beforehand" on Apple Silicon and Intel.
+
+### Added
+- **No prerequisites for app users:** the app bundles its own Python (python-build-standalone 3.12, pinned and
+  checksum-verified) and pre-built, signed on-device helpers, so Xcode, the Command Line Tools and Homebrew are no
+  longer needed. Firmware still downloads automatically.
+- **Intel Macs:** the app is now universal; the engine uses the bundled tools' Intel builds instead of Homebrew.
+- **Rosetta:** on Apple Silicon without Rosetta (needed by some bundled Intel-only tools), the app offers a one-click
+  install.
+- **Stop button** in the toolbar for any running step.
+
+### Fixed
+- **iOS 16.7.16 haptics patch edited the wrong table entry** (the 6s Plus is entry 108 on 20H392, not 104).
+  Phones with the earlier build can re-apply it from Research.
+- The app could get stuck on "Working…" (unstoppable runs; an SSH password prompt the app couldn't show).
+- The Apple-apps repair card always booted the 16.1 ramdisk/system, even with 16.7.16 selected.
+- `system-apps` (update method) crashed on every run.
+- Interrupted rootfs reinstalls and interrupted Cryptex uploads failed on every retry; capture couldn't be re-run on
+  A9; staging Apple apps could block patches/Preboot; Finalize left the stock kernel enabled on phones that didn't
+  need "Make room"; confirmations didn't expire in the app after 24 h; a busy readiness check could send you back to
+  DFU; timeouts showed tracebacks; leftover USB forwards blocked later steps; board without a profile (TSMC + 16.7.16)
+  gave confusing errors; boot half-started during an app update.
+- App texts named iOS 16.1 regardless of the selected version.
+
 ## v0.1.0 (Beta) — 2026-12-01
 
 ### Added

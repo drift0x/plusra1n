@@ -45,3 +45,6 @@ resources/sshrd/0x8003.shsh
 .download-*
 inputs/partial/
 /python/
+
+# idevicerestore logs contain the phone ECID; never commit them
+restore_*.log
