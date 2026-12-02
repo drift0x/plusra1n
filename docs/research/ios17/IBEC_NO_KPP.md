@@ -41,6 +41,19 @@ LZSS must decompress back to the input Mach-O. Then the existing kernel-swap boo
 unlike a blind attempt, has a defined expectation (iBoot reaches kernel entry; the kernel then either prints or
 panics at platform init for lack of the A9 SoC drivers, the §4 work).
 
+## Packaging: compressed vs uncompressed (to settle at the first boot)
+iBEC references the Mach-O magic `0xfeedfacf` in several places (`0x8700103c8`, `0x870011688`, `0x8700121cc`),
+including inside the monitor-locate path — i.e. it inspects the kernelcache as a Mach-O. It does **not** build the
+`complzss` magic (`0x63 0x6f 0x6d 0x70 ...`) from immediates, and the string `complzss` is absent from this image.
+That strongly suggests this iBEC will accept a **raw (uncompressed) Mach-O** kernelcache (`rkrn`), which would make the
+monitor-less iOS 17 package trivial: wrap `kernel_ctrr.apply_ctrr_disable(17-kernel)` as an IM4P `rkrn` **with no
+compression and no 0xC000 trailer** — no LZSS encoder needed. The two viable packagings, in order of preference:
+1. **Uncompressed** `rkrn` IM4P of the CTRR-disabled kernel, no trailer (trivial, fully testable off-device for the
+   round-trip; iBoot path unconfirmed).
+2. If iBoot rejects uncompressed, a **trailer-less `complzss`** (needs an Apple-LZSS encoder, which the repo does not
+   yet have — the current A9 path only re-encodes via `img4 -P` bpatch over the *same-size* IPSW stream).
+Which one is a single boot experiment; until then do not wire either into the production packager.
+
 ## Addresses (iBoot-7459.140.15, base 0x870000000)
 | what | VA |
 |---|---|
