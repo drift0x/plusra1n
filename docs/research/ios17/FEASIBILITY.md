@@ -28,6 +28,18 @@ exclusive pairs (37,411 of them), which run on A9. Counts (two independent passe
 
 This was expected to be the single hardest wall (you cannot hand-fix ~16k instruction sites). **It is absent.**
 
+### 2a. The first boot gate is the KPP monitor, not the drivers (2026-12-02, with phone access available)
+The A9 kernel **image format itself** requires a 0xC000-byte **KPP monitor** Mach-O trailer, kept byte-for-byte from
+the A9 IPSW kernel (`kernel_image.lzss_layout` / `package_lzss`): on A9, iBEC loads that monitor to protect the kernel.
+The iOS 17 A10 kernel is LZFSE (`bvx2`), 5 fields, **no KPP trailer** — it relies on CTRR hardware instead. So the CTRR
+text patch (#2 / `kernel_ctrr.py`) neutralises the kernel's *use* of CTRR but does **not** by itself make a bootable A9
+image: there is no KPP monitor matching the 17 kernel's layout, and grafting the A9 16.x monitor on would protect the
+wrong regions. **The first real boot milestone is therefore "boot the 17 kernel with no monitor"** — iBEC patched to
+skip KPP handoff (the palera1n/checkra1n approach) — which comes *before* any driver work. A blind boot attempt
+without serial or screen yields no signal, so this is design/RE work that device access alone does not unblock.
+Revised order: (1) a no-KPP iBEC boot path for the 17 kernel; (2) CTRR-disable (done); (3) SoC driver re-hosting (#4);
+(4) rootfs/SEP.
+
 ### 2. Memory protection: CTRR (A10) vs KPP (A9) — bounded, but woven into pmap
 The iOS 17 kernel programs the A10 **CTRR**/KTRR lockdown registers (`S3_4_C15_C2_x`, 18 sites) that A9 hardware
 lacks; the A9 iOS16 kernel touches them once. These are **not** a single boot-time stub — they sit inside pmap/PPL
