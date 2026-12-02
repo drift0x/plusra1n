@@ -2,7 +2,9 @@
 
 All notable changes to Plusra1n are documented in this file.
 
-## Unreleased
+## v0.1.3 (Beta) — 2026-12-02
+
+App polish, plus two opt-in experiments (RAM only, never run on a phone yet): an iOS 17 kernel test and a 16.7.16 kernel test without KPP.
 
 ### Changed
 - **Boot screen:** everyday boots first; kernel tests move into a collapsible "Experiments" group (it opens by itself
@@ -20,6 +22,9 @@ All notable changes to Plusra1n are documented in this file.
   ramdisk. The engine downloads only the kernel (~16 MB), disables CTRR, neutralises the A10-only CPU instructions
   (1010 PAN toggles and more), packages it without a KPP monitor in Apple's A9 format, and adds two devicetree aliases
   so iOS 17's own drivers can take the A9 platform nodes. Expected to stop early; never booted yet.
+- **iOS 16.7.16 kernel test without KPP (Research):** the 16.7.16 kernel with only its KPP monitor removed (kernel
+  otherwise byte-identical), RAM only. First step toward cellular: if the phone runs normally on it, there's room to
+  add the modem drivers. Never booted yet.
 
 ## v0.1.2 (Beta) — 2026-12-02
 
