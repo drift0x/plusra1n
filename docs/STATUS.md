@@ -1,29 +1,51 @@
 # plusra1n — current status
 
-Consolidated snapshot for the iPhone 6s Plus (`iPhone8,2`) port of iOS 16.1
-(`20B82`). Chronological detail lives in `PORTING_NOTES.md`. The iPhone 7
-(`D10AP`) work that this engine grew out of is paused in-tree.
+Consolidated snapshot for the iPhone 6s Plus (`iPhone8,2`) tethered iOS 16 port
+covering **iOS 16.1 (`20B82`)** and **iOS 16.7.16 (`20H392`)**. Chronological
+detail lives in `PORTING_NOTES.md` and release changes in
+[CHANGELOG.md](../CHANGELOG.md). The iPhone 7 (`D10AP`) work that this engine
+grew out of is paused in-tree.
 
-> **Active target: `n66ap-20B82` (Samsung A9, `N66AP`, CPID `0x8000`).**
-> TSMC A9 boards use `n66map-20B82`. Full-system boots use
-> `./run.sh --target n66ap-20B82 boot ios16 --panic-hold`.
+## Target matrix
 
-## What is verified
+| Target | iOS / Build | Board / SoC | Status |
+| --- | --- | --- | --- |
+| `n66ap-20B82` | iOS 16.1 (`20B82`) | N66AP (Samsung A9, `0x8000`) | Active; full boot, Wi-Fi, SEP, passcode, Touch ID enrollment, TrollStore verified |
+| `n66map-20B82` | iOS 16.1 (`20B82`) | N66mAP (TSMC A9, `0x8003`) | Supported in-tree |
+| `n66ap-20H392` | iOS 16.7.16 (`20H392`) | N66AP (Samsung A9, `0x8000`) | Active; clean tethered boot, SEP & passcode verified (626/626 rootfs + dyld patches); peripheral validation in progress |
+| `n66map-20H392` | iOS 16.7.16 (`20H392`) | N66mAP (TSMC A9, `0x8003`) | Not yet ported |
+
+## What is verified on iOS 16.7.16 (`n66ap-20H392`)
+
+- Full-system tethered boot to the home screen (clean Apple logo by default;
+  optional **Verbose boot** toggle for `-v`).
+- SEP, Data Protection, keybag, and passcode work.
+- Full 626-file rootfs and `dyld_shared_cache` patch set rebuilt automatically
+  from pinned firmware and captured stock resources:
+  - `dyld_shared_cache` patches with verified 16 KiB CodeDirectory SHA-256 page
+    hashes: `NR1` (`.09`), `TH1` (`.11`), and `SC3` (`.27.dylddata`).
+  - 33× BCM4350 Wi-Fi firmware files (`WL1`), `pinotnoir-PlatformConfig.plist`
+    (`WL2`), `com.apple.locationd.plist` (`CM1`), `backboardd` proximity patch,
+    and `VirtualAudio` haptics patch.
+- In-place upgrade over an existing `Plusra1nSystem` + `Xystem` layout,
+  automatic `stock-resources` recovery, automatic stale rootfs cache
+  invalidation after profile updates, and quiet retry of transient SSHRD `scp`
+  auth rejections.
+
+## What is verified on iOS 16.1 (`n66ap-20B82`)
 
 - Stock 15.8.8 SSH ramdisk boots (SSH over USB).
 - Ported iOS 16.1 SSH ramdisk boots (NT6/NT7 kernels, NT1–NT7 drivers).
 - Charging works on the port.
-- iOS 16.1 can be installed to disk1s8 and boots tethered to the home screen
+- iOS 16.1 installs to `disk1s8` and boots tethered to the home screen
   (`boot ios16 --panic-hold`).
 - Wi-Fi works (`ioimageloader.debug.csr-access=1` in `system_boot_args`).
-- SEP stays up when xART is mounted read-write. That fix is what stopped the
-  earlier `MANIFEST` / `gigalocker` kernel panic.
-- Data Protection / keybag work. A passcode has been observed to persist
-  across a full reboot.
-- Touch ID drivers start with the SEP; fingerprint enrollment has been
-  observed.
-- Display and touch work (`install backboardd-proximity-patch` is required).
-- Sound and the ring/silent switch work; haptics are only partial
+- SEP stays up when xART is mounted read-write (fixes the earlier `MANIFEST` /
+  `gigalocker` kernel panic).
+- Data Protection / keybag work; passcode persists across a full reboot.
+- Touch ID drivers start with the SEP; fingerprint enrollment observed.
+- Display and touch work (`install backboardd-proximity-patch`).
+- Sound and the ring/silent switch work; haptics are partial
   (`install virtualaudio-haptics-patch`).
 - TrollStore helper works (installed from the 16.1 SSH ramdisk). Removable
   Apple apps leftover from iOS 15 can be repaired with
@@ -31,28 +53,24 @@ Consolidated snapshot for the iPhone 6s Plus (`iPhone8,2`) port of iOS 16.1
 
 ## Still open
 
-- Bluetooth (no firmware for this platform in the iPad 16.1 rootfs).
+- **iOS 16.7.16 (`n66ap-20H392`)**: full hardware validation of Touch ID,
+  Wi-Fi, camera, and TrollStore; `WL3` (`AppleBCMWLAN` dext binary) is not
+  ported yet; TSMC (`n66map-20H392`) target is not ported yet.
+- Bluetooth (no firmware for this platform in the iPad 16 rootfs).
 - Cellular / baseband (not researched).
 - Completing Taptic Engine / haptics.
-- Camera, Siri/dictation, VPN configuration, standby power — not qualified
-  on this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+- Camera, Siri/dictation, VPN configuration, standby power — not qualified on
+  this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - Jailbreak + Sileo (Extras lists it; not available yet).
-
-## Bundles (`output/targets/n66ap-20B82/`)
-
-| Folder | Note |
-| --- | --- |
-| `ios16` | Full-system boot bundle (disk1s8), NT7 kernel |
-| `ios16-sshrd` | 16.1 SSH ramdisk |
-| `ios16-sshrd-kernel-n66ap-20H392` | Optional 16.7.16 kernel-swap test bundle |
 
 ## Command cheat-sheet
 
 ```sh
 # DFU entry: from normal iOS, Side+Home 8 s then Home 8 s; from Recovery, 10 s then 15 s.
-./run.sh --target n66ap-20B82 boot ios16-sshrd
-./run.sh --target n66ap-20B82 boot-stock-sshrd
+./run.sh --target n66ap-20H392 boot ios16-sshrd
+./run.sh --target n66ap-20H392 boot ios16 --panic-hold
 ./run.sh --target n66ap-20B82 boot ios16 --panic-hold
+./run.sh --target n66ap-20B82 boot-stock-sshrd
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 

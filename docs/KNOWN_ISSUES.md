@@ -1,7 +1,8 @@
 # Known issues and validation limits
 
 This describes the current experimental plusra1n port of **iOS 16.1 / 20B82**
-to the **iPhone 6s Plus** (`iPhone8,2`, `N66AP` / `N66mAP`). It is not a
+and **iOS 16.7.16 / 20H392** to the **iPhone 6s Plus** (`iPhone8,2`, `N66AP` /
+`N66mAP`). It is not a
 device certification or a guarantee that every application works. Use the
 device only for personal research, keep sensitive personal information off
 it, and do not use it as a daily driver.
@@ -10,6 +11,19 @@ A computer-assisted DFU boot (`./run.sh --target n66ap-20B82 boot ios16 --panic-
 is required after every restart or power loss. The Data volume is shared with
 stock iOS 15; after migration, return to stock with a fresh restore rather
 than booting iOS 15 again.
+
+## iOS 16.7.16 (`20H392`) status and limits
+
+- **Samsung A9 (`n66ap-20H392`) only so far:** TSMC A9 (`n66map-20H392`) is
+  not ported yet; TSMC boards currently use `n66map-20B82` (iOS 16.1).
+- **Peripheral verification in progress:** Clean tethered boot, SEP, and
+  passcode are verified on `n66ap-20H392` with the 626-file rootfs and
+  `dyld_shared_cache` patch set (`NR1`, `TH1`, `SC3`, `WL1`, `WL2`, `CM1`,
+  `backboardd`, `VirtualAudio`). Touch ID, Wi-Fi, camera, and Extras are still
+  undergoing hardware validation.
+- **`WL3` (`AppleBCMWLAN` dext):** The `WL3` DriverKit binary patch from
+  `20B82` has not been ported to `20H392` yet (`WL1` firmware and `WL2`
+  `pinotnoir-PlatformConfig.plist` are included).
 
 ## SEP, passcode, Data Protection and Touch ID
 

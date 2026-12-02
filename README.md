@@ -1,14 +1,17 @@
 # plusra1n
 
-A tethered port of **iOS 16.1 (20B82)** to the **iPhone 6s Plus**
-(`iPhone8,2` / `N66AP`, Samsung A9, CPID `0x8000`). It rebuilds a ported
-kernel, deploys an iPad 5 (`iPad6,11` / `J71sAP`) root filesystem with
-compatibility patches, and boots the phone through checkm8 after every
-restart.
+A tethered port of **iOS 16.1 (20B82)** and **iOS 16.7.16 (20H392)** to the
+**iPhone 6s Plus** (`iPhone8,2` / `N66AP`, Samsung A9, CPID `0x8000`). It
+rebuilds a ported kernel, deploys an iPad 5 (`iPad6,11` / `J71sAP`) root
+filesystem with compatibility patches, and boots the phone through checkm8
+after every restart.
 
 A SwiftUI Mac app in [`app/`](app/) drives the same engine as `./run.sh`:
-restore-to-boot setup, a DFU guide, a live console, and optional Extras
-(TrollStore; a checkm8 jailbreak with Sileo is listed but not yet available).
+restore-to-boot setup, target selection (`16.1` or `16.7.16`), in-place upgrades
+over an existing install, a DFU guide, an optional **Verbose boot** toggle (off
+by default for a clean Apple logo), a live console, one-click in-app updates
+from GitHub Releases, and optional Extras (TrollStore; a checkm8 jailbreak with
+Sileo is listed but not yet available).
 
 **macOS is required** on Apple Silicon (arm64) or Intel (x86_64). Apple Silicon
 uses the bundled `Darwin/` tools; Intel macOS resolves host-native tools from
@@ -51,10 +54,19 @@ and the install pipeline below. Full-system boots use
 | Jailbreak + Sileo | Not available yet (Extras lists a checkm8 / Procursus / Sileo / ElleKit option, currently disabled) |
 
 The iPhone 7 (`D10AP`) work that this engine grew out of is paused in-tree.
-A TSMC A9 6s Plus uses the separate target `n66map-20B82`.
+A TSMC A9 6s Plus uses `n66map-20B82` for iOS 16.1; `n66map` support for
+iOS 16.7.16 (`20H392`) is not ported yet.
 
-See [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md), [STATUS.md](docs/STATUS.md) and
-[PORTING_NOTES.md](PORTING_NOTES.md) for open items and chronological detail.
+On **iOS 16.7.16 (`n66ap-20H392`)**, clean tethered boot to the home screen
+with working SEP and passcode has been observed with the 626-file rootfs and
+`dyld_shared_cache` patch set (`NR1`, `TH1`, `SC3`, BCM4350 Wi-Fi firmware,
+`pinotnoir-PlatformConfig.plist`, `com.apple.locationd.plist`, `backboardd`,
+and `VirtualAudio`). Touch ID and full peripheral verification on `16.7.16` are
+still in progress.
+
+See [CHANGELOG.md](CHANGELOG.md), [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md),
+[STATUS.md](docs/STATUS.md) and [PORTING_NOTES.md](PORTING_NOTES.md) for recent
+changes, open items and chronological detail.
 Some of those docs still contain earlier “do not set a passcode” or “SEP hang”
 notes that later work superseded.
 
