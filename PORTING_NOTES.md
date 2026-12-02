@@ -2402,3 +2402,13 @@ Not built yet; nothing about NT7 has run on the phone.
   "iPad build" theory is wrong; the port lacks the iPhone-only actuator data (`<board>_actuator_general.austrip`,
   `Haptics/`, `ButtonHaptics/`). Candidate experiment documented, not built (iPhone 8 actuator protection tuning on the
   6s Plus Taptic needs approval) -- docs/research/HAPTICS.md.
+- 2026-12-02 (iOS 17, off-phone, continued): **First iOS 17 boot is built and one click away; three walls found and
+  handled statically.** (1) `ios17-kernel` (targets n66ap-/n66map-21H461) builds a monitor-less, CTRR-disabled A9-format
+  kernel from Apple's IPSW (partial download, byte-for-byte verified). (2) **A10-only CPU instructions**: 1010
+  `msr pan,#imm` (UNDEFINED on the v8.0 A9, in exception entry -> silent death), PMC8/9, A10 HID bits etc.: 1053 sites
+  neutralised (`kernel_a10cpu`, tools/derive_a10_cpu_sites.py); no LOR/VHE. (3) **Platform init**: only 18 phone DT
+  nodes lose their driver, `arm-io` blocks the rest; DT17-1/2 alias arm-io -> AppleT801xIO and pmgr -> generic
+  AppleBringUpPMGR, applied only to the kernel-swap bundle. (4) **Re-hosting** fallback: structural mapping re-finds
+  90% (core) / 97% (PCIe) of the A9 drivers' private bindings in iOS 17 (FEASIBILITY §4's "0% by name" superseded);
+  slot plan: S8000 -> AGXG9P, S8000PMGR -> T8010PMGR, TwisterErrorHandler -> HurricaneErrorHandler. App: Research target
+  "iOS 17.7.11 Kernel test". Docs: docs/research/ios17/{A10_CPU,PLATFORM_INIT,REHOST}.md. Never booted.

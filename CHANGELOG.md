@@ -2,6 +2,14 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## Unreleased
+
+### Added
+- **iOS 17 kernel test (Research):** a one-click RAM-only boot of the iPad 6 iOS 17.7.11 kernel on the 16.1 SSH
+  ramdisk. The engine downloads only the kernel (~16 MB), disables CTRR, neutralises the A10-only CPU instructions
+  (1010 PAN toggles and more), packages it without a KPP monitor in Apple's A9 format, and adds two devicetree aliases
+  so iOS 17's own drivers can take the A9 platform nodes. Expected to stop early; never booted yet.
+
 ## v0.1.2 (Beta) — 2026-12-02
 
 TSMC iPhone 6s Plus on iOS 16.7.16, and a polish pass on the app and engine.
