@@ -150,7 +150,8 @@ struct PreviewBanner: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        if model.isMock {
+        // PLUSRA1N_SCREENSHOT=1 hides it for screenshots of the preview (development only).
+        if model.isMock && ProcessInfo.processInfo.environment["PLUSRA1N_SCREENSHOT"] == nil {
             HStack(spacing: 8) {
                 Image(systemName: "hammer")
                 Text("UI preview — not connected to Plusra1n yet. Nothing touches your iPhone.")
