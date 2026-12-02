@@ -30,6 +30,22 @@ references, structure slots, recompiled methods in verified vtable slots, functi
 - A structural match across SoC builds can be wrong if a function was compiled differently for A10; the mapper only
   accepts unique matches, but each binding is still unverified until a boot.
 
+## Transplant slots (where each A9 driver's code would live in the iOS 17 kernel)
+The transplant engine places a donor driver inside an existing kext ("slot") whose segments are at least as big and
+which nothing depends on (`tools/slot_fit.py k17.raw k16a9.raw`):
+
+| A9 driver | fits in (iOS 17) | note |
+|---|---|---|
+| `AppleS8000` (arm-io, mcc, error handler, perf) | `AGXG9P` (A10 GPU) or `AppleMobileDispH9P` (A10 display) | A10-only hardware the 6s Plus lacks; too big for its twin `AppleT8010` (text 0xb2f4 > 0x647c); needs `AppleTwisterErrorHandler` too |
+| `AppleS8000PMGR` | `AppleT8010PMGR` (its twin: every segment fits) | |
+| `AppleTwisterErrorHandler` | `AppleHurricaneErrorHandler` (its twin) | |
+| `AppleS8000CLPC`, `AppleS8000PCIe` | their `AppleT8010*` twins | later (perf, storage) |
+| `AppleS8000SOCTuner` | not its twin (text 8 bytes too big); generic candidates exist | not needed early |
+| `AppleS800xPCIe` | `AGXG9P`/`AppleMobileDispH9P`/`AppleT8010PCIe`/... | storage, later |
+
+So a minimal re-host for a first real platform init is three transplants (S8000 → AGXG9P, S8000PMGR → T8010PMGR,
+TwisterErrorHandler → HurricaneErrorHandler) with bindings seeded from `rehost/core-private-17.json`.
+
 ## How this fits the plan
 The cheap first step is the devicetree aliases ([PLATFORM_INIT.md](PLATFORM_INIT.md)): iOS 17's own `AppleT801xIO`
 and the generic bring-up PMGR. If those aren't enough, re-hosting `AppleS8000` + `AppleS8000PMGR` with the existing
