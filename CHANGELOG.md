@@ -4,6 +4,17 @@ All notable changes to Plusra1n are documented in this file.
 
 ## Unreleased
 
+### Changed
+- **Boot screen:** everyday boots first; kernel tests move into a collapsible "Experiments" group (it opens by itself
+  when one is selected), so the Boot button no longer scrolls off screen. iOS 16.7.16 is labelled **Testing** (works,
+  still being tested) instead of Research.
+- **Install:** "Continue setup" (runs every remaining step in order) is now the main button; "Only this step" is
+  secondary, and a failed step's red retry leads. Step counts agree ("Step 1 of 15", "0 of 15 done"), and the engine
+  command line moved into a tooltip.
+
+### Fixed
+- "Boot iOS iOS 16.1" on the Apple-apps card; the device hint named only one of the four 6s Plus model numbers.
+
 ### Added
 - **iOS 17 kernel test (Research):** a one-click RAM-only boot of the iPad 6 iOS 17.7.11 kernel on the 16.1 SSH
   ramdisk. The engine downloads only the kernel (~16 MB), disables CTRR, neutralises the A10-only CPU instructions

@@ -54,6 +54,9 @@ struct BootView: View {
                         } else if model.target.status == .research {
                             Label("Research boot: \(model.target.note)", systemImage: "flask")
                                 .font(.callout).foregroundStyle(Theme.warn)
+                        } else if model.target.status == .testing {
+                            Label("Works, still being tested: \(model.target.note)", systemImage: "checkmark.seal")
+                                .font(.callout).foregroundStyle(Theme.accent)
                         }
                     }
                 }
@@ -208,11 +211,33 @@ struct DeviceCard: View {
 
 struct TargetPicker: View {
     @EnvironmentObject var model: AppModel
+    @State private var showExperiments = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TargetGrid(targets: PortTarget.all.filter { !$0.isExperiment })
+            DisclosureGroup(isExpanded: $showExperiments) {
+                TargetGrid(targets: PortTarget.all.filter(\.isExperiment)).padding(.top, 8)
+            } label: {
+                Label("Experiments: kernel tests (RAM only)", systemImage: "flask")
+                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation { showExperiments.toggle() } }
+            }
+        }
+        .onAppear { if model.target.isExperiment { showExperiments = true } }
+        .onChange(of: model.target) { _, target in if target.isExperiment { showExperiments = true } }
+    }
+}
+
+struct TargetGrid: View {
+    @EnvironmentObject var model: AppModel
+    let targets: [PortTarget]
     private let columns = [GridItem(.adaptive(minimum: 205), spacing: 12)]
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-            ForEach(PortTarget.all) { target in
+            ForEach(targets) { target in
                 let selected = model.target == target
                 Button { model.select(target) } label: {
                     VStack(alignment: .leading, spacing: 4) {

@@ -12,8 +12,9 @@ struct InstallView: View {
     @State private var stackExpanded = false
     @State private var expandedStepIDs: Set<String> = []
 
-    private var counted: [InstallStep] { model.steps.filter { !$0.repeatable } }
-    var doneCount: Int { counted.filter { $0.state == .done }.count }
+    /// Every step counts; a repeatable phone boot counts as done once it has run (it can always run again).
+    private var counted: [InstallStep] { model.steps }
+    var doneCount: Int { counted.filter { $0.state == .done || ($0.repeatable && $0.lastRun != nil) }.count }
 
     /// The step shown in the main card: a running step, else the first failure, else the next pending step.
     private var focused: (index: Int, step: InstallStep)? {
@@ -102,7 +103,7 @@ struct InstallView: View {
             }
 
             Card {
-                Label("Needs an iPhone 6s Plus (A1634 · iPhone8,2) on a freshly restored, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
+                Label("Needs an iPhone 6s Plus (iPhone8,2) on a freshly restored, activated iOS 15.8.8 with no passcode. Your saved blobs are never touched.",
                       systemImage: "checklist")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -173,7 +174,7 @@ struct InstallView: View {
 
     private var stackSubtitle: String {
         let failed = model.steps.filter(isFailed).count
-        let remaining = counted.filter { $0.state != .done }.count
+        let remaining = counted.count - doneCount
         if !stackExpanded {
             if failed > 0 { return failed == 1 ? "1 step failed — tap to review" : "\(failed) steps failed — tap to review" }
             if remaining == 0 { return "Tap to review every step" }
@@ -205,6 +206,15 @@ struct CurrentStepCard: View {
     let counted: Int
 
     private var running: Bool { step.state == .running }
+
+    private var continueButton: some View {
+        Button(action: model.continueSetup) {
+            Text(model.busy ? "Working…" : "Continue setup").frame(minWidth: 120)
+        }
+        .controlSize(.large)
+        .disabled(model.busy)
+        .help("Runs every remaining step in order. Steps that change the phone still ask first.")
+    }
     private var failed: Bool { isFailed(step) }
 
     var body: some View {
@@ -216,7 +226,7 @@ struct CurrentStepCard: View {
                         .foregroundStyle(Theme.accent)
                     Text("·")
                         .foregroundStyle(.tertiary)
-                    Text("\(doneCount) of \(counted) setup steps done")
+                    Text("\(doneCount) of \(counted) done")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
@@ -235,38 +245,33 @@ struct CurrentStepCard: View {
                     Text(message).font(.callout).foregroundStyle(Theme.bad)
                 }
 
-                HStack(spacing: 10) {
-                    Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
-                    if let when = step.lastRun {
-                        Text(step.repeatable ? "Last run \(when.formatted(.relative(presentation: .named)))"
-                                             : "Done \(when.formatted(.relative(presentation: .named)))")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+                if let when = step.lastRun {
+                    Text(step.repeatable ? "Last run \(when.formatted(.relative(presentation: .named)))"
+                                         : "Done \(when.formatted(.relative(presentation: .named)))")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .help("Engine command: run.sh \(step.id)")
                 }
 
                 if running { ProgressStrip(action: step.id) }
 
+                // The seamless path leads: "Continue setup" runs every remaining step in order. After a failure the
+                // red retry of this step leads instead.
+                let continueFirst = model.nextStep != nil && !failed
                 HStack(spacing: 10) {
+                    if continueFirst { continueButton.buttonStyle(.borderedProminent).tint(Theme.accent) }
                     Button {
                         model.runStep(step)
                     } label: {
                         HStack(spacing: 8) {
                             if running { ProgressView().controlSize(.small) }
-                            Text(running ? "Working…" : stepActionLabel(step))
+                            Text(running ? "Working…" : (continueFirst ? "Only this step" : stepActionLabel(step)))
                         }
                         .frame(minWidth: 96)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(failed ? Theme.bad : Theme.accent)
+                    .modifier(StepButtonStyle(prominent: !continueFirst, tint: failed ? Theme.bad : Theme.accent))
                     .controlSize(.large)
                     .disabled(model.busy || running)
-
-                    if model.nextStep != nil {
-                        Button(model.busy ? "Working…" : "Continue setup", action: model.continueSetup)
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                            .disabled(model.busy)
-                    }
+                    if !continueFirst && model.nextStep != nil { continueButton.buttonStyle(.bordered) }
                     Spacer(minLength: 0)
                 }
             }
@@ -276,6 +281,14 @@ struct CurrentStepCard: View {
                 .strokeBorder(running ? Theme.accent.opacity(0.55) : (failed ? Theme.bad.opacity(0.5) : Color.clear),
                               lineWidth: running || failed ? 1.5 : 0)
         )
+    }
+}
+
+private struct StepButtonStyle: ViewModifier {
+    let prominent: Bool
+    let tint: Color
+    func body(content: Content) -> some View {
+        if prominent { content.buttonStyle(.borderedProminent).tint(tint) } else { content.buttonStyle(.bordered) }
     }
 }
 
@@ -343,7 +356,6 @@ struct MinimizedStepRow: View {
                     }
                     if step.state == .running { ProgressStrip(action: step.id) }
                     HStack(spacing: 10) {
-                        Text("run.sh \(step.id)").font(.caption.monospaced()).foregroundStyle(.tertiary)
                         if let when = step.lastRun {
                             Text(step.repeatable ? "Last run \(when.formatted(.relative(presentation: .named)))"
                                                  : "Done \(when.formatted(.relative(presentation: .named)))")

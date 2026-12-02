@@ -13,6 +13,7 @@ struct PortTarget: Identifiable, Hashable {
 
     enum Status: String {
         case working = "Working"
+        case testing = "Testing"     // works on hardware, still being tested
         case research = "Research"
         case planned = "Planned"
     }
@@ -25,10 +26,10 @@ struct PortTarget: Identifiable, Hashable {
                    note: "Installed full system (disk1s8). Boots to the home screen (2026-11-30): SEP, encryption, touch, Wi-Fi and sound work; vibration and Bluetooth not yet."),
         PortTarget(id: "20B82-sshrd", version: "iOS 16.1", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
-        PortTarget(id: "20H392", version: "iOS 16.7.16", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .research,
+        PortTarget(id: "20H392", version: "iOS 16.7.16", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .testing,
                    engineBuild: "20H392", bootCommand: ["boot", "ios16", "--panic-hold"],
                    note: "Experimental full iOS 16.7.16 port (20H392). Kernel hardware-verified; rootfs includes NR1/TH1/SC3 dyld, Wi-Fi firmware and CM1/CL1 locationd patches."),
-        PortTarget(id: "20H392-sshrd", version: "iOS 16.7.16", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .research,
+        PortTarget(id: "20H392-sshrd", version: "iOS 16.7.16", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .testing,
                    engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"],
                    note: "SSH ramdisk with the ported iOS 16.7.16 kernel. RAM only."),
         PortTarget(id: "20H392-kernel", version: "iOS 16.7.16", kind: "Kernel test", donor: "iPad 5 (iPad6,11)", status: .working,
@@ -43,6 +44,9 @@ struct PortTarget: Identifiable, Hashable {
     ]
 
     var name: String { "\(version) \(kind.lowercased())" }
+
+    /// Kernel tests: RAM-only experiments, listed apart from the everyday boots.
+    var isExperiment: Bool { kind.hasPrefix("Kernel test") }
 
     /// Engine target folder for the detected board, e.g. n66ap-20H392 (Samsung) or n66map-20H392 (TSMC).
     func engineTarget(board: String) -> String { "\(board.lowercased())-\(engineBuild)" }
@@ -68,7 +72,7 @@ enum DeviceState: Equatable {
 
     var detail: String {
         switch self {
-        case .none: return "Plug in your iPhone 6s Plus (A1634 · iPhone8,2)"
+        case .none: return "Plug in your iPhone 6s Plus (iPhone8,2)"
         case .normal(_, let version): return "Running \(version) · put it in DFU to boot"
         case .recovery: return "Enter DFU mode to continue"
         case .dfu: return "checkm8-ready · iPhone8,2"

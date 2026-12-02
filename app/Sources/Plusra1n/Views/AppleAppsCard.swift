@@ -68,7 +68,7 @@ struct AppleAppsCard: View {
             }
             step(3, "Boot \(model.target.version) and try the apps",
                  "DFU again, then open Tips, Stocks and Calendar. It worked if they stay open.") {
-                Button("Boot iOS \(model.target.version)") { model.bootTarget(id: model.target.engineBuild) }.disabled(model.busy)
+                Button("Boot \(model.target.version)") { model.bootTarget(id: model.target.engineBuild) }.disabled(model.busy)
             }
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "checkmark.seal").foregroundStyle(Theme.good)

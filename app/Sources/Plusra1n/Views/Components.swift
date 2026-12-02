@@ -9,6 +9,7 @@ enum Theme {
     static func color(_ status: PortTarget.Status) -> Color {
         switch status {
         case .working: return good
+        case .testing: return accent
         case .research: return warn
         case .planned: return .secondary
         }
