@@ -105,19 +105,19 @@ struct ConfirmAction {
     init(phrase: String) {
         defer { self.phrase = phrase }
         switch phrase {
-        case "BOOT IOS16": (title, button, destructive) = ("Boot iOS 16.1", "Boot", false)
-        case "BOOT IOS16 RAMDISK": (title, button, destructive) = ("Boot the iOS 16.1 ramdisk", "Boot", false)
+        case "BOOT IOS16": (title, button, destructive) = ("Boot iOS 16", "Boot", false)
+        case "BOOT IOS16 RAMDISK": (title, button, destructive) = ("Boot the iOS 16 ramdisk", "Boot", false)
         case "BOOT STOCK RAMDISK": (title, button, destructive) = ("Boot the stock ramdisk", "Boot", false)
         case "BOOT RAMDISK": (title, button, destructive) = ("Boot the ramdisk", "Boot", false)
         case "CAPTURE STOCK SEP": (title, button, destructive) = ("Capture device files", "Capture", false)
         case "MOUNT FILESYSTEMS": (title, button, destructive) = ("Mount the phone's volumes", "Mount", false)
-        case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16.1", "Install", true)
+        case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16", "Install", true)
         case "DELETE STOCK SYSTEM DISK1S1": (title, button, destructive) = ("Delete the stock iOS 15 system", "Delete", true)
         case "CREATE SYSTEM PLACEHOLDER": (title, button, destructive) = ("Create the System placeholder volume", "Create", false)
         case "PATCH BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Install the display fix", "Install", false)
         case "RESTORE BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Restore the original backboardd", "Restore", false)
-        case "REPLACE APPLE APPS": (title, button, destructive) = ("Replace Apple's apps with the 16.1 builds", "Replace", false)
-        case "STAGE SYSTEM APPS": (title, button, destructive) = ("Update Apple's apps to iOS 16.1", "Update", false)
+        case "REPLACE APPLE APPS": (title, button, destructive) = ("Replace Apple's apps with the iOS 16 builds", "Replace", false)
+        case "STAGE SYSTEM APPS": (title, button, destructive) = ("Update Apple's apps to iOS 16", "Update", false)
         case "PATCH VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Install the haptics fix", "Install", false)
         case "RESTORE VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Restore the original audio plug-in", "Restore", false)
         case "ACTIVATED", "NO PASSCODE", "NO IMPORTANT DATA", "RESTORE READY", "I ACCEPT", "iPhone8,2", "15.8.8":

@@ -333,6 +333,11 @@ final class RunShBackend: Plusra1nBackend {
     // MARK: engine process in a pseudo-terminal
 
     func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
+        // Not every iOS version has a profile for both 6s Plus boards (e.g. 16.7.16 is Samsung N66AP only so far).
+        let profile = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))")
+        guard FileManager.default.fileExists(atPath: profile.path) else {
+            throw BackendError(message: "\(target.version) isn't available for this iPhone 6s Plus board (\(board)) yet. Pick another iOS version.")
+        }
         let args = ["--target", target.engineTarget(board: board)] + arguments
         log(LogLine(text: "./run.sh " + args.joined(separator: " "), tone: .info))
         var master: Int32 = -1, slave: Int32 = -1

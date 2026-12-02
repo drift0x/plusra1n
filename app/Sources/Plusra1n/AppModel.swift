@@ -288,6 +288,11 @@ final class AppModel: ObservableObject {
 
     /// One press: boots now if the phone is in DFU, otherwise waits for DFU and then boots by itself.
     func boot() {
+        // Refuse up front (before touching the boot progress or the console) when something else is running.
+        guard !busy, !updater.isWorking else {
+            append(updater.isWorking ? "An app update is in progress; boot after it finishes." : "Another step is running; boot after it finishes.", .warning)
+            return
+        }
         guard device == .dfu || isMock else {
             withAnimation { bootArmed = true }
             append("Waiting for DFU, then booting \(target.name).", .info)

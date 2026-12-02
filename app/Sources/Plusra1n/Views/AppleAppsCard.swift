@@ -15,7 +15,7 @@ struct AppleAppsCard: View {
                 ProgressStrip(actions: ["boot", "install replace-apple-apps", "system-apps"])
                 if status.repaired { repairedBody } else { stepsBody }
                 Divider()
-                Label("Can't be fixed yet: \(AppRepairStatus.noBuild.joined(separator: ", ")). The iPad version of iOS 16.1 doesn't include them, so they keep their iOS 15 build.",
+                Label("Can't be fixed yet: \(AppRepairStatus.noBuild.joined(separator: ", ")). The iPad version of \(model.target.version) doesn't include them, so they keep their iOS 15 build.",
                       systemImage: "info.circle")
                     .font(.caption).foregroundStyle(.secondary)
                 if !status.repaired { alternative }
@@ -42,10 +42,10 @@ struct AppleAppsCard: View {
                     }
                 }
                 Text(status.repaired
-                     ? "The built-in Apple apps on this phone were swapped for their iOS 16.1 versions. Your app data was kept."
+                     ? "The built-in Apple apps on this phone were swapped for their \(model.target.version) versions. Your app data was kept."
                      : status.stagedAtInstall
-                     ? "This install staged the iOS 16.1 apps; the first boot installs them. Use the repair only if Tips, Stocks or Calendar still close right away."
-                     : "Tips, Stocks, Calendar, Notes, Mail and others are still the iOS 15 versions on this phone and close as soon as they open. The repair swaps in the iOS 16.1 versions. Your app data stays.")
+                     ? "This install staged the \(model.target.version) apps; the first boot installs them. Use the repair only if Tips, Stocks or Calendar still close right away."
+                     : "Tips, Stocks, Calendar, Notes, Mail and others are still the iOS 15 versions on this phone and close as soon as they open. The repair swaps in the \(model.target.version) versions. Your app data stays.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -55,7 +55,7 @@ struct AppleAppsCard: View {
     private var stepsBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             readiness
-            step(1, "Boot the iOS 16.1 SSH ramdisk",
+            step(1, "Boot the \(model.target.version) SSH ramdisk",
                  "Put the phone in DFU. The app boots the ramdisk as soon as it sees DFU.") {
                 Button("Boot ramdisk") { model.bootTarget(id: model.target.engineBuild + "-sshrd") }.disabled(model.busy)
             }
@@ -66,7 +66,7 @@ struct AppleAppsCard: View {
                     .disabled(model.busy || !model.ramdisk.ready)
                     .help(model.ramdisk.ready ? "The ramdisk is ready." : "Waits for \"Repair ready\" above.")
             }
-            step(3, "Boot iOS 16.1 and try the apps",
+            step(3, "Boot \(model.target.version) and try the apps",
                  "DFU again, then open Tips, Stocks and Calendar. It worked if they stay open.") {
                 Button("Boot iOS \(model.target.version)") { model.bootTarget(id: model.target.engineBuild) }.disabled(model.busy)
             }
@@ -134,7 +134,7 @@ struct AppleAppsCard: View {
     private var alternative: some View {
         DisclosureGroup(isExpanded: $showAlternative) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Only if the phone has no passcode: with iOS 16.1 booted and unlocked, this stages the apps and lets iOS install them at the next reboot, like a real update. With a passcode it doesn't work (iOS installs them before the phone is unlocked).")
+                Text("Only if the phone has no passcode: with \(model.target.version) booted and unlocked, this stages the apps and lets iOS install them at the next reboot, like a real update. With a passcode it doesn't work (iOS installs them before the phone is unlocked).")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Update method (no passcode)") { model.runMaintenance("system-apps", title: "Stage Apple apps for update") }
