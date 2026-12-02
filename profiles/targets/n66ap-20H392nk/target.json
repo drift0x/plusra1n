@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "name": "iPhone 6s Plus N66AP (Samsung S8000) / iOS 16.7.16 20H392 kernel without KPP (RESEARCH)",
+  "research": true,
+  "device": {
+    "product": "iPhone8,2",
+    "model": "n66ap",
+    "cpid": "0x8000",
+    "name": "iPhone 6s Plus (Samsung S8000)"
+  },
+  "stock": {
+    "version": "15.8.8",
+    "build": "19H422"
+  },
+  "target": {
+    "role": "ipad_target",
+    "version": "16.7.16",
+    "build": "20H392",
+    "resource_product": "iPad6,11",
+    "resource_model": "j71sap"
+  },
+  "kernel_only": true,
+  "kernel_from_target": "n66ap-20H392",
+  "roles_note": "Kernel research target: the plusra1n 16.7.16 kernel with its KPP monitor removed (kernel bytes unchanged), for a RAM-only kernel test on the 16.1 SSH ramdisk. Prerequisite for cellular (docs/research/CELLULAR.md). No install or full-system boot.",
+  "known_limitations": [
+    "Research only: RAM-only kernel test; nothing is written to the phone. Normal 16.x boots keep KPP.",
+    "Only iPhone8,2 with board N66AP is accepted by this target; the other A9 chip variant has its own target."
+  ]
+}

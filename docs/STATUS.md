@@ -65,7 +65,9 @@ grew out of is paused in-tree.
 - Bluetooth: the firmware **is** present (built into the iPad's `BlueTool` as the 6s Plus "Pinotnoir" BCM4350C5
   images). The one failure we logged predates the Wi-Fi fix: BlueTool couldn't read the Wi-Fi vendor, so it couldn't
   choose Murata vs USI. Re-check on device; see [research/BLUETOOTH.md](research/BLUETOOTH.md).
-- Cellular / baseband (not researched).
+- Cellular / baseband: donor drivers found (iPad Pro 9.7" 16.7.16), devicetree nodes present, 167/167 bindings map;
+  blocked on space while KPP runs. First step built: the 16.7.16 "Kernel test, no KPP" boot. See
+  [research/CELLULAR.md](research/CELLULAR.md).
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on

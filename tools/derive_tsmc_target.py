@@ -40,6 +40,7 @@ TEXT = [
     ('"resource_model": "j71sap"', '"resource_model": "j71tap"'),
     ('"cpid": "0x8000"', '"cpid": "0x8003"'),
     ('with board N66AP is accepted', 'with board N66mAP is accepted'),
+    ('"kernel_from_target": "n66ap-', '"kernel_from_target": "n66map-'),
     ('CMCapture.framework/N66/', 'CMCapture.framework/N66m/'),
     ('CMCapture.framework/N66"', 'CMCapture.framework/N66m"'),
 ]

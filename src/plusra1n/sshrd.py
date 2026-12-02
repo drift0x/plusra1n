@@ -1054,9 +1054,13 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
         other = Project(project.root, kernel_from)
         version = other.profile['target']['version']
         if 'kernel' not in other.read_state()['stages'] and other.profile.get('kernel_only'):
-            # iOS 17 kernel targets build in seconds from a ~16 MB partial download: do it now.
-            from .kernel_ios17 import build_ios17_kernel
-            build_ios17_kernel(other)
+            # Kernel-only research targets build in seconds on the Mac: do it now.
+            if other.profile.get('kernel_from_target'):
+                from .kernel_nokpp import build_nokpp_kernel
+                build_nokpp_kernel(other)
+            else:
+                from .kernel_ios17 import build_ios17_kernel
+                build_ios17_kernel(other)
         require('kernel' in other.read_state()['stages'],
                 f'The iOS {version} kernel isn\'t built yet. Select iOS {version} in the app and run its '
                 '"Build kernel" step first, then try this boot again.')

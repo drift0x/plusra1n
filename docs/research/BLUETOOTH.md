@@ -45,3 +45,11 @@ and in the phone's syslog (Mac: `idevicesyslog | grep -E 'BlueTool|bluetoothd|ma
 If `vendor-id` is still missing on `AppleOLYHAL` while the bus driver shows `"USI"`, the next step is to find where
 the 16.x Wi-Fi stack hands the vendor to `AppleOLYHAL` (DriverKit `AppleBCMWLANCore` → OLY HAL) and why it doesn't on
 this board; a stop-gap would be a one-property devicetree or launch-time fix, which needs that evidence first.
+
+## Update (2026-12-02, later): supporting evidence, nothing to copy
+- The phone's own 15.8.8 `BlueTool` embeds the same `Pinotnoir` BCM4350C5 firmware, and 15.8.8 has no
+  `/etc/bluetool` and no Bluetooth files in `/usr/share/firmware` (that folder holds only Wi-Fi and multitouch, which
+  the port already ships). So there is no missing Bluetooth file to add.
+- yigitzra1n v2.2 (iPhone 6s, same iPad 16.7.16 rootfs, MIT, read only) reports working Bluetooth with **no
+  Bluetooth-specific code at all**; its Wi-Fi works. That is strong support for H-BT1: once Wi-Fi is up, the stock
+  iPad BlueTool finds the chip. The on-device check above is still the next step.

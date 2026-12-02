@@ -207,6 +207,12 @@ class TsmcDerivationTests(unittest.TestCase):
             self.assertEqual(text, (folder / name).read_text(),
                              f'{name}: rerun tools/derive_tsmc_target.py n66ap-20H392 n66map-20H392')
 
+    def test_nokpp_tsmc_kernel_target_is_in_sync_with_the_samsung_one(self):
+        folder = ROOT / 'profiles/targets/n66map-20H392nk'
+        derived = self.load().derive('n66ap-20H392nk', 'n66map-20H392nk')
+        for name, text in derived.items():
+            self.assertEqual(text, (folder / name).read_text(), name)
+
     def test_ios17_tsmc_kernel_target_is_in_sync_with_the_samsung_one(self):
         folder = ROOT / 'profiles/targets/n66map-21H461'
         derived = self.load().derive('n66ap-21H461', 'n66map-21H461')
