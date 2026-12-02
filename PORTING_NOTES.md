@@ -2370,3 +2370,25 @@ Not built yet; nothing about NT7 has run on the phone.
   WL3_DRIVER isn't ported), no crash reports since boot. Haptics not checked: the phone has a passcode, so the
   syslog relay refuses until it's unlocked once. Not yet run on hardware: the install-path fixes, the corrected
   20H392 haptics patch, Rosetta install, Intel.
+- 2026-12-02 (session wrap): **Stabilisation + end-user-ready + v0.1.1 released + iOS 17 off-phone research.**
+  * Stabilisation sweep (3-agent review, verified): ~17 fixes across engine and app -- Stop button + clean Ctrl-C/
+    SIGTERM stops; never block on a password prompt under the app; 20H392 haptics patch targeted the WRONG table entry
+    (6s Plus is enum 108 on 20H392, not 104) -- now entry 108 -> sibling case (verified vs the real plug-in); Apple-apps
+    card/health-check follow the selected iOS; system-apps crash fixed; resumable rootfs reinstall + Cryptex upload;
+    capture re-run; install continues past app-staging; Finalize handles no-reclaim phones; 24 h confirm expiry; no
+    reboot on a busy readiness check; timeouts/empty-mounts give messages not tracebacks; TSMC+20H392 clear message;
+    boot refused during update; texts name the selected iOS.
+  * End-user-ready: app bundles a pinned, checksum-verified CPython 3.12 + prebuilt signed on-device helpers (no Xcode/
+    CLT/Homebrew); universal (arm64+x86_64); Apple Silicon runs Intel-only bundled tools via Rosetta with a one-click
+    installer. Verified the packaged engine runs from an empty folder with PATH=/usr/bin:/bin (20 doctor OKs).
+  * Release: v0.1.1 (Beta, prerelease) published at github.com/drift0x/plusra1n/releases/tag/v0.1.1 (built locally
+    since GitHub had no mac runner; DMG verified 0.1.1/universal/signed). Removed ECID-bearing restore_*.log; repo
+    identity cleaned to drift0x (rewrote 14 commits + tag).
+  * **iOS 17 (A9) off-phone research** (docs/research/ios17/, src/plusra1n/kernel_ctrr.py): no LSE-atomic wall
+    (measured); CTRR-disable patch written + tested vs the real ipad7b 17.7.11 kernel (16 sites); **milestone #1 solved
+    on paper** -- RE of iBoot-7459.140.15 shows the monitor dispatcher does `cbz x0, skip` so a monitor-less kernelcache
+    boots with NO iBoot patch; the task is a trailer-less (likely uncompressed rkrn) package of the CTRR-disabled 17
+    kernel. Remaining = that one-boot packaging experiment, then ~270 anonymous SoC-driver bindings (boot-gated).
+  * Not yet hardware-verified: the install-path fixes, 20H392 haptics correction, Intel, Rosetta, and any iOS 17 boot.
+    Phone left running 16.7.16 (locked) after the earlier smoke test, then dropped off USB (tethered reboot while
+    unattended); needs physical DFU to recover.
