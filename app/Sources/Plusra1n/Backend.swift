@@ -29,6 +29,12 @@ protocol Plusra1nBackend {
     /// present, otherwise downloads the latest signed IPSW from Apple (`-l`).
     /// Returns `.openedFinder` (not a failure) when the tool is missing and Finder was opened instead.
     func restoreStock(ipswPath: String?, log: @escaping (LogLine) -> Void) async throws -> RestoreStockResult
+    /// The phone's board as last seen over USB (N66AP / N66MAP); nil until a phone has been seen.
+    var detectedBoard: String? { get }
+}
+
+extension Plusra1nBackend {
+    var detectedBoard: String? { nil }
 }
 
 struct BackendError: LocalizedError {

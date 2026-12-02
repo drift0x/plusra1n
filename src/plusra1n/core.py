@@ -273,6 +273,30 @@ class Project:
         return result
 
 
+def aside_name(destination: Path) -> Path:
+    """Where publish_replacing() will keep an existing folder: the first free <name>.prev-N."""
+    number = 1
+    while destination.with_name(f'{destination.name}.prev-{number}').exists():
+        number += 1
+    return destination.with_name(f'{destination.name}.prev-{number}')
+
+
+def publish_replacing(staging: Path, destination: Path) -> Path | None:
+    """Publish a finished build over an existing one. The old folder is moved aside (.prev-N, never deleted) only now,
+    after the new build succeeded, so a failed or cancelled rebuild leaves the working bundle where it was."""
+    previous = None
+    if destination.exists():
+        previous = aside_name(destination)
+        destination.rename(previous)
+    try:
+        publish_directory(staging, destination)
+    except BaseException:
+        if previous is not None and not destination.exists():
+            previous.rename(destination)
+        raise
+    return previous
+
+
 def publish_directory(staging: Path, destination: Path):
     require(not destination.exists(), f"Output already exists: {destination}. Keep it or explicitly move it aside.")
     os.replace(staging, destination)

@@ -105,6 +105,10 @@ final class AppModel: ObservableObject {
     }    // startup check; empty = all good (nothing shown)          // Boot pressed before DFU: boots by itself once DFU shows up
     private var attestationsAccepted = false
     private var promptReply: CheckedContinuation<String?, Never>?
+    /// The user dismissed a confirmation during the current action: its failure is a cancel, not an error.
+    private var promptCancelled = false
+    /// The board the step list was last loaded for (progress lives in a per-board folder).
+    private var loadedBoard: String?
 
     let backend: Plusra1nBackend
     /// One-click self-update from GitHub releases (see Updater.swift).
@@ -224,6 +228,7 @@ final class AppModel: ObservableObject {
     }
 
     func answer(_ text: String?) {
+        if text == nil && promptReply != nil { promptCancelled = true }   // the engine will stop with "cancelled"
         prompt = nil
         promptReply?.resume(returning: text)
         promptReply = nil
@@ -235,6 +240,12 @@ final class AppModel: ObservableObject {
         let state = await backend.deviceState()
         if state != device { device = state }
         if state != .none && AppModel.key(state) != AppModel.key(lastSeen) { lastSeen = state }
+        // First phone seen, or a different 6s Plus board: reload progress and checks from that board's folders.
+        if let board = backend.detectedBoard, board != loadedBoard {
+            loadedBoard = board
+            await refreshTarget()
+            problems = await backend.problems()
+        }
         if bootArmed && state == .dfu {          // one press: the boot starts by itself when DFU appears
             bootArmed = false
             append("DFU detected. Booting \(target.name).", .success)
@@ -268,6 +279,7 @@ final class AppModel: ObservableObject {
         guard target != self.target else { return }
         self.target = target
         steps = InstallStep.pipeline
+        ramdisk = RamdiskReadiness()                     // the old version's readiness no longer applies
         append("Switched to \(target.name)", .info)
         Task { await refreshTarget() }
     }
@@ -283,26 +295,37 @@ final class AppModel: ObservableObject {
     func stopRunning() {
         guard let running else { return }
         append("Stopping…", .warning)
+        if prompt != nil { answer(nil) }                 // close a confirmation the stopped engine can't read
         dfuWaitCancelled = true
         running.cancel()
     }
 
     private func perform(_ work: @MainActor @escaping () async throws -> Void) {
-        guard !busy, !updater.isWorking else { return }
+        guard !busy, !updater.isWorking else {
+            append(updater.isWorking ? "An app update is in progress; try again after it finishes."
+                                     : "Another step is running; try again after it finishes (or press Stop).", .warning)
+            return
+        }
         busy = true
+        promptCancelled = false
         ramdisk = RamdiskReadiness()                     // a running action can change what the phone is running
         running = Task {
             do { try await work() } catch is CancellationError {
                 append("Cancelled.", .info)
+            } catch where promptCancelled {
+                append("Cancelled. Nothing was changed by the step you declined.", .info)
             } catch {
                 append(error.localizedDescription, .error)
                 alert = error.localizedDescription
             }
+            if prompt != nil { answer(nil) }
+            promptCancelled = false
             if let id = activeAction { endAction(id) }
             running = nil
             busy = false
             await refreshDevice()
             await refreshProgress()
+            problems = await backend.problems()          // e.g. "boot files aren't built" clears after building
         }
     }
 
@@ -575,7 +598,8 @@ final class AppModel: ObservableObject {
             steps[index].state = steps[index].repeatable ? .pending : .done
             steps[index].lastRun = Date()
         } catch {
-            steps[index].state = .failed(error.localizedDescription)
+            // A declined confirmation or Stop leaves the step to do, not failed.
+            steps[index].state = (promptCancelled || error is CancellationError) ? .pending : .failed(error.localizedDescription)
             throw error
         }
     }

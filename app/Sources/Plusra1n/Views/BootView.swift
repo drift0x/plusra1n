@@ -27,7 +27,7 @@ struct BootView: View {
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
                         .controlSize(.large)
-                        .disabled(model.busy || model.target.status == .planned || model.device == .none)
+                        .disabled(model.busy || model.target.status == .planned)   // no phone visible: pressing arms it for DFU
 
                         if isFullSystemBoot {
                             Toggle(isOn: $model.verboseBoot) {

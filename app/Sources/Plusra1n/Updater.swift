@@ -35,8 +35,8 @@ final class Updater: ObservableObject {
 
     nonisolated static let repo = "drift0x/plusra1n"
     /// A same-tag release counts as newer only when its DMG was updated this much after the running build was made
-    /// (the DMG is built and uploaded a little after the app inside it).
-    nonisolated static let buildTolerance: TimeInterval = 120
+    /// (the DMG is built, checked and uploaded after the app inside it, sometimes hours later).
+    nonisolated static let buildTolerance: TimeInterval = 12 * 3600
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var available: ReleaseInfo?
@@ -148,7 +148,10 @@ final class Updater: ObservableObject {
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
-            throw UpdateError.message("GitHub answered \(http.statusCode).")
+            if http.statusCode == 403 || http.statusCode == 429 {
+                throw UpdateError.message("GitHub is limiting update checks right now. Try again in an hour.")
+            }
+            throw UpdateError.message("Couldn't check for updates (GitHub answered \(http.statusCode)). Try again later.")
         }
         let decoded = try JSONDecoder().decode([APIRelease].self, from: data)
         return decoded.compactMap { release in

@@ -10,7 +10,7 @@ import shutil
 import time
 
 from .console import say
-from .core import Project
+from .core import Project, save_json
 
 PHONE_STAGES = (
     'device', 'capture', 'stock-rootfs-resources', 'post-capture-reboot', 'confirmation', 'reclaim-stock-system',
@@ -28,8 +28,10 @@ def reset_phone_steps(project: Project) -> list[str]:
         shutil.copy2(path, backup)
         say(f'Saved the current progress as {backup.name}.')
     state = project.read_state()
-    removed = [name for name in PHONE_STAGES if state['stages'].pop(name, None) is not None]
-    path.write_text(json.dumps(state, indent=2))
+    # Kernel-test bundles carry the old phone's ticket too.
+    stale = [*PHONE_STAGES, *(name for name in state['stages'] if name.startswith('build-ios16-sshrd-kernel-'))]
+    removed = [name for name in stale if state['stages'].pop(name, None) is not None]
+    save_json(path, state)                               # atomic: an interrupted write can't truncate the state
     say(f'Cleared {len(removed)} phone steps; kept the Mac-only work (firmware, kernel). Start again from '
         '"Boot stock ramdisk" with the freshly restored phone.', 'success')
     return removed

@@ -61,6 +61,19 @@ def query_device(project: Project, *, require_dfu=False) -> dict:
     return identity
 
 
+
+def ssh_options():
+    """OpenSSH options for every phone connection (ramdisk and installed system)."""
+    return ["-F", "/dev/null", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
+            "-o", "GlobalKnownHostsFile=/dev/null", "-o", "CheckHostIP=no", "-o", "UpdateHostKeys=no",
+            "-o", "LogLevel=ERROR",
+            # Password-only: skip agent/keys (SSHRD and the installed system use different host keys)
+            # and fail a dead login after one prompt so quiet retries can open a fresh connection.
+            "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
+            "-o", "NumberOfPasswordPrompts=1",
+            "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2"]
+
+
 class SSH:
     def __init__(self, project: Project, port: int, *, system=False):
         require(1 <= port <= 65535, "Invalid local SSH port.")
@@ -71,14 +84,7 @@ class SSH:
         # The system argument remains accepted for existing command lines.
 
     def options(self):
-        return ["-F", "/dev/null", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
-                "-o", "GlobalKnownHostsFile=/dev/null", "-o", "CheckHostIP=no", "-o", "UpdateHostKeys=no",
-                "-o", "LogLevel=ERROR",
-                # Password-only: skip agent/keys (SSHRD and the installed system use different host keys)
-                # and fail a dead login after one prompt so quiet retries can open a fresh connection.
-                "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
-                "-o", "NumberOfPasswordPrompts=1",
-                "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2"]
+        return ssh_options()
 
     def environment(self, extra=None):
         env = os.environ.copy()

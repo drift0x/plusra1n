@@ -77,7 +77,7 @@ struct ResearchView: View {
 }
 
 
-/// Fixes on the installed 16.1 system that can be re-applied or undone. Each needs the iOS 16.1 SSH ramdisk booted.
+/// Fixes on the installed iOS 16 system that can be re-applied or undone. Each needs the matching SSH ramdisk booted.
 struct MaintenanceCard: View {
     @EnvironmentObject var model: AppModel
 
@@ -85,7 +85,7 @@ struct MaintenanceCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Installed system fixes").font(.headline)
-                Text("Boot the iOS 16.1 SSH ramdisk first (Boot screen), except where a row says otherwise. Each fix keeps the original file on the phone.")
+                Text("Boot the iOS \(model.target.version) SSH ramdisk first (Boot screen), except where a row says otherwise. Each fix keeps the original file on the phone.")
                     .font(.callout).foregroundStyle(.secondary)
                 row("Display fix (backboardd)",
                     "Lets the 6s Plus proximity sensor through, so the screen comes up.",

@@ -10,6 +10,25 @@ All notable changes to Plusra1n are documented in this file.
   Same kernel, ramdisk and system image as Samsung (only J71t boot files and three board-named phone files differ).
   Not yet run on a TSMC phone.
 
+### Fixed
+- **TSMC phones could never build the installer ramdisk** (16.1 and 16.7.16): a missing optional devicetree-patch file
+  was treated as "not ported".
+- **A failed or stopped rebuild no longer breaks the working boot files.** The old bundle is kept in place until the new
+  one is complete (it used to be moved aside first, leaving nothing to boot).
+- The app now remembers which 6s Plus board it saw, reloads progress when it sees the phone, and asks you to plug the
+  phone in once before building board-specific files (TSMC phones were built as Samsung when the phone wasn't connected).
+- Phones in normal iOS are detected on Intel Macs and wherever libimobiledevice is installed; Boot can be pressed with
+  no phone visible (it waits for DFU).
+- Declining a confirmation is a cancel, not a red "Something went wrong"; Stop also closes an open confirmation.
+- Restore to stock can be stopped. Clicking while something runs (or during an app update) now says why nothing
+  happened. The Problems card refreshes after each step. The "16.7.16 kernel test" builds its bundle on first use and
+  uses the phone's own board.
+- The phone-check could hang forever; full-system SSH (Apple-apps staging) no longer stalls for up to 30 min on a pulled
+  cable; the ramdisk readiness check stays under the app's time limit.
+- `state.json` is always written atomically; "Start over" also forgets kernel-test bundles from the old phone.
+- Messages name the selected iOS version instead of always "16.1"; GitHub rate limits show a plain message; a
+  same-version DMG uploaded a while after it was built is no longer offered as an update.
+
 ## v0.1.1 (Beta) — 2026-12-02
 
 Stability release, plus "download the app and install, nothing beforehand" on Apple Silicon and Intel.

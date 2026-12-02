@@ -67,7 +67,33 @@ final class RunShBackend: Plusra1nBackend {
     let root: URL
     /// Set by AppModel: shows the prompt to the user and returns what they typed (nil = cancel).
     var prompter: (@MainActor (EnginePrompt) async -> String?)?
-    private(set) var board = "N66AP"
+    /// The phone's board (N66AP Samsung / N66MAP TSMC) as last seen over USB, kept across launches. Read from several
+    /// tasks at once (the 1 s poll, readiness checks, engine runs), so it sits behind a lock.
+    private let boardLock = NSLock()
+    private var seenBoard: String? = UserDefaults.standard.string(forKey: "phoneBoard")
+    /// nil until a phone has been seen once (on this Mac, ever).
+    var knownBoard: String? { boardLock.withLock { seenBoard } }
+    var detectedBoard: String? { knownBoard }
+    /// For reading recorded progress before any phone was seen: the Samsung board's folders.
+    var board: String { knownBoard ?? "N66AP" }
+
+    private func noteBoard(_ value: String) {
+        let upper = value.uppercased()
+        guard upper.hasPrefix("N66") else { return }
+        boardLock.withLock {
+            guard seenBoard != upper else { return }
+            seenBoard = upper
+            UserDefaults.standard.set(upper, forKey: "phoneBoard")
+        }
+    }
+
+    /// libimobiledevice's ideviceinfo (normal-iOS detection): Homebrew on Apple Silicon or Intel, or PATH.
+    private let ideviceinfo: String? = {
+        let path = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+        return (["/opt/homebrew/bin", "/usr/local/bin"] + path)
+            .map { "\($0)/ideviceinfo" }
+            .first { FileManager.default.isExecutableFile(atPath: $0) }
+    }()
 
     init(root: URL) { self.root = root }
 
@@ -76,14 +102,14 @@ final class RunShBackend: Plusra1nBackend {
     func deviceState() async -> DeviceState {
         if let rec = try? await capture(root.appendingPathComponent("Darwin/irecovery").path, ["-q"], timeout: 4) {
             let mode = rec.firstMatch(#"MODE: (\w+)"#)
-            if let model = rec.firstMatch(#"MODEL: (\w+)"#) { board = model.uppercased() }
+            if let model = rec.firstMatch(#"MODEL: (\w+)"#) { noteBoard(model) }
             if mode == "DFU" { return .dfu }
             if mode == "Recovery" { return .recovery }
         }
-        let info = "/opt/homebrew/bin/ideviceinfo"
+        guard let info = ideviceinfo else { return .none }
         if let type = try? await capture(info, ["-s", "-k", "ProductType"], timeout: 4).trimmed, type.hasPrefix("iPhone") {
             let version = (try? await capture(info, ["-s", "-k", "ProductVersion"], timeout: 4).trimmed) ?? "?"
-            if let hw = try? await capture(info, ["-s", "-k", "HardwareModel"], timeout: 4).trimmed, !hw.isEmpty { board = hw.uppercased() }
+            if let hw = try? await capture(info, ["-s", "-k", "HardwareModel"], timeout: 4).trimmed, !hw.isEmpty { noteBoard(hw) }
             return .normal(name: type == "iPhone8,2" ? "iPhone 6s Plus" : type, version: "iOS \(version)")
         }
         return .none
@@ -93,6 +119,11 @@ final class RunShBackend: Plusra1nBackend {
 
     func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws {
         var command = target.bootCommand
+        // A kernel borrowed from another build comes from this phone's own board folder (n66ap- or n66map-).
+        if let index = command.firstIndex(of: "--kernel-from"), index + 1 < command.count,
+           let build = command[index + 1].split(separator: "-").last {
+            command[index + 1] = "\(board.lowercased())-\(build)"
+        }
         // Only the full-system iBEC carries system_boot_args; ramdisk boots keep their own -v.
         if command.contains("ios16") && !command.contains("ios16-sshrd") {
             command.append(verbose ? "--verbose" : "--no-verbose")
@@ -338,7 +369,11 @@ final class RunShBackend: Plusra1nBackend {
     // MARK: engine process in a pseudo-terminal
 
     func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
-        // Not every iOS version has a profile for both 6s Plus boards (e.g. 16.7.16 is Samsung N66AP only so far).
+        // The two 6s Plus boards build different files: never guess before the phone has been seen once.
+        guard knownBoard != nil else {
+            throw BackendError(message: "Plug in your iPhone 6s Plus once (any mode: normal, Recovery or DFU) so Plusra1n can tell which chip it has. Then try again.")
+        }
+        // Not every iOS version has a profile for both 6s Plus boards.
         let profile = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))")
         guard FileManager.default.fileExists(atPath: profile.path) else {
             throw BackendError(message: "\(target.version) isn't available for this iPhone 6s Plus board (\(board)) yet. Pick another iOS version.")
@@ -355,7 +390,7 @@ final class RunShBackend: Plusra1nBackend {
         process.standardInput = tty; process.standardOutput = tty; process.standardError = tty
         let output = FileHandle(fileDescriptor: master, closeOnDealloc: true)
         let reader = PromptReader(log: log, prompter: prompter) { answer in
-            output.write((answer + "\n").data(using: .utf8)!)
+            try? output.write(contentsOf: Data((answer + "\n").utf8))   // the engine may have exited already
         }
         output.readabilityHandler = { handle in
             let data = handle.availableData
@@ -469,12 +504,20 @@ final class RunShBackend: Plusra1nBackend {
             sink.feed(data)
         }
         defer { pipe.fileHandleForReading.readabilityHandler = nil }
-        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-            do { try process.run() } catch { continuation.resume(throwing: error) }
+        let status: Int32 = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
+                do { try process.run() } catch { continuation.resume(throwing: error) }
+            }
+        } onCancel: {
+            if process.isRunning { process.interrupt() }
         }
         usleep(200_000)
         sink.finish()
+        if Task.isCancelled {
+            log(LogLine(text: "Restore stopped. If the phone shows a cable or Recovery screen, run Restore again to finish.", tone: .warning))
+            throw CancellationError()
+        }
         guard status == 0 else {
             throw BackendError(message: sink.lastError ?? "idevicerestore stopped (exit \(status)). See the Log.")
         }
@@ -485,13 +528,27 @@ final class RunShBackend: Plusra1nBackend {
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
         let pipe = Pipe()
-        process.standardOutput = pipe; process.standardError = Pipe()
+        process.standardOutput = pipe; process.standardError = FileHandle.nullDevice
+        // Collect output as it arrives instead of reading to EOF afterwards: a child that inherited the pipe
+        // (an iproxy or ssh) would otherwise keep it open and block this read forever.
+        let collected = LockedData()
+        pipe.fileHandleForReading.readabilityHandler = { collected.append($0.availableData) }
+        defer { pipe.fileHandleForReading.readabilityHandler = nil }
         try process.run()
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning && Date() < deadline { try await Task.sleep(nanoseconds: 50_000_000) }
         if process.isRunning { process.terminate() }
-        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        try await Task.sleep(nanoseconds: 100_000_000)      // the last chunk
+        return String(decoding: collected.value, as: UTF8.self)
     }
+}
+
+/// A byte buffer filled from a pipe callback and read once the process is done.
+final class LockedData: @unchecked Sendable {
+    private var data = Data()
+    private let lock = NSLock()
+    func append(_ chunk: Data) { lock.withLock { data.append(chunk) } }
+    var value: Data { lock.withLock { data } }
 }
 
 /// Collects pipe output and hands back complete lines (newline and carriage return removed).

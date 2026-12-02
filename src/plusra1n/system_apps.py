@@ -100,8 +100,10 @@ class SystemSSH:
         self.project, self.port = project, port
 
     def command(self, remote: str):
-        return [self.project.tool('sshpass'), '-e', 'ssh', '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
-                '-o', 'LogLevel=ERROR', '-o', 'ConnectTimeout=8', '-p', str(self.port), 'root@127.0.0.1',
+        from .device import ssh_options
+        # Same options as the ramdisk SSH: keep-alives make a pulled cable fail in ~10 s instead of hanging until
+        # the timeout, and password-only auth avoids "Too many authentication failures" from agent keys.
+        return [self.project.tool('sshpass'), '-e', 'ssh', *ssh_options(), '-p', str(self.port), 'root@127.0.0.1',
                 'export PATH=/usr/bin:/bin:/usr/sbin:/sbin; ' + remote]
 
     def run(self, remote: str, *, stdin=None, timeout=120) -> bytes:
@@ -174,4 +176,4 @@ def stage_system_apps(project: Project):
         require(check.get('LastSystemVersion') == PREVIOUS_BUILD, 'The migration plist was not updated.')
     project.record('system-apps-staged', {'apps': apps, 'previous_build': PREVIOUS_BUILD, 'backup': BACKUP_NAME})
     say(f'{len(apps)} iOS {project.profile["target"]["version"]} apps staged and the update migration is armed. Reboot the phone now (DFU, then Boot '
-        '"iOS 16.1 Full system"); the first boot takes a little longer while the apps install.', 'success')
+        f'"iOS {project.profile["target"]["version"]} Full system"); the first boot takes a little longer while the apps install.', 'success')

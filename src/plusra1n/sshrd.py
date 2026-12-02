@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .confirm import confirm_action, require_confirmed
 from .assets import asset, bootstrap_ticket
-from .core import PortError, Project, digest_file, load_json, publish_directory, require, save_json
+from .core import PortError, Project, digest_file, load_json, aside_name, publish_directory, publish_replacing, require, save_json
 from .device import parse_query, query_device
 from .firmware import fetch_bootstrap, resource
 from .img4 import im4p_type, reticket, retag, split_image, wrap
@@ -209,14 +209,10 @@ def build_ios16_a9(project: Project, *, replace=False):
     previous = None
     if destination.exists():
         require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
-        number = 1
-        while (project.output / f'ios16-sshrd.prev-{number}').exists():
-            number += 1
-        previous = project.output / f'ios16-sshrd.prev-{number}'
-        destination.rename(previous)
-        say(f'Previous bundle kept aside (not deleted): {previous}', 'info')
+        previous = destination          # stays in place (and bootable) until the new bundle is ready
     dt_patches = []
-    if project.profile_path('devicetree-patches.json').is_file():
+    # Optional per target (the TSMC targets have none); profile_path() would refuse a missing file.
+    if (project.target_dir / 'devicetree-patches.json').is_file():
         spec = load_json(project.profile_path('devicetree-patches.json'))
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
         dt_patches = [p for p in spec['patches'] if p.get('enabled', True)]
@@ -249,7 +245,7 @@ def build_ios16_a9(project: Project, *, replace=False):
                 old = None
             if old and old.get('stage') == 'ios16-sshrd' and old.get('ticket_sha256') == hashlib.sha256(ticket).hexdigest():
                 shutil.copyfile(previous / 'ramdisk.img4', images / 'ramdisk.img4')   # verified by check_images above
-                reused = str(previous / 'ramdisk.img4')
+                reused = str(aside_name(destination) / 'ramdisk.img4')   # where it will be kept
                 say('Reusing the verified ramdisk from the previous bundle (no admin dialog needed).', 'info')
         if reused is None:
             build_ramdisk(project, 'ipad_target', work, images / 'ramdisk.img4', ticket)
@@ -267,7 +263,9 @@ def build_ios16_a9(project: Project, *, replace=False):
                           'kernel_raw_sha256': kstage['raw_sha256'], 'kernel_im4p_sha256': kstage['im4p_sha256'],
                           'research_unverified': True, 'device_preboot_hash': capture['preboot_hash'],
                           'devicetree_patches': [p['id'] for p in dt_patches], 'ramdisk_reused_from': reused})
-        publish_directory(images, destination)
+        kept = publish_replacing(images, destination)
+        if kept:
+            say(f'Previous bundle kept aside (not deleted): {kept}', 'info')
     except BaseException:
         say(f'Build workspace retained: {work}', 'info')
         raise
@@ -374,10 +372,6 @@ def build_system_a9(project: Project, *, replace=False):
     destination = project.output / 'ios16'
     if destination.exists():
         require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
-        number = 1
-        while (project.output / f'ios16.prev-{number}').exists():
-            number += 1
-        destination.rename(project.output / f'ios16.prev-{number}')
     parent = project.work / 'build'
     parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='ios16-a9-system-', dir=parent))
@@ -399,7 +393,7 @@ def build_system_a9(project: Project, *, replace=False):
                       'device_preboot_hash': capture['preboot_hash'], 'kernel_raw_sha256': source_record['kernel_raw_sha256'],
                       'devicetree_patches': source_record.get('devicetree_patches', []), 'research_unverified': True})
     check_images(images)
-    publish_directory(images, destination)
+    publish_replacing(images, destination)
     project.record('build-ios16', {'folder': str(destination), 'receipt': record})
     say(f"n66 full iOS 16.1 boot bundle built: disk1s8, kernel raw {source_record['kernel_raw_sha256'][:12]} with the "
         'SSHRD\'s SEP/DT, no ramdisk. RESEARCH.', 'success')
@@ -1055,6 +1049,15 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
     """Boot the n66 16.1 SSHRD (ported kernel, captured SEP) and verify SSH over USB. RAM only. With kernel_from, the
     kernel-swap bundle (same SSHRD, another target's kernel) is booted instead."""
     require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This boot is for the A9 research targets.')
+    if kernel_from and f'build-ios16-sshrd-kernel-{kernel_from}' not in project.read_state()['stages']:
+        # First use: build the kernel-swap bundle now (Mac only, no phone needed) instead of failing.
+        other = Project(project.root, kernel_from)
+        version = other.profile['target']['version']
+        require('kernel' in other.read_state()['stages'],
+                f'The iOS {version} kernel isn\'t built yet. Select iOS {version} in the app and run its '
+                '"Build kernel" step first, then try this boot again.')
+        say(f'Building the kernel-test bundle with the iOS {version} kernel first (on the Mac, no phone needed)...', 'info')
+        build_kernel_swap_sshrd(project, kernel_from, replace=True)
     folder = (Path(project.stage(f'build-ios16-sshrd-kernel-{kernel_from}')['folder']) if kernel_from
               else Path(project.stage('build-ios16-sshrd')['folder']))
     record = check_images(folder)
@@ -1126,10 +1129,6 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     destination = kernel_swap_folder(project, kernel_target)
     if destination.exists():
         require(replace, f'Output already exists: {destination}. Use --replace to keep it aside and rebuild.')
-        number = 1
-        while destination.with_name(destination.name + f'.prev-{number}').exists():
-            number += 1
-        destination.rename(destination.with_name(destination.name + f'.prev-{number}'))
     parent = project.work / 'build'
     parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='kernel-swap-', dir=parent))
@@ -1148,7 +1147,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
                       'base_bundle': str(source), 'research_unverified': True,
                       'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
     check_images(images)
-    publish_directory(images, destination)
+    publish_replacing(images, destination)
     project.record(f'build-ios16-sshrd-kernel-{kernel_target}', {'folder': str(destination), 'receipt': record})
     say(f'Kernel-swap SSHRD built: {project.target} bundle with the {kernel_target} kernel (raw {kstage["raw_sha256"][:12]}). '
         f'RESEARCH, never booted: {destination}', 'success')

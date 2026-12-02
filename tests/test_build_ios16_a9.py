@@ -151,6 +151,16 @@ class BuildIOS16A9Tests(unittest.TestCase):
         self.assertEqual((old / 'ramdisk.img4').read_bytes(), (new / 'ramdisk.img4').read_bytes())
         self.assertEqual(load_json(new / 'receipt.json')['ramdisk_reused_from'], str(old / 'ramdisk.img4'))
 
+    def test_a_failed_rebuild_leaves_the_working_bundle_in_place(self):
+        build_ios16(self.p)
+        bundle = self.p.output / 'ios16-sshrd'
+        before = (bundle / 'receipt.json').read_bytes()
+        with patch('plusra1n.sshrd.receipt', side_effect=PortError('simulated failure mid-build')):
+            with self.assertRaisesRegex(PortError, 'simulated'):
+                build_ios16(self.p, replace=True)
+        self.assertEqual((bundle / 'receipt.json').read_bytes(), before)    # still bootable, untouched
+        self.assertFalse((self.p.output / 'ios16-sshrd.prev-1').exists())
+
     def test_kernel_packaged_before_capture_is_refused(self):
         self.p.record('kernel', {**self.p.stage('kernel'), 'ticket_kind': None})
         with self.assertRaisesRegex(PortError, 'Re-package the kernel'):

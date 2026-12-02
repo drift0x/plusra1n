@@ -508,14 +508,16 @@ class SystemPlaceholderTests(unittest.TestCase):
 
 class FullIOSGuardTests(unittest.TestCase):
     def test_full_ios_gets_a_plain_message(self):
-        from plusra1n.install import verify_ramdisk, NOT_RAMDISK
+        from plusra1n.install import verify_ramdisk
         ssh = Mock()
         ssh.run.side_effect = PortError('Command returned 127: ssh: /usr/bin/sw_vers')
         project = Mock()
         project.stage.return_value = {'identity': {'ECID': '0x1'}}
+        project.profile = {'target': {'version': '16.7.16'}}
         with patch('plusra1n.install.require_confirmed'), self.assertRaises(PortError) as caught:
             verify_ramdisk(project, ssh)
-        self.assertEqual(str(caught.exception), NOT_RAMDISK)
+        self.assertIn('not the iOS 16.7.16 SSH ramdisk', str(caught.exception))   # names the selected version
+        self.assertIn('Nothing was changed', str(caught.exception))
         ssh.script.assert_not_called()
 
 

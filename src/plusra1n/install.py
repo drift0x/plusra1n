@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .confirm import confirm_action, require_confirmed
 from .console import say
-from .core import PortError, Project, require
+from .core import PortError, Project, require, save_json
 from .img4 import PREBOOT_HASH_RE
 from .device import SSH
 from .install_media import media_folder
@@ -148,8 +148,10 @@ def inspect(ssh):
     return inventory(ssh.run('/usr/sbin/ioreg -l -w 0', timeout=45))
 
 
-NOT_RAMDISK = ('The phone is running normal iOS, not the iOS 16.1 SSH ramdisk. This step only runs from the ramdisk: '
-               'put the phone in DFU, boot "iOS 16.1 SSH ramdisk" on the Boot screen, then try again. Nothing was changed.')
+def not_ramdisk(project) -> str:
+    version = project.profile.get('target', {}).get('version', '16')
+    return (f'The phone is running normal iOS, not the iOS {version} SSH ramdisk. This step only runs from the ramdisk: '
+            f'put the phone in DFU, boot "iOS {version} SSH ramdisk" on the Boot screen, then try again. Nothing was changed.')
 
 
 def verify_ramdisk(project, ssh, check_layout=True):
@@ -160,7 +162,7 @@ def verify_ramdisk(project, ssh, check_layout=True):
         output = ssh.run('/usr/bin/sw_vers')
     except PortError as error:
         # The full 16.1 system has no sw_vers: say so plainly instead of the raw "command returned 127".
-        raise PortError(NOT_RAMDISK) from error
+        raise PortError(not_ramdisk(project)) from error
     version = {}
     for line in output.splitlines():
         key, separator, value = line.partition(':')
@@ -535,14 +537,15 @@ def forget_install_records(project):
     path = project.work / 'state.json'
     state = project.read_state()
     if any(state['stages'].pop(name, None) is not None for name in INSTALL_RECORDS):
-        path.write_text(json.dumps(state, indent=2))
+        save_json(path, state)                           # atomic: an interrupted write can't truncate the state
 
 
 def verify_target(project, ssh):
     info = verify_ramdisk(project, ssh)
     stage = project.stage('install-rootfs')
     require(info['uuid'] == stage['container_uuid'] and 8 in info['volumes'] and info['volumes'][8]['uuid'] == stage['volume_uuid'],
-            'The installed target volume no longer matches the recorded installation.')
+            'The installed system volume no longer matches the recorded installation (for example after the phone '
+            'was restored). Use "Start over" on the Install screen, then install again.')
     mount_target(ssh)
     require(json.loads(ssh.run('/bin/cat ' + MARKER)) == {key: value for key, value in stage.items() if key != 'at'},
             'Installation marker mismatch; refusing to modify this rootfs.')
@@ -614,8 +617,8 @@ APP_BACKUPS = DATA_MOUNT + '/root/plusra1n-app-backups'
 APP_STAGING = DATA_MOUNT + '/root/plusra1n-app-staging'
 
 
-def sep_booted(ssh) -> bool:
-    return 'Yes' in ssh.run('/usr/sbin/ioreg -r -l -w0 -c AppleSEPManager | /usr/bin/grep sep-booted || true')
+def sep_booted(ssh, timeout=60) -> bool:
+    return 'Yes' in ssh.run('/usr/sbin/ioreg -r -l -w0 -c AppleSEPManager | /usr/bin/grep sep-booted || true', timeout=timeout)
 
 
 def start_sep(project, ssh):
@@ -676,7 +679,7 @@ def ramdisk_status(project, port=2225, expect='target') -> dict:
             if name != 'Preboot':
                 return {'state': 'stuck', 'detail': f'Unexpected answer from the storage check ({name!r}). Boot the ramdisk again from DFU.'}
             mounted = mounts(ssh.run('/sbin/mount', timeout=12))
-            return {'state': 'ready', 'detail': 'Ramdisk is up and responsive.', 'sep': sep_booted(ssh),
+            return {'state': 'ready', 'detail': 'Ramdisk is up and responsive.', 'sep': sep_booted(ssh, timeout=12),
                     'data': (DATA_DEVICE, DATA_MOUNT) in mounted}
     except PortError as error:
         if 'already in use' in str(error):
@@ -697,7 +700,7 @@ def mount_data(ssh, project=None):
 
 def rootfs_staged_apps(ssh) -> list[str]:
     names = [line.strip() for line in ssh.run(f'/bin/ls {ROOTFS_STAGED}').splitlines() if line.strip().endswith('.app')]
-    require(names, 'The installed 16.1 rootfs has no staged system apps.')
+    require(names, 'The installed iOS 16 system has no staged system apps.')
     return sorted(names)
 
 
@@ -726,12 +729,13 @@ def stage_system_apps(project, ssh):
     stage = verify_target(project, ssh)
     mount_data(ssh, project)
     apps = rootfs_staged_apps(ssh)
-    say(f'Staging {len(apps)} iOS 16.1 Apple apps on Data for the first boot to install.')
+    say(f"Staging {len(apps)} iOS {project.profile['target']['version']} Apple apps on Data for the first boot to install.")
     ssh.script(stage_apps_script(apps), timeout=1800, label='ssh: copy the 16.1 staged system apps to Data')
     landed = sorted(line.strip() for line in ssh.run(f'/bin/ls {DATA_STAGED}').splitlines() if line.strip().endswith('.app'))
     require(set(apps) <= set(landed), f'Only {len(set(apps) & set(landed))} of {len(apps)} apps reached Data.')
     project.record('install-staged-apps', {'installation_id': stage['installation_id'], 'apps': apps})
-    say(f'{len(apps)} Apple apps staged; the first iOS 16.1 boot installs them (keep the phone without a passcode until then).', 'success')
+    say(f"{len(apps)} Apple apps staged; the first iOS {project.profile['target']['version']} boot installs them "
+        '(keep the phone without a passcode until then).', 'success')
 
 
 def replace_apps_script(pairs, source=ROOTFS_STAGED, backups=APP_BACKUPS, staging=APP_STAGING):
@@ -774,15 +778,15 @@ def replace_system_apps(project, ssh):
         # Keep the TrollStore helper's host app as it is: replacing it would remove the helper.
         pairs = [(c, a) for c, a in pairs if not helper.startswith(f'{c}/{a}/')]
         say(f'Skipping the app that hosts the TrollStore helper ({helper.rsplit("/", 2)[-2]}).')
-    require(pairs, 'No installed Apple apps with a 16.1 build were found on Data.')
-    say(f'Plan: replace {len(pairs)} Apple apps with their 16.1 builds in place ({", ".join(a[:-4] for _, a in pairs)}). '
+    require(pairs, 'No installed Apple apps with an iOS 16 build were found on Data.')
+    say(f'Plan: replace {len(pairs)} Apple apps with their iOS 16 builds in place ({", ".join(a[:-4] for _, a in pairs)}). '
         f'Each original is kept in {APP_BACKUPS}. App data is not touched.', 'warning')
-    confirm_action('Replace the installed iOS 15 Apple apps with the iOS 16.1 builds (originals kept).', 'REPLACE APPLE APPS')
+    confirm_action('Replace the installed iOS 15 Apple apps with the iOS 16 builds (originals kept).', 'REPLACE APPLE APPS')
     output = ssh.script(replace_apps_script(pairs), timeout=1800, label='ssh: replace Apple app bundles with 16.1 builds')
     done = [line for line in output.splitlines() if line.startswith('replaced ')]
     require(len(done) == len(pairs), f'Only {len(done)} of {len(pairs)} apps were replaced.')
     project.record('install-replaced-apps', {'apps': [app for _, app in pairs], 'backups': APP_BACKUPS})
-    say(f'{len(done)} Apple apps replaced. Boot iOS 16.1 and try them.', 'success')
+    say(f"{len(done)} Apple apps replaced. Boot iOS {project.profile['target']['version']} and try them.", 'success')
 
 
 def install_preboot(project, ssh):
