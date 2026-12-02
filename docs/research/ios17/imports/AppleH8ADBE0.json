@@ -1,0 +1,1347 @@
+{
+ "kinds": {
+  "internal": 2608,
+  "export": 2162,
+  "private": 487
+ },
+ "private": {
+  "0xfffffff005d09490": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d029d0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d11bf4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cdf130": {
+   "owner": "com.apple.AUC/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0b58c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0e2e8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0b1d8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d06e98": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005ce6400": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a37580": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x180e40",
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005d09df8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0c58c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff0059b75e4": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005cfdb7c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d12868": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a331b8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x17ca78",
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005cfd998": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0ed60": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d01244": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005ce661c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5934": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d01264": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005be10f8": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0b304": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cfebe8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d09d48": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d09d80": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff0059b7558": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005d09f70": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d082e0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d12828": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d09ce4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0836c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0e290": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d0e2cc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d0ebdc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d12610": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0133c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d01fd4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d012f8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d13594": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d085a0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cf2568": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d01f34": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0ac88": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0b390": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d10cd0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d11314": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005bd5ab0": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d066b4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0c4dc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd57fc": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0bd98": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0b7a4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff0059b6f48": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d09f40": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005d02524": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d1280c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d0e020": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfb644": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0e274": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005d09e50": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d06798": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d113d4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d012bc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005c1f028": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce50e8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d07a10": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005be9480": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d104a0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d10a14": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0e0d0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd59f0": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d020d8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d03930": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cfde58": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd4140": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0c260": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0b8d4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff0059b7238": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d09e6c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cf3b80": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0b018": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cfdddc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005c59528": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0b498": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d032f8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cffc50": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d11e40": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0ab10": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cfabbc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce5af4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d10074": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d15b2c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfa798": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d012d4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d06e2c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cffae8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd5814": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0c084": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0c128": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d08548": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d09dbc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005cfa61c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006d70660": {
+   "owner": "com.apple.iokit.IOSurface/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0ae18": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005c59f90": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cff8a8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d129f4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0eb58": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0e258": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cffb90": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d11ef4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0ab4c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0aa4c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce5234": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d06e80": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d06e6c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cf1210": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d08c8c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d010dc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d01254": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d013ec": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd74e4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0b550": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d0b56c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005be0e04": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d08480": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d09d64": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d09f5c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d0a208": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff006da4368": {
+   "owner": "com.apple.iokit.IOAVFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfb694": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0e2b0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d02cc4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfe538": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ced258": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf21c4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfd840": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d124b4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff005d1103c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005cfb404": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57e4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0c3a8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff006db4d50": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0bfb8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff0059b6f88": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a05c60": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x14f520",
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0a744": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d09e34": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005d116bc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d11494": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c1e97c": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce62a0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d10188": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 4
+  },
+  "0xfffffff005bd8a94": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57ec": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5e68": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a05c68": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x14f528",
+   "exact_names": [],
+   "slots": 3
+  },
+  "0xfffffff0059b7100": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cff12c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d12360": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfac08": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce5764": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c18e6c": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c18e54": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf4d50": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5724": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d09da0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff005cfa668": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006d70680": {
+   "owner": "com.apple.iokit.IOSurface/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c59a68": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0eb9c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d09534": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d11ec0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce23dc": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf1258": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d1202c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5844": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006da4528": {
+   "owner": "com.apple.iokit.IOAVFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d08a14": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d02c74": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d06770": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cdf060": {
+   "owner": "com.apple.AUC/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d06e5c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf0b88": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfab30": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5b68": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006db58d0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006ce9f18": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a05c58": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x14f518",
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d074d0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d1171c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d12254": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c1e170": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce51ec": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bdbad4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd582c": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57f4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006ce7610": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0fd30": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0e23c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d0ec20": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d033b4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce43b0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf112c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c18dd4": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf49c0": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5da8": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006d9daa8": {
+   "owner": "com.apple.iokit.IOAVFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006d70658": {
+   "owner": "com.apple.iokit.IOSurface/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005c59adc": {
+   "owner": "com.apple.driver.AppleM2ScalerCSCDriver/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff007a32bc8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x17c488",
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cfccd8": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d08d5c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005ce23f4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cf1174": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d120e4": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd80d4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006db4d40": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006d70650": {
+   "owner": "com.apple.iokit.IOSurface/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005cff82c": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005d11f90": {
+   "owner": "com.apple.iokit.IOMobileGraphicsFamily/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  }
+ }
+}

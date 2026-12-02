@@ -1,0 +1,45 @@
+{
+ "kinds": {
+  "export": 33,
+  "internal": 22,
+  "private": 7
+ },
+ "private": {
+  "0xfffffff007a05c68": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA",
+   "symbol": "__NSConcreteGlobalBlock+0x14f528",
+   "exact_names": [],
+   "slots": 2
+  },
+  "0xfffffff0059b6f48": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006ce9898": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006ce7620": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff0059b6f88": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff0059b75e4": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  }
+ }
+}

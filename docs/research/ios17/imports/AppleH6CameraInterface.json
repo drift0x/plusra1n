@@ -1,0 +1,165 @@
+{
+ "kinds": {
+  "export": 448,
+  "internal": 151,
+  "private": 26
+ },
+ "private": {
+  "0xfffffff005be10f8": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd7a10": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5934": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57c4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5ab0": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd59f0": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005a6fa5c": {
+   "owner": "com.apple.kec.corecrypto/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005be0e04": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd6960": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bdbabc": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd492c": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57e4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd57ec": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005a976dc": {
+   "owner": "com.apple.kec.corecrypto/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff0059b7238": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff0059e40d0": {
+   "owner": "com.apple.driver.AppleARMPlatform/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd6b0c": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5724": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd79b4": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5b68": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd4440": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd582c": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff006ce9f18": {
+   "owner": "com.apple.driver.AppleARMPlatform/__DATA_CONST",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5834": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005a6f53c": {
+   "owner": "com.apple.kec.corecrypto/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  },
+  "0xfffffff005bd5da8": {
+   "owner": "com.apple.iokit.IOSurface/__TEXT_EXEC",
+   "symbol": null,
+   "exact_names": [],
+   "slots": 1
+  }
+ }
+}
