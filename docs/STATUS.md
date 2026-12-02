@@ -57,11 +57,15 @@ grew out of is paused in-tree.
 ## Still open
 
 - **iOS 16.7.16 (`n66ap-20H392`)**: full hardware validation of Touch ID,
-  Wi-Fi, camera, and TrollStore; `WL3` (`AppleBCMWLAN` dext binary) is not
-  ported yet; the TSMC (`n66map-20H392`) target exists but has not been run on a TSMC phone.
-- Bluetooth (no firmware for this platform in the iPad 16 rootfs).
+  Wi-Fi, camera, and TrollStore; the TSMC (`n66map-20H392`) target exists but has not been run on a TSMC phone.
+  `WL3` (the 16.1 Wi-Fi dext allowlist edit) is **not needed** on 16.7.16: the image check it works around is skipped
+  by `ioimageloader.debug.csr-access=1`, and 16.7.16 already loads Wi-Fi firmware without it.
+- Bluetooth: the firmware **is** present (built into the iPad's `BlueTool` as the 6s Plus "Pinotnoir" BCM4350C5
+  images). The one failure we logged predates the Wi-Fi fix: BlueTool couldn't read the Wi-Fi vendor, so it couldn't
+  choose Murata vs USI. Re-check on device; see [research/BLUETOOTH.md](research/BLUETOOTH.md).
 - Cellular / baseband (not researched).
-- Completing Taptic Engine / haptics.
+- Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
+  iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - Jailbreak + Sileo (Extras lists it; not available yet).
