@@ -560,11 +560,16 @@ def install_cryptex(project, ssh, media):
     for key in ('system', 'app'):
         item = media['artifacts'][key]
         path = TARGET + '/' + item['filename']
-        present = ssh.run(f'if [ -f {shlex.quote(path)} ] && [ ! -L {shlex.quote(path)} ]; then echo PRESENT; fi').strip()
-        if present == 'PRESENT':
+        local = media_folder(project) / item['filename']
+        # Reuse an earlier upload only when it is complete: an interrupted scp leaves a cut-off archive behind.
+        remote = ssh.run(f'if [ -f {shlex.quote(path)} ] && [ ! -L {shlex.quote(path)} ]; then /usr/bin/wc -c < {shlex.quote(path)}; fi').strip()
+        if remote.isdigit() and int(remote) == local.stat().st_size:
             say(f'Using the already uploaded archive: {path}')
         else:
-            ssh.upload(media_folder(project) / item['filename'], path)
+            if remote:
+                say(f'Replacing an incomplete earlier upload of {item["filename"]}.', 'warning')
+                ssh.run('/bin/rm -f ' + shlex.quote(path))
+            ssh.upload(local, path)
         say(f'Extracting {key} Cryptex files into /mnt8.')
         ssh.script(cryptex_extract_script(item['entries'], path), timeout=1800,
                    label=f'ssh: prepare Cryptex directories; tar -zxpf {path} -C /mnt8', live=True)
@@ -865,7 +870,9 @@ def finalize_install(project, ssh):
     # Stock System deleted by reclaim-stock-system for this container (verify_target checked the layout): only
     # the Preboot kernelcache copy exists.
     reclaim = project.read_state().get('stages', {}).get('reclaim-stock-system')
-    reclaimed = reclaim is not None and reclaim.get('container_uuid') == stage['container_uuid']
+    # A 'not-needed' reclaim (bigger phones) left the stock System in place: its kernelcache must be handled too.
+    reclaimed = (reclaim is not None and reclaim.get('container_uuid') == stage['container_uuid']
+                 and reclaim.get('state') != 'not-needed')
     stock = [(device, path) for device, path in rows
              if device in ('/dev/disk1s1', '/dev/disk0s1s1')]
     require(not any(path == '/mnt1' and device not in ('/dev/disk1s1', '/dev/disk0s1s1')
