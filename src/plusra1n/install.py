@@ -469,6 +469,10 @@ def install_rootfs(project, ssh, media):
         # Before any confirmation: refuse early if the image and Cryptexes cannot fit. (When old extra volumes
         # are deleted first, their space is reclaimed, so the check would under-count; it is skipped there.)
         require_install_space(ssh, media)
+    # apfs_invert needs every container volume unmounted; xART can't be while the SEP (started earlier in this
+    # ramdisk session for a Data step) holds it. Stop before anything is deleted.
+    require(not sep_booted(ssh), 'The Secure Enclave was started earlier in this ramdisk session, so the system volume '
+            "can't be rewritten now. Boot the ramdisk again (DFU), then run Install again. Nothing was changed.")
     if old:
         for volume in old:
             say(f"DELETE: {volume['device']}  name={volume['name']}  role={volume['role']}  UUID={volume['uuid']}", 'warning')
@@ -479,6 +483,9 @@ def install_rootfs(project, ssh, media):
         confirm_action(f"Create disk1s8 and install the iPad-based iOS {project.profile['target']['version']} root filesystem. {kept} are retained.", 'INSTALL DISK1S8')
     initial = inspect(ssh)
     require(initial == info, 'APFS layout changed during confirmation. Run the command again.')
+    # From here the old 16.x volume is replaced: forget the install records that describe it, so an interrupted
+    # run restarts the install instead of failing every retry on "no longer matches the recorded installation".
+    forget_install_records(project)
     # Every stock and additional container volume must be unmounted, not just /mnt8.
     unmount_container(ssh)
     for volume in old:
@@ -518,6 +525,17 @@ def install_rootfs(project, ssh, media):
     project.record('install-rootfs', record)
     say('rootfs installed and mounted on /mnt8.', 'success')
     return record
+
+
+INSTALL_RECORDS = ('install-rootfs', 'install-cryptex', 'install-staged-apps', 'install-patches', 'install-preboot',
+                   'install-finalize')
+
+
+def forget_install_records(project):
+    path = project.work / 'state.json'
+    state = project.read_state()
+    if any(state['stages'].pop(name, None) is not None for name in INSTALL_RECORDS):
+        path.write_text(json.dumps(state, indent=2))
 
 
 def verify_target(project, ssh):
