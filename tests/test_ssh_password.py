@@ -65,6 +65,34 @@ class PasswordTests(unittest.TestCase):
                 ask.assert_not_called()
                 p.run.assert_called_once()
 
+    def test_scp_auth_rejection_exit_one_is_quietly_retried(self):
+        """scp -S ssh-transport.sh returns 1 (not sshpass's 5) when the phone refuses a login."""
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            p = self.project(temp)
+            attempts = []
+            def run(arguments, **kwargs):
+                attempts.append(list(map(str, arguments)))
+                if len(attempts) < 3:
+                    # Live scp captures OpenSSH client text on stdout through a PTY (CRLF).
+                    save_json(p.root / 'logs/last-command.json', {
+                        'returncode': 1,
+                        'stdout': 'Permission denied, please try again.\r\r\n'
+                                  'Permission denied, please try again.\r\r\n'
+                                  'root@127.0.0.1: Permission denied (publickey,password).\r\r\n'
+                                  'lost connection\r\n',
+                        'stderr': '',
+                    })
+                    raise PortError('authentication failed')
+                return Mock(stdout='')
+            p.run = Mock(side_effect=run)
+            with patch('plusra1n.device.time.sleep') as slept, \
+                 patch('plusra1n.device.getpass.getpass') as ask:
+                SSH(p, 2222).transfer('/tmp/with-ssh.tar.gz', 'root@127.0.0.1:/mnt8/.plusra1n-patches/payload.tar.gz')
+            self.assertEqual(len(attempts), 3)
+            self.assertTrue(all(arguments[0] == 'scp' for arguments in attempts))
+            self.assertEqual(slept.call_count, 2)
+            ask.assert_not_called()
+
     def test_noninteractive_rejection_exits_without_waiting_for_password(self):
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
             p = self.project(temp)

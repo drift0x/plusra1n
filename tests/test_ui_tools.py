@@ -195,6 +195,9 @@ class UiToolTests(unittest.TestCase):
             self.assertIn('StrictHostKeyChecking=no', ramdisk)
             self.assertIn('UserKnownHostsFile=/dev/null', ramdisk)
             self.assertIn('GlobalKnownHostsFile=/dev/null', ramdisk)
+            self.assertIn('PubkeyAuthentication=no', ramdisk)
+            self.assertIn('PreferredAuthentications=password', ramdisk)
+            self.assertIn('NumberOfPasswordPrompts=1', ramdisk)
 
     def test_patch_preparation_and_compatibility_alias_ignore_parent_and_config(self):
         with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):

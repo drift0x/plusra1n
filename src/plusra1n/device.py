@@ -74,6 +74,10 @@ class SSH:
         return ["-F", "/dev/null", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
                 "-o", "GlobalKnownHostsFile=/dev/null", "-o", "CheckHostIP=no", "-o", "UpdateHostKeys=no",
                 "-o", "LogLevel=ERROR",
+                # Password-only: skip agent/keys (SSHRD and the installed system use different host keys)
+                # and fail a dead login after one prompt so quiet retries can open a fresh connection.
+                "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password",
+                "-o", "NumberOfPasswordPrompts=1",
                 "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2"]
 
     def environment(self, extra=None):
@@ -90,8 +94,12 @@ class SSH:
                 return self.project.run(arguments, env=self.environment(env_extra), private=True, **kwargs)
             except PortError:
                 report = load_json(self.project.root / 'logs/last-command.json', {})
-                output = report.get('stderr', '') + '\n' + report.get('stdout', '')
-                rejected = report.get('returncode') in (5, 255) and re.search(
+                # PTY-backed scp (live_run) turns \n into \r\n, so normalize CRs before matching.
+                output = (report.get('stderr', '') + '\n' + report.get('stdout', '')).replace('\r', '')
+                # sshpass -e ssh returns 5 on auth failure; plain ssh returns 255; scp -S ssh-transport.sh
+                # returns 1 when the transport's ssh/sshpass login is rejected. Match on the auth text so
+                # scp's exit 1 still quiet-retries (filesystem "scp: path: Permission denied" does not match).
+                rejected = report.get('returncode') in (1, 5, 255) and re.search(
                     r'permission denied, please try again|permission denied \([^\n]*(?:password|publickey)|authentication failed',
                     output, re.IGNORECASE)
                 if not rejected:
