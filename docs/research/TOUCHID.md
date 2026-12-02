@@ -91,3 +91,32 @@ use only what 15.8.8 supports. First target: `readCatacombState` / `performGetCa
 (dyld shared cache) — find whether the save can proceed without it (prepare/complete v1|v2 exist on both), and whether
 the confirm step can be skipped. Alternative: the 15.8.8 AppleMesaSEPDriver in the 16 kernel (userland 16 would still
 send 16-only commands, so the userland patch is likely needed anyway).
+
+## Narrowed further (same evening, on device + static)
+Restarting biometrickitd with the log running shows the whole startup:
+`loadCatacomb → readCatacombState → GetCatacombState (60) → GT command 0x6b → SEP replies request=0xff` (rejected),
+then `NoCatacomb (49) → GT 0x2d → accepted`, then `GetCatacombState → 0x6b → 0xff` again. During an enrollment the
+save's `PrepareSaveCatacomb (61) → GT 0x6c → 0xff` as well. So the 15.8.8 SEP rejects the **template-store command
+group** (0x6b, 0x6c, …) in every state, while other GT commands (0x2d, 0x63, 0x39, 0x2b, 0x21 with 3214 bytes) work.
+
+Ruled out:
+- xART/keybag persistence (passcode persists; keybag saves).
+- Userland differences on this path: libBKDM1/BiometricSupport 15.8.8 vs 16.7.16 send the same command (60), same
+  buffer formula ((users+1)*8 = 168 bytes), and both have the same save methods (state, prepare, complete, confirm).
+- The iOS-side command table (123 names, identical order in both kernels' AppleMesaSEPDriver).
+- `AppleSEPGenericTransfer.transactToIOMD`/`transact` (same logic; 22 = kIOReturnBadArgument mapped from the SEP's
+  0xff reply via gt_common.c:312).
+- No table or offset difference found for the chip command numbers in AppleMesaSEPDriver (the +0x2f/+0x2e adds are
+  IOReturn codes).
+
+Still open — candidates for why the 15.8.8 SEP answers 0xff only to the store commands:
+1. The **GT message header** changed between versions (AppleSEPGenericTransfer's incoming-message flags test moved
+   from `& 0xfc` (15.8.8) to `& 0xfc00` (16.7.16)); if store commands carry a field the 15 SEP reads differently, it
+   would see an unknown command. Next: diff `sendRawMessage` header packing in both GT kexts.
+2. A SEP precondition the iOS 16 flow doesn't meet (protocol version negotiated by `GetCmdProtocolVersion (1)` at
+   startup, or a per-user session); next: compare what iOS 15 sends for command 1 and its reply.
+3. Fallback that sidesteps the protocol: transplant the phone's 15.8.8 AppleSEPGenericTransfer (+AppleMesaSEPDriver;
+   the 15 Mesa driver fits the 16 slot: text 0x1cf8c ≤ 0x1d3ac) so the whole SEP-facing path is 15.8.8.
+
+Artifacts (outside the repo): both kernels' disassembly of AppleSEPGenericTransfer/AppleMesaSEPDriver, libBKDM1 and
+BiometricSupport from both shared caches, and the syslog excerpts, in ~/Developer/plusra1n-research/touchid/.
