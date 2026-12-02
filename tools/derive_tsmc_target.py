@@ -67,7 +67,7 @@ def derive(source: str, dest: str) -> dict[str, str]:
     build = source.split('-', 1)[1]
     out = {}
     for path in sorted((TARGETS / source).iterdir()):
-        if path.suffix == '.json' and path.name not in SKIP:
+        if path.suffix == '.json' and (path.name not in SKIP or '"applies_to_both_boards": true' in path.read_text()):
             out[path.name] = convert(path.read_text(), build)
     _, pointer = limitation(build)
     leftovers = [name for name, text in out.items()

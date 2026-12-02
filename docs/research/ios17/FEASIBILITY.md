@@ -118,6 +118,9 @@ Big binaries are intentionally not committed; only the derived JSON under `docs/
   silently, PMC8/9, A10 HID bits; see [A10_CPU.md](A10_CPU.md)), and packages it in Apple's A9 format **without a KPP
   monitor**, which the iBEC skips ([IBEC_NO_KPP.md](IBEC_NO_KPP.md)). Byte-for-byte verified; unit-tested on the real
   kernel.
+- **Platform init mapped:** only 18 devicetree nodes lose their driver on iOS 17, and `arm-io` blocks the rest. The
+  17 kernel's own `AppleT801xIO` and the generic `AppleBringUpPMGR` fit the phone's nodes, so the kernel test adds two
+  devicetree aliases (DT17-1/2) instead of re-hosting AppleS8000 first ([PLATFORM_INIT.md](PLATFORM_INIT.md)).
 - **The first boot is one action:** `boot ios16-sshrd --kernel-from <board>-21H461` on the 16.1 target (the app's Research
   target "iOS 17.7.11 Kernel test") builds what's missing and boots it. RAM only. Expected stop: platform init (§4).
 

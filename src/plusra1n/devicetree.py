@@ -73,6 +73,39 @@ def add_property(blob: bytes, path: str, name: str, value: bytes) -> bytes:
     return patched
 
 
+def append_compatible(blob: bytes, path: str, entry: str) -> bytes:
+    """Add one more string to a node's 'compatible' list (so an extra driver can match it). The original entries stay
+    first and every other byte of the tree is kept; the re-parse proves that only that property changed."""
+    nodes = parse(blob)
+    node = find(nodes, path)
+    old = node['props'].get('compatible')
+    require(old is not None, f'{path} has no compatible property.')
+    entries = [x for x in old.split(b'\0') if x]
+    require(entry.encode('ascii') not in entries, f'{path} is already compatible with {entry}.')
+    value = b'\0'.join(entries + [entry.encode('ascii')]) + b'\0'
+    cursor = node['header'] + 8
+    while True:                                          # find the record (parse() keeps values, not offsets)
+        name = blob[cursor:cursor + _NAME].split(b'\0')[0]
+        raw_length = struct.unpack_from('<I', blob, cursor + _NAME)[0]
+        length = raw_length & 0x7fffffff
+        end = cursor + _NAME + 4 + ((length + 3) & ~3)
+        if name == b'compatible':
+            break
+        require(end <= node['props_end'], f'compatible record not found in {path}.')
+        cursor = end
+    record = (blob[cursor:cursor + _NAME] + struct.pack('<I', (raw_length & 0x80000000) | len(value)) + value
+              + b'\0' * (-len(value) % 4))
+    patched = blob[:cursor] + record + blob[end:]
+    after = parse(patched)
+    require([n['path'] for n in after] == [n['path'] for n in nodes], 'Devicetree node order changed.')
+    for before, new in zip(nodes, after):
+        expected = dict(before['props'])
+        if before['path'] == path:
+            expected['compatible'] = value
+        require(new['props'] == expected, f'Devicetree properties changed unexpectedly in {before["path"]}.')
+    return patched
+
+
 def function_value(target_phandle: int, function: bytes, argument: int = 0) -> bytes:
     """A 'function-*' property: target phandle, 4-character function code as stored, argument."""
     require(len(function) == 4, 'Function codes are 4 bytes.')
@@ -80,9 +113,12 @@ def function_value(target_phandle: int, function: bytes, argument: int = 0) -> b
 
 
 def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
-    """Apply reviewed patches from a target's devicetree-patches.json (add-only)."""
+    """Apply reviewed patches from a target's devicetree-patches.json (add a property, or extend a compatible list)."""
     for patch in patches:
         nodes = parse(blob)
+        if patch['kind'] == 'append-compatible':
+            blob = append_compatible(blob, patch['node'], patch['entry'])
+            continue
         if patch['kind'] == 'add-function':
             value = function_value(phandle(nodes, patch['target_node']), patch['function'].encode('ascii'),
                                    int(patch.get('argument', 0)))

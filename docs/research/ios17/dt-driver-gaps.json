@@ -1,0 +1,236 @@
+[
+ {
+  "node": "/device-tree/arm-io",
+  "compatible": [
+   "arm-io,s8000",
+   "arm-io"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000",
+    "AppleS8000IO"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/pmgr",
+  "compatible": [
+   "pmgr1,s8000",
+   "pmgr"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000PMGR",
+    "AppleS8000PMGR"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/pmgr/soc-tuner",
+  "compatible": [
+   "soc-tuner,s8000",
+   "soc-tuner"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000SOCTuner",
+    "AppleS8000SOCTuner"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/pmgr/clpc",
+  "compatible": [
+   "clpc,s8000",
+   "clpc"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000CLPC",
+    "AppleS8000CLPC"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/mcc",
+  "compatible": [
+   "mcc,s8000",
+   "mcc"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000",
+    "AppleS8000MemCacheController"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/error-handler",
+  "compatible": [
+   "error-handler,s8000",
+   "error-handler"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000",
+    "AppleS8000PlatformErrorHandler"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/spi1/audio-codec",
+  "compatible": [
+   "audio-control,cs42l71",
+   "audio-codec"
+  ],
+  "a9_drivers": [
+   [
+    "AppleCS42L71Audio",
+    "AppleCS42L71Audio"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/i2c0/pmu",
+  "compatible": [
+   "pmu,d2255",
+   "pmu"
+  ],
+  "a9_drivers": [
+   [
+    "AppleD2255PMU",
+    "AppleD2255PMU"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/i2c0/display-pmu",
+  "compatible": [
+   "display-pmu,chestnut",
+   "display-pmu"
+  ],
+  "a9_drivers": [
+   [
+    "AppleChestnutDisplayPMU",
+    "AppleChestnutDisplayPMU"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/i2c1/audio-speaker",
+  "compatible": [
+   "audio-control,cs35l19",
+   "audio-speaker"
+  ],
+  "a9_drivers": [
+   [
+    "AppleCS35L19Amp",
+    "AppleCS35L19Amp"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/i2c1/audio-actuator",
+  "compatible": [
+   "audio-control,cs35l19",
+   "audio-actuator"
+  ],
+  "a9_drivers": [
+   [
+    "AppleCS35L19Amp",
+    "AppleCS35L19Amp"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/i2c1/tigris",
+  "compatible": [
+   "charger,sn2400",
+   "tigris"
+  ],
+  "a9_drivers": [
+   [
+    "AppleSN2400Charger",
+    "AppleSN2400Charger"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/mipi-dsim/lcd",
+  "compatible": [
+   "lcd,pinot",
+   "lcd"
+  ],
+  "a9_drivers": [
+   [
+    "ApplePinotLCD",
+    "ApplePinotLCD"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/disp0",
+  "compatible": [
+   "adbe0,s8000",
+   "disp0"
+  ],
+  "a9_drivers": [
+   [
+    "AppleH8ADBE0",
+    "AppleMobileADBE0"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/ave",
+  "compatible": [
+   "ave,s8000",
+   "ave"
+  ],
+  "a9_drivers": [
+   [
+    "AppleAVEH8",
+    "AppleAVEDriver"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/sgx",
+  "compatible": [
+   "gpu,s8000",
+   "sgx"
+  ],
+  "a9_drivers": [
+   [
+    "AGXG5P",
+    "AGXAcceleratorG5P_C0"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/apcie",
+  "compatible": [
+   "apcie,s8000",
+   "apcie"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS8000PCIe",
+    "AppleS8000PCIe"
+   ]
+  ]
+ },
+ {
+  "node": "/device-tree/arm-io/nvme-mmu0",
+  "compatible": [
+   "nvme-mmu,s8000",
+   "nvme-mmu0"
+  ],
+  "a9_drivers": [
+   [
+    "AppleS800xPCIe",
+    "AppleNVMeMMU"
+   ]
+  ]
+ }
+]

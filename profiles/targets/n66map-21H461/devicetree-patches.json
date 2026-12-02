@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "applies_to_both_boards": true,
+  "note": "Devicetree aliases for the iOS 17 KERNEL TEST bundle only (applied by build_kernel_swap_sshrd to the 16.1 SSHRD's phone devicetree; never to 16.x bundles, where two PMGR drivers would match one node). The 17 kernel has no A9 platform drivers; these let its A10/generic drivers attach to the phone's nodes. See docs/research/ios17/PLATFORM_INIT.md. One variable per boot test: disable a patch to bisect.",
+  "patches": [
+    {
+      "id": "DT17-1_arm_io_t8010",
+      "kind": "append-compatible",
+      "node": "/device-tree/arm-io",
+      "entry": "arm-io,t8010",
+      "hypothesis": "AppleT801xIO (iOS 17 AppleT8010) publishes the on-chip devices (UART, SPI, I2C, USB, ...). Its devicetree needs are function-clock_gate and function-power_gate, which the phone's arm-io node has (same layout as the iPad 6 node). Without some arm-io driver nothing under arm-io attaches.",
+      "safety": "RAM-only boot. Risk: SoC-specific register writes in AppleT801xIO; the phone's node lacks the A10-only acc-impl-tunables on purpose (A10 CPU-complex values).",
+      "enabled": true
+    },
+    {
+      "id": "DT17-2_pmgr_bring_up",
+      "kind": "append-compatible",
+      "node": "/device-tree/arm-io/pmgr",
+      "entry": "pmgr1,bring-up",
+      "hypothesis": "The generic AppleBringUpPMGR (ApplePMGR, present in iOS 17) provides the clkG/pwrG functions arm-io calls, driven by the phone's own pmgr devicetree data, instead of the A9-only AppleS8000PMGR.",
+      "safety": "RAM-only boot. Bring-up PMGR may power devices on that stock iOS keeps off; no persistent change.",
+      "enabled": true
+    }
+  ]
+}

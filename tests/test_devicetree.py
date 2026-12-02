@@ -19,6 +19,9 @@ def node(props, children=()):
     return struct.pack('<II', len(props), len(children)) + b''.join(prop(k, v) for k, v in props) + b''.join(children)
 
 
+PHONE_DT = Path.home() / 'plusra1n/work/targets/n66ap-20H392/extracted/iphone7_bootstrap/Firmware/all_flash/DeviceTree.n66ap.im4p'
+
+
 def sample_tree():
     tristar = node([('name', b'tristar\0'), ('compatible', b'tristar,cbtl1610\0')])
     i2c1 = node([('name', b'i2c1\0')], [tristar])
@@ -50,3 +53,44 @@ class DevicetreeTests(unittest.TestCase):
             add_property(tree, '/device-tree/charger', 'x-test', b'\2')
         with self.assertRaisesRegex(PortError, 'not found'):
             add_property(tree, '/device-tree/nope', 'x-test', b'\2')
+
+
+class AppendCompatibleTests(unittest.TestCase):
+    """iOS 17 kernel test (DT17-*): extend a node's compatible list so an extra driver can match it."""
+
+    def test_appends_after_the_original_entries_and_changes_nothing_else(self):
+        from plusra1n.devicetree import append_compatible
+        before = sample_tree()
+        after = append_compatible(before, '/device-tree/arm-io/i2c1/tristar', 'tristar,test')
+        node = find(parse(after), '/device-tree/arm-io/i2c1/tristar')
+        self.assertEqual(node['props']['compatible'], b'tristar,cbtl1610\0tristar,test\0')   # original stays first
+        for old, new in zip(parse(before), parse(after)):
+            if old['path'] != '/device-tree/arm-io/i2c1/tristar':
+                self.assertEqual(old['props'], new['props'])
+        with self.assertRaisesRegex(PortError, 'already compatible'):
+            append_compatible(after, '/device-tree/arm-io/i2c1/tristar', 'tristar,test')
+        with self.assertRaisesRegex(PortError, 'no compatible'):
+            append_compatible(before, '/device-tree/charger', 'x')
+
+    def test_ios17_aliases_are_never_in_a_16x_profile(self):
+        # Two PMGR drivers would match one node on 16.x; the aliases belong to the iOS 17 kernel test only.
+        for target in ('n66ap-20B82', 'n66map-20B82', 'n66ap-20H392', 'n66map-20H392'):
+            path = ROOT / 'profiles/targets' / target / 'devicetree-patches.json'
+            if path.is_file():
+                kinds = {p['kind'] for p in json.loads(path.read_text())['patches']}
+                self.assertNotIn('append-compatible', kinds, target)
+        spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
+        self.assertEqual([p['entry'] for p in spec['patches']], ['arm-io,t8010', 'pmgr1,bring-up'])
+
+    @unittest.skipUnless(PHONE_DT.is_file(), "phone's 15.8.8 DeviceTree not extracted on this Mac")
+    def test_ios17_aliases_apply_to_the_real_phone_devicetree(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            raw = Path(temp) / 'dt'
+            subprocess.run([str(ROOT / 'Darwin/img4tool'), '-e', '-o', raw, PHONE_DT], check=True, capture_output=True)
+            spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
+            tree = parse(apply_patches(raw.read_bytes(), spec['patches']))
+            self.assertEqual(find(tree, '/device-tree/arm-io')['props']['compatible'], b'arm-io,s8000\0arm-io,t8010\0')
+            self.assertEqual(find(tree, '/device-tree/arm-io/pmgr')['props']['compatible'],
+                             b'pmgr1,s8000\0pmgr1,bring-up\0')

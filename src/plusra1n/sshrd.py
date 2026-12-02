@@ -1142,12 +1142,29 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         if name != 'kernelcache.img4':
             shutil.copyfile(source / name, images / name)
     (images / 'kernelcache.img4').write_bytes(wrap(payload, ticket))
+    # The kernel target may need devicetree aliases for its own drivers (iOS 17: DT17-*). Only this bundle gets them.
+    swap_dt = []
+    spec_file = other.target_dir / 'devicetree-patches.json'
+    if spec_file.is_file():
+        spec = load_json(spec_file)
+        require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
+        swap_dt = [p for p in spec['patches'] if p.get('enabled', True)]
+    if swap_dt:
+        from .devicetree import apply_patches
+        base_dt = work / 'devicetree.base.dtb'
+        project.run([project.tool('img4'), '-i', source / 'devicetree.img4', '-o', base_dt])
+        patched_dt = work / 'devicetree.patched.dtb'
+        patched_dt.write_bytes(apply_patches(base_dt.read_bytes(), swap_dt))
+        make_image(project, patched_dt, images / 'devicetree.img4', ticket, 'rdtr', raw=True)
+        (images / 'build.im4m').unlink(missing_ok=True)
+        say(f"Devicetree for this kernel test: {', '.join(p['id'] for p in swap_dt)}", 'info')
     raw = work / 'kernel.raw'
     project.run([project.tool('img4'), '-i', images / 'kernelcache.img4', '-o', raw])
     require(digest_file(raw, ('sha256',))['sha256'] == kstage['raw_sha256'], 'The wrapped kernel does not decode to the recorded raw kernel.')
     raw.unlink()
     record = receipt(project, images, 'ios16-sshrd', ticket, identity,
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
+                      'devicetree_patches': [p['id'] for p in swap_dt],
                       'base_bundle': str(source), 'research_unverified': True,
                       'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
     check_images(images)
