@@ -332,8 +332,12 @@ def collect(project: Project, port=2222, preboot_hash=None, already_mounted=Fals
         # second TSS signature of the same personalization (only the server nonce 'srvn' differs). Verify the
         # directory against apticket.der and require both tickets to describe the same personalization.
         preboot_ticket = folder / "preboot-apticket.der"
-        ssh.download("/mnt6/" + source.split("/")[2] + "/System/Library/Caches/apticket.der", preboot_ticket)
-        preboot_ticket.chmod(0o600)
+        # Re-running a capture must refresh this file: download to a new name, then replace the old one.
+        fresh = folder / "preboot-apticket.der.new"
+        fresh.unlink(missing_ok=True)
+        ssh.download("/mnt6/" + source.split("/")[2] + "/System/Library/Caches/apticket.der", fresh)
+        fresh.chmod(0o600)
+        fresh.replace(preboot_ticket)
         hash_value = ticket_hash(preboot_ticket.read_bytes(), len(directory_hash))
         require(hash_value == directory_hash, "Preboot apticket.der does not hash to its Preboot directory; review before reusing it.")
         other = project.run([project.tool("img4tool"), "-a", preboot_ticket], private=True).stdout

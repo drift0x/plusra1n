@@ -46,7 +46,9 @@ def mounted_image(project: Project):
     attach = subprocess.run(['hdiutil', 'attach', '-readonly', '-nobrowse', '-noverify', '-noautoopen', str(image)],
                             capture_output=True, text=True, timeout=300)
     require(attach.returncode == 0, 'Could not mount root.dmg read-only.')
-    mount = [line.split('\t')[-1].strip() for line in attach.stdout.splitlines() if '/Volumes/' in line][-1]
+    volumes = [line.split('\t')[-1].strip() for line in attach.stdout.splitlines() if '/Volumes/' in line]
+    require(bool(volumes), 'root.dmg mounted without a volume; eject it in Finder and try again.')
+    mount = volumes[-1]
     try:
         yield Path(mount)
     finally:

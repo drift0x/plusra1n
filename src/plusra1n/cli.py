@@ -4,6 +4,7 @@ import argparse
 import json
 import platform
 import shutil
+import subprocess
 from pathlib import Path
 
 from . import __version__
@@ -384,6 +385,14 @@ def main(argv=None):
         return 0
     except PortError as exc:
         say(f"ERROR: {exc}", 'error')
+        return 2
+    except subprocess.TimeoutExpired as exc:
+        # A tool or the phone stopped answering (hdiutil, codesign, ssh): report it instead of a traceback.
+        say(f"ERROR: {Path(str(exc.cmd[0] if isinstance(exc.cmd, (list, tuple)) else exc.cmd)).name} did not finish within "
+            f"{int(exc.timeout)} s. Check the phone's connection and run the step again.", 'error')
+        return 2
+    except subprocess.SubprocessError as exc:
+        say(f"ERROR: A helper tool failed: {exc}.", 'error')
         return 2
     except (OSError, ValueError, KeyError) as exc:
         say(f"ERROR: Local input or state is invalid: {exc}. No subsequent stage will run.", 'error')
