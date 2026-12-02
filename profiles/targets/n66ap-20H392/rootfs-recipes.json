@@ -6888,6 +6888,19 @@
       "mode": 420
     },
     {
+      "origin": "ipad_target-root",
+      "relative": "usr/libexec/locationd",
+      "source_sha256": "75066240cfcc9792b2314bc90847811d164cf702756890078bbd42131f9ef4b9",
+      "source_size": 30931872,
+      "delta": "resources/rootfs/deltas/b58771e6c6bbf44469af9041.json.bz2",
+      "delta_sha256": "b58771e6c6bbf44469af904182cf74741e69c0b9264933acb056435dbeb042f1",
+      "path": "usr/libexec/locationd",
+      "method": "delta",
+      "sha256": "1db47ff994f14195ef5a10aa20a916d57cc8d08af5b884142f4813e1adbf2b82",
+      "size": 30931872,
+      "mode": 493
+    },
+    {
       "resource": "resources/rootfs/files/System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist",
       "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist",
       "method": "project",

@@ -12,7 +12,7 @@ grew out of is paused in-tree.
 | --- | --- | --- | --- |
 | `n66ap-20B82` | iOS 16.1 (`20B82`) | N66AP (Samsung A9, `0x8000`) | Active; full boot, Wi-Fi, SEP, passcode, Touch ID enrollment, TrollStore verified |
 | `n66map-20B82` | iOS 16.1 (`20B82`) | N66mAP (TSMC A9, `0x8003`) | Supported in-tree |
-| `n66ap-20H392` | iOS 16.7.16 (`20H392`) | N66AP (Samsung A9, `0x8000`) | Active; clean tethered boot, SEP & passcode verified (626/626 rootfs + dyld patches); peripheral validation in progress |
+| `n66ap-20H392` | iOS 16.7.16 (`20H392`) | N66AP (Samsung A9, `0x8000`) | Active; clean tethered boot, SEP & passcode verified (626/626 rootfs + dyld patches; 627th file `CL1` `locationd` pending confirmation); peripheral validation in progress |
 | `n66map-20H392` | iOS 16.7.16 (`20H392`) | N66mAP (TSMC A9, `0x8003`) | Not yet ported |
 
 ## What is verified on iOS 16.7.16 (`n66ap-20H392`)
@@ -20,13 +20,16 @@ grew out of is paused in-tree.
 - Full-system tethered boot to the home screen (clean Apple logo by default;
   optional **Verbose boot** toggle for `-v`).
 - SEP, Data Protection, keybag, and passcode work.
-- Full 626-file rootfs and `dyld_shared_cache` patch set rebuilt automatically
+- Full 627-file rootfs and `dyld_shared_cache` patch set rebuilt automatically
   from pinned firmware and captured stock resources:
   - `dyld_shared_cache` patches with verified 16 KiB CodeDirectory SHA-256 page
     hashes: `NR1` (`.09`), `TH1` (`.11`), and `SC3` (`.27.dylddata`).
   - 33× BCM4350 Wi-Fi firmware files (`WL1`), `pinotnoir-PlatformConfig.plist`
     (`WL2`), `com.apple.locationd.plist` (`CM1`), `backboardd` proximity patch,
     and `VirtualAudio` haptics patch.
+  - `CL1` `locationd` patch: masks the GPS-hardware capability bit so
+    `locationd` no longer crash-loops in `qmi::Client::create` without a
+    baseband (pending hardware confirmation).
 - In-place upgrade over an existing `Plusra1nSystem` + `Xystem` layout,
   automatic `stock-resources` recovery, automatic stale rootfs cache
   invalidation after profile updates, and quiet retry of transient SSHRD `scp`

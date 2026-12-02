@@ -26,7 +26,7 @@ struct PortTarget: Identifiable, Hashable {
                    bootCommand: ["boot", "ios16-sshrd"], note: "SSH ramdisk with the ported kernel. RAM only."),
         PortTarget(id: "20H392", version: "iOS 16.7.16", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .research,
                    engineBuild: "20H392", bootCommand: ["boot", "ios16", "--panic-hold"],
-                   note: "Experimental full iOS 16.7.16 port (20H392). Kernel hardware-verified; initial rootfs ships stock Wi-Fi/dyld/locationd for first-boot testing."),
+                   note: "Experimental full iOS 16.7.16 port (20H392). Kernel hardware-verified; rootfs includes NR1/TH1/SC3 dyld, Wi-Fi firmware and CM1/CL1 locationd patches."),
         PortTarget(id: "20H392-sshrd", version: "iOS 16.7.16", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .research,
                    engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"],
                    note: "SSH ramdisk with the ported iOS 16.7.16 kernel. RAM only."),

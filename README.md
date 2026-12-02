@@ -61,7 +61,9 @@ On **iOS 16.7.16 (`n66ap-20H392`)**, clean tethered boot to the home screen
 with working SEP and passcode has been observed with the 626-file rootfs and
 `dyld_shared_cache` patch set (`NR1`, `TH1`, `SC3`, BCM4350 Wi-Fi firmware,
 `pinotnoir-PlatformConfig.plist`, `com.apple.locationd.plist`, `backboardd`,
-and `VirtualAudio`). Touch ID and full peripheral verification on `16.7.16` are
+and `VirtualAudio`). The current 627-file set adds the `CL1` `locationd`
+patch (stops the no-baseband GPS/QMI crash loop); its hardware confirmation is
+pending. Touch ID and full peripheral verification on `16.7.16` are
 still in progress.
 
 See [CHANGELOG.md](CHANGELOG.md), [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md),

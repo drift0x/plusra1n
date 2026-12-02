@@ -5649,6 +5649,15 @@
       "component": "CM1_LOCATION"
     },
     {
+      "path": "usr/libexec/locationd",
+      "source": "usr/libexec/locationd",
+      "sha256": "1db47ff994f14195ef5a10aa20a916d57cc8d08af5b884142f4813e1adbf2b82",
+      "size": 30931872,
+      "mode": 493,
+      "component": "CM1_LOCATION",
+      "ssh_only": false
+    },
+    {
       "path": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist",
       "source": "System/Library/DriverExtensions/com.apple.DriverKit-AppleBCMWLAN.dext/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist",
       "sha256": "c029eae52f8c41de951ddfd0b0a003e176835bd37609ba1fb8510bf3157f1ac6",

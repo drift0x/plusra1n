@@ -15,7 +15,7 @@ class N66RootfsTests(unittest.TestCase):
         for target, board, count, expect_dext_delta in [
             ('n66ap-20B82', 'N66', 633, True),
             ('n66map-20B82', 'N66m', 633, True),
-            ('n66ap-20H392', 'N66', 626, False),
+            ('n66ap-20H392', 'N66', 627, False),
         ]:
             rows = recipes(Project(ROOT, target))
             paths = {r['path'] for r in rows}
@@ -39,6 +39,23 @@ class N66RootfsTests(unittest.TestCase):
                 for name in ('dyld_shared_cache_arm64.09', 'dyld_shared_cache_arm64.11',
                              'dyld_shared_cache_arm64.27.dylddata'):
                     self.assertTrue(any(r['path'].endswith(name) and r['method'] == 'delta' for r in rows))
+
+    def test_20h392_cl1_locationd_delta(self):
+        """CL1: locationd's platform-capability getter masks bit 3 (GPS hardware), so no QMI-PDS GPS client
+        is created on a phone whose baseband is absent. Two code edits plus their two CodeDirectory page hashes;
+        the original ad-hoc signature (identifier, entitlements, requirements) is otherwise untouched."""
+        import base64, bz2, struct
+        row = next(r for r in recipes(Project(ROOT, 'n66ap-20H392')) if r['path'] == 'usr/libexec/locationd')
+        self.assertEqual((row['method'], row['origin'], row['size'], row['source_size']),
+                         ('delta', 'ipad_target-root', 30931872, 30931872))
+        data = json.loads(bz2.decompress((ROOT / row['delta']).read_bytes()))
+        writes = {o: base64.b64decode(v) for o, v in data['writes']}
+        self.assertEqual(sorted(writes), [0x3900, 0x3af6c0, 0x1d391e0, 0x1d40760])
+        # stub in the __TEXT header pad: ldr w0,[x8,#0x218]; and w0,w0,#0xfffffff7; ret
+        self.assertEqual(struct.unpack('<3I', writes[0x3900]), (0xb9421900, 0x121c7800, 0xd65f03c0))
+        # getter's cached-value load becomes bl stub (0x1003af6c0 -> 0x100003900)
+        self.assertEqual(struct.unpack('<I', writes[0x3af6c0])[0], 0x94000000 | (((0x3900 - 0x3af6c0) >> 2) & 0x3ffffff))
+        self.assertTrue(all(len(writes[o]) == 32 for o in (0x1d391e0, 0x1d40760)))
 
     def test_iphone7_recipe_untouched(self):
         self.assertEqual(len(recipes(Project(ROOT))), 667)

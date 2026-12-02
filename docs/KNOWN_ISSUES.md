@@ -19,7 +19,8 @@ than booting iOS 15 again.
 - **Peripheral verification in progress:** Clean tethered boot, SEP, and
   passcode are verified on `n66ap-20H392` with the 626-file rootfs and
   `dyld_shared_cache` patch set (`NR1`, `TH1`, `SC3`, `WL1`, `WL2`, `CM1`,
-  `backboardd`, `VirtualAudio`). Touch ID, Wi-Fi, camera, and Extras are still
+  `backboardd`, `VirtualAudio`). The 627-file set adds `CL1` (`locationd`,
+  no-baseband GPS/QMI crash fix), pending hardware confirmation. Touch ID, Wi-Fi, camera, and Extras are still
   undergoing hardware validation.
 - **`WL3` (`AppleBCMWLAN` dext):** The `WL3` DriverKit binary patch from
   `20B82` has not been ported to `20H392` yet (`WL1` firmware and `WL2`
