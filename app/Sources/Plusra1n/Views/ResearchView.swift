@@ -95,6 +95,10 @@ struct MaintenanceCard: View {
                     "Partial fix: the audio plug-in accepts the Taptic Engine again. Vibration itself is still being worked on.",
                     primary: ("Re-apply", "install virtualaudio-haptics-patch"),
                     secondary: ("Restore original", "install virtualaudio-haptics-restore"))
+                row("Haptics engine (experiment)",
+                    "Adds the iPhone 8's Taptic Engine data so the phone can vibrate, at half strength. If vibration sounds harsh or rattles, remove it. Needs the haptics fix above.",
+                    primary: ("Add", "install haptics-engine"),
+                    secondary: ("Remove", "install haptics-engine-remove"))
                 row("System placeholder volume",
                     "Empty System-role volume so iOS finds its boot container. Created once; nothing to undo day to day.",
                     primary: ("Check / create", "install system-role-placeholder"), secondary: nil)

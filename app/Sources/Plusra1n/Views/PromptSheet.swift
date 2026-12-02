@@ -120,6 +120,8 @@ struct ConfirmAction {
         case "STAGE SYSTEM APPS": (title, button, destructive) = ("Update Apple's apps to iOS 16", "Update", false)
         case "PATCH VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Install the haptics fix", "Install", false)
         case "RESTORE VIRTUALAUDIO-HAPTICS": (title, button, destructive) = ("Restore the original audio plug-in", "Restore", false)
+        case "ADD HAPTICS ENGINE": (title, button, destructive) = ("Add the haptics engine (experiment)", "Add", false)
+        case "REMOVE HAPTICS ENGINE": (title, button, destructive) = ("Remove the haptics engine experiment", "Remove", false)
         case "ACTIVATED", "NO PASSCODE", "NO IMPORTANT DATA", "RESTORE READY", "I ACCEPT", "iPhone8,2", "15.8.8":
             (title, button, destructive) = ("Ready to install?", "All of this is true", false)
         default:

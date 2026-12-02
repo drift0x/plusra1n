@@ -114,7 +114,7 @@ def parser():
     commands.add_parser('prepare-install', help='Prepare root.dmg, both Cryptex archives and rootfs fixes from firmware and captured stock files; no phone action')
     commands.add_parser('prepare-rootfs-patches', aliases=['import-rootfs-patches'], help='Reconstruct rootfs fixes from bundled recipes, IPSWs and captured stock files; no phone action')
     install = commands.add_parser('install', help='Explicitly deploy rootfs, Cryptex files, patches and Preboot in the 16.1 SSHRD')
-    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder', 'backboardd-proximity-patch', 'backboardd-proximity-restore', 'virtualaudio-haptics-patch', 'virtualaudio-haptics-restore', 'staged-apps', 'replace-apple-apps'], default='all')
+    install.add_argument('step', nargs='?', choices=['all', 'rootfs', 'cryptex', 'patches', 'preboot', 'finalize', 'trollstore', 'reclaim-stock-system', 'system-role-placeholder', 'backboardd-proximity-patch', 'backboardd-proximity-restore', 'virtualaudio-haptics-patch', 'virtualaudio-haptics-restore', 'haptics-engine', 'haptics-engine-remove', 'staged-apps', 'replace-apple-apps'], default='all')
     install.add_argument('--port', type=int, default=2222)
     install.add_argument('--host-app', default='Tips', help='trollstore: removable Apple app that hosts the persistence helper')
     install.add_argument('--existing-forward', action='store_true')
@@ -302,6 +302,12 @@ def main(argv=None):
                 ssh = InstallSSH(project, args.port)
                 with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
                     reclaim_stock_system(project, ssh, media)
+                return 0
+            if args.step in ('haptics-engine', 'haptics-engine-remove'):
+                from .haptics_engine import install as install_haptics_engine
+                ssh = InstallSSH(project, args.port)
+                with installation_lock(project), forward(project, args.port, use_existing=args.existing_forward):
+                    install_haptics_engine(project, ssh, remove=args.step.endswith('remove'))
                 return 0
             if args.step.endswith(('-patch', '-restore')):
                 from .system_patches import install as install_system_patch
