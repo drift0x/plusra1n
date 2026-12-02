@@ -47,3 +47,25 @@ class TarTests(unittest.TestCase):
             self.assertGreater(size, 0)
             with tarfile.open(root / 'out.tar') as archive:
                 self.assertEqual(sorted(archive.getnames()), ['Tips.app', 'Tips.app/Tips'])
+
+
+class VerifyFullSystemTests(unittest.TestCase):
+    """verify_full_system once referenced undefined names (crashed every `system-apps` run)."""
+
+    def test_returns_the_target_build(self):
+        from unittest.mock import Mock
+        from plusra1n.system_apps import verify_full_system
+        project = Mock(profile={'target': {'build': '20H392', 'version': '16.7.16'}})
+        ssh = Mock()
+        ssh.run.side_effect = [b'/dev/disk1s8 on / (apfs, sealed)\n',
+                               plistlib.dumps({'ProductBuildVersion': '20H392'})]
+        self.assertEqual(verify_full_system(ssh, project), '20H392')
+
+    def test_refuses_another_build(self):
+        from unittest.mock import Mock
+        from plusra1n.system_apps import verify_full_system
+        project = Mock(profile={'target': {'build': '20H392', 'version': '16.7.16'}})
+        ssh = Mock()
+        ssh.run.side_effect = [b'/dev/disk1s8 on / (apfs, sealed)\n', plistlib.dumps({'ProductBuildVersion': '20B82'})]
+        with self.assertRaises(PortError):
+            verify_full_system(ssh, project)

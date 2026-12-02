@@ -319,7 +319,7 @@ def reclaim_stock_system(project, ssh, media):
                     f'Unexpected extra volumes {sorted(extras)} alongside Plusra1nSystem; stopping.')
         say(f"Stock System already replaced by {SYSTEM_PLACEHOLDER} "
             f"(slot{'s' if len(placeholders) > 1 else ''} {', '.join(str(n) for n in placeholders)}"
-            + (f"; existing Xystem on disk1s8 will be replaced by install-rootfs" if 8 in info['volumes'] else "")
+            + ("; existing Xystem on disk1s8 will be replaced by install-rootfs" if 8 in info['volumes'] else "")
             + '). Reclaim is already satisfied.', 'success')
         project.record('reclaim-stock-system', {
             'ecid': project.stage('device')['identity']['ECID'],

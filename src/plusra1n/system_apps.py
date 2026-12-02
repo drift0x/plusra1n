@@ -129,22 +129,23 @@ def system_forward(project: Project, port=SYSTEM_PORT):
         process.terminate()
 
 
-def verify_full_system(ssh: SystemSSH):
-    """The booted 16.1 full system: sealed read-only root on disk1s8, build 20B82, Data at /private/var."""
+def verify_full_system(ssh: SystemSSH, project: Project) -> str:
+    """The booted full system of this target: root on disk1s8 and the target's build. Returns that build."""
     mounts = ssh.run('mount').decode()
     require(any(line.startswith('/dev/disk1s8 on / ') for line in mounts.splitlines()),
-            'The phone is not running the installed iOS 16.1 system (root is not disk1s8). Boot "iOS 16.1 Full system" '
-            'and unlock it, then try again. Nothing was changed.')
+            f'The phone is not running the installed iOS {project.profile["target"]["version"]} system (root is not disk1s8). '
+            f'Boot "iOS {project.profile["target"]["version"]} Full system" and unlock it, then try again. Nothing was changed.')
     version = plistlib.loads(ssh.run('cat /System/Library/CoreServices/SystemVersion.plist'))
     target_build = project.profile['target']['build']
     require(version.get('ProductBuildVersion') == target_build,
             f'The phone runs {version.get("ProductBuildVersion")}, not {target_build}.')
+    return target_build
 
 
 def stage_system_apps(project: Project):
     with system_forward(project), mounted_image(project) as root:
         ssh = SystemSSH(project)
-        verify_full_system(ssh)
+        target_build = verify_full_system(ssh, project)
         apps = staged_apps(root)
         present = [name for name in ssh.run(f'ls {STAGED}').decode().split('\n') if name.strip()]
         require(set(present) <= set(apps), f'{STAGED} holds unexpected items {sorted(set(present) - set(apps))}; stopping.')
