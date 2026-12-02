@@ -37,7 +37,7 @@ struct PortTarget: Identifiable, Hashable {
 
     var name: String { "\(version) \(kind.lowercased())" }
 
-    /// Engine target folder for the detected board: n66ap-20B82 (Samsung) or n66map-20B82 (TSMC).
+    /// Engine target folder for the detected board, e.g. n66ap-20H392 (Samsung) or n66map-20H392 (TSMC).
     func engineTarget(board: String) -> String { "\(board.lowercased())-\(engineBuild)" }
 }
 
@@ -64,7 +64,7 @@ enum DeviceState: Equatable {
         case .none: return "Plug in your iPhone 6s Plus (A1634 · iPhone8,2)"
         case .normal(_, let version): return "Running \(version) · put it in DFU to boot"
         case .recovery: return "Enter DFU mode to continue"
-        case .dfu: return "checkm8-ready · iPhone8,2 / N66AP"
+        case .dfu: return "checkm8-ready · iPhone8,2"
         case .booting(let step): return step
         }
     }

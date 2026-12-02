@@ -1,0 +1,257 @@
+{
+  "schema": 1,
+  "target": null,
+  "note": "Recipe from the 2026-11-29 survey. NB1-NB6 reuse upstream base patches D,E,F,G,H,O through base-sites.json (derived and proven by tools/derive_base_sites.py; unique byte-identical matches). NB7 (upstream I) is held. NT stages are not implemented (no 'base', ids unknown to kernel_chain, refused). Hashes stay null until a boot test. target is null on purpose: packaging must use LZSS with the 0xC000 KPP trailer like the stock N66 kernel (not the iPhone 7 LZFSE path), and needs a capture ticket. Build with --through.",
+  "stages": [
+    {
+      "id": "NB1",
+      "name": "NB1_watchdog_no_pmu_usb",
+      "role": "base",
+      "base": "D",
+      "milestone": "sshrd",
+      "purpose": "Watchdog and USB paths for booting with no bound PMU (the D2365 driver has no node on N66 until NT1).",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true
+    },
+    {
+      "id": "NB2",
+      "name": "NB2_NB1_usb_logging",
+      "role": "base",
+      "base": "E",
+      "milestone": "sshrd",
+      "purpose": "USB driver debug categories and log stubs routed to printf. Debug.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true
+    },
+    {
+      "id": "NB3",
+      "name": "NB3_NB2_early_synopsys_trace",
+      "role": "base",
+      "base": "F",
+      "milestone": "sshrd",
+      "purpose": "Early Synopsys OTG logging (18 sites). Debug.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true
+    },
+    {
+      "id": "NB4",
+      "name": "NB4_NB3_dock_bypass_red",
+      "role": "base",
+      "base": "G",
+      "milestone": "sshrd",
+      "purpose": "Red console labels for the Synopsys OTG driver. The iPhone 7 stage G also forced the absent-CHRG path; n66 keeps the real CHRG lookup because N66's usb-device has function-usb_500_100 -> dock 'CHRG' (the USB charger-current hook). Bypassing it left the charger at 0 mA (session 4).",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "options": {
+        "keep_chrg_lookup": true
+      }
+    },
+    {
+      "id": "NB5",
+      "name": "NB5_NB4_rootful",
+      "role": "base",
+      "base": "H",
+      "milestone": "system",
+      "purpose": "Rootful mounts; base for the checkm8 jailbreak extra.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true
+    },
+    {
+      "id": "NB6",
+      "name": "NB6_NB5_buttons_optional_wake",
+      "role": "base",
+      "base": "O",
+      "milestone": "sshrd",
+      "purpose": "Absent path for the optional wake-button function. N66 wake_button_menu/hold resolve through phandle 0x4d = i2c0/pmu (D2255), which has no driver before NT1.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true
+    },
+    {
+      "id": "NT1",
+      "name": "NT1_NB6_D2255_in_D2365",
+      "role": "transplant",
+      "equivalent": "DS2",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleD2255PMU",
+      "slot": "com.apple.driver.AppleD2365PMU",
+      "dt_node": "/device-tree/arm-io/i2c0/pmu",
+      "fit": "TEXT 7656/7769, TEXT_EXEC 35476/38912, DATA 1160/1160 (zero spare), DATA_CONST 8184/8736",
+      "safety": "PMU. Review every register write and binding by hand; watch temperature on first boots.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "bindings": "d2255-bindings.json (tools/derive_d2255_bindings.py)"
+    },
+    {
+      "id": "NT2",
+      "name": "NT2_NT1_Chestnut_in_BasebandN61",
+      "role": "transplant",
+      "equivalent": "CH1",
+      "donor_role": "iphone8_donor",
+      "donor": "com.apple.driver.AppleChestnutDisplayPMU",
+      "slot": "com.apple.driver.AppleBasebandN61",
+      "dt_node": "/device-tree/arm-io/i2c0/display-pmu",
+      "note": "Evicting N61 also stops the iPad baseband driver from binding to the phone's /device-tree/baseband node. Donor is the same 16.1 build CH1 already ported.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N1",
+        "N2"
+      ]
+    },
+    {
+      "id": "NT3",
+      "name": "NT3_NT2_Pinot_in_cdc_acm",
+      "role": "transplant",
+      "donor_role": "iphone8_donor",
+      "donor": "com.apple.driver.ApplePinotLCD",
+      "slot": "com.apple.driver.usb.cdc.acm",
+      "dt_node": "/device-tree/arm-io/mipi-dsim/lcd",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N2",
+        "N3"
+      ]
+    },
+    {
+      "id": "NT4",
+      "name": "NT4_NT3_multitouch_N66_personality",
+      "role": "personality",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleMultitouchSPIN66",
+      "slot": "com.apple.driver.AppleMultitouchSPIC1F15",
+      "dt_node": "/device-tree/arm-io/spi2/multi-touch",
+      "note": "Codeless kext (no executable): add the 'C1,N66,2' personality for the shared AppleMultitouchSPI. Prelink XML only.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "personality-swap",
+      "markers": [
+        "N3",
+        "N4"
+      ]
+    },
+    {
+      "id": "NT5",
+      "name": "NT5_NT4_SN2400_in_Orion",
+      "role": "transplant",
+      "equivalent": "BT1",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleSN2400Charger",
+      "slot": "com.apple.driver.AppleOrion",
+      "dt_node": "/device-tree/arm-io/i2c1/tigris",
+      "safety": "Charger. Same driver family BT1 ported from 15.6; re-derive bindings, review charge limits by hand.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "slot-transplant",
+      "markers": [
+        "N4",
+        "N5"
+      ],
+      "bindings": "sn2400-bindings.json",
+      "source_tag": "N66 iOS15.8.8 SN2400, native16 dependencies"
+    },
+    {
+      "id": "NT6",
+      "name": "NT6_NT5_CS42L71_in_ANXDPTX",
+      "role": "transplant",
+      "equivalent": "MC1",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleCS42L71Audio",
+      "slot": "com.apple.driver.AppleANXDPTX",
+      "dt_node": "/device-tree/arm-io/spi1/audio-codec",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "mc1-codec",
+      "markers": [
+        "N5",
+        "N6"
+      ],
+      "bindings": "cs42l71-abi.json"
+    },
+    {
+      "id": "NT7",
+      "name": "NT7_NT6_CS35L19_in_CS42L81",
+      "role": "transplant",
+      "donor_role": "iphone7_bootstrap",
+      "donor": "com.apple.driver.AppleCS35L19Amp",
+      "slot": "com.apple.driver.AppleCS42L81Audio",
+      "dt_node": "/device-tree/arm-io/i2c1/audio-speaker, /device-tree/arm-io/i2c1/audio-actuator",
+      "note": "Speaker amp and the Taptic Engine actuator.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": true,
+      "engine": "cs35l19-amp",
+      "markers": [
+        "N6",
+        "N7"
+      ],
+      "bindings": "cs35l19-abi.json",
+      "safety": "Speaker amp + Taptic. Research build, never boot-tested; the amplifier keeps the 15.8.8 driver's own limits."
+    },
+    {
+      "id": "NB7",
+      "name": "NB7_last_AppleFirmwareUpdate_validation",
+      "role": "base",
+      "base": "I",
+      "milestone": "sshrd",
+      "purpose": "UPSTREAM STAGE I DISABLES img4 validation in AppleFirmwareUpdateKext (used by AppleInputDeviceSupport, AppleSPU, AppleEmbeddedAudioLibs) so borrowed firmware loads. It does NOT block updaters. Held unported pending the user decision; see PORTING_NOTES.md.",
+      "input_raw_sha256": null,
+      "output_raw_sha256": null,
+      "ported": false
+    }
+  ],
+  "deferred": [
+    {
+      "donor": "com.apple.driver.AppleBasebandN71",
+      "slot_candidates": [
+        "AppleALSColorSensor",
+        "AppleANXDPTX"
+      ],
+      "reason": "Cellular; not needed to boot."
+    },
+    {
+      "donor": "com.apple.driver.AppleBasebandPCI",
+      "slot_candidates": [],
+      "reason": "No slot fits (DATA 13.8 KB); needs an appended allocation like CH1. MAVControl and MAVPDP depend on it."
+    },
+    {
+      "donor": "com.apple.driver.AppleC26Charger",
+      "slot_candidates": [
+        "AppleANXDPTX"
+      ],
+      "reason": "Lightning accessory protocol (provider AppleC26DeviceStream), not a charger IC; no DT node."
+    },
+    {
+      "donor": "com.apple.driver.ProvInfoIOKit",
+      "slot_candidates": [
+        "AppleANXDPTX",
+        "AppleDPDisplay"
+      ],
+      "reason": "Provisioning info on IOResources; check whether userland needs it."
+    },
+    {
+      "donor": "com.apple.driver.AppleBCMWLANFirmware.Hashstore",
+      "slot_candidates": [],
+      "reason": "The iPad's generic BCM PCIe driver matches the 4350; firmware files are a rootfs task. Revisit only if Wi-Fi firmware verification fails."
+    },
+    {
+      "donor": "com.apple.audio.IOBorealisOwl",
+      "slot_candidates": [],
+      "reason": "Not used: no matching N66 DT node."
+    }
+  ]
+}

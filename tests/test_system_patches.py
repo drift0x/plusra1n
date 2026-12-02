@@ -67,7 +67,7 @@ class WiFiBootArgTests(unittest.TestCase):
         import json
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
-        for target in ('n66ap-20B82', 'n66map-20B82', 'n66ap-20H392'):
+        for target in ('n66ap-20B82', 'n66map-20B82', 'n66ap-20H392', 'n66map-20H392'):
             args = json.loads((root / f'profiles/targets/{target}/target.json').read_text())['system_boot_args'].split()
             self.assertIn('ioimageloader.debug.csr-access=1', args)
             self.assertNotIn('wlan.factory=1', args)

@@ -13,7 +13,7 @@ grew out of is paused in-tree.
 | `n66ap-20B82` | iOS 16.1 (`20B82`) | N66AP (Samsung A9, `0x8000`) | Active; full boot, Wi-Fi, SEP, passcode, Touch ID enrollment, TrollStore verified |
 | `n66map-20B82` | iOS 16.1 (`20B82`) | N66mAP (TSMC A9, `0x8003`) | Supported in-tree |
 | `n66ap-20H392` | iOS 16.7.16 (`20H392`) | N66AP (Samsung A9, `0x8000`) | Active; clean tethered boot, SEP & passcode verified (626/626 rootfs + dyld patches; 627th file `CL1` `locationd` pending confirmation); peripheral validation in progress |
-| `n66map-20H392` | iOS 16.7.16 (`20H392`) | N66mAP (TSMC A9, `0x8003`) | Not yet ported |
+| `n66map-20H392` | iOS 16.7.16 (`20H392`) | N66mAP (TSMC A9, `0x8003`) | Supported in-tree (generated from `n66ap-20H392` by `tools/derive_tsmc_target.py`; not yet run on a TSMC phone) |
 
 ## What is verified on iOS 16.7.16 (`n66ap-20H392`)
 
@@ -58,7 +58,7 @@ grew out of is paused in-tree.
 
 - **iOS 16.7.16 (`n66ap-20H392`)**: full hardware validation of Touch ID,
   Wi-Fi, camera, and TrollStore; `WL3` (`AppleBCMWLAN` dext binary) is not
-  ported yet; TSMC (`n66map-20H392`) target is not ported yet.
+  ported yet; the TSMC (`n66map-20H392`) target exists but has not been run on a TSMC phone.
 - Bluetooth (no firmware for this platform in the iPad 16 rootfs).
 - Cellular / baseband (not researched).
 - Completing Taptic Engine / haptics.

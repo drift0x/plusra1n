@@ -181,3 +181,37 @@ class BootstrapDonorPathTests(unittest.TestCase):
             with patch('plusra1n.kernel.resource', return_value=source):
                 with self.assertRaisesRegex(PortError, 'does not hold an SSHRD-patched donor'):
                     prepare_bootstrap_donor(project)
+
+
+class TsmcDerivationTests(unittest.TestCase):
+    """TSMC (N66mAP) profiles are generated from their Samsung twins by tools/derive_tsmc_target.py."""
+
+    def load(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('derive_tsmc_target', ROOT / 'tools/derive_tsmc_target.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_mapping_reproduces_the_reviewed_16_1_tsmc_profile(self):
+        derived = self.load().derive('n66ap-20B82', 'n66map-20B82')
+        for name, text in derived.items():
+            self.assertEqual(text, (ROOT / 'profiles/targets/n66map-20B82' / name).read_text(), name)
+
+    def test_16_7_16_tsmc_profile_is_in_sync_with_the_samsung_one(self):
+        # Fails when n66ap-20H392 changes without regenerating n66map-20H392.
+        folder = ROOT / 'profiles/targets/n66map-20H392'
+        derived = self.load().derive('n66ap-20H392', 'n66map-20H392')
+        self.assertEqual(sorted(derived), sorted(p.name for p in folder.glob('*.json')))
+        for name, text in derived.items():
+            self.assertEqual(text, (folder / name).read_text(),
+                             f'{name}: rerun tools/derive_tsmc_target.py n66ap-20H392 n66map-20H392')
+
+    def test_16_7_16_tsmc_target_pairs_with_the_j71t_board(self):
+        project = Project(ROOT, 'n66map-20H392')
+        self.assertEqual((project.profile['device']['model'], project.profile['device']['cpid']), ('n66map', '0x8003'))
+        self.assertEqual(project.profile['target']['resource_model'], 'j71tap')
+        self.assertEqual(project.profile['target']['build'], '20H392')
+        paths = [row['path'] for row in load_json(project.profile_path('stock-resources.json'))['files']]
+        self.assertIn('System/Library/ThermalMonitor/N66mAP-Info.plist', paths)
+        self.assertFalse([p for p in paths if 'N66AP-Info' in p or 'jetsamproperties.N66.plist' in p])

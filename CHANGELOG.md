@@ -2,6 +2,14 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## Unreleased
+
+### Added
+- **TSMC iPhone 6s Plus on iOS 16.7.16** (`n66map-20H392`): generated from the Samsung profile by
+  `tools/derive_tsmc_target.py`, whose mapping is proven to reproduce the reviewed 16.1 TSMC profile byte for byte.
+  Same kernel, ramdisk and system image as Samsung (only J71t boot files and three board-named phone files differ).
+  Not yet run on a TSMC phone.
+
 ## v0.1.1 (Beta) — 2026-12-02
 
 Stability release, plus "download the app and install, nothing beforehand" on Apple Silicon and Intel.

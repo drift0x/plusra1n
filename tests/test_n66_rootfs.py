@@ -16,6 +16,7 @@ class N66RootfsTests(unittest.TestCase):
             ('n66ap-20B82', 'N66', 633, True),
             ('n66map-20B82', 'N66m', 633, True),
             ('n66ap-20H392', 'N66', 627, False),
+            ('n66map-20H392', 'N66m', 627, False),
         ]:
             rows = recipes(Project(ROOT, target))
             paths = {r['path'] for r in rows}

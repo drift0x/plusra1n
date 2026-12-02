@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "retrieved": "2026-12-01",
+  "sources": [
+    {
+      "product": "iPhone8,2",
+      "version": "15.8.8",
+      "build": "19H422",
+      "filename": "iPhone_5.5_15.8.8_19H422_Restore.ipsw",
+      "size": 5427724348,
+      "md5": "56c5b3f48a5b3cf83943126777f6794d",
+      "sha1": "e44b9964d6a1cdaf8f3ed5d1675959da806301cf",
+      "sha256": "bfa590392f10d4b4c7600921f8c3158e861bd2680d9e188351f478b54406332b",
+      "url": "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77536/9EE30DC1-EC4B-47CE-A002-24CD6B18947D/iPhone_5.5_15.8.8_19H422_Restore.ipsw",
+      "checksum_source": "https://ipsw.me/download/iPhone8,2/19H422/",
+      "role": "iphone7_bootstrap",
+      "model": "n66map",
+      "required": true,
+      "automatic_components": false
+    },
+    {
+      "role": "ipad_target",
+      "product": "iPad6,11",
+      "version": "16.7.16",
+      "build": "20H392",
+      "model": "j71tap",
+      "required": true,
+      "filename": "iPad_64bit_TouchID_ASTC_16.7.16_20H392_Restore.ipsw",
+      "size": 5586732779,
+      "md5": "f88a0b0cc543b479b93bb9cf41144e48",
+      "sha1": "0c4849129810d926355952e0bd749740304707e8",
+      "url": "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-76992/9EE008D2-2E68-4D3D-8FAB-DB1DFA658F99/iPad_64bit_TouchID_ASTC_16.7.16_20H392_Restore.ipsw",
+      "checksum_source": "https://api.ipsw.me/v4/device/iPad6,11?type=ipsw",
+      "note": "Same IPSW file as the iPhone 7 target: iPad_64bit_TouchID_ASTC covers iPad 5 (J71sAP/J71tAP) and iPad 6.",
+      "sha256": "bf9b558a13c77f0a9ff27198b5b2af5b9a39aed92149458bb1b712ccefd4593c"
+    },
+    {
+      "role": "iphone8_donor",
+      "product": "iPhone10,1",
+      "version": "16.7.16",
+      "build": "20H392",
+      "model": "d20ap",
+      "required": true,
+      "filename": "iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw",
+      "size": 6035280776,
+      "md5": "75ba240deb86f9ede017a8ff73311949",
+      "sha1": "0309e0e624abdf88e0e536bf06733f9fb9107984",
+      "url": "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77002/0281BFC6-38ED-485A-A8BE-8871861174B1/iPhone_4.7_P3_16.7.16_20H392_Restore.ipsw",
+      "checksum_source": "https://api.ipsw.me/v4/device/iPhone10,1?type=ipsw",
+      "sha256": "601cb23e740dacf8b61271fe02ffd5b3c146b518abb5a6e6b286e5f0475fe43b"
+    },
+    {
+      "product": "iPhone8,2",
+      "version": "15.8.8",
+      "build": "19H422",
+      "filename": "iPhone_5.5_15.8.8_19H422_Restore.ipsw",
+      "size": 5427724348,
+      "md5": "56c5b3f48a5b3cf83943126777f6794d",
+      "sha1": "e44b9964d6a1cdaf8f3ed5d1675959da806301cf",
+      "sha256": "bfa590392f10d4b4c7600921f8c3158e861bd2680d9e188351f478b54406332b",
+      "url": "https://updates.cdn-apple.com/2025FallFCS/fullrestores/122-77536/9EE30DC1-EC4B-47CE-A002-24CD6B18947D/iPhone_5.5_15.8.8_19H422_Restore.ipsw",
+      "checksum_source": "https://ipsw.me/download/iPhone8,2/19H422/",
+      "role": "iphone7_restore",
+      "model": "n66map",
+      "required": false
+    }
+  ]
+}
