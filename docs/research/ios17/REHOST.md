@@ -1,0 +1,41 @@
+# iOS 17 on the A9: re-hosting the A9 SoC drivers is ~90–97% automatable (structural mapping)
+
+**Date:** 2026-12-02. Static, no device. Results: `rehost/core-private-17.json`, `rehost/pcie-private-17.json`.
+
+## Correction to FEASIBILITY §4
+§4 measured that **0** of the A9 SoC drivers' private bindings resolve **by symbol name** in the iOS 17 kernel (release
+kernels strip the generic drivers' internal symbols) and concluded the step "cannot be automated". By name, that's
+true. But plusra1n already has a **structural** mapper, `tools/rechain_bindings.py`, written to carry bindings from the
+16.1 to the 16.7.16 iPad kernel: it re-finds each target by a unique masked match of the function's first
+instructions, by agreeing references, by structure (vtable/data layout), and by function order, and refuses anything
+ambiguous. Pointed at **A9 16.7.16 → A10 17.7.11** (different SoC build *and* OS version), it maps most of them:
+
+| driver group | private targets | inside the group itself (come along when transplanted) | to re-find in iOS 17 | **mapped** | unmapped |
+|---|---|---|---|---|---|
+| core SoC: AppleS8000, S8000PMGR, CLPC, SmartIO, SOCTuner, PMPFirmware, TwisterErrorHandler | 251 | 2 | 249 | **225 (90%)** | 24 |
+| storage/Wi-Fi: AppleS8000PCIe, S8003PCIe, S800xPCIe | 301 | 150 | 151 | **146 (97%)** | 5 |
+
+Mapped targets land in `ApplePMGR` (108), `AppleARMPlatform` (95), `IOSlaveProcessor` (25), `RTBuddy` (13), `Libm`,
+`AppleA7IOP`, `IOSurface` (core) and `AppleEmbeddedPCIE` (94), `IOPCIFamily` (48), `AppleARMPlatform` (9) (PCIe). The
+mapping methods are recorded per target in the JSON (166 core targets by unique masked code match; the rest by
+references, structure slots, recompiled methods in verified vtable slots, function order).
+
+## What is left
+- **24 + 5 unmapped**: mostly short or changed `ApplePMGR` functions with 0 or 2 candidates, two `AppleA7IOP` data
+  tables whose `__DATA_CONST` changed size, one `IOSlaveProcessor`, one `RTBuddy`, one `Libm`. These need hand work, the
+  same way the 16.x `*-bindings.json` stages were finished.
+- **Exports (~900 per driver)** re-link by name (they are exported symbols).
+- **ABI risk** is unchanged: a struct-layout or contract change between iOS 16 and 17 in these generic drivers can still
+  fault at runtime; only boots settle it.
+- A structural match across SoC builds can be wrong if a function was compiled differently for A10; the mapper only
+  accepts unique matches, but each binding is still unverified until a boot.
+
+## How this fits the plan
+The cheap first step is the devicetree aliases ([PLATFORM_INIT.md](PLATFORM_INIT.md)): iOS 17's own `AppleT801xIO`
+and the generic bring-up PMGR. If those aren't enough, re-hosting `AppleS8000` + `AppleS8000PMGR` with the existing
+transplant engine (`kernel_transplant` + a bindings profile seeded from `rehost/core-private-17.json`) is now a
+bounded task: about 30 hand-checked bindings instead of ~270.
+
+Reproduce (no device): decode the 16.7.16 `kernelcache.release.ipad6f` with `img4 -i … -o`, build an input profile of
+the drivers' private targets from `imports/<driver>.json` (dropping targets in other A9-only kexts), then
+`PYTHONPATH=src:tools python3 tools/rechain_bindings.py k16a9.raw k17.raw in.json out.json` (~3.5 min for the core set).

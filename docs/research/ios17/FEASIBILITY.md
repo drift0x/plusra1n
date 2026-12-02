@@ -77,7 +77,7 @@ Core-SoC-only (the seven "yes" rows above, excluding PCIe): **~270 bindings**. T
 drivers that **do** exist in the 17 kernel (`AppleARMPlatform`, `ApplePMGR`, `IOPCIFamily`, `AppleEmbeddedPCIE`,
 `RTBuddy`, `IOSlaveProcessor`), which is the thing that makes re-binding possible at all.
 
-### 4. Re-hosting the SoC bindings cannot be automated by name — and is boot-gated
+### 4. Re-hosting the SoC bindings cannot be automated by name — and is boot-gated (superseded: 90–97% map *structurally*, see REHOST.md)
 Measured against the iOS 17 symbol table: of the ~270 core-SoC private bindings, **0 resolve by exact symbol name**
 and **0 by a renamed symbol** — all 270 are **anonymous** (they point mid-function into generic drivers like
 `ApplePMGR`/`AppleARMPlatform`, whose internal symbols release kernels strip). So each binding must be matched
@@ -121,6 +121,9 @@ Big binaries are intentionally not committed; only the derived JSON under `docs/
 - **Platform init mapped:** only 18 devicetree nodes lose their driver on iOS 17, and `arm-io` blocks the rest. The
   17 kernel's own `AppleT801xIO` and the generic `AppleBringUpPMGR` fit the phone's nodes, so the kernel test adds two
   devicetree aliases (DT17-1/2) instead of re-hosting AppleS8000 first ([PLATFORM_INIT.md](PLATFORM_INIT.md)).
+- **§4 corrected — re-hosting is mostly automatable:** by *structure* (not name), the existing
+  `tools/rechain_bindings.py` re-finds **225/249 (90%)** core-SoC and **146/151 (97%)** PCIe private bindings in the
+  iOS 17 kernel; ~30 remain for hand work ([REHOST.md](REHOST.md)).
 - **The first boot is one action:** `boot ios16-sshrd --kernel-from <board>-21H461` on the 16.1 target (the app's Research
   target "iOS 17.7.11 Kernel test") builds what's missing and boots it. RAM only. Expected stop: platform init (§4).
 
