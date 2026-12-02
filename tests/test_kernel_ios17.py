@@ -63,6 +63,7 @@ class RealKernelBuildTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(payload).hexdigest(), record['im4p_sha256'])
             self.assertEqual(project.stage('kernel')['monitor'], None)
             self.assertEqual(record['ctrr_sites'], 16)
+            self.assertEqual(record['a10_cpu_sites'], 1053)
             return record, payload_field(payload)
 
     def test_lzss_is_the_a9_format_without_a_monitor(self):
@@ -73,6 +74,28 @@ class RealKernelBuildTests(unittest.TestCase):
     def test_plain_is_uncompressed(self):
         _, field = self.build('plain')
         self.assertEqual(field[:4], bytes.fromhex('cafebabe'))
+
+
+class A10CpuSiteTests(unittest.TestCase):
+    def test_only_the_three_reviewed_rewrites_are_accepted(self):
+        from plusra1n.kernel_a10cpu import check_site
+        check_site({'kind': 'nop_pstate', 'va': '0x1'}, 0xd500419f, 0xd503201f)            # msr pan,#1 -> nop
+        check_site({'kind': 'nop_write', 'va': '0x1'}, 0xd51ff00d, 0xd503201f)             # msr S3_7_C15_C0_0,x13
+        check_site({'kind': 'read_zero', 'va': '0x1'}, 0xd538422d, 0xd280000d)             # mrs x13,PAN -> movz x13,#0
+        for kind, expected, replacement in [('read_zero', 0xd538422d, 0xd2800008),       # wrong register
+                                            ('nop_write', 0xd538422d, 0xd503201f),       # a read is not a write
+                                            ('nop_pstate', 0xd503201f, 0xd503201f),      # not an msr pan
+                                            ('rewrite', 0xd500419f, 0xd503201f)]:
+            with self.assertRaises(PortError):
+                check_site({'kind': kind, 'va': '0x1'}, expected, replacement)
+
+    def test_profile_is_pinned_to_the_kernel_and_covers_pan(self):
+        import json
+        profile = json.loads((ROOT / 'profiles/targets/n66ap-21H461/a10-cpu.json').read_text())
+        self.assertEqual(sum(1 for site in profile['sites'] if site['kind'] == 'nop_pstate'), 1010)
+        self.assertEqual(len(profile['sites']), 1053)
+        self.assertEqual([e['in'] for e in profile['excluded']], ['com.apple.driver.FairPlayIOKit'])
+        self.assertFalse([s for s in profile['sites'] if s['reg'].startswith('S3_4_C15_C2_')])   # CTRR is separate
 
 
 if __name__ == '__main__':

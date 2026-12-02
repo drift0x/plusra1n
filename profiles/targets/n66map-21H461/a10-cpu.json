@@ -1,0 +1,8441 @@
+{
+ "schema": 1,
+ "kernel_raw_sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9",
+ "note": "A10-only CPU instructions in the iPad 6 iOS 17.7.11 kernel, neutralised for the ARMv8.0 A9. Derived by tools/derive_a10_cpu_sites.py against the A9 16.7.16 port kernel and the phone's 15.8.8 kernel; see docs/research/ios17/A10_CPU.md. CTRR is in ctrr-disable.json.",
+ "excluded": [
+  {
+   "va": "0xfffffff0062f13c8",
+   "kind": "read_zero",
+   "reg": "S2_1_C9_C5_0",
+   "expected": "0xd5319504",
+   "replacement": "0xd2800004",
+   "in": "com.apple.driver.FairPlayIOKit"
+  }
+ ],
+ "sites": [
+  {
+   "va": "0xfffffff0071d4358",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C5_0",
+   "expected": "0xd538f50c",
+   "replacement": "0xd280000c",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4364",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C5_0",
+   "expected": "0xd518f50c",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4420",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C0_0",
+   "expected": "0xd538f00d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d442c",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C0_0",
+   "expected": "0xd518f00d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4430",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C0_0",
+   "expected": "0xd538f00d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4438",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C0_0",
+   "expected": "0xd518f00d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d443c",
+   "kind": "read_zero",
+   "reg": "S3_3_C15_C1_0",
+   "expected": "0xd53bf10d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4444",
+   "kind": "nop_write",
+   "reg": "S3_3_C15_C1_0",
+   "expected": "0xd51bf10d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4448",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C1_0",
+   "expected": "0xd538f10d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4450",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C1_0",
+   "expected": "0xd518f10d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4460",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C3_0",
+   "expected": "0xd538f30d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4468",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C3_0",
+   "expected": "0xd518f30d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d446c",
+   "kind": "read_zero",
+   "reg": "S3_0_C15_C3_1",
+   "expected": "0xd538f32d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4474",
+   "kind": "nop_write",
+   "reg": "S3_0_C15_C3_1",
+   "expected": "0xd518f32d",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4d60",
+   "kind": "read_zero",
+   "reg": "S3_5_C15_C6_0",
+   "expected": "0xd53df601",
+   "replacement": "0xd2800001",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d4d88",
+   "kind": "nop_write",
+   "reg": "S3_5_C15_C6_0",
+   "expected": "0xd51df601",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d7c58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d7c6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d86e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d86f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d8744",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071d875c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f6cb0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f6cc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7668",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f767c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f76d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f76e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f785c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7870",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7944",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7958",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f79dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f79f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7a6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7a80",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7b24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7b38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7e64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7e78",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7e9c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f7eb0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8070",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8084",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f80d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f80e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8274",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8288",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8558",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f856c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8668",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f867c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8964",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f8978",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f91d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f91e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f9238",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f924c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f92a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071f92b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071fe74c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0071fe760",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007201050",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007201064",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072248c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072248dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287658",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00728766c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287740",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287754",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287b58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287b6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287b7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287b90",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287d30",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287d44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287dc0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287dd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287ec4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007287ed8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007288350",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007288364",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007288db0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007288dc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072eca48",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072eca5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072ecaac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072ecac0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072ecb14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072ecb28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072eccfc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072ecd0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edb14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edb28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edbc0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edbd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edc70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072edc84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072fb994",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072fb9a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072fd0f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0072fd10c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00731b15c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00731b170",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00731b190",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00731b1a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007332f28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007332f3c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073330e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073330f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007333170",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007333178",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073331a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073331b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007333234",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733323c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073332b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073332bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007333304",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733331c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073333a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073333b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007336548",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007336718",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c174",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c188",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c724",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c738",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c7d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c7e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c904",
+   "kind": "read_zero",
+   "reg": "S3_4_C15_C0_4",
+   "expected": "0xd53cf089",
+   "replacement": "0xd2800009",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00733c9e0",
+   "kind": "nop_write",
+   "reg": "S3_5_C15_C10_1",
+   "expected": "0xd51dfa3f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007342648",
+   "kind": "read_zero",
+   "reg": "PAN",
+   "expected": "0xd5384268",
+   "replacement": "0xd2800008",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007342670",
+   "kind": "nop_write",
+   "reg": "S3_5_C15_C10_1",
+   "expected": "0xd51dfa3f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007343590",
+   "kind": "read_zero",
+   "reg": "PAN",
+   "expected": "0xd5384268",
+   "replacement": "0xd2800008",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073435e8",
+   "kind": "nop_write",
+   "reg": "S3_5_C15_C10_1",
+   "expected": "0xd51dfa3f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007345ab4",
+   "kind": "read_zero",
+   "reg": "ID_AA64ISAR2_EL1",
+   "expected": "0xd538064c",
+   "replacement": "0xd280000c",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073460b4",
+   "kind": "read_zero",
+   "reg": "ID_AA64SMFR0_EL1",
+   "expected": "0xd53804a8",
+   "replacement": "0xd2800008",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073464cc",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd53af900",
+   "replacement": "0xd2800000",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073464d4",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd53afa00",
+   "replacement": "0xd2800000",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007346d94",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd53afa0b",
+   "replacement": "0xd280000b",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007346dfc",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd53af90b",
+   "replacement": "0xd280000b",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007346e50",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd51afa0b",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007346eb0",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd51af90b",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734714c",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd53af90d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007347158",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd53afa0d",
+   "replacement": "0xd280000d",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073474a0",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd53af908",
+   "replacement": "0xd2800008",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073474a8",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd53afa08",
+   "replacement": "0xd2800008",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007347594",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd51af908",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073475a0",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd51afa08",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073475e4",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd51af90a",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073475f0",
+   "kind": "nop_write",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd51afa0a",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007347dc0",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C10_0",
+   "expected": "0xd53afa0b",
+   "replacement": "0xd280000b",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007347e28",
+   "kind": "read_zero",
+   "reg": "S3_2_C15_C9_0",
+   "expected": "0xd53af90b",
+   "replacement": "0xd280000b",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a568",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a580",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a5cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a5e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a614",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a62c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a790",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734a7a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734e688",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00734e6a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007351074",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00735108c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007351274",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00735128c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073524fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007352510",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00736a944",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00736a958",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073825e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738277c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382794",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073827b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073827cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382a2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382a48",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382d54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007382d6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073850f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007385110",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073857fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007385810",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007385918",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007385930",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073873b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073873d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007387b00",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007387b18",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007387b5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007387b74",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007389378",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007389394",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738d3c4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738d3d8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738d400",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738d414",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738f634",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00738f650",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073913f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391448",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00739145c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391800",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391814",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391878",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00739188c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391dc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391ddc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391e20",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007391e38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073934f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393510",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393974",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393990",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393c08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393c24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393e88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007393ea0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00739412c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007394148",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073943f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007394410",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073945e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007394600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007394b44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007394b5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073953cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073953e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007395944",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007395960",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007395c88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007395ca4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073bc168",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073bc17c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073c1cd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073c1ce8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073c4670",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073c4684",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d004c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d0060",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d4928",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d493c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d4a08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d4a1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d80f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073d8108",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da288",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da2a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da2ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da304",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da3e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073da3f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073f5b64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073f5b7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073fe240",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0073fe258",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074439ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007443a04",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007443cc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007443cdc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074441b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074441c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007444398",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074443b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074445a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074445c0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007447204",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00744721c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007465ab8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007465ad0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007466734",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746674c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007466d54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007466d6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007466e1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007466e30",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467318",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467330",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467880",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467898",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467a6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467a84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467c8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007467ca4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468870",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468888",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468930",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468948",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468e0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007468e24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074696f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469708",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469d84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469d9c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469ec8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469ee0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469f54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007469f6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a23c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a254",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a3f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a408",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a884",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746a89c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746aa50",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746aa68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b054",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b068",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b1b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b1d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b3e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b400",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b558",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746b570",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746bcac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746bcc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746c694",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746c6ac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746c97c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746c994",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746ca14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746ca2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746fb8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00746fba0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00747c11c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00747c134",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749ae68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749ae7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cb24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cb38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cc5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cc70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cd70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cd84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cf18",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00749cf2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074a19e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074a19f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074a250c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074a2520",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074adab0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074adac4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074adb54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074adb68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074ae9dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074ae9f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074aea1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074aea30",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b0cb8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b0ccc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b16a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b16b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b19a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b19bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b1c40",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b1c54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b1ee8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b1efc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b2164",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b2178",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b3ec0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b3ed8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b4c1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b4c30",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b53ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b5404",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b5418",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b54dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074b54f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074c6ad4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074c6ae8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8940",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8954",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d896c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8980",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8ad8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8aec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8b08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074d8b1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074f4208",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0074f421c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552d20",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552d34",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552db0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552dc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552e5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552e70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552e8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007552ea0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007554198",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075541b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d344",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d358",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d370",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d384",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d4dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d4f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d50c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00757d520",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef618",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef7f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef808",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef854",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef86c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef8e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef900",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef94c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075ef964",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f1ea0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f1eb4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f3600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f365c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f3670",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4254",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4268",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f42f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4308",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4da4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4db8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4e10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f4e24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f5488",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f549c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f54f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0075f5508",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007602f58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007602f70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007602fc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007602fdc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076049f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604a0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604b2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604b40",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604ddc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604df0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604e74",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007604e8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605040",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605058",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605098",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076050b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076050f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605108",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605248",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605260",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605518",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760552c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076055bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076055d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605660",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007605674",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606520",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606534",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606a68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606a7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606ab0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606ac4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606c78",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606c8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606cc0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007606cd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e51c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e530",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e670",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e688",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e69c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e82c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e840",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e854",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e868",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e894",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e8a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e97c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e994",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e9ac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760e9c4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760eb70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760eb84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760ec44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760ec58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760ece0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760ecf8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f0b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f0c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f0e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f0f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f660",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f674",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f6cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f6e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f72c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f740",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f94c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f964",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f97c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00760f990",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076170e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076170f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007617110",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007617124",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076171f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007617204",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761721c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007617230",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076173dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076173f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007617408",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761741c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618ec0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618ed8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618eec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618fb4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618fcc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007618fe0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076199bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076199d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007619a34",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007619a4c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007619a98",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007619aac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e01c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e06c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e080",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e3fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e410",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e488",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e49c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e4f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e50c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e574",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e588",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e5fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e610",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e674",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e688",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e6ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e700",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e764",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e778",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e7dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e7f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e84c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e860",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e8bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e8d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e92c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e940",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e9c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761e9dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ea70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ea84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761eae0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761eaf4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761eb50",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761eb64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ec08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ec1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ec78",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ec8c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ed28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ed3c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761edd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ede8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ee74",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ee88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ef14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ef28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761efb4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761efc8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f054",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f068",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f0f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f108",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f194",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f1a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f234",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f248",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f2d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f2e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f374",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f388",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f414",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f428",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f4b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f4c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f554",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f568",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f5d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f5e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f644",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f658",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f6c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f6dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f774",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f788",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f874",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f888",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f8e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f8f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f984",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761f998",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fa24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fa38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fac4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fad8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fb64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fb78",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fc04",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fc18",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fca4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fcb8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fd44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fd58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fde4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fdf8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fe54",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fe68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761fef0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ff04",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ff68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ff7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ffd4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00761ffe8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620044",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620058",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076200b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076200c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00762015c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620174",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076201ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620200",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620270",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620284",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076202e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076202f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00762037c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007620390",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007624874",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00762488c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00762489c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076248b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007633968",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007633980",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076346a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076346b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076387b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076387cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076399f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007639a08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763a26c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763a280",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763ac50",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763ac64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763b4ac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763b4c0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763bfe0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763bff8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763c0a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763c0b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dba0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dbb4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dc10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dc24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dd50",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dd68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763dd7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763e674",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763e688",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763e950",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763e968",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763ea2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763ea40",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763fdcc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00763fde0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076400cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076400e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764018c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076401a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640260",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640274",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076404c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076404dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764065c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640670",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076406d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076406e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764073c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640750",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640e1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007640e34",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764536c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007645380",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764b524",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00764b53c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007654654",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00765466c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076549d8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076549f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007654b44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007654b58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007654d98",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007654dac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00765743c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007657454",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007657950",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007657968",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661170",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661184",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661324",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661338",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661464",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076614b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076614cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766154c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661560",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076615a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076615bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076616b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076616c4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766170c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661720",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661764",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661778",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661a0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661ac4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661ad8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661c88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661c9c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661cec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007661d00",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766401c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007664034",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007665bf4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007665c08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766b6c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766b6dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766b724",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766b738",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c6dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c6f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c734",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c748",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c808",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766c81c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766cff8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d00c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d050",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d064",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d0c4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d0d8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d1a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d1bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d344",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00766d35c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670328",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670340",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670370",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670388",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670dd0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670de8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670e44",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670e5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670ee4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670efc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670fc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007670fdc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671000",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671018",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076710e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076710f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671328",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767133c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767135c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671370",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671400",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671414",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767172c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671744",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671764",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767177c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671810",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671828",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767189c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076718b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076719e0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076719f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671a40",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671a58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671bc8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671be0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671c0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671c24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671db0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671dc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671fd8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007671ff0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00767204c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007672064",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076720cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076720e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007672298",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076722ac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007672660",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007672670",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076996d8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076996ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007699700",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007699714",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a1414",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a142c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a1ef4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a1f08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a1f58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a1f6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3474",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3488",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a350c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3520",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3c70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3c88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3eec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a3f04",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a5654",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a566c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a5738",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a5750",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a57c0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a57d8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a599c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076a59b4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076afa10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076afa2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b048c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b04a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b1fec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b2004",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b348c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076b34a4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bb398",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bb3b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bb404",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bb41c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bd580",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bd594",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bddf0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bde08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bdef8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bdf0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bdffc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be010",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be0f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be10c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be4dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be4f4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be5c8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be5dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be71c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be730",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be7f8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076be80c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf358",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf36c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf498",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf4ac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf628",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf63c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf81c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bf830",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bfa64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076bfa7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c0554",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c0568",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c1218",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c122c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c128c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076c12a0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca834",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca848",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca8a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca8bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca90c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca920",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca97c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca990",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ca9fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caa10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caa6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caa80",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caae8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caafc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cab58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cab6c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cac20",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cac38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cac4c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cacf0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cad04",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cad1c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cad30",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cadf8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cae10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cae24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caec8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caedc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caef4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076caf08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb000",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb014",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb1dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb1f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb2b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb2cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb588",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb59c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb6c0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb6d4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb744",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb758",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb96c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb980",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb99c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cb9b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbafc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbb10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbce4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbcf8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbd14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbd28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbe74",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cbe88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cc244",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cc258",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cc2dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cc2f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cccf0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ccd08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cdfcc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cdfe0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cea74",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cead4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076ceae8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cebc4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cebdc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cec58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cec70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf244",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf308",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf320",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf658",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf66c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf6b8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf6cc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf7bc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf808",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076cf81c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1610",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1624",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d16ec",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1700",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1794",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d17a8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1858",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d186c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1974",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1988",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1a0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1a20",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1b28",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1b3c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1c10",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1c24",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1df4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1e08",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1ed0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d1ee4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d21dc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d21f0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d22b0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d22c4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d2358",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d236c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d242c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d2440",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d3c84",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d3c98",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d4554",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076d4570",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e500c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5020",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e51d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e51e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5528",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5540",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5c20",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5c38",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5d14",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0076e5d2c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701214",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701228",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701328",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00770133c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701634",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00770164c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701750",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701768",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701884",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701898",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701a48",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701a5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701b70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701b88",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701c98",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701cac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701e68",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701e7c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701f58",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007701f70",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007702e64",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007702e78",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749c48",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749c5c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749ed4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749ee8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749f34",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749f48",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749f94",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749fac",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007749fc0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00783f180",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00783f194",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0078407d0",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0078407e8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007840af4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007840b0c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff00788471c",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884734",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884780",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884798",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0078848fc",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884914",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884960",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007884978",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0078855e4",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500409f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff007885600",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff0078b1fc8",
+   "kind": "nop_pstate",
+   "reg": "PAN",
+   "expected": "0xd500419f",
+   "replacement": "0xd503201f",
+   "in": "kernel"
+  },
+  {
+   "va": "0xfffffff006594238",
+   "kind": "read_zero",
+   "reg": "S3_4_C15_C0_2",
+   "expected": "0xd53cf058",
+   "replacement": "0xd2800018",
+   "in": "com.apple.driver.AppleHurricaneErrorHandler"
+  },
+  {
+   "va": "0xfffffff00659423c",
+   "kind": "read_zero",
+   "reg": "S3_3_C15_C2_0",
+   "expected": "0xd53bf217",
+   "replacement": "0xd2800017",
+   "in": "com.apple.driver.AppleHurricaneErrorHandler"
+  },
+  {
+   "va": "0xfffffff00659424c",
+   "kind": "read_zero",
+   "reg": "S3_4_C15_C0_4",
+   "expected": "0xd53cf088",
+   "replacement": "0xd2800008",
+   "in": "com.apple.driver.AppleHurricaneErrorHandler"
+  }
+ ]
+}

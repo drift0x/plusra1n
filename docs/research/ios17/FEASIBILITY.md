@@ -112,6 +112,15 @@ PYTHONPATH=src:tools python3 tools/transplant_imports.py k16a9.raw k17.raw com.a
 ```
 Big binaries are intentionally not committed; only the derived JSON under `docs/research/ios17/` is.
 
+## Progress since (2026-12-02, later)
+- **Milestone #1 is built:** `ios17-kernel` (targets `n66ap-21H461` / `n66map-21H461`) fetches only Apple's kernel,
+  disables CTRR, neutralises **all A10-only CPU instructions** (1010 PAN toggles that would have killed the boot
+  silently, PMC8/9, A10 HID bits; see [A10_CPU.md](A10_CPU.md)), and packages it in Apple's A9 format **without a KPP
+  monitor**, which the iBEC skips ([IBEC_NO_KPP.md](IBEC_NO_KPP.md)). Byte-for-byte verified; unit-tested on the real
+  kernel.
+- **The first boot is one action:** `boot ios16-sshrd --kernel-from <board>-21H461` on the 16.1 target (the app's Research
+  target "iOS 17.7.11 Kernel test") builds what's missing and boots it. RAM only. Expected stop: platform init (§4).
+
 ## What is / isn't doable off a device (as of 2026-12-02)
 **Done off-device (committed):** this study with measured data; the CTRR-disable patch
 (`src/plusra1n/kernel_ctrr.py` + `profiles/targets/n66ap-21H461/ctrr-disable.json`, unit-tested against the real

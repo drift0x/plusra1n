@@ -9,7 +9,7 @@ Formats (`--format`):
   monitor trailer. Built by img4lib itself (`-P` byte patch over Apple's IM4P, `-J` LZFSE->LZSS, `-T rkrn`).
 - `plain`: the patched kernel stored uncompressed (`-R`). The fallback experiment if iBoot refuses the first.
 
-Every output is decoded again and compared byte for byte with the intended kernel before it is recorded. The result
+The A10-only CPU instructions (PAN, A10 Apple registers; `kernel_a10cpu`) are neutralised too. Every output is decoded again and compared byte for byte with the intended kernel before it is recorded. The result
 is recorded as this target's `kernel` stage, so `boot ios16-sshrd --kernel-from <this target>` (on the 16.1 target)
 builds a kernel-swap bundle with the phone's own ticket and boots it. RAM only. UNVERIFIED on hardware.
 """
@@ -105,7 +105,14 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss') -> dict:
         project.run([img4, '-i', source_im4p, '-o', original])
         data = original.read_bytes()
         offset, size = fat_slice(data)
-        patched = apply_ctrr_disable(data, KC(original), profile)
+        kc = KC(original)
+        # A10-only CPU instructions (PAN, A10 Apple registers) first: their profile is pinned to the pristine kernel.
+        # Without this the first PAN toggle faults and the boot dies silently.
+        from .kernel_a10cpu import apply_a10_cpu
+        cpu = load_json(project.profile_path('a10-cpu.json'))
+        patched = apply_a10_cpu(data, kc, cpu, slice_offset=offset, slice_size=size)
+        cpu_sites = len(cpu['sites'])
+        patched = apply_ctrr_disable(patched, kc, profile)
         sites = len(profile['sites'])
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
@@ -123,7 +130,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss') -> dict:
         decoded = work / 'decoded.raw'
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
-        info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites,
+        info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
                 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload))
@@ -145,8 +152,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss') -> dict:
     record = {'im4p': str(final), 'im4p_sha256': hashlib.sha256(payload).hexdigest(),
               'raw_sha256': hashlib.sha256(expected).hexdigest(), **info}
     project.record('kernel', record)
-    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, no KPP monitor, {sites} CTRR sites disabled): {final}",
-        'success')
+    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, no KPP monitor, {sites} CTRR sites and "
+        f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
     say(f"Next: on the iOS 16.1 target, boot ios16-sshrd --kernel-from {project.target} (RAM only). RESEARCH, never booted.",
         'info')
     return record
