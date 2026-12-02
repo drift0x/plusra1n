@@ -65,6 +65,14 @@ Core-SoC-only (the seven "yes" rows above, excluding PCIe): **~270 bindings**. T
 drivers that **do** exist in the 17 kernel (`AppleARMPlatform`, `ApplePMGR`, `IOPCIFamily`, `AppleEmbeddedPCIE`,
 `RTBuddy`, `IOSlaveProcessor`), which is the thing that makes re-binding possible at all.
 
+### 4. Re-hosting the SoC bindings cannot be automated by name — and is boot-gated
+Measured against the iOS 17 symbol table: of the ~270 core-SoC private bindings, **0 resolve by exact symbol name**
+and **0 by a renamed symbol** — all 270 are **anonymous** (they point mid-function into generic drivers like
+`ApplePMGR`/`AppleARMPlatform`, whose internal symbols release kernels strip). So each binding must be matched
+*structurally* (find the function in iOS 17's `ApplePMGR` that corresponds to "A9 `ApplePMGR`+0x1234"), exactly the
+hand/`derive_*`-tool work the 16 `*-bindings.json` stages did — and each match is only confirmed by a boot. **This
+step therefore cannot be finished as verified code off-device**; it is inherently iterative against a running kernel.
+
 ### 4. Unquantifiable risk
 The A9 drivers were built against the iOS 16 XNU ABI. Their ~900 export bindings re-link by name, but if iOS 17
 changed a struct layout or a contract, a driver can bind cleanly and still fault at runtime — only a boot test
@@ -91,3 +99,9 @@ PYTHONPATH=src python3 -c "from plusra1n.kc import KC; ..."          # kext diff
 PYTHONPATH=src:tools python3 tools/transplant_imports.py k16a9.raw k17.raw com.apple.driver.AppleS8000 --json out
 ```
 Big binaries are intentionally not committed; only the derived JSON under `docs/research/ios17/` is.
+
+## What is / isn't doable off a device (as of 2026-12-02)
+**Done off-device (committed):** this study with measured data; the CTRR-disable patch
+(`src/plusra1n/kernel_ctrr.py` + `profiles/targets/n66ap-21H461/ctrr-disable.json`, unit-tested against the real
+kernel). **Not doable off-device:** the SoC driver re-hosting (#4, 270 anonymous structural bindings that only a boot
+confirms), the pmap/CTRR integration test, rootfs/SEP bring-up. Those resume when A9 iOS-17 device bring-up starts.
