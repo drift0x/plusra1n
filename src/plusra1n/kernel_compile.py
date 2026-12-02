@@ -1,5 +1,6 @@
 """Compile project-owned ARM64 helpers and reject runtime dyld fixups."""
 
+import json
 import struct
 from pathlib import Path
 
@@ -35,10 +36,32 @@ def macho_image(data):
         symbols[name] = value
     return sections, symbols
 
-def assembly(project, source, work, entry, alignment=None):
+# Compiled objects are cached by (compiler arguments, source bytes) and shipped in resources/prebuilt/objects,
+# so end users never need Xcode: only developers who change a helper's source recompile (and commit the new
+# object). Linking uses the bundled ld64.lld either way.
+PREBUILT_OBJECTS = Path(__file__).resolve().parents[2] / 'resources' / 'prebuilt' / 'objects'
+
+
+def clang_object(project, args, source, output):
+    import hashlib, shutil
+    source = Path(source)
+    key = hashlib.sha256(json.dumps([str(a) for a in args]).encode() + b'\0' + source.read_bytes()).hexdigest()
+    cached = PREBUILT_OBJECTS / (key + '.o')
+    if cached.is_file():
+        shutil.copyfile(cached, output)
+        return
+    require(shutil.which('xcrun') is not None,
+            f'No prebuilt object for {source.name} and Xcode is not installed. Reinstall Plusra1n (or, as a developer, '
+            'install Xcode to rebuild it).')
     sdk = project.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path']).stdout.strip()
+    project.run(['xcrun', 'clang', '-target', 'arm64-apple-ios16.1', '-isysroot', sdk, *args, '-c', source, '-o', output])
+    PREBUILT_OBJECTS.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(output, cached)
+
+
+def assembly(project, source, work, entry, alignment=None):
     obj, linked = work / 'helper.o', work / 'helper.macho'
-    project.run(['xcrun', 'clang', '-target', 'arm64-apple-ios16.1', '-isysroot', sdk, '-c', source, '-o', obj])
+    clang_object(project, [], source, obj)
     linker = project.linker()
     args = [linker, '-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry]
     if alignment:
@@ -53,13 +76,11 @@ def assembly(project, source, work, entry, alignment=None):
 
 
 def c_helper(project, source, imports, work, entry, *, assembly_first=False, alignment=None, hidden=False, allow_adrp=False):
-    sdk = project.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path']).stdout.strip()
-    common = ['xcrun', 'clang', '-target', 'arm64-apple-ios16.1', '-isysroot', sdk]
     body, stubs, linked = work / 'body.o', work / 'imports.o', work / 'helper.macho'
-    project.run([*common, '-Os', '-march=armv8-a', '-mgeneral-regs-only', '-mno-outline-atomics',
-                 '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-fno-unwind-tables',
-                 '-fno-asynchronous-unwind-tables', *(['-fvisibility=hidden'] if hidden else []), '-c', source, '-o', body])
-    project.run([*common, '-c', imports, '-o', stubs])
+    clang_object(project, ['-Os', '-march=armv8-a', '-mgeneral-regs-only', '-mno-outline-atomics',
+                           '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-fno-unwind-tables',
+                           '-fno-asynchronous-unwind-tables', *(['-fvisibility=hidden'] if hidden else [])], source, body)
+    clang_object(project, [], imports, stubs)
     linker = project.linker()
     project.run([linker, '-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry,
                  *(['-sectalign', '__TEXT', '__text', hex(alignment)] if alignment else []),

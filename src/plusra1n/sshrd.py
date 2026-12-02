@@ -70,9 +70,20 @@ def install_statfs_helper(project: Project, work: Path, destination: Path, *, na
     source = project.root / f'tools/statfs/{name}.c'
     require(source.is_file(), f'Missing tools/statfs/{name}.c.')
     binary = work / name
-    project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=12.0', '-O2',
-                 '-o', binary, source])
-    project.run(['ldid', '-S', binary])
+    # Shipped prebuilt (built and ad-hoc signed once by a developer with Xcode), keyed by the source and flags,
+    # so end users need neither Xcode nor ldid. Rebuilt only when the source changes.
+    flags = ['-arch', 'arm64', '-miphoneos-version-min=12.0', '-O2']
+    key = hashlib.sha256(' '.join(flags).encode() + b'\0' + source.read_bytes()).hexdigest()[:24]
+    prebuilt = Path(__file__).resolve().parents[2] / 'resources' / 'prebuilt' / 'ramdisk' / f'{name}-{key}'
+    if prebuilt.is_file():
+        shutil.copyfile(prebuilt, binary)
+    else:
+        require(shutil.which('xcrun') is not None and shutil.which('ldid') is not None,
+                f'No prebuilt {name} for this source and Xcode/ldid are not installed. Reinstall Plusra1n.')
+        project.run(['xcrun', '--sdk', 'iphoneos', 'clang', *flags, '-o', binary, source])
+        project.run(['ldid', '-S', binary])
+        prebuilt.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(binary, prebuilt)
     shutil.copyfile(binary, destination)
     destination.chmod(0o755)
 

@@ -111,7 +111,7 @@ extension InstallStep {
         InstallStep(id: "kernel-build --through NT7 --package", title: "Build kernel", detail: "Rebuild the ported kernel stage by stage", needsPhone: false, stage: "kernel"),
         InstallStep(id: "boot-stock-sshrd", title: "Boot stock ramdisk", detail: "iOS 15.8.8 SSH ramdisk over DFU (RAM only)", needsPhone: true, stage: "boot-stock-sshrd", repeatable: true),
         InstallStep(id: "capture", title: "Capture device files", detail: "SEP, ticket and N66 hardware resources", needsPhone: true, stage: "capture", ramdisk: "stock"),
-        InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Asks for your Mac password once", needsPhone: false, stage: "build-ios16-sshrd"),
+        InstallStep(id: "build ios16-sshrd --replace", title: "Build installer ramdisk", detail: "Builds the installer ramdisk on the Mac (no phone needed)", needsPhone: false, stage: "build-ios16-sshrd"),
         InstallStep(id: "build ios16 --replace", title: "Build boot bundle", detail: "Full-system boot files for disk1s8", needsPhone: false, stage: "build-ios16"),
         InstallStep(id: "confirm", title: "Confirm prerequisites", detail: "You type each confirmation (valid 24 h)", needsPhone: false, stage: "confirmation"),
         InstallStep(id: "boot ios16-sshrd", title: "Boot installer ramdisk", detail: "iOS 16.1 SSH ramdisk (RAM only)", needsPhone: true, stage: "boot-ios16-sshrd", repeatable: true),

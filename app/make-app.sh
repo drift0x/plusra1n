@@ -10,7 +10,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Plusra1n"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"   # drawn by tools/make-icon.swift
 if [ -x "../run.sh" ] && [ -d "../src/plusra1n" ]; then
-  COPYFILE_DISABLE=1 tar -czf "$APP/Contents/Resources/engine.tar.gz" -C ..     run.sh pyproject.toml LICENSE THIRD_PARTY.md src profiles resources tools Darwin inputs
+  # Bundle a pinned standalone Python so users need no Xcode/Command Line Tools (run.sh prefers it).
+  STAGE="$(mktemp -d)"
+  ../tools/fetch-python-runtime.sh "$STAGE"
+  COPYFILE_DISABLE=1 tar -czf "$APP/Contents/Resources/engine.tar.gz" -C .. run.sh pyproject.toml LICENSE THIRD_PARTY.md src profiles resources tools Darwin inputs \
+    -C "$STAGE" python
+  rm -rf "$STAGE"
   shasum -a 256 "$APP/Contents/Resources/engine.tar.gz" | awk '{print $1}' > "$APP/Contents/Resources/engine.tar.gz.sha256"
 fi
 # UTC build time: the in-app updater compares it with the release DMG's upload time to spot a rebuilt same-version DMG.

@@ -270,12 +270,11 @@ final class RunShBackend: Plusra1nBackend {
     func problems() async -> [String] {
         let fm = FileManager.default
         var out: [String] = []
-        for tool in ["Darwin/irecovery", "Darwin/gaster", "Darwin/img4", "Darwin/iBoot64Patcher", "Darwin/iproxy", "Darwin/sshpass"]
+        // Only tools shipped inside the app are checked: img4 and iBoot64Patcher are downloaded (pinned, verified)
+        // by the engine on first use, and libimobiledevice is optional (it only spots a phone booted into iOS).
+        for tool in ["Darwin/irecovery", "Darwin/gaster", "Darwin/iproxy", "Darwin/sshpass"]
             where !fm.isExecutableFile(atPath: root.appendingPathComponent(tool).path) {
-            out.append("Missing engine tool \((tool as NSString).lastPathComponent). Run ./run.sh doctor.")
-        }
-        if !fm.isExecutableFile(atPath: "/opt/homebrew/bin/ideviceinfo") {
-            out.append("libimobiledevice is not installed (brew install libimobiledevice); normal-mode detection is off.")
+            out.append("Part of Plusra1n is missing (\((tool as NSString).lastPathComponent)). Download and reinstall the app.")
         }
         // Any iOS version this board supports counts: 16.1 or 16.7.16 (each builds into its own target folder).
         let builds = Set(PortTarget.all.map(\.engineBuild))
