@@ -86,16 +86,28 @@ class VirtualAudioHapticsTests(unittest.TestCase):
         self.assertEqual(0x33f948 + 4 * entry105, 0x33ffa0)     # neighbour still the throw block
         self.assertEqual(sum(1 for a, b in zip(data, out) if a != b), 1)
 
-    def test_redirects_only_entry_104_20h392(self):
+    def test_redirects_entry_108_to_its_sibling_case_20h392(self):
         edits = PATCHES_BY_BUILD['20H392']['virtualaudio-haptics']['edits']
         data = fake_binary(edits, size=0x4992c0)
         spec = {**PATCHES_BY_BUILD['20H392']['virtualaudio-haptics'],
                 'original_sha256': hashlib.sha256(data).hexdigest(), 'build_label': '20H392'}
         out = patch_bytes(data, spec)
-        # byte table @ 0x499250, base 0x2fdbe0; entry 104 becomes 0x00 → 0x2fdbe0
-        self.assertEqual(out[0x4992b8], 0x00)
-        self.assertEqual(out[0x4992b9:0x4992bc], b'\x7f\x7f\x7f')
-        self.assertEqual(0x2fdbe0 + 4 * out[0x4992b8], 0x2fdbe0)
+        # byte table @ 0x499250, base 0x2fdbe0: 6s Plus = enum 108, sibling pair = enum 110 (0x69 -> 0x2fdd84)
+        self.assertEqual(out[0x499250 + 108], 0x69)
+        self.assertEqual(out[0x499250 + 108], out[0x499250 + 110])
+        self.assertEqual(0x2fdbe0 + 4 * out[0x499250 + 108], 0x2fdd84)
+        self.assertEqual(out[0x499250 + 109], 0x7f)                # neighbours untouched
+        self.assertEqual(out[0x499250 + 111], 0x7f)
+        self.assertEqual(sum(1 for a, b in zip(data, out) if a != b), 1)
+
+    def test_real_20h392_plugin_if_present(self):
+        from pathlib import Path
+        real = Path.home() / 'Plusra1n/work/targets/n66ap-20H392/system-patches/virtualaudio-haptics.original'
+        if not real.is_file():
+            self.skipTest('20H392 VirtualAudio not extracted on this Mac')
+        data = real.read_bytes()
+        out = patch_bytes(data, {**PATCHES_BY_BUILD['20H392']['virtualaudio-haptics'], 'build_label': '20H392'})
+        self.assertEqual(out[0x499250 + 108], data[0x499250 + 110])    # same case as the sibling pair
         self.assertEqual(sum(1 for a, b in zip(data, out) if a != b), 1)
 
     def test_pinned_20b82(self):
@@ -107,7 +119,7 @@ class VirtualAudioHapticsTests(unittest.TestCase):
         spec = PATCHES_BY_BUILD['20H392']['virtualaudio-haptics']
         self.assertEqual(spec['original_sha256'],
                          '9a0ad6191f3d61ab148810895520b41f23dcaf5ecac0541e2406d8e82f3eb8ff')
-        self.assertEqual(spec['edits'], [(0x4992b8, 0x7f7f7f7f, 0x7f7f7f00)])
+        self.assertEqual(spec['edits'], [(0x4992bc, 0x7f697f7f, 0x7f697f69)])
 
 
 class PatchSpecTests(unittest.TestCase):

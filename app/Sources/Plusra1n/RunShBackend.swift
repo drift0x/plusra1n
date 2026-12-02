@@ -273,10 +273,14 @@ final class RunShBackend: Plusra1nBackend {
         if !fm.isExecutableFile(atPath: "/opt/homebrew/bin/ideviceinfo") {
             out.append("libimobiledevice is not installed (brew install libimobiledevice); normal-mode detection is off.")
         }
-        let output = root.appendingPathComponent("output/targets/\(board.lowercased())-20B82")
-        for (bundle, what) in [("ios16-sshrd", "16.1 ramdisk"), ("ios16", "16.1 full-system")]
-            where !fm.fileExists(atPath: output.appendingPathComponent("\(bundle)/receipt.json").path) {
-            out.append("The \(what) boot files aren't built yet (Install screen).")
+        // Any iOS version this board supports counts: 16.1 or 16.7.16 (each builds into its own target folder).
+        let builds = Set(PortTarget.all.map(\.engineBuild))
+        let built = builds.contains { build in
+            let output = root.appendingPathComponent("output/targets/\(board.lowercased())-\(build)")
+            return ["ios16-sshrd", "ios16"].allSatisfy { fm.fileExists(atPath: output.appendingPathComponent("\($0)/receipt.json").path) }
+        }
+        if !built {
+            out.append("The boot files aren't built yet (Install screen).")
         }
         return out
     }

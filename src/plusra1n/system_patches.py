@@ -75,8 +75,11 @@ PATCHES_BY_BUILD = {
             'path': 'Library/Audio/Plug-Ins/HAL/VirtualAudio.plugin/VirtualAudio',
             'identifier': 'com.apple.audio.CoreAudio.VirtualAudio',
             'original_sha256': '9a0ad6191f3d61ab148810895520b41f23dcaf5ecac0541e2406d8e82f3eb8ff',
-            # byte table at 0x499250 (offsets from 0x2fdbe0): entry 104 0x7f (throw @ 0x2fdddc) -> 0x00 (0x2fdbe0)
-            'edits': [(0x4992b8, 0x7f7f7f7f, 0x7f7f7f00)],
+            # byte table at 0x499250 (offsets from 0x2fdbe0). On 20H392 MG 0x0f16befd (6s Plus) and 0x931d6b2f map to
+            # enum 108 (not 104 as on 20B82), whose entry is 0x7f (throw @ 0x2fdddc). Its 15.8.8 sibling pair
+            # (0x7c0dba68/0x80e7df83) is enum 110 = 0x69 -> 0x2fdd84 -> 0x2fdeb8, the same psV0/psI0 'tlfd' actuator
+            # setup the 20B82 patch uses. Word 0x4992bc = entries 108..111.
+            'edits': [(0x4992bc, 0x7f697f7f, 0x7f697f69)],
             'restart': 'mediaserverd',
         },
     },
@@ -208,8 +211,12 @@ def install(project: Project, ssh, name: str, *, restore=False):
         say(f'{spec["path"]} is already patched. Nothing to do.', 'success')
         project.record(f'system-patch-{name}', {'state': 'installed', **receipt})
         return
-    require(current == spec['original_sha256'],
-            f'{spec["path"]} on the phone is neither the original nor this patch; stopping.')
+    # An earlier build of this patch is fine to replace when the verified original is backed up beside it
+    # (e.g. the 20H392 haptics patch that edited the wrong table entry).
+    require(current == spec['original_sha256'] or saved == spec['original_sha256'],
+            f'{spec["path"]} on the phone is neither the original nor a patch with its original backed up; stopping.')
+    if current != spec['original_sha256']:
+        say(f'Replacing an earlier patched build of {spec["path"]} (the original stays backed up).', 'warning')
     require(saved in (None, spec['original_sha256']), 'An unexpected backup file exists; stopping.')
     say(f'PATCH: {spec["path"]} on the installed {version} ({build_id}) system '
         f'({4 * len(spec["edits"])} bytes, re-signed); original kept as {Path(backup).name}.', 'warning')

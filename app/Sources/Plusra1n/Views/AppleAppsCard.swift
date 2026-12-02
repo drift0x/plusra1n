@@ -57,7 +57,7 @@ struct AppleAppsCard: View {
             readiness
             step(1, "Boot the iOS 16.1 SSH ramdisk",
                  "Put the phone in DFU. The app boots the ramdisk as soon as it sees DFU.") {
-                Button("Boot ramdisk") { model.bootTarget(id: "20B82-sshrd") }.disabled(model.busy)
+                Button("Boot ramdisk") { model.bootTarget(id: model.target.engineBuild + "-sshrd") }.disabled(model.busy)
             }
             step(2, "Repair",
                  "Replaces each app in its own slot. Every original is backed up on the phone, and put back by itself if a copy fails.") {
@@ -68,7 +68,7 @@ struct AppleAppsCard: View {
             }
             step(3, "Boot iOS 16.1 and try the apps",
                  "DFU again, then open Tips, Stocks and Calendar. It worked if they stay open.") {
-                Button("Boot iOS 16.1") { model.bootTarget(id: "20B82") }.disabled(model.busy)
+                Button("Boot iOS \(model.target.version)") { model.bootTarget(id: model.target.engineBuild) }.disabled(model.busy)
             }
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "checkmark.seal").foregroundStyle(Theme.good)
