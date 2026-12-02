@@ -85,7 +85,7 @@ struct MaintenanceCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Installed system fixes").font(.headline)
-                Text("Boot the iOS \(model.target.version) SSH ramdisk first (Boot screen), except where a row says otherwise. Each fix keeps the original file on the phone.")
+                Text("Boot the \(model.target.version) SSH ramdisk first (Boot screen), except where a row says otherwise. Each fix keeps the original file on the phone.")
                     .font(.callout).foregroundStyle(.secondary)
                 row("Display fix (backboardd)",
                     "Lets the 6s Plus proximity sensor through, so the screen comes up.",

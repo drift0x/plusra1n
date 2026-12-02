@@ -539,7 +539,7 @@ final class AppModel: ObservableObject {
         if status.state == .busy {
             throw BackendError(message: "Couldn't check the phone (the USB connection is in use). Try the step again in a moment.")
         }
-        let name = kind == "stock" ? "stock" : "iOS \(target.version)"
+        let name = kind == "stock" ? "stock" : target.version
         if status.state == .stuck {
             append("The ramdisk isn't responding properly; booting it again.", .warning)
         }
