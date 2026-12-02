@@ -66,3 +66,28 @@ ls -la /private/xarts 2>&1 | head                   # anti-replay store present?
 find /private/var -maxdepth 6 -iname '*iometric*' 2>/dev/null | head   # where enrollment data lives
 ```
 Then enroll a finger, check the same paths for new/changed files, reboot, and compare.
+
+## ROOT CAUSE FOUND (2026-12-02, on device, 16.7.16): the fingerprint is never saved
+Passcode survives restarts; fingerprints don't. Enrolling works (the template lives in the SEP's memory), but saving it
+to disk fails, so a restart loses it. Live syslog during an enrollment:
+```
+AppleSEPGenericTransfer::transactToIOMD: -> 22
+AppleMesaSEPDriver performSpecificCommandGated -> err:0x16
+biometrickitd(libBKDM1): performGetCatacombStateCommand: -> 22
+biometrickitd: readCatacombState -> 22
+biometrickitd: saveTemplateListAfterTemplateUpdate -> 22
+```
+After it, biometrickitd's prefs report `enrolledTemplatesCount 0`; no template file appears on Data. (xART is mounted
+read-write and the keybag saves fine, so H-TID4 is ruled out.)
+
+Why: iOS 16 userland/kernel talk the iOS 16 "catacomb" (template store) protocol; the SEP runs the phone's 15.8.8 sepOS.
+`AppleSEPGenericTransfer.transactToIOMD` is the same code in both kernels (only registers/strings differ), so the 22
+is the SEP's answer. `AppleMesaSEPDriver` (both CFBundleVersion 100.99) knows different catacomb commands: 16.7.16 adds
+`cmd_confirm_save_catacomb_in_v1_t` and drops `cmd_catacomb_for_dsid_in_v1_t`; both have prepare/complete save v1/v2.
+So the iOS 16 save flow starts with a catacomb-state request (and ends with a confirm step) the 15.8.8 SEP rejects.
+
+Fix direction (the SEP firmware is personalised/encrypted, so the AP side must adapt): make biometrickitd's save path
+use only what 15.8.8 supports. First target: `readCatacombState` / `performGetCatacombStateCommand` in libBKDM1
+(dyld shared cache) — find whether the save can proceed without it (prepare/complete v1|v2 exist on both), and whether
+the confirm step can be skipped. Alternative: the 15.8.8 AppleMesaSEPDriver in the 16 kernel (userland 16 would still
+send 16-only commands, so the userland patch is likely needed anyway).
