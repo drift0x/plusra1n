@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Darwin
 import AppKit
 
@@ -90,8 +91,13 @@ final class RunShBackend: Plusra1nBackend {
 
     // MARK: actions
 
-    func boot(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
-        try await engine(target, target.bootCommand, log: log)
+    func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws {
+        var command = target.bootCommand
+        // Only the full-system iBEC carries system_boot_args; ramdisk boots keep their own -v.
+        if command.contains("ios16") && !command.contains("ios16-sshrd") {
+            command.append(verbose ? "--verbose" : "--no-verbose")
+        }
+        try await engine(target, command, log: log)
     }
 
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
@@ -186,11 +192,46 @@ final class RunShBackend: Plusra1nBackend {
     func completedStages(target: PortTarget) async -> [String: Date] {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let stages = state(target)
         var out: [String: Date] = [:]
-        for (name, record) in state(target) {
+        for (name, record) in stages {
             if let at = record["at"] as? String { out[name] = iso.date(from: at) ?? Date.distantPast }
         }
+        // After an app update that changes rootfs-reference.json, staged or installed
+        // patches can be stale. Mark Install as not done so Continue setup rebuilds them.
+        if !rootfsPatchesCurrent(target: target, stages: stages) {
+            out.removeValue(forKey: "install-preboot")
+        }
         return out
+    }
+
+    /// Staged install-patches (and any already-installed archive) must match the current rootfs-reference.json.
+    private func rootfsPatchesCurrent(target: PortTarget, stages: [String: [String: Any]]) -> Bool {
+        let work = root.appendingPathComponent("work/targets/\(target.engineTarget(board: board))")
+        let reference = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))/rootfs-reference.json")
+        guard FileManager.default.fileExists(atPath: reference.path),
+              let lock = sha256Hex(reference) else { return true }
+        let patchesURL = work.appendingPathComponent("install-patches/patches.json")
+        guard let data = try? Data(contentsOf: patchesURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let staged = json["source_lock_sha256"] as? String,
+              staged == lock else { return false }
+        guard let installed = stages["install-patches"] else { return true }
+        if let installedLock = installed["source_lock_sha256"] as? String {
+            return installedLock == lock
+        }
+        // Legacy receipts from before source_lock_sha256 was recorded: the archive hash must still match.
+        guard let archive = installed["archive_sha256"] as? String,
+              let variants = json["variants"] as? [String: Any] else { return false }
+        let name = (installed["ssh"] as? Bool) == false ? "without-ssh" : "with-ssh"
+        guard let variant = variants[name] as? [String: Any],
+              let expected = variant["sha256"] as? String else { return false }
+        return archive == expected
+    }
+
+    private func sha256Hex(_ url: URL) -> String? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     func ramdiskReadiness(target: PortTarget, expect: String) async -> RamdiskReadiness {

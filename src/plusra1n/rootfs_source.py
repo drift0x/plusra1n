@@ -12,9 +12,10 @@ from pathlib import Path, PurePosixPath
 
 from .assets import asset
 from .console import say
-from .core import PortError, digest_file, load_json, publish_directory, require
+from .core import PortError, digest_file, load_json, publish_directory, require, save_json, utc_now
 from .firmware import resource
-from .rootfs_patches import import_patches, verify_patches
+from .rootfs_patches import (import_patches, installed_patches_are_current, patches_are_current,
+                             patches_folder, reference_sha256, verify_patches)
 from .sshrd import attached
 from .stock_resources import stock_folder
 
@@ -146,6 +147,57 @@ def cache_sources(project, rows, cache):
             require(not wanted, 'The bundled SSH archive is missing required files.')
 
 
+def recipes_sha256(project):
+    return digest_file(project.profile_path('rootfs-recipes.json'), ('sha256',))['sha256']
+
+
+def rootfs_source_receipt(project):
+    return project.work / 'rootfs-source' / 'source.json'
+
+
+def rootfs_source_is_current(project):
+    """True when the staged rootfs-source tree matches the current reference and recipes."""
+    tree = project.work / 'rootfs-source' / 'tree'
+    if not tree.is_dir():
+        return False
+    try:
+        receipt = rootfs_source_receipt(project)
+        if receipt.is_file():
+            data = load_json(receipt)
+            return (data.get('source_lock_sha256') == reference_sha256(project)
+                    and data.get('recipes_sha256') == recipes_sha256(project))
+        for row in recipes(project):
+            checked_file(tree, row['path'], row['size'], row['sha256'])
+        return True
+    except (PortError, OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def write_source_receipt(project):
+    save_json(rootfs_source_receipt(project), {
+        'schema': 1,
+        'source_lock_sha256': reference_sha256(project),
+        'recipes_sha256': recipes_sha256(project),
+        'at': utc_now(),
+    })
+
+
+def rootfs_prep_status(project):
+    """Host prep readiness: stale cached source/patches after a profile update are not done."""
+    return {
+        'rootfs-source': rootfs_source_is_current(project),
+        'prepare-rootfs-patches': patches_are_current(project),
+    }
+
+
+def status_stages(project):
+    """state.json stages for `status`, with install-preboot omitted when rootfs patches are stale."""
+    stages = {key: {'at': value['at']} for key, value in project.read_state()['stages'].items()}
+    if not patches_are_current(project) or not installed_patches_are_current(project):
+        stages.pop('install-preboot', None)
+    return stages
+
+
 def reconstruct(project):
     rows = recipes(project)
     base = project.work / 'rootfs-source'
@@ -153,9 +205,13 @@ def reconstruct(project):
     cache_sources(project, rows, base / 'inputs')
     tree = base / 'tree'
     if tree.exists():
-        for row in rows:
-            checked_file(tree, row['path'], row['size'], row['sha256'])
-        return tree
+        if rootfs_source_is_current(project):
+            if not rootfs_source_receipt(project).is_file():
+                write_source_receipt(project)
+            return tree
+        say('Staged rootfs source belongs to another profile; rebuilding it...', 'info')
+        shutil.rmtree(tree)
+        rootfs_source_receipt(project).unlink(missing_ok=True)
     staging = Path(tempfile.mkdtemp(prefix='.tree-', dir=base))
     try:
         for row in rows:
@@ -176,13 +232,20 @@ def reconstruct(project):
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
+    write_source_receipt(project)
     say(f'Reconstructed all {len(rows)} rootfs files; every result matches the working reference.', 'success')
     return tree
 
 
 def prepare_patches(project):
-    if (project.work / 'install-patches/patches.json').is_file():
-        result = verify_patches(project)
-        say('Prepared rootfs patches are already current.', 'success')
-        return result
+    folder = patches_folder(project)
+    if (folder / 'patches.json').is_file():
+        try:
+            result = verify_patches(project)
+        except PortError:
+            say('Staged rootfs patches belong to another profile or are invalid; rebuilding them...', 'info')
+            shutil.rmtree(folder)
+        else:
+            say('Prepared rootfs patches are already current.', 'success')
+            return result
     return import_patches(project, reconstruct(project))

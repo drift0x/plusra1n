@@ -18,8 +18,8 @@ from .kernel import import_reference, prepare_bootstrap_donor, prepare_research_
 from .kernel_chain import rebuild
 from .install import InstallSSH, stage_system_apps, replace_system_apps, reclaim_stock_system, system_role_placeholder, install_rootfs, install_cryptex, install_preboot, finalize_install, verify_ramdisk, installation_lock
 from .install_media import prepare_install, read_media_receipt, verify_media
-from .rootfs_patches import install_patches, verify_patches
-from .rootfs_source import prepare_patches
+from .rootfs_patches import install_patches, installed_patches_are_current, verify_patches
+from .rootfs_source import prepare_patches, rootfs_prep_status, status_stages
 from .assets import ASSETS, asset
 from .trollstore import install_trollstore
 from .sshrd import boot, boot_stock_sshrd, build_bootstrap, build_ios16, build_system, forward, prepare_stock_sshrd
@@ -68,6 +68,11 @@ def parser():
     start.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): boot the kernel-swap bundle built with build --kernel-from')
     start.add_argument('--panic-reboot', action='store_true', help='A9 research (ios16): full boot with debug=, panic-wait-forever=1, wdt=-1 removed (warning: arms the watchdog, which resets the ported kernel at the root mount)')
     start.add_argument('--panic-hold', action='store_true', help='A9 research (ios16): full boot with only debug= removed (wdt=-1 kept); a kernel panic reboots')
+    start.add_argument('--verbose', action='store_true', dest='verbose',
+                       help='Full iOS boot: keep -v in the iBEC boot args (scrolling verbose text). Default is a clean Apple logo.')
+    start.add_argument('--no-verbose', action='store_false', dest='verbose',
+                       help='Full iOS boot: strip -v for a clean Apple logo (default)')
+    start.set_defaults(verbose=False)
     capture = commands.add_parser("capture", help="Run mount_filesystems and collect stock SEP/IM4M and D10 hardware resources")
     capture.add_argument("--port", type=int, default=2222)
     capture.add_argument("--preboot-hash")
@@ -183,7 +188,11 @@ def main(argv=None):
             from .survey import run_survey
             run_survey(project, args.json)
         elif args.command == "status":
-            print(json.dumps({key: {"at": value["at"]} for key, value in project.read_state()["stages"].items()}, indent=2))
+            payload = status_stages(project)
+            for name, current in rootfs_prep_status(project).items():
+                if current:
+                    payload[name] = {**payload.get(name, {}), 'current': True}
+            print(json.dumps(payload, indent=2))
         elif args.command == "doctor":
             doctor(project)
         elif args.command == "clean":
@@ -217,7 +226,7 @@ def main(argv=None):
                 require(not args.replace, '--replace is only implemented for the A9 research builders.')
                 build_bootstrap(project)
         elif args.command == "boot":
-            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold)
+            boot(project, args.stage, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, kernel_from=args.kernel_from, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold, verbose=args.verbose)
         elif args.command == "capture":
             # collect() picks the booted SSHRD stage (boot-bootstrap or n66 boot-stock-sshrd) and its gate.
             with forward(project, args.port, use_existing=args.existing_forward):
@@ -327,7 +336,11 @@ def main(argv=None):
                 current = stages.get('install-rootfs', {}).get('installation_id')
 
                 def done(name):
-                    return args.step == 'all' and current is not None and stages.get(name, {}).get('installation_id') == current
+                    if not (args.step == 'all' and current is not None and stages.get(name, {}).get('installation_id') == current):
+                        return False
+                    if name == 'install-patches':
+                        return installed_patches_are_current(project, patches)
+                    return True
 
                 if args.step == 'rootfs' or (args.step == 'all' and current is None):
                     install_rootfs(project, ssh, media)

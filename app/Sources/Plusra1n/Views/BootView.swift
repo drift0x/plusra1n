@@ -29,6 +29,21 @@ struct BootView: View {
                         .controlSize(.large)
                         .disabled(model.busy || model.target.status == .planned || model.device == .none)
 
+                        if isFullSystemBoot {
+                            Toggle(isOn: $model.verboseBoot) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Verbose boot")
+                                    Text(model.verboseBoot
+                                         ? "Shows scrolling boot text on the phone."
+                                         : "Boots to the Apple logo.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .toggleStyle(.switch)
+                            .disabled(model.busy)
+                        }
+
                         if model.device == .none {
                             Label("Plug in the iPhone to start.", systemImage: "cable.connector")
                                 .font(.callout).foregroundStyle(.secondary)
@@ -49,6 +64,11 @@ struct BootView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: model.bootArmed)
         .animation(.easeInOut(duration: 0.25), value: model.bootStage)
+    }
+
+    /// The Boot button's engine command is a full-system iOS boot (not a ramdisk).
+    private var isFullSystemBoot: Bool {
+        model.target.bootCommand.contains("ios16") && !model.target.bootCommand.contains("ios16-sshrd")
     }
 }
 

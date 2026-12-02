@@ -95,7 +95,7 @@ class SystemTests(unittest.TestCase):
                     clean(p)
                 self.assertTrue(Path(p.stage('capture')['ticket']).is_file())
                 self.assertTrue(full.is_dir())
-                boot(p, 'ios16')
+                boot(p, 'ios16', verbose=True)
             recovery = [call.args[0][3:] for call in p.run.call_args_list if call.args[0][0] == 'irecovery']
             self.assertEqual(recovery, [
                 ['-f', full / 'iBSS.img4'], ['-f', full / 'iBEC.img4'], ['-c', 'go'],
@@ -204,6 +204,51 @@ class SystemTests(unittest.TestCase):
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.05)
             self.assertTrue(marker.exists())
+
+
+class VerboseBootTests(unittest.TestCase):
+    def test_verbose_false_strips_dash_v_and_true_keeps_it(self):
+        from plusra1n.sshrd import apply_verbose_boot_args
+        args = 'rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1'
+        quiet = apply_verbose_boot_args(args, False)
+        verbose = apply_verbose_boot_args(args, True)
+        self.assertNotIn('-v', quiet.split())
+        self.assertIn('-v', verbose.split())
+        self.assertEqual(verbose, args)
+        self.assertEqual(quiet, 'rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 keepsyms=1 panic=0 wdt=-1')
+
+    def test_quiet_and_verbose_select_separate_ibec_chains(self):
+        from plusra1n.sshrd import check_images, system_boot_arguments, system_boot_folder
+        helper = SystemTests()
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            p = helper.project(temp)
+            helper.fixture(p)
+            with patch('plusra1n.sshrd.require_confirmed'):
+                build_system(p)
+            self.assertIn('-v', p.profile['ramdisk_boot_args'].split())
+            self.assertNotIn('-v', system_boot_arguments(p, verbose=False).split())
+            self.assertIn('-v', system_boot_arguments(p, verbose=True).split())
+            self.assertNotIn('-v', system_boot_arguments(p, verbose=False, panic_hold=True).split())
+            self.assertIn('-v', system_boot_arguments(p, verbose=True, panic_hold=True).split())
+            quiet = system_boot_folder(p, verbose=False)
+            verbose = system_boot_folder(p, verbose=True)
+            self.assertNotEqual(quiet.resolve(), verbose.resolve())
+            self.assertNotIn('-v', check_images(quiet)['boot_args'].split())
+            self.assertIn('-v', check_images(verbose)['boot_args'].split())
+            self.assertEqual(verbose, p.output / 'ios16')
+            self.assertEqual(quiet, p.output / 'ios16-system-quiet')
+            self.assertEqual(system_boot_folder(p, verbose=False), quiet)
+            self.assertEqual(system_boot_folder(p, verbose=True), verbose)
+            self.assertNotEqual((quiet / 'iBEC.img4').read_bytes(), (verbose / 'iBEC.img4').read_bytes())
+            self.assertEqual((quiet / 'kernelcache.img4').read_bytes(), (verbose / 'kernelcache.img4').read_bytes())
+            hold_quiet = system_boot_folder(p, verbose=False, panic_hold=True)
+            hold_verbose = system_boot_folder(p, verbose=True, panic_hold=True)
+            self.assertNotEqual(hold_quiet.resolve(), hold_verbose.resolve())
+            self.assertNotEqual(hold_quiet.resolve(), quiet.resolve())
+            self.assertNotIn('-v', check_images(hold_quiet)['boot_args'].split())
+            self.assertIn('-v', check_images(hold_verbose)['boot_args'].split())
+            self.assertEqual(system_boot_folder(p, verbose=False, panic_hold=True), hold_quiet)
+            self.assertEqual(system_boot_folder(p, verbose=True, panic_hold=True), hold_verbose)
 
 
 if __name__ == '__main__':

@@ -50,7 +50,8 @@ class N66RootfsTests(unittest.TestCase):
     def test_patches_stay_in_the_target_workspace(self):
         source = (ROOT / 'src/plusra1n/rootfs_patches.py').read_text()
         self.assertNotIn('project.root / PATCHES', source)
-        self.assertEqual(source.count("project.work / 'install-patches'"), 3)
+        self.assertIn("def patches_folder", source)
+        self.assertIn("project.work / 'install-patches'", source)
 
 
 if __name__ == '__main__':

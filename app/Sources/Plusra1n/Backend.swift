@@ -5,7 +5,7 @@ import Foundation
 /// `./run.sh --target <build> <command>` and parses its output and `work/` JSON.
 protocol Plusra1nBackend {
     func deviceState() async -> DeviceState
-    func boot(target: PortTarget, log: @escaping (LogLine) -> Void) async throws
+    func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func survey(target: PortTarget) async throws -> [SurveyRow]
@@ -83,7 +83,7 @@ final class MockBackend: Plusra1nBackend {
         while !Task.isCancelled { try await Task.sleep(nanoseconds: 500_000_000) }
     }
 
-    func boot(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+    func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws {
         guard fakeDevice == .dfu else { throw BackendError(message: "The iPhone isn't in DFU mode yet.") }
         if target.status == .planned {
             throw BackendError(message: "\(target.version) doesn't boot yet — it's still being ported.")
@@ -96,7 +96,9 @@ final class MockBackend: Plusra1nBackend {
             try await Task.sleep(nanoseconds: 500_000_000)
         }
         fakeDevice = .normal(name: "iPhone 6s Plus", version: target.version)
-        log(LogLine(text: "Handed off to \(target.version). Watch the phone for the Apple logo.", tone: .success))
+        log(LogLine(text: verbose
+                    ? "Handed off to \(target.version). Watch the phone for verbose boot text."
+                    : "Handed off to \(target.version). Watch the phone for the Apple logo.", tone: .success))
     }
 
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {

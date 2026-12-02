@@ -16,6 +16,45 @@ from .signing import verify_detached
 CACHE = 'System/Library/xpc/launchd.plist'
 
 
+def patches_folder(project):
+    return project.work / 'install-patches'
+
+
+def reference_sha256(project):
+    return digest_file(project.profile_path('rootfs-reference.json'), ('sha256',))['sha256']
+
+
+def patches_are_current(project):
+    """True when staged install-patches were built from this target's current rootfs-reference.json."""
+    path = patches_folder(project) / 'patches.json'
+    if not path.is_file():
+        return False
+    try:
+        record = load_json(path)
+    except (OSError, ValueError):
+        return False
+    return (record.get('schema') == 1 and record.get('build') == project.profile['target']['build']
+            and record.get('source_lock_sha256') == reference_sha256(project))
+
+
+def installed_patches_are_current(project, record=None):
+    """True when nothing is installed yet, or the installed archive still matches the current profile."""
+    stage = project.read_state()['stages'].get('install-patches')
+    if not stage:
+        return True
+    if stage.get('source_lock_sha256'):
+        return stage['source_lock_sha256'] == reference_sha256(project)
+    if record is None and (patches_folder(project) / 'patches.json').is_file():
+        record = load_json(patches_folder(project) / 'patches.json')
+    if record and stage.get('archive_sha256') and patches_are_current(project):
+        variant = 'with-ssh' if stage.get('ssh') else 'without-ssh'
+        try:
+            return stage['archive_sha256'] == record['variants'][variant]['sha256']
+        except (KeyError, TypeError):
+            return False
+    return False
+
+
 def launchd_service_count(project, ssh):
     # Expected final launchd service count. Base (without-ssh) comes from the rootfs
     # reference profile (fallback 503 for the original 20B82 recipe); with-ssh adds the
@@ -36,7 +75,7 @@ def import_patches(project: Project, source_tree: Path):
     lock = load_json(project.profile_path('rootfs-reference.json'))
     root = source_tree.expanduser().resolve()
     require(lock.get('schema') == 1 and lock.get('build') == project.profile['target']['build'], 'Invalid rootfs reference profile.')
-    folder = project.work / 'install-patches'
+    folder = patches_folder(project)
     if folder.exists() and not (folder / 'patches.json').is_file():
         shutil.rmtree(folder)
     require(not folder.exists(), 'Rootfs patches are already staged. Preserve or explicitly move them aside before importing again.')
@@ -114,7 +153,7 @@ def import_patches(project: Project, source_tree: Path):
                           **digest_file(archive_path, ('sha256',)), 'size': archive_path.stat().st_size}
         shutil.rmtree(stage)
     record = {'schema': 1, 'build': project.profile['target']['build'], 'kind': 'firmware-derived',
-              'source_lock_sha256': digest_file(project.profile_path('rootfs-reference.json'), ('sha256',))['sha256'],
+              'source_lock_sha256': reference_sha256(project),
               'variants': variants,
               'components': lock['components'], 'links': [{'path': 'usr/sbin/fairplayd.A2', 'target': 'fairplayd.H2'}]}
     save_json(folder / 'patches.json', record)
@@ -123,11 +162,11 @@ def import_patches(project: Project, source_tree: Path):
 
 
 def verify_patches(project):
-    folder = project.work / 'install-patches'
+    folder = patches_folder(project)
     require((folder / 'patches.json').is_file(), 'Rootfs patches are not prepared. Run ./run.sh prepare-rootfs-patches first.')
     record = load_json(folder / 'patches.json')
     require(record.get('schema') == 1 and record.get('build') == project.profile['target']['build'], 'Unexpected rootfs patch profile.')
-    require(record.get('source_lock_sha256') == digest_file(project.profile_path('rootfs-reference.json'), ('sha256',))['sha256'],
+    require(record.get('source_lock_sha256') == reference_sha256(project),
             'Staged patches belong to another rootfs reference profile.')
     for name in ('with-ssh', 'without-ssh'):
         item = record['variants'][name]
@@ -207,19 +246,22 @@ def patch_script(record, variant, staging):
 def install_patches(project, ssh, record, with_ssh=True):
     stage = verify_target(project, ssh)
     require(project.stage('install-cryptex')['installation_id'] == stage['installation_id'], 'Install Cryptex files before rootfs patches.')
-    require(project.read_state()['stages'].get('install-patches', {}).get('installation_id') != stage['installation_id'], 'Rootfs patches are already installed for this target.')
+    previous = project.read_state()['stages'].get('install-patches', {})
+    require(previous.get('installation_id') != stage['installation_id'] or not installed_patches_are_current(project, record),
+            'Rootfs patches are already installed for this target.')
     variant = 'with-ssh' if with_ssh else 'without-ssh'
     item = record['variants'][variant]
     base = TARGET + '/.plusra1n-patches'
     remote_archive = base + '/payload.tar.gz'
     # A crashed earlier attempt can leave its temporary folder behind; it only ever holds our own upload.
     ssh.script(f'[ ! -L {base} ]\nrm -rf {base}\nmkdir -m 700 {base}\n')
-    ssh.upload(project.work / 'install-patches' / item['filename'], remote_archive)
+    ssh.upload(patches_folder(project) / item['filename'], remote_archive)
     ssh.script(f'mkdir {base}/payload\ntar -zxpf {remote_archive} -C {base}/payload\n', timeout=1200)
     ssh.script(patch_script(record, variant, base + '/payload'), timeout=1800,
                label=f'ssh: install {len(item["files"])} rootfs patch files; preserve .bak; set ownership and modes', live=True)
     ssh.script(f'rm -r {base}\nsync\n')
     project.record('install-patches', {'installation_id': stage['installation_id'], 'ssh': with_ssh,
-                                      'archive_sha256': item['sha256'], 'components': record['components']})
+                                      'archive_sha256': item['sha256'], 'components': record['components'],
+                                      'source_lock_sha256': record['source_lock_sha256']})
     say('Rootfs patches installed. Original files retained as .bak; SSH host key generated on-device only.' if with_ssh
         else 'Rootfs patches installed without SSH. Original files retained as .bak.', 'success')

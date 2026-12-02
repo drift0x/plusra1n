@@ -17,6 +17,10 @@ final class AppModel: ObservableObject {
     @Published var prompt: EnginePrompt?
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
+    /// Full-system Boot only: off (default) strips `-v` for an Apple logo; on scrolls verbose boot text.
+    @Published var verboseBoot: Bool = UserDefaults.standard.bool(forKey: "verboseBoot") {
+        didSet { UserDefaults.standard.set(verboseBoot, forKey: "verboseBoot") }
+    }
     @Published var appRepair = AppRepairStatus()
     /// Set once the engine's recorded progress has been read (the app then picks Install or Boot to open on).
     @Published var progressLoaded = false
@@ -282,7 +286,7 @@ final class AppModel: ObservableObject {
             defer { Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { self.bootStage = nil } } }
             beginAction("boot", title: "Starting the boot…")
             defer { endAction("boot") }
-            try await backend.boot(target: target) { line in Task { @MainActor in self.receive(line) } }
+            try await backend.boot(target: target, verbose: verboseBoot) { line in Task { @MainActor in self.receive(line) } }
             withAnimation { bootStage = BootStage.all.count - 1 }
             startConsole()                               // live phone text from here on
         }

@@ -451,23 +451,24 @@ def build_system(project: Project, *, replace=False):
 
 
 def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True, kernel_from=None, panic_reboot=False,
-         panic_hold=False):
+         panic_hold=False, verbose=False):
     require(kernel_from is None or stage == 'ios16-sshrd', '--kernel-from only applies to ios16-sshrd.')
     require(not (panic_reboot or panic_hold) or stage == 'ios16', '--panic-reboot/--panic-hold apply to the full-system boot (ios16) only.')
     if stage == 'ios16-sshrd' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
         return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh, kernel_from=kernel_from)
     if stage == 'ios16' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
-        return boot_ios16_a9(project, plan=plan, panic_reboot=panic_reboot, panic_hold=panic_hold)
+        return boot_ios16_a9(project, plan=plan, panic_reboot=panic_reboot, panic_hold=panic_hold, verbose=verbose)
     require(not plan, '--plan is only implemented for the A9 research boots.')
     require_confirmed(project)
     state_name = 'build-' + stage
-    folder = Path(project.stage(state_name)["folder"])
-    record = check_images(folder)
-    require(record['stage'] == stage, 'Boot bundle stage mismatch.')
     if stage == 'ios16':
         installed = project.stage('install-rootfs')
         require(project.stage('install-finalize')['installation_id'] == installed['installation_id'],
                 'Run install finalize for this installation before the first full-iOS boot.')
+    folder = (system_boot_folder(project, verbose=verbose, panic_reboot=panic_reboot, panic_hold=panic_hold)
+              if stage == 'ios16' else Path(project.stage(state_name)["folder"]))
+    record = check_images(folder)
+    require(record['stage'] == stage, 'Boot bundle stage mismatch.')
     confirm_action(f"Boot {stage} on the same iPhone. This changes its running boot state but does not format storage.",
                    'BOOT IOS16' if stage == 'ios16' else 'BOOT RAMDISK')
     identity = query_device(project, require_dfu=True)
@@ -892,14 +893,42 @@ def run_boot_steps(project: Project, ecid: str, steps: list[tuple]):
             wait_for_mode(project, ecid, value)
 
 
-def build_system_panic_reboot(project: Project, variant='panic-reboot') -> Path:
-    """H7 research: the verified full-system bundle with only the iBEC re-patched. 'panic-reboot' drops debug=,
-    panic-wait-forever=1 and wdt=-1 (on the ported kernel that also arms the watchdog, which resets the phone at the
-    root mount: 2026-11-30); 'panic-hold' drops only debug= (keeps wdt=-1; a panic still reboots). rd=disk1s8 kept."""
+def apply_verbose_boot_args(arguments: str, verbose: bool = False) -> str:
+    """Keep or strip the kernel `-v` flag. Default (False) is a clean Apple logo; True scrolls verbose text."""
+    words = arguments.split()
+    if verbose:
+        if '-v' not in words:
+            words.append('-v')
+        return ' '.join(words)
+    return ' '.join(word for word in words if word != '-v')
+
+
+def system_boot_arguments(project, *, verbose=False, panic_reboot=False, panic_hold=False) -> str:
+    arguments = project.profile['system_boot_args']
+    if panic_reboot:
+        arguments = panic_reboot_boot_args(arguments)
+    elif panic_hold:
+        arguments = panic_hold_boot_args(arguments)
+    return apply_verbose_boot_args(arguments, verbose)
+
+
+def system_boot_variant(*, verbose=False, panic_reboot=False, panic_hold=False) -> str:
+    name = 'panic-reboot' if panic_reboot else 'panic-hold' if panic_hold else 'system'
+    return f'{name}-verbose' if verbose else f'{name}-quiet'
+
+
+def retained_system_ibec(project: Project) -> Path:
+    if project.research and project.profile['device']['cpid'] in A9_CPIDS:
+        return retained_stock_ibec(project)
+    decoded = Path(project.stage('build-bootstrap')['patched_donor']).parent / 'iBEC.dec'
+    require(decoded.is_file(), 'Missing retained bootstrap iBEC.dec. Rebuild the bootstrap before creating full-iOS boot files.')
+    return decoded
+
+
+def build_system_args_variant(project: Project, variant: str, arguments: str) -> Path:
+    """The verified full-system bundle with only the iBEC re-patched for these boot arguments."""
     source = Path(project.stage('build-ios16')['folder'])
     source_record = check_images(source)
-    builder = {'panic-reboot': panic_reboot_boot_args, 'panic-hold': panic_hold_boot_args}[variant]
-    arguments = builder(project.profile['system_boot_args'])
     destination = project.output / f'ios16-{variant}'
     if (destination / 'receipt.json').is_file():
         record = load_json(destination / 'receipt.json')
@@ -907,9 +936,12 @@ def build_system_panic_reboot(project: Project, variant='panic-reboot') -> Path:
             check_images(destination)
             return destination
     _, ticket = split_image((source / 'sep.img4').read_bytes())
-    decoded = retained_stock_ibec(project)
-    work = Path(tempfile.mkdtemp(prefix=f'ios16-{variant}-', dir=project.work / 'build'))
-    images = work / 'images'; images.mkdir()
+    decoded = retained_system_ibec(project)
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f'ios16-{variant}-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
     patched = work / f'iBEC.{variant}'
     project.run([project.tool('iBoot64Patcher'), decoded, patched, '-b', arguments, '-n'])
     require(arguments.encode() + b'\0' in patched.read_bytes(), 'The patched iBEC does not contain the boot arguments.')
@@ -928,13 +960,54 @@ def build_system_panic_reboot(project: Project, variant='panic-reboot') -> Path:
     return destination
 
 
-def boot_ios16_a9(project: Project, *, plan=False, panic_reboot=False, panic_hold=False):
+def system_boot_folder(project: Project, *, verbose=False, panic_reboot=False, panic_hold=False) -> Path:
+    """Select or rebuild the full-system bundle whose iBEC matches the requested boot arguments.
+
+    The default `ios16` bundle and legacy `ios16-panic-hold` / `ios16-panic-reboot` caches are reused when their
+    recorded boot_args already match; otherwise a distinct `ios16-<variant>` folder is built so toggling verbose
+    never reuses the wrong iBEC.
+    """
+    require(not (panic_reboot and panic_hold), 'Use --panic-reboot or --panic-hold, not both.')
+    arguments = system_boot_arguments(project, verbose=verbose, panic_reboot=panic_reboot, panic_hold=panic_hold)
+    source = Path(project.stage('build-ios16')['folder'])
+    source_record = check_images(source)
+    candidates = [source]
+    if panic_reboot:
+        candidates.append(project.output / 'ios16-panic-reboot')
+    elif panic_hold:
+        candidates.append(project.output / 'ios16-panic-hold')
+    variant = system_boot_variant(verbose=verbose, panic_reboot=panic_reboot, panic_hold=panic_hold)
+    candidates.append(project.output / f'ios16-{variant}')
+    seen = set()
+    for folder in candidates:
+        resolved = folder.resolve() if folder.exists() else folder
+        if resolved in seen or not (folder / 'receipt.json').is_file():
+            continue
+        seen.add(resolved)
+        record = load_json(folder / 'receipt.json')
+        if record.get('boot_args') != arguments:
+            continue
+        if folder.resolve() != source.resolve() and record.get('source_images') not in (None, source_record['images']):
+            continue
+        check_images(folder)
+        return folder
+    return build_system_args_variant(project, variant, arguments)
+
+
+def build_system_panic_reboot(project: Project, variant='panic-reboot', *, verbose=True) -> Path:
+    """H7 research: the verified full-system bundle with only the iBEC re-patched. 'panic-reboot' drops debug=,
+    panic-wait-forever=1 and wdt=-1 (on the ported kernel that also arms the watchdog, which resets the phone at the
+    root mount: 2026-11-30); 'panic-hold' drops only debug= (keeps wdt=-1; a panic still reboots). rd=disk1s8 kept."""
+    return system_boot_folder(project, verbose=verbose, panic_reboot=variant == 'panic-reboot',
+                             panic_hold=variant == 'panic-hold')
+
+
+def boot_ios16_a9(project: Project, *, plan=False, panic_reboot=False, panic_hold=False, verbose=False):
     """Boot the installed n66 iOS 16.1 system (disk1s8) from the full-system bundle. Does not write storage itself;
     first-boot migration happens in iOS. panic_reboot: research variant whose iBEC lets a kernel panic reboot."""
     require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This boot is for the A9 research targets.')
     require(not (panic_reboot and panic_hold), 'Use --panic-reboot or --panic-hold, not both.')
-    folder = (build_system_panic_reboot(project, 'panic-reboot') if panic_reboot else
-              build_system_panic_reboot(project, 'panic-hold') if panic_hold else Path(project.stage('build-ios16')['folder']))
+    folder = system_boot_folder(project, verbose=verbose, panic_reboot=panic_reboot, panic_hold=panic_hold)
     if panic_reboot or panic_hold:
         say('Research (H7): full boot with boot args that let a kernel panic reboot (film the screen).', 'warning')
     record = check_images(folder)
