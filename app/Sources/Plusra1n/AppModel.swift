@@ -39,6 +39,26 @@ final class AppModel: ObservableObject {
         if !busy { ramdisk = result }
     }
     @Published var problems: [String] = []
+    nonisolated static let rosettaProblem = "Rosetta isn't installed. Some of Plusra1n's tools need it on Apple Silicon."
+    @Published var installingRosetta = false
+
+    /// Installs Rosetta with Apple's own installer; macOS asks for an administrator password.
+    func installRosetta() {
+        guard !installingRosetta else { return }
+        installingRosetta = true
+        append("Installing Rosetta (macOS will ask for your password)…", .info)
+        Task {
+            let ok = await Task.detached { () -> Bool in
+                let script = "do shell script \"/usr/sbin/softwareupdate --install-rosetta --agree-to-license\" with administrator privileges"
+                var error: NSDictionary?
+                NSAppleScript(source: script)?.executeAndReturnError(&error)
+                return error == nil
+            }.value
+            installingRosetta = false
+            append(ok ? "Rosetta installed." : "Rosetta wasn't installed (cancelled or failed). Try again from the Install screen.", ok ? .success : .error)
+            problems = await backend.problems()
+        }
+    }
     /// Live phone console (kernel log over USB SSH): lines, state, the last loss of contact, and the saved file.
     @Published var console: [ConsoleLine] = []
     @Published var consoleState: ConsoleState = .off

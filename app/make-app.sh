@@ -2,8 +2,9 @@
 # Build Plusra1n.app from the Swift package. Run on macOS 14+ with Xcode or the Swift toolchain.
 set -eu
 cd "$(dirname "$0")"
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/Plusra1n"
+# Universal (Apple Silicon + Intel) app binary.
+swift build -c release --arch arm64 --arch x86_64
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Plusra1n"
 APP="build/Plusra1n.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

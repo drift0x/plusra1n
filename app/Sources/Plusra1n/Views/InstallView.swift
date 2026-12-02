@@ -28,6 +28,7 @@ struct InstallView: View {
 
     var body: some View {
         Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that changes the phone asks first.") {
+            if !model.problems.isEmpty { ProblemsCard() }
             if let waiting = model.waitingForDFUStep {
                 Card {
                     HStack(alignment: .center, spacing: 12) {

@@ -13,9 +13,10 @@ by default for a clean Apple logo), a live console, one-click in-app updates
 from GitHub Releases, and optional Extras (TrollStore; a checkm8 jailbreak with
 Sileo is listed but not yet available).
 
-**macOS is required** on Apple Silicon (arm64) or Intel (x86_64). Apple Silicon
-uses the bundled `Darwin/` tools; Intel macOS resolves host-native tools from
-`PATH` (Homebrew). Tested on Apple Silicon.
+**macOS 14 or later**, Apple Silicon or Intel. **Using the app needs nothing installed beforehand:** no Xcode,
+no Command Line Tools, no Homebrew, no Terminal. Plusra1n.app is universal and carries its own Python and tools,
+downloads the firmware it needs, and (on Apple Silicon without Rosetta) offers a one-click Rosetta install. Tested
+on Apple Silicon; Intel support uses the same bundled tools (their Intel slices).
 
 > **Highly experimental. For personal research only, not daily use.**
 > Do not store sensitive personal information, important accounts or
@@ -104,20 +105,16 @@ connected board automatically.
 
 ## Host requirements
 
-- **macOS**, Apple Silicon or Intel, with **Python 3.10+**.
-- **Full Xcode** with the iPhoneOS SDK (`xcrun`) for compiling kernel helpers
-  and on-device tools (`plusra1n-dmesg`, `plusra1n-statfs`, `plusra1n-bootlog`).
-- Apple Silicon uses the bundled `Darwin/` Mach-O tools (`irecovery`, `gaster`,
-  `img4`, `iBoot64Patcher`, `ld64.lld`, and others). Intel macOS should install
-  `libimobiledevice`, `libplist`, `libusbmuxd`, `gnu-tar`, `openssh`, `curl`
-  and `llvm` via Homebrew; SSHRD boot tools that are not in Homebrew must be
-  built for x86_64, or the work should be done on Apple Silicon.
-- macOS `hdiutil`, `ssh`, `scp`, `curl` and `codesign`. The AssistiveTouch
-  libraries are bundled under `Darwin/lib/lockdown/`.
-- Tens of gigabytes of free host storage for IPSWs, extracted images, kernel
-  checkpoints and output bundles, plus enough free space on the phone for the
-  additional system volume (16 GB phones may need
-  `install reclaim-stock-system` to make room).
+**App users:** macOS 14+ (Apple Silicon or Intel), an internet connection for the firmware downloads, and tens of
+gigabytes of free space. Nothing else: the app bundles a standalone Python (`tools/python-runtime.json`), the
+`Darwin/` tools (Intel or universal builds; Apple Silicon runs the Intel-only ones through Rosetta, which the app can
+install), prebuilt on-device helpers (`resources/prebuilt/ramdisk`), and downloads the remaining pinned tools on first
+use. 16 GB phones get a "Make room" step in the app.
+
+**Developers running `./run.sh` from a checkout:** Python 3.10+ (the system one is fine). Xcode with the iPhoneOS SDK
+and `ldid` are only needed when you change a compiled helper (`tools/statfs/*.c` or the kernel helpers used by
+research stages after NT7); the rebuilt output is cached under `resources/prebuilt/` for committing. The
+AssistiveTouch libraries under `Darwin/lib/lockdown/` are Apple Silicon only, so that extra is unavailable on Intel.
 
 From the project directory:
 

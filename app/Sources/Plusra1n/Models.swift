@@ -148,8 +148,17 @@ struct Extra: Identifiable, Hashable {
 }
 
 extension Extra {
+    #if arch(x86_64)
+    static let intelMac = true
+    #else
+    static let intelMac = false
+    #endif
+
     static let all: [Extra] = [
-        Extra(id: "assistive-touch", title: "AssistiveTouch", detail: "Floating Home button, handy if the physical one acts up on the port.", symbol: "circle.circle", available: true),
+        Extra(id: "assistive-touch", title: "AssistiveTouch",
+              detail: Extra.intelMac ? "Floating Home button. Apple Silicon only for now (its bundled libraries aren't built for Intel yet)."
+                                     : "Floating Home button, handy if the physical one acts up on the port.",
+              symbol: "circle.circle", available: !Extra.intelMac),
         Extra(id: "trollstore", title: "TrollStore helper",
               detail: "Persistence helper installed into the app you pick; its original is kept as a .bak. Boot the iOS 16.1 SSH ramdisk first, then boot iOS and open that app.",
               symbol: "shippingbox", available: true,

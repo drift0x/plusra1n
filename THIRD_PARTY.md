@@ -101,3 +101,14 @@ repository contains recipes, hashes and compact transformation deltas, not
 complete Apple rootfs, kernel, Cryptex or SEP images. Generated Apple executables,
 device tickets, stock hardware resources, logs and private host keys stay under
 ignored local paths. Plusra1n's BSD notice does not grant rights to Apple software.
+
+
+## Bundled Python runtime (app builds only)
+
+Plusra1n.app's engine package includes CPython 3.12.16 from
+[astral-sh/python-build-standalone](https://github.com/astral-sh/python-build-standalone) release 20261201
+(`install_only` builds for arm64 and x86_64), so users need neither Xcode nor the Command Line Tools. CPython is
+distributed under the Python Software Foundation License; the archives also contain the licenses of their bundled
+libraries (OpenSSL, SQLite, zlib, libffi, Tcl/Tk, etc.). URLs and SHA-256 checksums (matching the release's
+SHA256SUMS) are pinned in `tools/python-runtime.json`; `tools/fetch-python-runtime.sh` verifies them before packaging.
+It is not stored in this repository.

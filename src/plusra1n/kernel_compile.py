@@ -59,14 +59,32 @@ def clang_object(project, args, source, output):
     shutil.copyfile(output, cached)
 
 
+PREBUILT_LINKED = PREBUILT_OBJECTS.parent / 'linked'
+
+
+def link_helper(project, args, objects, output):
+    """Link helper objects with ld64.lld, or reuse the shipped result for exactly these arguments and objects.
+    End users (Apple Silicon or Intel) therefore never need a linker."""
+    import hashlib, shutil
+    digest = hashlib.sha256(json.dumps([str(a) for a in args]).encode())
+    for obj in objects:
+        digest.update(b'\0' + Path(obj).read_bytes())
+    cached = PREBUILT_LINKED / (digest.hexdigest() + '.macho')
+    if cached.is_file():
+        shutil.copyfile(cached, output)
+        return
+    project.run([project.linker(), *args, '-o', output, *objects])
+    PREBUILT_LINKED.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(output, cached)
+
+
 def assembly(project, source, work, entry, alignment=None):
     obj, linked = work / 'helper.o', work / 'helper.macho'
     clang_object(project, [], source, obj)
-    linker = project.linker()
-    args = [linker, '-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry]
+    args = ['-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry]
     if alignment:
         args += ['-sectalign', '__TEXT', '__text', hex(alignment)]
-    project.run([*args, '-no_fixup_chains', '-no_uuid', '-o', linked, obj])
+    link_helper(project, [*args, '-no_fixup_chains', '-no_uuid'], [obj], linked)
     data = linked.read_bytes()
     sections, symbols = macho_image(data)
     require(len(sections) == 1 and sections[0]['name'] == '__text', 'Unexpected linked helper sections.')
@@ -81,10 +99,9 @@ def c_helper(project, source, imports, work, entry, *, assembly_first=False, ali
                            '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-fno-unwind-tables',
                            '-fno-asynchronous-unwind-tables', *(['-fvisibility=hidden'] if hidden else [])], source, body)
     clang_object(project, [], imports, stubs)
-    linker = project.linker()
-    project.run([linker, '-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry,
-                 *(['-sectalign', '__TEXT', '__text', hex(alignment)] if alignment else []),
-                 '-no_fixup_chains', '-no_uuid', '-o', linked, *([stubs, body] if assembly_first else [body, stubs])])
+    link_helper(project, ['-arch', 'arm64', '-platform_version', 'ios', '16.1', '16.1', '-e', entry,
+                          *(['-sectalign', '__TEXT', '__text', hex(alignment)] if alignment else []),
+                          '-no_fixup_chains', '-no_uuid'], [stubs, body] if assembly_first else [body, stubs], linked)
     data = linked.read_bytes()
     sections, symbols = macho_image(data)
     sections = [s for s in sections if s['size']]

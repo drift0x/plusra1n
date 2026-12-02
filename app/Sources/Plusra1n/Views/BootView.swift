@@ -155,6 +155,11 @@ struct ProblemsCard: View {
                 Label("Something needs attention before booting", systemImage: "exclamationmark.triangle.fill")
                     .font(.headline).foregroundStyle(Theme.warn)
                 ForEach(model.problems, id: \.self) { Text("• \($0)").font(.callout).foregroundStyle(.secondary) }
+                if model.problems.contains(AppModel.rosettaProblem) {
+                    Button(model.installingRosetta ? "Installing Rosetta…" : "Install Rosetta") { model.installRosetta() }
+                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .disabled(model.installingRosetta)
+                }
             }
         }
     }

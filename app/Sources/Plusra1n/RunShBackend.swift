@@ -276,6 +276,12 @@ final class RunShBackend: Plusra1nBackend {
             where !fm.isExecutableFile(atPath: root.appendingPathComponent(tool).path) {
             out.append("Part of Plusra1n is missing (\((tool as NSString).lastPathComponent)). Download and reinstall the app.")
         }
+        #if arch(arm64)
+        // Several bundled tools are Intel builds: Apple Silicon runs them through Rosetta, which a new Mac lacks.
+        if !fm.fileExists(atPath: "/Library/Apple/usr/share/rosetta/rosetta") {
+            out.append(AppModel.rosettaProblem)
+        }
+        #endif
         // Any iOS version this board supports counts: 16.1 or 16.7.16 (each builds into its own target folder).
         let builds = Set(PortTarget.all.map(\.engineBuild))
         let built = builds.contains { build in

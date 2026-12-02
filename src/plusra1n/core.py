@@ -25,6 +25,33 @@ def require(condition: bool, message: str) -> None:
         raise PortError(message)
 
 
+ROSETTA_REQUIRED = 'ROSETTA_REQUIRED: Plusra1n needs Rosetta for some of its tools. Install it from the app (one click).'
+_CPU = {0x01000007: 'x86_64', 0x0100000C: 'arm64'}
+
+
+def macho_archs(path) -> set:
+    """Architectures in a Mach-O (thin or fat) file, read from its header (no lipo/Xcode needed)."""
+    import struct
+    with open(path, 'rb') as handle:
+        head = handle.read(8)
+        if len(head) < 8:
+            return set()
+        magic = struct.unpack('>I', head[:4])[0]
+        if magic in (0xCAFEBABE, 0xCAFEBABF):                      # fat, big-endian
+            count = struct.unpack('>I', head[4:8])[0]
+            size = 20 if magic == 0xCAFEBABE else 32
+            table = handle.read(count * size)
+            return {_CPU.get(struct.unpack_from('>I', table, i * size)[0], 'other') for i in range(count)}
+        if struct.unpack('<I', head[:4])[0] in (0xFEEDFACF, 0xFEEDFACE):  # thin, little-endian
+            return {_CPU.get(struct.unpack('<I', head[4:8])[0], 'other')}
+    return set()
+
+
+def rosetta_installed() -> bool:
+    return Path('/Library/Apple/usr/share/rosetta/rosetta').exists()
+
+
+
 def host_arch() -> str:
     return platform.machine()
 
@@ -171,25 +198,26 @@ class Project:
     def tool(self, name: str) -> str:
         from .dependencies import dependency
 
-        # On Apple Silicon (arm64) use the project-bundled Darwin/ Mach-O tools,
-        # which are the tested configuration. On Intel macOS (x86_64) the ARM
-        # bundle cannot execute, so resolve host-native tools from PATH
-        # (Homebrew) instead.
-        if platform.system() == "Darwin" and self.host_arch == "arm64":
-            fetched = dependency(self, 'Darwin/' + name)
-            if fetched is not None:
-                return str(fetched)
-            candidate = self.root / 'Darwin' / name
-            if candidate.exists():
-                require(candidate.is_file() and os.access(candidate, os.X_OK),
-                        f"Tool is not executable: {candidate}")
-                # Preserve the executable name: ld64.lld selects its mode from argv[0].
-                return str(candidate.absolute())
+        # Use the project-bundled (or pinned, auto-downloaded) Darwin/ tools on both Apple Silicon and Intel
+        # whenever they contain a slice this Mac can run. Many are Intel or universal builds: on Apple Silicon those
+        # run through Rosetta. PATH (e.g. Homebrew) is only a fallback for a tool that isn't bundled.
+        if platform.system() == "Darwin":
+            for candidate in (dependency(self, 'Darwin/' + name), self.root / 'Darwin' / name):
+                if candidate is None or not Path(candidate).exists():
+                    continue
+                candidate = Path(candidate)
+                require(candidate.is_file() and os.access(candidate, os.X_OK), f"Tool is not executable: {candidate}")
+                archs = macho_archs(candidate)
+                if not archs or self.host_arch in archs:       # scripts (no Mach-O header) run anywhere
+                    # Preserve the executable name: ld64.lld selects its mode from argv[0].
+                    return str(candidate.absolute())
+                if self.host_arch == 'arm64' and 'x86_64' in archs:
+                    require(rosetta_installed(), ROSETTA_REQUIRED + f' ({name} is an Intel build.)')
+                    return str(candidate.absolute())
+                break
         found = shutil.which(name)
         require(bool(found),
-                f"Missing tool '{name}'. On Apple Silicon restore the bundled "
-                f"Darwin/ directory; on Intel macOS install it via Homebrew "
-                f"(e.g. brew install libimobiledevice gnu-tar openssh curl).")
+                f"Missing tool '{name}'. Download and reinstall Plusra1n (its bundled tools are missing).")
         return found
 
     def linker(self) -> str:
