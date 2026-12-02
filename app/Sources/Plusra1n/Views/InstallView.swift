@@ -30,6 +30,20 @@ struct InstallView: View {
     var body: some View {
         Screen(title: "Install", subtitle: "One-time setup for \(model.target.version). Every step that changes the phone asks first.") {
             if !model.problems.isEmpty { ProblemsCard() }
+            if model.phonePasscode == true {
+                Card {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Turn off the passcode on iOS 15.8.8 first").font(.headline)
+                            Text("Settings → Touch ID & Passcode → Turn Passcode Off. The install writes to the phone's data, which a passcode keeps locked. You can set a passcode again on iOS 16 after the first boot.")
+                                .font(.callout).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "lock.fill").foregroundStyle(Theme.warn)
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.warn.opacity(0.6), lineWidth: 1.5))
+            }
             if let waiting = model.waitingForDFUStep {
                 Card {
                     HStack(alignment: .center, spacing: 12) {

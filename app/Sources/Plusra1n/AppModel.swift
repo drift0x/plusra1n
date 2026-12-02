@@ -39,6 +39,9 @@ final class AppModel: ObservableObject {
         if !busy { ramdisk = result }
     }
     @Published var problems: [String] = []
+    /// iOS 15 phone with a passcode: the install can't write to its (shared) data, so the Install screen says so first.
+    @Published var phonePasscode: Bool?
+    private var passcodeCheckedAt = Date.distantPast
     nonisolated static let rosettaProblem = "Rosetta isn't installed. Some of Plusra1n's tools need it on Apple Silicon."
     @Published var installingRosetta = false
 
@@ -240,6 +243,15 @@ final class AppModel: ObservableObject {
         let state = await backend.deviceState()
         if state != device { device = state }
         if state != .none && AppModel.key(state) != AppModel.key(lastSeen) { lastSeen = state }
+        if case .normal(_, let version) = state, version.hasPrefix("iOS 15") {
+            if Date().timeIntervalSince(passcodeCheckedAt) > 5 {      // the user may turn it off meanwhile
+                passcodeCheckedAt = Date()
+                let set = await backend.passcodeSet()
+                if set != phonePasscode { phonePasscode = set }
+            }
+        } else if phonePasscode != nil, state != .none {
+            phonePasscode = nil
+        }
         // First phone seen, or a different 6s Plus board: reload progress and checks from that board's folders.
         if let board = backend.detectedBoard, board != loadedBoard {
             loadedBoard = board

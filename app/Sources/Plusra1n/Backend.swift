@@ -35,6 +35,7 @@ protocol Plusra1nBackend {
 
 extension Plusra1nBackend {
     var detectedBoard: String? { nil }
+    func passcodeSet() async -> Bool? { nil }
 }
 
 struct BackendError: LocalizedError {

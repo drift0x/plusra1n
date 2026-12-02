@@ -115,6 +115,13 @@ final class RunShBackend: Plusra1nBackend {
         return .none
     }
 
+    /// Phone in normal iOS: is a passcode set? nil when it can't be read (no libimobiledevice, not paired, other mode).
+    func passcodeSet() async -> Bool? {
+        guard let info = ideviceinfo,
+              let answer = try? await capture(info, ["-k", "PasswordProtected"], timeout: 4).trimmed else { return nil }
+        return answer == "true" ? true : (answer == "false" ? false : nil)
+    }
+
     // MARK: actions
 
     func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws {

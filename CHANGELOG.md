@@ -2,6 +2,12 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## Unreleased
+
+### Added
+- The Install screen warns up front when the phone is on iOS 15 with a passcode (the install can't write to its data
+  while it's locked), instead of failing partway.
+
 ## v0.1.3 (Beta) — 2026-12-02
 
 App polish, plus two opt-in experiments (RAM only, never run on a phone yet): an iOS 17 kernel test and a 16.7.16 kernel test without KPP.
