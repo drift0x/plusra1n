@@ -2,7 +2,9 @@
 
 All notable changes to Plusra1n are documented in this file.
 
-## Unreleased
+## v0.1.2 (Beta) — 2026-12-02
+
+TSMC iPhone 6s Plus on iOS 16.7.16, and a polish pass on the app and engine.
 
 ### Added
 - **TSMC iPhone 6s Plus on iOS 16.7.16** (`n66map-20H392`): generated from the Samsung profile by
