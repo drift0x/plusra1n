@@ -2363,3 +2363,10 @@ Not built yet; nothing about NT7 has run on the phone.
   exists`. The patch step is now resumable: the leftover temp folder is removed first; per file, an existing .bak
   (the real original, moved by the crashed attempt) is kept and the patched file copied again; fairplayd.A2 link and
   the dropbear host key are redone only if missing. Test runs the script twice. Cause of the drop not known yet.
+- 2026-12-02: Remote smoke test of the stabilised engine (phone left in DFU, user away). `boot ios16 --panic-hold`
+  for n66ap-20H392 with the new engine (checkout code, ~/plusra1n data) sent the chain in 11 s; iOS 16.7.16 (20H392)
+  appeared on USB ~25 s later. Over USB SSH (read-only): root /dev/disk1s8, SpringBoard/backboardd/mediaserverd/wifid
+  running, AppleBCMWLANCore FirmwareLoaded = Yes (Wi-Fi works on 20H392 with the csr-access boot arg even though
+  WL3_DRIVER isn't ported), no crash reports since boot. Haptics not checked: the phone has a passcode, so the
+  syslog relay refuses until it's unlocked once. Not yet run on hardware: the install-path fixes, the corrected
+  20H392 haptics patch, Rosetta install, Intel.
