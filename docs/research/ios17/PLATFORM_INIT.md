@@ -48,3 +48,40 @@ test enforces this). Verified to apply cleanly to the phone's real devicetree.
 Unknowns only a boot settles: SoC-specific register writes in `AppleT801xIO`; whether bring-up PMGR's idea of the
 power domains fits the A9's pmgr data; the A9 interrupt controller/timer under the 17 kernel; anything A10-specific in
 architectural register values (TCR/SCTLR) not covered by [A10_CPU.md](A10_CPU.md).
+
+## Update 2026-12-03: the first-boot blocker is IOPMrootDomain, not the chip PMGR
+
+On hardware the 17 kernel now runs all the way into IOKit driver start (past machine_init, the sysctl startup
+entries, and into AppleImage4). The stop is a kernel data abort inside **AppleImage4** (decoded from the panic
+screen: pc `0xfffffff005b5f930`, lr `0xfffffff005b5b9e0`, both in `com.apple.security.AppleImage4`; message
+"Kernel data abort.").
+
+What the code and the console agree on:
+- AppleImage4's nonce-manager setup function (`0xfffffff005b5403c`) looks up **`/IOPowerConnection/IOPMrootDomain`**
+  — IOKit's *generic* power-management root (`IOPMrootDomain`), created at runtime by the platform expert, **not**
+  the SoC clock/power driver (`AppleBringUpPMGR`/`AppleS8000PMGR`). When it is absent it logs
+  "root power domain not yet available: 19" (ENODEV) — the last console line on the phone.
+- That same function then calls the DER/property path (`…b5b750` → `…b5b97c`, lr matches) whose leaf
+  (`0xfffffff005b5f904`) reads `ctx[0x40 + 8*idx]` from a context pointer that is NULL/near-NULL → the abort.
+- So AppleImage4 proceeds without `IOPMrootDomain` and dereferences the NULL it got back.
+
+Static facts (no device):
+- The alias drivers the DT patches target both exist in the 17 kernel: `arm-io,t8010` (AppleT8010 IO, 60 refs) and
+  `pmgr1,bring-up` (AppleBringUpPMGR, 2 refs) each have exactly one match personality. So arm-io/pmgr have candidate
+  drivers; whether they attach and raise the power plane is a runtime question.
+- `IOPMrootDomain` is not a match personality (0 refs in prelink info): it is constructed during IOKit startup, so
+  its absence is an ordering/bring-up problem, not a missing kext.
+
+Open question that decides the fix: **why is `IOPMrootDomain` not published when AppleImage4's nonce manager runs?**
+Either (a) IOKit power-plane bring-up never completes because the platform expert / arm-io / pmgr bring-up is stuck
+or non-fatally failed earlier, or (b) AppleImage4's nonce manager is started too early relative to `IOPMrootDomain`.
+
+Next steps:
+- Off-phone: establish how AppleImage4's nonce manager is entered (IOService match vs a kernel startup callout) and
+  what in this kernel publishes `IOPMrootDomain` and what it waits on. This separates (a) from (b).
+- One instrumented boot (with the user): confirm whether `arm-io`/`pmgr` attach and whether `IOPMrootDomain` is ever
+  published. A deliberately tolerant AppleImage4 path (NULL-guarded) is a *diagnostic* to reveal the next blocker and
+  to see whether `IOPMrootDomain` appears later (pure ordering) — not the fix.
+- Fix, once (a)/(b) is known: either make `IOPMrootDomain` available before the nonce manager (ordering / platform
+  bring-up) or supply the missing platform power service. Any device-tree change that drives real power/GPIO hardware
+  is applied only with the user present.
