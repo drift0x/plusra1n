@@ -77,7 +77,16 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
           preserve_text_span=True, registration_only=False, full_donor_metadata=True,
           private_bindings=None, private_review=None, slot_overrides=None,
           extra_donor_slots=None, donor_word_patches=None, finalize=None, non_instruction_words=None,
-          skip_donor_slots=None, expanded_segments=None, entry_transform=None):
+          skip_donor_slots=None, expanded_segments=None, entry_transform=None, version_marker=True):
+    """Transplant donor bundle NAME into the allocation of bundle OLD of `source`; writes work/kernelcache.raw.
+
+    version_marker (default True, used by every iOS 16 chain stage): the source must contain SOURCE_MARKER exactly
+    once and it is rewritten to TARGET_MARKER. False is an explicit opt-out for kernels that never carried a chain
+    marker (the stock iOS 17 kernel re-host, kernel_rehost): both markers must then be None and no byte outside the
+    reclaimed allocation and the prelink XML changes.
+    """
+    if not version_marker:
+        require(SOURCE_MARKER is None and TARGET_MARKER is None, 'Markers given with version_marker=False')
     OUT = work
     k, d = KC(source), KC(donor)
     old={s['name']:s for s in k.ksegments(OLD)}
@@ -294,13 +303,15 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     info=next(s for s in k.segments if s['name']=='__PRELINK_INFO')
     require(len(xml)<=info['size'],'Prelink XML exceeds existing allocation')
     at=k.offset(info['addr']);out[at:at+info['size']]=xml.ljust(info['size'],b'\0')
-    marker=SOURCE_MARKER
-    newmarker=TARGET_MARKER or (b'\x1b[35mAU3:%.128s\x1b[0m\n\0' if preserve_text_span
-               else b'\x1b[35mAU2:%.128s\x1b[0m\n\0')
-    require(k.data.count(marker)==1,'AG1 version marker differs')
-    ma=k.data.index(marker);out[ma:ma+len(marker)]=newmarker
     allowed=[(k.offset(old[n]['addr']),k.offset(old[n]['addr'])+old[n]['size']) for n in PARTS]
-    allowed += [(at,at+info['size']),(ma,ma+len(marker))]
+    allowed += [(at,at+info['size'])]
+    if version_marker:
+        marker=SOURCE_MARKER
+        newmarker=TARGET_MARKER or (b'\x1b[35mAU3:%.128s\x1b[0m\n\0' if preserve_text_span
+                   else b'\x1b[35mAU2:%.128s\x1b[0m\n\0')
+        require(k.data.count(marker)==1,'AG1 version marker differs')
+        ma=k.data.index(marker);out[ma:ma+len(marker)]=newmarker
+        allowed += [(ma,ma+len(marker))]
     restored=bytearray(out)
     for a,z in allowed:restored[a:z]=k.data[a:z]
     require(restored==k.data and len(out)==len(k.data),'Changed bytes outside explicit allocations')
