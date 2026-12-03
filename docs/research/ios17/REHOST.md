@@ -113,3 +113,10 @@ AppleS8000IO publishes the arm-io children, but AppleS8000PerformanceController 
 phone node carries) attaches to a nub the PMGR stack publishes, so it and the CPU performance arbiter stay unattached
 until R3; "AMFI: No PMGR?" stays until R3 as well. The bundle builder re-checks the devicetree aliases against a
 re-hosted kernel (aliases are applied at bundle time), and the alias guard now inspects every field of every patch kind.
+
+### First R1+R2 boot (2026-12-03): works
+The transplanted AppleS8000 (arm-io) starts and publishes its children: AppleInterruptController, the watchdog
+("Reconfig Watchdog"), AppleGPIOICController, AppleS8000AES (registers at phys 0x20a108000/0x2102d8000), the USB PHY
+(AppleS5L8960XUSBPhy), three AppleS5L8940XI2CController buses, IOSurface/scaler (IOSA), AppleSocHot, AppleDieTempController,
+AppleARMBacklight, AppleARMLightEmUp. Last console line: "MSR Driver Waiting for IOSurfaceRoot". Then the same green panic
+as before ("AMFI: No PMGR?", caller 0xfffffff005b85420), as expected until R3 (the PMGR stack).
