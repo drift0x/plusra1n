@@ -24,8 +24,11 @@ class FakeKC:
 class ProfileShapeTests(unittest.TestCase):
     def test_counts_and_encodings(self):
         sites = PROFILE['sites']
-        self.assertEqual(len(sites), 16)
-        self.assertEqual(sum(s['kind'] == 'nop_write' for s in sites), 6)
+        self.assertEqual(len(sites), 18)
+        # 6 lockdown writes + the 2 region-bound writes in the __LAST pinst stubs the start path calls.
+        self.assertEqual(sum(s['kind'] == 'nop_write' for s in sites), 8)
+        self.assertEqual({s['va'] for s in sites if int(s['va'], 16) >= 0xfffffff0078c0000},
+                         {'0xfffffff0078c0028', '0xfffffff0078c0030'})
         self.assertEqual(sum(s['kind'] == 'read_zero' for s in sites), 10)
         for s in sites:
             exp, repl = int(s['expected'], 16), int(s['replacement'], 16)
@@ -65,13 +68,13 @@ class ApplyTests(unittest.TestCase):
             apply_ctrr_disable(bytes(bad), kc, prof)
 
     @unittest.skipUnless(REAL_KERNEL.is_file(), 'iOS 17 kernel not extracted on this Mac')
-    def test_real_kernel_exact_16_sites(self):
+    def test_real_kernel_exact_sites(self):
         from plusra1n.kc import KC
         kc = KC(REAL_KERNEL)
         data = KC(REAL_KERNEL).data
         out = apply_ctrr_disable(data, kc, PROFILE)
         site_offsets = {kc.offset(int(s['va'], 16)) for s in PROFILE['sites']}
-        # Exactly the 16 CTRR words change; every differing byte lies inside one of those words.
+        # Exactly the profiled CTRR words change (16 in __TEXT_EXEC + 2 in the __LAST pinst stubs); every differing byte lies inside one of those words.
         changed_words = {i & ~3 for i in range(len(data)) if data[i] != out[i]}
         self.assertEqual(changed_words, site_offsets)
         for s in PROFILE['sites']:

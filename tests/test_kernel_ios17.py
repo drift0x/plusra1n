@@ -62,7 +62,7 @@ class RealKernelBuildTests(unittest.TestCase):
             self.assertEqual(im4p_type(payload), 'rkrn')
             self.assertEqual(hashlib.sha256(payload).hexdigest(), record['im4p_sha256'])
             self.assertEqual(project.stage('kernel')['monitor'], None)
-            self.assertEqual(record['ctrr_sites'], 16)
+            self.assertEqual(record['ctrr_sites'], 18)
             self.assertEqual(record['a10_cpu_sites'], 1053)
             return record, payload_field(payload)
 
