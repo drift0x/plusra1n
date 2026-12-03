@@ -178,3 +178,6 @@ With the lock-regs fix the kernel ran past machine_init and stopped in a CPU-exc
 correction): format 0xfffffff00704f3e1 = "%s at pc 0x%016llx, lr 0x%016llx (saved state: ...)" (the kernel exception
 panic), caller 0xfffffff0078b29a8 = the `bl` right after loading that string. The panic screen now shows four codes
 with a black gap after each stripe: format, caller, the message (first vararg) and the faulting pc (second vararg).
+Four-code screen (2026-12-03 morning): A/B as overnight, C = 0xfffffff00704fcd4 "Kernel data abort." -- a data abort
+in kernel mode. The pc code's low 15 bits read cleanly (…7f26) but its top bits sit under glare, so the panic screen
+now paints only the faulting pc and lr, 24 stripes each, with half of every stripe black.
