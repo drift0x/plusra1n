@@ -1061,7 +1061,11 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
                 build_nokpp_kernel(other)
             else:
                 from .kernel_ios17 import build_ios17_kernel
-                build_ios17_kernel(other)
+                try:
+                    build_ios17_kernel(other)
+                except PortError as error:
+                    raise PortError(f'{error} Build the kernel first with "ios17-kernel" (add --rehost-donor PATH, or '
+                                    '--no-rehost to test without the A9 drivers), then try this boot again.') from error
         require('kernel' in other.read_state()['stages'],
                 f'The iOS {version} kernel isn\'t built yet. Select iOS {version} in the app and run its '
                 '"Build kernel" step first, then try this boot again.')
@@ -1174,6 +1178,9 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         spec = load_json(spec_file)
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
         swap_dt = [p for p in spec['patches'] if p.get('enabled', True)]
+        if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
+            from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
+            check_devicetree(spec)
     if swap_dt:
         from .devicetree import apply_patches
         base_dt = work / 'devicetree.base.dtb'

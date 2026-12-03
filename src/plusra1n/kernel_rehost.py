@@ -37,7 +37,7 @@ KNOWN_CORRECTIONS = {0xfffffff005a30424: 0xfffffff005ac6424, 0xfffffff005a2eb6c:
                      0xfffffff005a2e588: 0xfffffff005ac4268}
 # Devicetree compatibles that would start the iOS 17 twins of R1/R2 (AppleHurricaneErrorHandler defines the same
 # AppleARM64ErrorHandler class as AppleTwisterErrorHandler; AppleT8010 depends on it): never alongside the re-host.
-TWIN_COMPATIBLES = ('t8010', 'hurricane')
+TWIN_COMPATIBLES = ('t8010', 'hurricane', 'cpu-error-handler')
 SEGMENTS = ('__TEXT', '__TEXT_EXEC', '__DATA', '__DATA_CONST')
 
 
@@ -88,11 +88,26 @@ def validate_profile(profile: dict) -> list[dict]:
 
 
 def check_devicetree(patches: dict) -> None:
-    """No enabled devicetree alias may start R1/R2's iOS 17 twins (AppleT8010, AppleHurricaneErrorHandler)."""
+    """No enabled devicetree patch may start R1/R2's iOS 17 twins (AppleT8010, AppleHurricaneErrorHandler).
+
+    Every string the patch carries is checked (any kind, any field), except its own commentary."""
+    commentary = {'id', 'hypothesis', 'safety', 'note', 'disabled_because', 'why'}
+
+    def strings(value):
+        if isinstance(value, str):
+            yield value
+        elif isinstance(value, dict):
+            for key, item in value.items():
+                if key not in commentary:
+                    yield from strings(item)
+        elif isinstance(value, list):
+            for item in value:
+                yield from strings(item)
+
     for patch in patches.get('patches', []):
         if patch.get('enabled', True):
-            entry = str(patch.get('entry', '')) + str(patch.get('value', ''))
-            require(not any(word in entry for word in TWIN_COMPATIBLES),
+            text = ' '.join(strings(patch)).lower()
+            require(not any(word in text for word in TWIN_COMPATIBLES),
                     f"Devicetree patch {patch['id']} is enabled: with the re-host it would start a second "
                     'AppleARM64ErrorHandler/arm-io driver. Disable it (enabled=false) or build with --no-rehost.')
 

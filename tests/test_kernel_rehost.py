@@ -191,6 +191,20 @@ class DevicetreeTests(unittest.TestCase):
         with self.assertRaisesRegex(PortError, 'DT17-1'):
             rehost.check_devicetree(spec)
 
+    def test_any_field_of_any_kind_is_checked_but_not_commentary(self):
+        sneaky = {'patches': [{'id': 'X', 'kind': 'add-function', 'node': '/device-tree/arm-io',
+                               'properties': {'compatible': ['cpu-error-handler,t8010']}, 'enabled': True}]}
+        with self.assertRaisesRegex(PortError, 'X is enabled'):
+            rehost.check_devicetree(sneaky)
+        harmless = {'patches': [{'id': 'Y', 'kind': 'append-compatible', 'node': '/device-tree/arm-io', 'entry': 'x,s8000',
+                                 'note': 'unlike the t8010 alias', 'enabled': True}]}
+        rehost.check_devicetree(harmless)
+
+    def test_the_bundle_builder_rechecks_a_rehosted_kernel(self):
+        src = (ROOT / 'src/plusra1n/sshrd.py').read_text()
+        self.assertIn("if kstage.get('rehost'):", src)
+        self.assertIn('check_devicetree(spec)', src)
+
     @unittest.skipUnless(PHONE_DT.is_file() and (ROOT / 'Darwin/img4tool').is_file(), "phone's DeviceTree not extracted")
     def test_the_phone_matches_the_donors_and_never_the_twins(self):
         import subprocess

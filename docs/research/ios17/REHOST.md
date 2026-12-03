@@ -105,3 +105,11 @@ Five investigators plus an adversarial re-check (static only):
 Reproduce: `PYTHONPATH=src python3 -m unittest tests.test_kernel_rehost` (needs `k17.raw` and `k16-ipad6f.raw` in
 `~/Developer/plusra1n-research/ios17/`); re-derive with `PYTHONPATH=src:tools python3 tools/derive_rehost_bindings.py
 k16-ipad6f.raw k17.raw docs/research/ios17/rehost/core-private-17.json profiles/targets/n66ap-21H461/rehost.json --check`.
+
+### Review notes (R1/R2, 2026-12-03)
+An independent review re-checked all 102 R1/R2 bindings against k16-ipad6f.raw and k17.raw (whole functions with
+field offsets kept, BL targets through the stubs, strings, vtables): none wrong. Expected on the first R1+R2 boot:
+AppleS8000IO publishes the arm-io children, but AppleS8000PerformanceController (IONameMatch 'pmgr,s8000', which no
+phone node carries) attaches to a nub the PMGR stack publishes, so it and the CPU performance arbiter stay unattached
+until R3; "AMFI: No PMGR?" stays until R3 as well. The bundle builder re-checks the devicetree aliases against a
+re-hosted kernel (aliases are applied at bundle time), and the alias guard now inspects every field of every patch kind.
