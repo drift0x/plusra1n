@@ -100,7 +100,7 @@ def find_page_cave(data: bytes, kc, size: int, avoid: tuple[int, int] | None = N
     for start, length in zero_runs(data, kc):
         va = (start + gap + PAGE - 1) & ~(PAGE - 1)
         while va + size <= start + length:
-            if avoid is None or va + size <= avoid[0] or va >= avoid[1]:
+            if avoid is None or va + size <= avoid[0] or va >= avoid[1] + gap:
                 best = va
                 break
             va += PAGE

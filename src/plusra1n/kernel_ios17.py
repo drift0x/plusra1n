@@ -256,6 +256,10 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         say(f"Framebuffer markers ON: {len(bands)} checkpoints, {layout}, painted before any console:", 'info')
         for band in bands:
             say(f"  band {band['band']} ({band['colour']}): {band['label']}", 'info')
+        if marker.get('panic_text'):
+            text = marker['panic_text']
+            say(f"Panic text screen ON: renderer at {text['va']} ({text['size']} bytes, vinfo {text['vinfo']}); a panic "
+                "after the console is up shows its full message and holds, earlier panics show the stripe codes.", 'info')
     say(f"Next: on the iOS 16.1 target, boot ios16-sshrd --kernel-from {project.target} (RAM only). RESEARCH, never booted.",
         'info')
     return record

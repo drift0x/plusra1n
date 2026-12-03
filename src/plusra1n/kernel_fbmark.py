@@ -147,6 +147,14 @@ PANIC_STUB = [0xd5034fdf, None, None, 0xb4000a4a, None, 0xd50b7e29, 0xd5033f9f, 
               0xd1000529, 0x17ffffef, 0xd1000631, 0xb5fffd51, 0xd5033f9f, 0x14000000, None, None,
               None, None, None, None]
 PANIC_ADRP, PANIC_LDR, PANIC_LINK, PANIC_EXCFMT, PANIC_DETFMT = 1, 2, (86, 87), (88, 89), (90, 91)
+# Panic text screen (an io_panic checkpoint with a 'vinfo' field; kernel_panic_text): these words go in front of
+# PANIC_STUB. They mask DAIF, save x0-x7/x30, `bl` the text renderer with the panic's own arguments, restore them and
+# fall through into PANIC_STUB unchanged. The renderer never returns once it has drawn (it holds in `b .`); it returns
+# only when the video console is not up (vinfo.v_baseaddr == 0: early boot) or the panic is a fault inside itself,
+# and the stripe codes are painted as before. PANIC_STUB's indices (and its link address) shift by len(PANIC_DISPATCH).
+PANIC_DISPATCH = [0xd5034fdf, 0xd10143ff, 0xa90007e0, 0xa9010fe2, 0xa90217e4, 0xa9031fe6, 0xf90023fe, None,
+                  0xa94007e0, 0xa9410fe2, 0xa94217e4, 0xa9431fe6, 0xf94023fe, 0x910143ff]
+DISPATCH_BL = 7
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
@@ -160,6 +168,21 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'io_mark': (MARK_STUB, (8, 9), (None, None), None),
          'io_panic': (PANIC_STUB, (4, 9), (None, None), None)}
 BANDLESS = {'io_index', 'io_mark', 'io_panic'}
+
+
+def panic_text(point: dict) -> bool:
+    """An io_panic checkpoint that renders the panic text first (it names the kernel's vinfo)."""
+    return point.get('kind') == 'io_panic' and bool(point.get('vinfo'))
+
+
+def stub_layout(point: dict):
+    """(template, (adr field, register), (band field, register), colour fields, prefix words) of a checkpoint's stub,
+    without the displaced instruction and the branch back. Only a panic-text io_panic has a prefix."""
+    template, adr, band, colour = KINDS[point.get('kind', 'paint')]
+    if panic_text(point):
+        pre = len(PANIC_DISPATCH)
+        return list(PANIC_DISPATCH) + list(template), (adr[0] + pre, adr[1]), band, colour, pre
+    return list(template), adr, band, colour, 0
 # Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
@@ -298,7 +321,7 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
 
     for point in checkpoints:
         require(point.get('kind', 'paint') in KINDS, f"Unknown checkpoint kind {point.get('kind')!r}.")
-    words_of = lambda point: len(KINDS[point.get('kind', 'paint')][0]) + 2
+    words_of = lambda point: len(stub_layout(point)[0]) + 2
     code_bytes = len(ENTRY_STUB) * 4 + sum(words_of(p) for p in checkpoints) * 4
     need = code_bytes + 15 + DATA_BYTES
     if cave_va is None:
@@ -307,6 +330,19 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
     cave_off = kc.offset(cave_va)
     require(all(b == 0 for b in out[cave_off:cave_off + need]), f'Cave at {cave_va:#x} is not zero-filled.')
     data_va = (cave_va + code_bytes + 15) & ~15
+
+    text_points = [p for p in checkpoints if panic_text(p)]
+    require(len(text_points) <= 1, 'At most one panic-text io_panic checkpoint.')
+    text_record = None
+    if text_points:                                      # the renderer, in its own page-aligned cave
+        from .kernel_panic_text import place
+        point = text_points[0]
+        require('exception_format' in point, 'io_panic needs the exception_format.')
+        placed, text_record = place(bytes(out), kc, vinfo=int(point['vinfo'], 16),
+                                    exception_format=int(point['exception_format'], 16),
+                                    avoid=(cave_va, data_va + DATA_BYTES))
+        out[:] = placed
+        text_va = int(text_record['entry'], 16)
 
     def put(va, words):
         for n, word in enumerate(words):
@@ -337,19 +373,22 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         require(word == expected, f'Checkpoint {va:#x}: kernel word {word:#010x} != expected {expected:#010x}.')
         require(not pc_relative(word), f'Checkpoint {va:#x}: {word:#010x} is PC-relative and cannot be displaced.')
         kind = point.get('kind', 'paint')
-        template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
+        template, (adr_at, adr_reg), (band_at, band_reg), colour_at, pre = stub_layout(point)
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
         if kind == 'io_panic':                           # terminal: paints fmt/caller codes, then holds
-            stub[PANIC_ADRP] = _adrp(9, stub_va + PANIC_ADRP * 4, slot_va)
-            stub[PANIC_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
-            stub[PANIC_LINK[0]], stub[PANIC_LINK[1]] = stub_va & 0xffffffff, stub_va >> 32
+            if pre:                                      # panic text first: bl the renderer
+                stub[DISPATCH_BL] = 0x94000000 | (_b(text_va - (stub_va + DISPATCH_BL * 4)) & 0x3ffffff)
+            panic_va = stub_va + pre * 4                 # PANIC_STUB's own start (its slide reference)
+            stub[pre + PANIC_ADRP] = _adrp(9, panic_va + PANIC_ADRP * 4, slot_va)
+            stub[pre + PANIC_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
+            stub[pre + PANIC_LINK[0]], stub[pre + PANIC_LINK[1]] = panic_va & 0xffffffff, panic_va >> 32
             require('exception_format' in point, 'io_panic needs the exception_format (unslid VA of the exception panic format).')
             exc = int(point['exception_format'], 16)
-            stub[PANIC_EXCFMT[0]], stub[PANIC_EXCFMT[1]] = exc & 0xffffffff, exc >> 32
+            stub[pre + PANIC_EXCFMT[0]], stub[pre + PANIC_EXCFMT[1]] = exc & 0xffffffff, exc >> 32
             require('detail_format' in point, 'io_panic needs the detail_format (unslid VA of the exit-reason panic format).')
             det = int(point['detail_format'], 16)
-            stub[PANIC_DETFMT[0]], stub[PANIC_DETFMT[1]] = det & 0xffffffff, det >> 32
+            stub[pre + PANIC_DETFMT[0]], stub[pre + PANIC_DETFMT[1]] = det & 0xffffffff, det >> 32
         elif kind == 'io_mark':                          # paints this site's constant code; no band/colour
             code = int(point['code'], 16)
             require(0 <= code < (1 << 24), 'io_mark codes are 24-bit.')
@@ -391,7 +430,7 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
                       'colour': f'{colours[band]:#010x}'})
         stub_va += len(stub) * 4
     return {'patched': bytes(out), 'cumulative': cumulative, 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}',
-            'data_va': f'{data_va:#x}',
+            'data_va': f'{data_va:#x}', 'panic_text': text_record,
             'original_target': f'{original_target:#x}', 'bands': bands}
 
 

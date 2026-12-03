@@ -237,9 +237,11 @@
    "va": "0xfffffff00720669c",
    "expected": "0xa9ba6ffc",
    "kind": "io_panic",
-   "label": "PANIC HOLD: panic_trap_to_debugger -> paints fmt / caller codes (white/BLUE) and spins forever",
+   "label": "PANIC HOLD: panic_trap_to_debugger -> full panic text on screen once the video console is up (else fmt / caller stripe codes) and spins forever",
    "exception_format": "0xfffffff00704f3e1",
-   "detail_format": "0xfffffff007079d2f"
+   "detail_format": "0xfffffff007079d2f",
+   "vinfo": "0xfffffff0079203b8",
+   "vinfo_note": "video_console.c vinfo (struct vc_info): initialize_screen (0xfffffff007318e18) sets x24 = &vinfo and stores the mapped base at +0x10 (str x27, [x24, #0x10]); zero until the console is mapped, then the renderer (kernel_panic_text) draws the panic text, else the stripes"
   }
  ],
  "cumulative": false,

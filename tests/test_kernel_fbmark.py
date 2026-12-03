@@ -1,3 +1,4 @@
+import hashlib
 import json
 import struct
 import unittest
@@ -122,7 +123,7 @@ class RealKernelTests(unittest.TestCase):
         total = 0
         for band, point in enumerate(points, start=1):
             va = int(point['va'], 16)
-            template, (adr_at, adr_reg), (band_at, band_reg), colour_at = fb.KINDS[point.get('kind', 'paint')]
+            template, (adr_at, adr_reg), (band_at, band_reg), colour_at, _ = fb.stub_layout(point)
             size = len(template) + 2
             self.assertEqual(fb._b_target(self.word(out, va), va), stub)                    # hook -> stub
             words = [self.word(out, stub + i * 4) for i in range(size)]
@@ -140,7 +141,12 @@ class RealKernelTests(unittest.TestCase):
             total += size
         code = len(fb.ENTRY_STUB) + total
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
-        self.assertEqual(changed, 1 + len(points) + code)
+        text = rec['panic_text']
+        renderer = 0
+        if text:                                                                            # its own cave, all new
+            off = self.kc.offset(int(text['va'], 16))
+            renderer = sum(1 for i in range(off & ~3, off + text['size'], 4) if out[i:i + 4] != b'\0' * 4)
+        self.assertEqual(changed, 1 + len(points) + code + renderer)
         off = self.kc.offset(data)
         self.assertEqual(out[off:off + fb.DATA_BYTES], b'\0' * fb.DATA_BYTES)
 
@@ -164,7 +170,7 @@ class RealKernelTests(unittest.TestCase):
         stub = int(rec['cave_va'], 16) + len(fb.ENTRY_STUB) * 4
         for band, point in enumerate(points, start=1):
             kind = point.get('kind', 'paint')
-            template, _, (band_at, band_reg), _ = fb.KINDS[kind]
+            template, _, (band_at, band_reg), _, _ = fb.stub_layout(point)
             words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
             if kind in ('io', 'io_once', 'io_paint', 'io_index', 'io_mark', 'io_panic'):  # own layout, tested below
                 stub += (len(template) + 2) * 4
@@ -191,7 +197,7 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(kinds.count('io_once'), 1)
         once_band = kinds.index('io_once') + 1
         for band, point in enumerate(points, start=1):
-            template = fb.KINDS[point.get('kind', 'paint')][0]
+            template, _, _, _, pre = fb.stub_layout(point)
             words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
             if point.get('kind') == 'io_once':
                 self.assertEqual(fb._b_target(0x14000000 | (words[fb.ONCE_BL] & 0x3ffffff), stub + fb.ONCE_BL * 4), io_map)
@@ -205,9 +211,13 @@ class RealKernelTests(unittest.TestCase):
                 self.assertFalse(any(w >> 26 == 0x25 for w in words[:-1]))                      # no bl at all
                 self.assertTrue(band - once_band < fb.STRIP_LINES)
             elif point.get('kind') == 'io_panic':
-                self.assertEqual(adrp_page(words[fb.PANIC_ADRP], stub + fb.PANIC_ADRP * 4), slot & ~0xfff)
+                panic = stub + pre * 4                                                          # PANIC_STUB start
+                self.assertEqual(words[:pre], [w if w is not None else words[fb.DISPATCH_BL]
+                                               for w in fb.PANIC_DISPATCH[:pre]])
+                words = words[pre:]
+                self.assertEqual(adrp_page(words[fb.PANIC_ADRP], panic + fb.PANIC_ADRP * 4), slot & ~0xfff)
                 self.assertEqual(words[fb.PANIC_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)
-                self.assertEqual(words[fb.PANIC_LINK[0]] | words[fb.PANIC_LINK[1]] << 32, stub)  # own link address
+                self.assertEqual(words[fb.PANIC_LINK[0]] | words[fb.PANIC_LINK[1]] << 32, panic)  # own link address
                 self.assertEqual(words[85], 0x14000000)                                         # ends in b .
                 self.assertFalse(any(w >> 26 == 0x25 for w in words[:86]))                      # no bl: no reboot path
                 self.assertEqual(words[60], 0xd2800051)                                         # two codes
@@ -235,6 +245,80 @@ class RealKernelTests(unittest.TestCase):
             stub += (len(template) + 2) * 4
         with self.assertRaisesRegex(PortError, 'status_slot'):
             fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'])
+
+    # -- panic text screen (kernel_panic_text) -------------------------------------------------------------------
+    def panic_point(self):
+        return next(p for p in LADDER['checkpoints'] if p.get('kind') == 'io_panic')
+
+    def test_vinfo_is_the_record_initialize_screen_fills(self):
+        # initialize_screen (0xfffffff007318e18; reached from PE_initialize_console and PE_init_iokit) builds
+        # x24 = &vinfo, maps the screen with ml_io_map and stores, under its lock, the new console record.
+        vinfo = int(self.panic_point()['vinfo'], 16)
+        self.assertEqual(vinfo, 0xfffffff0079203b8)
+        adrp, add = self.word(self.pristine, 0xfffffff007318e58), self.word(self.pristine, 0xfffffff007318e5c)
+        self.assertEqual((adrp & 0x9f00001f, add & 0xffc003ff), (0x90000018, 0x91000318))   # adrp/add x24
+        page = (0xfffffff007318e58 & ~0xfff) + ((((adrp >> 5) & 0x7ffff) << 2 | (adrp >> 29) & 3) << 12)
+        self.assertEqual(page + ((add >> 10) & 0xfff), vinfo)
+        self.assertEqual(fb._b_target(0x14000000 | self.word(self.pristine, 0xfffffff007318ff0) & 0x3ffffff,
+                                      0xfffffff007318ff0), int(LADDER['ml_io_map']['va'], 16))  # bl ml_io_map
+        for va in (0xfffffff00731905c, 0xfffffff0073190bc):
+            self.assertEqual(self.word(self.pristine, va), 0xf9000b1b)    # str x27, [x24, #0x10]: v_baseaddr
+        self.assertEqual(self.word(self.pristine, 0xfffffff0073190b4), 0x29002b0b)  # stp w11, w10, [x24]: h, w
+        data = next(s for s in self.kc.segments if s['name'] == '__DATA')
+        self.assertTrue(data['addr'] <= vinfo < data['addr'] + data['vmsize'])
+
+    def test_panic_hold_calls_the_text_renderer_first(self):
+        from plusra1n import kernel_panic_text as pt
+        point = self.panic_point()
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=LADDER['checkpoints'],
+                                 io_map=LADDER['ml_io_map'], status_slot=LADDER['status_slot'])
+        out = rec.pop('patched')
+        text = rec['panic_text']
+        entry = int(text['entry'], 16)
+        self.assertEqual(entry % 0x1000, 0)                                           # ADRP in the blob
+        stub = int(rec['cave_va'], 16) + len(fb.ENTRY_STUB) * 4
+        for p in LADDER['checkpoints']:
+            if p is point:
+                break
+            stub += (len(fb.stub_layout(p)[0]) + 2) * 4
+        va = int(point['va'], 16)
+        self.assertEqual(fb._b_target(self.word(out, va), va), stub)                 # hook -> dispatcher
+        template, _, _, _, pre = fb.stub_layout(point)
+        self.assertEqual(pre, len(fb.PANIC_DISPATCH))
+        words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
+        bl = words[fb.DISPATCH_BL]
+        self.assertEqual(bl >> 26, 0x25)
+        self.assertEqual(fb._b_target(0x14000000 | bl & 0x3ffffff, stub + fb.DISPATCH_BL * 4), entry)
+        self.assertEqual(words[0], 0xd5034fdf)                                        # msr daifset, #0xf first
+        self.assertEqual(sum(1 for w in words if w >> 26 == 0x25), 1)                 # the only call
+        fixed = [i for i, w in enumerate(fb.PANIC_STUB) if w is not None]
+        self.assertEqual([words[pre + i] for i in fixed], [fb.PANIC_STUB[i] for i in fixed])  # stripes intact
+        self.assertEqual(words[pre + fb.PANIC_LINK[0]] | words[pre + fb.PANIC_LINK[1]] << 32, stub + pre * 4)
+        # The renderer: the pinned blob, linked for this address, in __TEXT_EXEC, clear of the ladder's cave.
+        blob = pt.link(pt.template(), entry, vinfo=0xfffffff0079203b8,
+                       exception_format=int(point['exception_format'], 16))
+        self.assertEqual(out[self.kc.offset(entry):self.kc.offset(entry) + len(blob)], blob)
+        self.assertEqual(text['linked_sha256'], hashlib.sha256(blob).hexdigest())
+        self.assertEqual(text['template_sha256'], pt.BLOB_SHA256)
+        off = self.kc.offset(entry)
+        self.assertEqual(self.kernel[off:off + len(blob)], bytes(len(blob)))         # was a zero cave
+        texec = next(s for s in self.kc.segments if s['name'] == '__TEXT_EXEC')
+        self.assertTrue(texec['addr'] <= entry and entry + len(blob) <= texec['addr'] + texec['size'])
+        self.assertTrue(entry >= int(rec['data_va'], 16) + fb.DATA_BYTES or entry + len(blob) <= int(rec['cave_va'], 16))
+        cfg = pt.config_offset(pt.template())
+        self.assertEqual(struct.unpack_from('<5Q', blob, cfg),
+                         (entry + cfg, 0xfffffff0079203b8, 0xfffffff00704f3e1, entry, len(blob)))
+        # The exception format the renderer compares against is the kernel's exception panic string.
+        self.assertTrue(self.kc.read(0xfffffff00704f3e1, 32).startswith(b'%s at pc 0x%016llx, lr 0x%016llx'))
+
+    def test_without_vinfo_the_panic_hold_is_the_stripe_stub_alone(self):
+        points = [dict(p) for p in LADDER['checkpoints']]
+        for p in points:
+            p.pop('vinfo', None)
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'],
+                                 status_slot=LADDER['status_slot'])
+        self.assertIsNone(rec['panic_text'])
+        self.assertEqual(fb.stub_layout(points[-1])[4], 0)
 
     def test_refuses_a_wrong_checkpoint_word(self):
         point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')
