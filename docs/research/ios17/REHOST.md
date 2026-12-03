@@ -315,3 +315,15 @@ static string in the kernel). iOS 17 hard-panics when a system/platform process 
 but NOT a platform binary (CS_PLATFORM_BINARY); iOS 16 does not. The SSHRD shim is accepted as signed (f81) but is not
 platform. Fix direction: mark demoted-accepted binaries as platform, or gate this panic on f81, so the exec proceeds as
 on iOS 16. Under investigation.
+
+### Platform-binary panic is a launchd reboot(RB_PANIC); fix: mark demoted-accepted images platform
+Verified (resumed off-phone trace + skeptic; the message "unexpected exec of non-platform binary: %s: %s [%d]" is a
+launchd string, confirmed present in /sbin/launchd, absent from the kernel): the kernel does not panic. It rejects the
+spawn of the (now valid but non-platform) SSHRD shim, and launchd calls reboot(RB_PANIC) with that message, which the
+kernel's reboot path prints as "userspace panic: %s". So the real gate is in-kernel: the f81-accepted image was never
+marked CS_PLATFORM_BINARY, so the platform-binary-required check (and w9,w8,#0x4000000 at 0xfffffff005b72cc8) rejected
+it. Fix: the AMFI f81 demoted-accept path now branches to a 4-word cave (0xfffffff005b65fb4, dead padding after a
+'br x16' stub, no inbound refs) that sets CS_PLATFORM_BINARY (bit 26) in *cs_flags (x28 = arg x4, mov x28,x4 at entry)
+and returns via the same epilogue. Gated on f81, so enforcing devices are byte-identical. Dylibs go through the same
+no-CMS handler and are likewise marked platform on the demoted path. Next likely gate: dropbear exec / library
+validation / sandbox.

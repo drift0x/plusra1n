@@ -482,16 +482,35 @@
     "0x397e0508",
     "0x340060a8",
     "0x52800015",
-    "0x14000344"
+    "0x17ffd00d"
    ],
    "branch_targets": [
     "0xfffffff005b72b8c",
-    "0xfffffff005b72c90"
+    "0xfffffff005b65fb4"
    ],
    "data_targets": [
     "0xfffffff006d0b000"
    ],
-   "why": "iOS 17 AMFI mac_vnode_check_signature hard-rejects a binary with no CMS signature slot: the CMS slot lookup returns 0 for the SSHRD shim /usr/local/bin/restored_external (unsigned), so the no-CMS block at 0xfffffff005b71f70 logs 'has no CMS blob?' and branches to the fatal tail (returns failure), refusing the exec (OS_REASON_EXEC, namespace 9). iOS 16's twin routine instead continues to legacy validation and leaves accept/reject to cs_enforcement, which the boot disables (cs_enforcement_disable=1). AMFI does not persist cs_enforcement_disable, but it does keep a demotion flag f81 (global 0xfffffff006d0bf81) set from /chosen amfi-only-platform-code (==0 on this boot, so f81=1 = demoted/research posture). This 5-word in-place rewrite of the no-CMS block reads f81: when f81=0 (enforcing device) it branches to the original fatal tail unchanged; when f81=1 (demoted, this boot) it returns success (w21=0 via the clean epilogue 0xfffffff005b72c90), accepting the unsigned binary as iOS 16 does. Gated on demotion, so enforcing devices are unaffected. Covers every later no-CMS exec (dropbear, etc.). The success epilogue skips an OSObject release (tiny per-check leak) and the stack check; acceptable for a RAM-only tether. Hardware 2026-12-03."
+   "why": "iOS 17 AMFI mac_vnode_check_signature hard-rejects a binary with no CMS signature slot: the CMS slot lookup returns 0 for the SSHRD shim /usr/local/bin/restored_external (unsigned), so the no-CMS block at 0xfffffff005b71f70 logs 'has no CMS blob?' and branches to the fatal tail (returns failure), refusing the exec (OS_REASON_EXEC, namespace 9). iOS 16's twin routine instead continues to legacy validation and leaves accept/reject to cs_enforcement, which the boot disables (cs_enforcement_disable=1). AMFI does not persist cs_enforcement_disable, but it does keep a demotion flag f81 (global 0xfffffff006d0bf81) set from /chosen amfi-only-platform-code (==0 on this boot, so f81=1 = demoted/research posture). This 5-word in-place rewrite of the no-CMS block reads f81: when f81=0 (enforcing device) it branches to the original fatal tail unchanged; when f81=1 (demoted, this boot) it returns success (w21=0 via the clean epilogue 0xfffffff005b72c90), accepting the unsigned binary as iOS 16 does. Gated on demotion, so enforcing devices are unaffected. Covers every later no-CMS exec (dropbear, etc.). The success epilogue skips an OSObject release (tiny per-check leak) and the stack check; acceptable for a RAM-only tether. Hardware 2026-12-03. Follow-up (hardware 2026-12-03): accepting the binary as valid is not enough -- the image stayed non-platform, the kernel rejected the spawn, and launchd reboot(RB_PANIC)'d with 'unexpected exec of non-platform binary' (a launchd string, not a kernel one). So the demoted success path now also sets CS_PLATFORM_BINARY (bit 26) in *cs_flags (x28 = the arg x4, mov x28,x4 at entry) via a 4-word cave, matching how iOS 16 effectively treats these ramdisk binaries. Gated on f81, so enforcing devices are unchanged."
+  },
+  {
+   "va": "0xfffffff005b65fb4",
+   "expected": [
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "replacement": [
+    "0xb9400388",
+    "0x32060108",
+    "0xb9000388",
+    "0x14003334"
+   ],
+   "branch_targets": [
+    "0xfffffff005b72c90"
+   ],
+   "why": "Cave reached only from the AMFI f81 demoted-accept path (0xfffffff005b71f80): ldr w8,[x28]; orr w8,w8,#0x4000000 (CS_PLATFORM_BINARY); str w8,[x28]; b 0xfffffff005b72c90 (the same success epilogue, w21=0). Marks the f81-accepted no-CMS image as a platform binary so the spawn is not rejected and launchd does not reboot(RB_PANIC) 'unexpected exec of non-platform binary'. Dead zero padding after a 'br x16' stub (0xfffffff005b65fb0); no inbound branches. x28 = *cs_flags, invariant from entry. Demotion-gated via the caller."
   }
  ]
 }

@@ -462,7 +462,8 @@ class RealKernelTests(unittest.TestCase):
                     if seg['addr'] <= va < seg['addr'] + seg['size']:
                         a[va - seg['addr']:va - seg['addr'] + 8] = b[va - seg['addr']:va - seg['addr'] + 8]
                 for va, length in ((0xfffffff005b6eb64, 4),                                 # a9-errata launch-constraint word
-                                   (0xfffffff005b71f70, 20)):                                # a9-errata AMFI no-CMS rewrite
+                                   (0xfffffff005b71f70, 20),                                 # a9-errata AMFI no-CMS rewrite
+                                   (0xfffffff005b65fb4, 16)):                                # a9-errata platform-bit cave
                     if seg['addr'] <= va < seg['addr'] + seg['size']:
                         a[va - seg['addr']:va - seg['addr'] + length] = b[va - seg['addr']:va - seg['addr'] + length]
                 self.assertEqual(a, b)
