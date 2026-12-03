@@ -99,6 +99,8 @@ def parser():
     commands.add_parser('nokpp-kernel', help='Research (no-KPP kernel targets): the 16.x kernel with its KPP monitor removed (kernel unchanged), for a RAM-only kernel test; no phone required')
     ios17 = commands.add_parser('ios17-kernel', help='Research (iOS 17 kernel targets): fetch the iPad iOS 17 kernel, disable CTRR and package it without a KPP monitor for an A9 kernel-test boot; no phone required')
     ios17.add_argument('--format', choices=['lzss', 'plain'], default='lzss', help='lzss: Apple\'s A9 kernel format without the monitor (default); plain: uncompressed fallback')
+    ios17.add_argument('--fb-marker', action='store_true', help='Paint the top of the screen at kernel entry (before any console), to tell a reached-entry boot from one that dies earlier; see docs/research/ios17/IBEC_NO_KPP.md')
+    ios17.add_argument('--fb-colour', '--fb-color', dest='fb_colour', default='0xffffffff', help='Marker colour as a 32-bit hex value (default white 0xffffffff)')
     status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')
     status.add_argument('--expect', choices=['target', 'stock'], default='target',
                         help='target = the 16.1 ramdisk (default), stock = the stock ramdisk used for capture')
@@ -264,7 +266,7 @@ def main(argv=None):
             build_nokpp_kernel(project)
         elif args.command == 'ios17-kernel':
             from .kernel_ios17 import build_ios17_kernel
-            build_ios17_kernel(project, fmt=args.format)
+            build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16))
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)
