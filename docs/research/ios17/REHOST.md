@@ -246,3 +246,12 @@ complete. Continuing system boot."), loads its jobs and spawns xpcproxy for com.
 3", and ~0.8 s later "xpcproxy exited due to SIGTRAP | sent by exc handler(3)"; the job stays "not running", so SSH
 never comes up. Under investigation: likely another iOS 16 userland / iOS 17 kernel interface change (personas or
 spawn attributes).
+xpcproxy SIGTRAP cause (off-phone trace + skeptic, high confidence): libxpc's load-time initializer in xpcproxy calls
+mach_ports_lookup (task MIG 3404) to fetch the inheritance port; iOS 17 replies in the lookup3 format (3 inline port
+descriptors, 0x54) and the iOS 16 client stub rejects it (MIG_TYPE_ERROR), so libxpc traps "Kernel bug:
+mach_ports_lookup() failed.". The persona warning is normal on a ramdisk and not the cause. Fix: three checked
+a9-errata rewrite blocks -- the 3404 routine entry (reply descriptors 3 -> 1, max reply 0x54 -> 0x40, as task_threads)
+and the 3404 stub, which now builds the iOS 16 reply (one OOL_PORTS descriptor over a 3-entry array allocated from the
+mach_port_ool_t kalloc_type view exactly as task_threads does) around the same lookup3 implementation.
+Next likely break (verified change, impact unknown): task-family MIG 4822 mach_vm_deferred_reclamation_buffer_init
+changed its request layout (0x40 -> 0x38).
