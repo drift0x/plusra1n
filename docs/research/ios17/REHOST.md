@@ -305,3 +305,13 @@ success return 0, accepting the unsigned binary as iOS 16 does. Gated on demotio
 every later no-CMS exec (dropbear, ...). The rewrite patch kind now allows a replacement ADRP whose resolved page is
 declared in data_targets (the block is placed in-place, so the ADRP page is fixed). Next likely gate: dropbear exec, or
 downstream XNU CS_KILL if cs_enforcement is not actually disabled for these procs.
+
+### Platform-binary exec panic (2026-12-03, on hardware)
+The AMFI f81 fix worked: the "Unrecoverable CT signature issue" is gone and AMFI accepts the unsigned SSHRD shim. New
+blocker, read off the text panic screen: "userspace panic: unexpected exec of non-platform binary:
+/usr/local/bin/restored_external: com.apple.restored_external [3]" (fmt 0xfffffff00707a89e = "userspace panic: %s",
+caller 0xfffffff0078b2f8c, in a kern_proc.c function 0xfffffff0078b2df0). The inner message is built at runtime (no
+static string in the kernel). iOS 17 hard-panics when a system/platform process execs a binary that is validly signed
+but NOT a platform binary (CS_PLATFORM_BINARY); iOS 16 does not. The SSHRD shim is accepted as signed (f81) but is not
+platform. Fix direction: mark demoted-accepted binaries as platform, or gate this panic on f81, so the exec proceeds as
+on iOS 16. Under investigation.
