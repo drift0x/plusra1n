@@ -32,3 +32,16 @@ class IbecPatchTests(unittest.TestCase):
             apply_ibec_patches(self.image(), [{'offset': '0xb94', 'expected': '0xb5000040', 'replacement': '0x14000002'}])
         with self.assertRaisesRegex(PortError, 'outside'):
             apply_ibec_patches(self.image(), [{'offset': '0x2000', 'expected': '0x0', 'replacement': '0x0'}])
+
+
+class MonitorPatchProfileTests(unittest.TestCase):
+    def test_monitor_patches_only_change_the_two_exit_values_on_both_boards(self):
+        import json
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        a, b = (json.loads((root / f'profiles/targets/{t}/monitor-patches.json').read_text())
+                for t in ('n66ap-21H461', 'n66map-21H461'))
+        self.assertEqual(a, b)
+        self.assertEqual({(p['offset'], p['expected'], p['replacement']) for p in a['patches']},
+                         {('0x5cb0', '0x52b00008', '0x52800008'), ('0x5cb8', '0x52a00208', '0x52a00608'),
+                          ('0x5d00', '0x52b00008', '0x52800008'), ('0x5d08', '0x52a00208', '0x52a00608')})

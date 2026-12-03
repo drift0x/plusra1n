@@ -1,0 +1,34 @@
+{
+ "schema": 1,
+ "note": "Research-only word patches to the pinned 16.7.16 KPP monitor appended to the iOS 17 kernel (trailer monitor16). Offsets are into the monitor (file offset = VA - 0x4100000000). The kernel never initialises the monitor, so it only matters on its kernel-entry exits.",
+ "patches": [
+  {
+   "id": "MON17-cold-tcpac",
+   "offset": "0x5cb0",
+   "expected": "0x52b00008",
+   "replacement": "0x52800008",
+   "why": "cold kernel-entry exit: mov w8,#0x80000000 -> mov w8,#0 before msr CPTR_EL3: no CPACR trap. Monitor exits armed for KPP set CPTR_EL3=0x80000000 (TCPAC: EL1 CPACR writes trap to EL3) and CPACR_EL1=0x100000 (FPEN=0b01: FP/SIMD trap at EL0). The iOS 16 kernel re-enables FPEN=0b11 by writing CPACR on every return to user (each write traps here as the KPP check-in); iOS 17 (built for CTRR devices) writes CPACR once at start, which this boot must skip, so launchd's first SIMD instruction trapped (EC 0x07) -> SIGILL (hardware 2026-12-03)."
+  },
+  {
+   "id": "MON17-cold-fpen",
+   "offset": "0x5cb8",
+   "expected": "0x52a00208",
+   "replacement": "0x52a00608",
+   "why": "cold kernel-entry exit: mov w8,#0x100000 -> mov w8,#0x300000 before msr CPACR_EL1: FPEN=0b11 (EL0 FP/SIMD allowed)."
+  },
+  {
+   "id": "MON17-warm-tcpac",
+   "offset": "0x5d00",
+   "expected": "0x52b00008",
+   "replacement": "0x52800008",
+   "why": "warm kernel-entry exit: mov w8,#0x80000000 -> mov w8,#0 before msr CPTR_EL3: no CPACR trap. Monitor exits armed for KPP set CPTR_EL3=0x80000000 (TCPAC: EL1 CPACR writes trap to EL3) and CPACR_EL1=0x100000 (FPEN=0b01: FP/SIMD trap at EL0). The iOS 16 kernel re-enables FPEN=0b11 by writing CPACR on every return to user (each write traps here as the KPP check-in); iOS 17 (built for CTRR devices) writes CPACR once at start, which this boot must skip, so launchd's first SIMD instruction trapped (EC 0x07) -> SIGILL (hardware 2026-12-03)."
+  },
+  {
+   "id": "MON17-warm-fpen",
+   "offset": "0x5d08",
+   "expected": "0x52a00208",
+   "replacement": "0x52a00608",
+   "why": "warm kernel-entry exit: mov w8,#0x100000 -> mov w8,#0x300000 before msr CPACR_EL1: FPEN=0b11 (EL0 FP/SIMD allowed)."
+  }
+ ]
+}

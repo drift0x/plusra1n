@@ -196,6 +196,13 @@
    "expected": "0x54000288",
    "replacement": "0xd503201f",
    "why": "zalloc_ro_mut source validation, 'const memory' test (phys(src) >= [0xfffffff0071120a8] and phys(src)+size <= [0xfffffff0071120b0]). Those bounds are written only by rorgn_stash_range (0xfffffff007332d08/d20), which the lock-regs fix makes return at once (A9 has no AMCC read-only region), so they are 0 and the boot panicked 'zalloc_ro_mut failed: source ... not from RO zone map, current stack or const memory' (hardware 2026-12-03, after the ramdisk mounted). This branch falls through to the copy instead of the panic; nothing else reads the bounds' result here. (b.hi: past the upper bound)"
+  },
+  {
+   "va": "0xfffffff00733c55c",
+   "kind": "nop_bcond",
+   "expected": "0x54000120",
+   "replacement": "0xd503201f",
+   "why": "TRIPWIRE (diagnostic): handle_simd_trap's 'came from EL0' branch falls through, so any EL0 FP/SIMD access trap panics with 'ESR (0x%x) for SIMD trap from userland, actually came from kernel?' instead of SIGILL-ing the process. Remove once EL0 FP is confirmed."
   }
  ]
 }

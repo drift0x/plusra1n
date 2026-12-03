@@ -204,3 +204,13 @@ After the zalloc_ro_mut fix the green panic is "%s %s -- exit reason namespace %
 (format 0xfffffff007079d2f, caller 0xfffffff0076222a8): the kernel launched the ramdisk's first process and it exited.
 First user code on the port. The panic screen gained a YELLOW mode for this format (profile `detail_format`) that
 paints the exit reason's namespace and subcode, to tell code signing / dyld / signal apart.
+
+### launchd SIGILL: EL0 FP/SIMD was off (2026-12-03)
+Yellow screen: exit reason namespace 2 (SIGNAL), subcode 4 = SIGILL. Off-phone trace + skeptic (high confidence): the
+pinned 16.7.16 KPP monitor enters the kernel with CPTR_EL3.TCPAC=1 and CPACR_EL1=0x100000 (FPEN=0b01: FP/SIMD traps
+at EL0). iOS 16 re-enables FPEN=0b11 on every return to user (that CPACR write traps to the monitor as the KPP
+check-in); iOS 17 writes CPACR once at start, a write this boot must skip. So launchd's first SIMD instruction takes EC
+0x07 -> handle_simd_trap (0xfffffff00733c528) -> EXC_BAD_INSTRUCTION -> SIGILL. Fix (research-only,
+monitor-patches.json, applied after the monitor's sha256 pin): the cold and warm kernel-entry exits (0x5cb0/0x5cb8,
+0x5d00/0x5d08) now set CPTR_EL3=0 and CPACR_EL1=0x300000. Tripwire for this boot: handle_simd_trap's EL0 branch
+(0xfffffff00733c55c) is a NOP, so any remaining EL0 SIMD trap panics with its ESR instead of killing the process.

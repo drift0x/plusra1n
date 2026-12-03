@@ -112,6 +112,18 @@ def payload_field(im4p: bytes) -> bytes:
     return rows[3][1]
 
 
+def apply_monitor_patches(project: Project, trailer: bytes) -> bytes:
+    """Research-only word patches to the pinned monitor (profiles/targets/<target>/monitor-patches.json), each checked
+    against its expected word first. Applied after the sha256 pin, so the pin still names the original monitor."""
+    path = project.profile_path('monitor-patches.json')
+    if not path.is_file():
+        return trailer
+    spec = load_json(path)
+    require(spec.get('schema') == 1, 'Unexpected monitor-patches.json.')
+    from .sshrd import apply_ibec_patches            # same checked word-patch format
+    return apply_ibec_patches(trailer, [p for p in spec['patches'] if p.get('enabled', True)])
+
+
 def monitor16(project: Project) -> bytes:
     """The KPP monitor trailer of this board's working 16.7.16 kernelcache (already downloaded), checked by sha256."""
     board = Project(project.root, project.target.replace('21H461', '20H392'))
@@ -122,7 +134,7 @@ def monitor16(project: Project) -> bytes:
         packed = struct.unpack('>I', field[16:20])[0]
         trailer = field[LZSS_HEADER + packed:]
         if hashlib.sha256(trailer).hexdigest() == MONITOR16_SHA256:
-            return trailer
+            return apply_monitor_patches(project, trailer)
     raise PortError(f'The 16.7.16 KPP monitor was not found: build or boot {board.target} once so its kernel is '
                     'downloaded.')
 

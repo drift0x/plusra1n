@@ -386,7 +386,8 @@ class RealKernelTests(unittest.TestCase):
         # sha256 of the R1 and R2 outputs as built before the R3 engine options existed (commit 355f69b). A9-errata
         # sites added since then are restored to their original words first, so this pins the re-host alone.
         import struct
-        later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc'}      # zalloc_ro_mut const check (after 355f69b)
+        later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc',     # zalloc_ro_mut const check (after 355f69b)
+                        '0xfffffff00733c55c'}                           # EL0 SIMD-trap tripwire
         base = bytearray(self.before)
         for site in self.errata_profile['patch']:
             if site['va'] in later_errata:
