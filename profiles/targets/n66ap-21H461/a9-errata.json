@@ -174,6 +174,14 @@
    "replacement": "0xd503201f",
    "kind": "nop_selfloop",
    "reason": "cbz x19, . (rorgn_end). Low reset vector (LowResetVectorBase 0xfffffff0071d0400) waits for the region bounds / lockdown flag the skipped rorgn functions would set; any CPU entering it (cpu1 start, wake from power-down) would spin forever. The KTRR msrs after these waits are already NOPs."
+  },
+  {
+   "va": "0xfffffff005b55010",
+   "kind": "cbz_to_b",
+   "expected": "0x34000160",
+   "replacement": "0x14000008",
+   "target": "0xfffffff005b55030",
+   "why": "AppleImage4 6.3.0 chip getter (0xfffffff005b54f9c): crypto-hash-method 'sha1' (the A9 devicetree) selects a NULL chip because iOS 17 dropped the SHA1 AP chip; kmod realmain then reads chip+0x40+8*idx and data-aborts (hardware 2026-12-03, pc 0xfffffff005b5f930, lr 0xfffffff005b5b9e0). Branch to the 'aps2' CHIP_AP_SHA2_384 load at 0xfffffff005b55030 instead. Later digest-length mismatches with the SHA1 boot data are possible."
   }
  ]
 }

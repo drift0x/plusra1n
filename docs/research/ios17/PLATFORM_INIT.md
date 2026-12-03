@@ -85,3 +85,17 @@ Next steps:
 - Fix, once (a)/(b) is known: either make `IOPMrootDomain` available before the nonce manager (ordering / platform
   bring-up) or supply the missing platform power service. Any device-tree change that drives real power/GPIO hardware
   is applied only with the user present.
+
+## Update 2026-12-03 (later): the real cause is SHA-1, not IOPMrootDomain
+An off-phone trace (three independent investigations plus an adversarial re-check against k17.raw/k16.raw) refutes
+the IOPMrootDomain reading above. "root power domain not yet available: 19" comes from a boot-UUID helper
+(0xfffffff005b54050) that logs and returns cleanly; it does not lead to the fault (AppleImage4's kmod start can run
+before the platform expert creates IOPMrootDomain; harmless here).
+The fault: AppleImage4's kmod start instantiates the AP "chip" through the chip getter 0xfffffff005b54f9c, which reads
+/chosen crypto-hash-method. The phone's devicetree says "sha1" (A9 boot chain); the iPad 6's says "sha2-384". iOS 16's
+AppleImage4 maps "sha1" to a real 'sha1 arm ap' chip; iOS 17's (6.3.0) has no SHA1 AP chip and returns NULL, which the
+DER property walk then dereferences (pc 0x...5f930, lr 0x...5b9e0). Fix under test (a9-errata `cbz_to_b`, RAM-only, no
+hardware access): the "sha1" branch at 0xfffffff005b55010 now takes the CHIP_AP_SHA2_384 ('aps2') path. Possible next
+stops: AppleImage4 digest-length checks against the 20-byte SHA1 boot data, the IOAESAccelerator wait in its finalize,
+then the arm-io (AppleT8010IO wants reg[3], GPIO) and pmgr (AppleBringUpPMGR wants misc-cores-offset/misc-acg-offset)
+items, which were reported but not re-verified and would drive hardware.

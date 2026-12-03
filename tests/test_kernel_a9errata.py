@@ -32,7 +32,8 @@ class ProfileTests(unittest.TestCase):
                           ('0xfffffff0073321e4', '0xa9bd57f6', '0xd65f03c0'),       # rorgn_lockdown -> ret
                           ('0xfffffff0071d0438', '0x34000011', '0xd503201f'),       # reset-vector waits -> NOP
                           ('0xfffffff0071d0448', '0xb4000011', '0xd503201f'),
-                          ('0xfffffff0071d0458', '0xb4000013', '0xd503201f')])
+                          ('0xfffffff0071d0458', '0xb4000013', '0xd503201f'),
+                          ('0xfffffff005b55010', '0x34000160', '0x14000008')])      # AppleImage4 sha1 -> SHA2-384 chip
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -101,6 +102,8 @@ class RealKernelTests(unittest.TestCase):
                           ('pan_read_one', {'replacement': '0xd2800048'}),   # MOVZ #2
                           ('ret_function', {'expected': '0xd503201f'}),      # not a prologue
                           ('nop_selfloop', {'replacement': '0xd65f03c0'}),   # not a NOP
+                          ('cbz_to_b', {'target': '0xfffffff005b55034'}),    # replacement does not reach the target
+                          ('cbz_to_b', {'replacement': '0x17fffff8'}),       # backward branch
                           ('aprr_result', {'kind': 'mystery'})):             # unknown kind
             prof = json.loads(json.dumps(PROFILE))
             next(p for p in prof['patch'] if p['kind'] == kind).update(bad)
