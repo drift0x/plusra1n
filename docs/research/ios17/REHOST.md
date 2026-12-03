@@ -145,7 +145,7 @@ Option B of the audit, as two more stages in `rehost.json` (identical on both bo
   |---|---|---|---|
   | 0xfffffff006d0a1c8 | 0x…5ae0adc | 0x…5a45734 | ApplePMGRNub forwarder: object at nub+0x88, vtable slot 320 (17) / 312 (16) |
   | 0xfffffff006d0a1d0 | 0x…5adf0ec | 0x…5a43dbc | ApplePMGRNub forwarder: slot 321 (17) / 313 (16) |
-  | 0xfffffff006d0a1d8 | 0x…6cf7898 | 0x…6d105f8 | ApplePMGRNub vtable header (both constructors pass that class name) |
+  | 0xfffffff006d0a1d8 | 0x…6cf7898 | 0x…6d105f8 | ApplePMGRNub::metaClass pointer (AMFI passes *word to safeMetaCast; proven by the metaclass constructors' class name) |
 
   Slots 312/313 (16) and 320/321 (17) hold the same two methods (`mov w0,#-1; ret` and `ret`) in both ApplePMGR
   vtables and in both SoC PMGR vtables. The +8 is the audited ABI shift, so AMFI still calls the same methods.

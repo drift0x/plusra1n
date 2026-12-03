@@ -54,7 +54,7 @@
     },
     "0xfffffff006ce9898": {
      "target": "0xfffffff006ccde28",
-     "why": "AppleARMPlatform __DATA_CONST: the 16-byte header of a vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'AppleARMIO' (its constructor passes that name in both kernels)"
+     "why": "AppleARMPlatform __DATA_CONST: pointer to the OSMetaClass of 'AppleARMIO': the object it holds is the one that class's constructor builds with that name in both kernels"
     },
     "0xfffffff007a05c68": {
      "target": "0xfffffff007addc68",
@@ -488,7 +488,7 @@
    "donor": "com.apple.driver.ApplePMGR",
    "slot": "com.apple.driver.ApplePMGR",
    "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
-   "purpose": "REHOST.md audit Option B: the iOS 16 ApplePMGR (the base class AppleS8000PMGR was built against: instance 0x36968, 325-slot vtable) replaces the iOS 17 ApplePMGR (0x4b8a8, 340 slots, parses DT properties the phone lacks) in that kext's own allocation, under the same bundle id, so R3b's AppleS8000PMGR runs on the ABI it was compiled for. ApplePMGR's own personality (AppleBringUpPMGR, pmgr1,bring-up) matches no phone node: it loads as AMFI's and AppleS8000PMGR's library. AMFI's three imports (ApplePMGRNub's vtable header and two forwarders) are rebound into the transplanted driver; the A10 PMGR/CLPC/SOCTuner, which link against the iOS 17 ApplePMGR's layout, are evicted.",
+   "purpose": "REHOST.md audit Option B: the iOS 16 ApplePMGR (the base class AppleS8000PMGR was built against: instance 0x36968, 325-slot vtable) replaces the iOS 17 ApplePMGR (0x4b8a8, 340 slots, parses DT properties the phone lacks) in that kext's own allocation, under the same bundle id, so R3b's AppleS8000PMGR runs on the ABI it was compiled for. ApplePMGR's own personality (AppleBringUpPMGR, pmgr1,bring-up) matches no phone node: it loads as AMFI's and AppleS8000PMGR's library. AMFI's three imports (the ApplePMGRNub::metaClass pointer it passes to safeMetaCast, and two forwarders) are rebound into the transplanted driver; the A10 PMGR/CLPC/SOCTuner, which link against the iOS 17 ApplePMGR's layout, are evicted.",
    "slot_note": "Every segment of the iOS 16 ApplePMGR fits the iOS 17 one (TEXT 0xcd9f<=0xe5ca, TEXT_EXEC 0x38bec<=0x426bc, DATA 0x4e0<=0x510, DATA_CONST 0x71d0<=0x7c18). XNU <-> ApplePMGR goes through IOPMGR, whose 177-slot vtable is identical by name in both kernels.",
    "defines_once": [
     "ApplePMGR",
@@ -597,7 +597,7 @@
      "kext": "com.apple.driver.AppleMobileFileIntegrity",
      "old": "0xfffffff006cf7898",
      "donor": "0xfffffff006d105f8",
-     "why": "AppleMobileFileIntegrity imports it; its donor counterpart 0xfffffff006d20c88 (same kext, 6 neighbouring import slots map by name) holds 0xfffffff006d105f8; ApplePMGR __DATA_CONST: the 16-byte header of a vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'ApplePMGRNub' (its constructor passes that name in both kernels)"
+     "why": "AppleMobileFileIntegrity imports it; its donor counterpart 0xfffffff006d20c88 (same kext, 6 neighbouring import slots map by name) holds 0xfffffff006d105f8; ApplePMGR __DATA_CONST: pointer to the OSMetaClass of 'ApplePMGRNub': the object it holds is the one that class's constructor builds with that name in both kernels"
     }
    },
    "bindings": {

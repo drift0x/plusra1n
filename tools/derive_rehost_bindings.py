@@ -247,6 +247,29 @@ def vtable_rule(old: Kext, new: Kext, v, t, old_kc, new_kc):
     return None
 
 
+def metaclass_pointer_rule(d, k, kexts, v, t):
+    """A word that holds a class's OSMetaClass object (the ::metaClass variable a kext imports and passes to
+    safeMetaCast): proven when the object each word points to is the one its constructor builds with the same class
+    name in both kernels."""
+    mo, mn = (struct.unpack('<Q', kc.read(a, 8))[0] for kc, a in ((d, v), (k, t)))
+    try:
+        bo, bn = owner(owner_ranges(d), mo)[0], owner(owner_ranges(k), mn)[0]
+    except Exception:
+        return None
+    if bo != bn or bo == 'XNU':
+        return None
+    if bo not in kexts:
+        try:
+            kexts[bo] = (Kext(d, bo), Kext(k, bo))
+        except StopIteration:                            # a kext with no code: no constructor to prove it by
+            return None
+    a, b = metaclass_name(kexts[bo][0], mo), metaclass_name(kexts[bo][1], mn)
+    if len(a) == 1 and a == b:
+        return (f"pointer to the OSMetaClass of '{next(iter(a))}': the object it holds is the one that class's "
+                'constructor builds with that name in both kernels')
+    return None
+
+
 def evidence(d, k, kexts, v, t):
     ranges_d, ranges_k = owner_ranges(d), owner_ranges(k)
     bundle, seg = owner(ranges_d, v)
@@ -261,6 +284,9 @@ def evidence(d, k, kexts, v, t):
         why = (code_rule(old, new, v, t) or caller_rule(old, new, v, t) or reference_rule(old, new, v, t)
                or slot_rule(old, new, v, t, d, k, bundle))
         return why and f'{short} code: {why}'
+    meta = metaclass_pointer_rule(d, k, kexts, v, t)
+    if meta:
+        return f'{short} {seg}: {meta}'
     why = reference_rule(old, new, v, t) or vtable_rule(old, new, v, t, d, k)
     hint = metaclass_hint(old, new, v, t)
     if why and why.startswith(('vtable', 'the 16-byte header')):

@@ -265,13 +265,14 @@ def _adrp_add_loads(words: tuple, start: int):
                 break
 
 
-def class_definers(kc, cls: str) -> list[str]:
+def class_definers(kc, cls: str, only=None) -> list[str]:
     """Kexts whose code constructs an OSMetaClass named `cls`: an ADRP+ADD of the class-name string into x1 next to
     (within 8 instructions of) an ADRP+ADD of an address in the same kext's __DATA/__DATA_CONST into x0, as every
-    OSMetaClass constructor call does. A kext that only looks the class up by name (x0 = the string) does not count."""
+    OSMetaClass constructor call does. A kext that only looks the class up by name (x0 = the string) does not count.
+    `only` limits the search to those kexts."""
     needle, found = cls.encode() + b'\0', []
     for name, entry in kc.kexts.items():
-        if not entry.get('_PrelinkExecutableLoadAddr'):
+        if not entry.get('_PrelinkExecutableLoadAddr') or (only is not None and name not in only):
             continue
         segs = {s['name']: s for s in kc.ksegments(name) if s['size'] and s['addr']}
         if '__TEXT' not in segs or '__TEXT_EXEC' not in segs:
@@ -343,6 +344,16 @@ def check_result(kc, stages: list[dict], ran: list[str], evicted: set[str]) -> d
                 f'{name} is evicted but can still load.')
         require(not [n for n, e in kc.kexts.items() if name in e.get('OSBundleLibraries', {}) and n not in evicted],
                 f'{name} is evicted but a loadable kext links against it.')
+    if evicted:                     # nor may any other kext's personality start an evicted bundle or one of its classes
+        wanted = {}
+        for name, entry in kc.kexts.items():
+            for key, personality in (entry.get('IOKitPersonalities') or {}).items():
+                wanted.setdefault(str(personality.get('IOClass', '')), []).append((name, key))
+                require(personality.get('CFBundleIdentifier') not in evicted,
+                        f'{name} personality {key} names the evicted {personality.get("CFBundleIdentifier")}.')
+        for cls, users in wanted.items():
+            if cls and any(definer in evicted for definer in class_definers(kc, cls, only=evicted)):
+                require(False, f'{users[0][0]} personality {users[0][1]} starts {cls}, a class an evicted kext defines.')
     report = {}
     if evicted:
         require(not name_matchers(kc, A10_PMGR), f'A driver still matches {A10_PMGR}.')

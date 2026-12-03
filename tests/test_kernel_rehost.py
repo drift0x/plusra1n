@@ -564,3 +564,43 @@ class RealKernelTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class IndirectLandingTests(unittest.TestCase):
+    def test_jump_table_entry_landing_on_an_add_is_found(self):
+        import struct
+        from plusra1n.kernel_transplant import indirect_landings
+        start = 0x10000
+        # cmp w8,#1 ; b.hi +0x20 ; adrp x11,page ; add x11,x11,#0x100 ; adr x9,L(=pc+0x14) ; ldrb w10,[x11,x8] ;
+        # add x9,x9,x10,lsl#2 ; br x9 ; L: nop ; adrp x0,page ; add x0,x0,#8 ; ret
+        words = [0x7100051f, 0x54000108, 0x9000000b, 0x9104016b, 0x10000089, 0x3868696a, 0x8b0a0929, 0xd61f0120,
+                 0xd503201f, 0x90000000, 0x91002000, 0xd65f03c0]
+        raw = b''.join(struct.pack('<I', w) for w in words)
+        table = {0x10100: bytes([0, 2])}          # entries: L+0 (nop) and L+8 (the ADD of the ADRP/ADD pair)
+        read = lambda va, n: (table[va] + bytes(n))[:n]
+        landings = indirect_landings(raw, start, read)
+        self.assertIn(start + 0x20, landings)     # L
+        self.assertIn(start + 0x28, landings)     # the ADD: this pair must not be folded
+
+    def test_code_pointers_inside_the_code_are_landings(self):
+        from plusra1n.kernel_transplant import indirect_landings
+        raw = bytes(16)
+        self.assertEqual(indirect_landings(raw, 0x1000, lambda va, n: bytes(n), [0x1008, 0x9000]), {0x1008})
+
+
+class EvictedPersonalityTests(unittest.TestCase):
+    def test_a_personality_that_would_start_an_evicted_kext_is_refused(self):
+        from unittest import mock
+
+        class FakeKC:
+            def __init__(self, personalities):
+                self.kexts = {'com.apple.driver.AppleT8010PMGR': {},
+                              'com.apple.other': {'IOKitPersonalities': personalities}}
+        evicted = {'com.apple.driver.AppleT8010PMGR'}
+        by_id = FakeKC({'x': {'CFBundleIdentifier': 'com.apple.driver.AppleT8010PMGR', 'IOClass': 'Y'}})
+        with self.assertRaisesRegex(PortError, 'names the evicted'):
+            rehost.check_result(by_id, [], [], evicted)
+        by_class = FakeKC({'x': {'CFBundleIdentifier': 'com.apple.other', 'IOClass': 'AppleT8010PMGR'}})
+        with mock.patch.object(rehost, 'class_definers', return_value=['com.apple.driver.AppleT8010PMGR']):
+            with self.assertRaisesRegex(PortError, 'a class an evicted kext defines'):
+                rehost.check_result(by_class, [], [], evicted)

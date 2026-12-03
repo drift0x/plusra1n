@@ -57,6 +57,52 @@ def branch_targets(raw, start):
         elif w&0x7e000000==0x36000000:out.add(pc+signed((w>>5)&0x3fff,14)*4)
     return out
 
+def indirect_landings(raw, start, read, code_pointers=()):
+    """Addresses in the code `raw` (loaded at `start`) that execution can reach without a direct branch: ADR targets,
+    `code_pointers` that fall inside the code, and every entry of the ADR-relative jump tables
+    (`adr xB, L; ...; ldr{b,h,sw} wE, [xT, xI]; ...; add xB, xB, xE, lsl #2; br xB`). Each jump table is decoded from
+    its bounds check (`cmp wI, #N` then `b.hi`) and its table address (ADRP/ADD of xT); a table that cannot be decoded
+    stops the build, because an unknown landing could fall between an ADRP and the ADD it is folded into."""
+    end = start + len(raw); out = {v for v in code_pointers if start <= v < end}
+    word = lambda i: struct.unpack_from('<I', raw, i)[0] if 0 <= i <= len(raw) - 4 else None
+    for i in range(0, len(raw) - 3, 4):
+        w = word(i)
+        if w & 0x9f000000 != 0x10000000:
+            continue
+        target = start + i + signed(((w >> 29) & 3) | (((w >> 5) & 0x7ffff) << 2), 21)
+        out.add(target)
+        reg = w & 31
+        br = next((k for k in range(1, 9) if word(i + 4 * k) is not None
+                   and word(i + 4 * k) & 0xfffffc1f == 0xd61f0000 and (word(i + 4 * k) >> 5) & 31 == reg), None)
+        if br is None:
+            continue
+        window = [(j, word(j)) for j in range(i - 64, i + 4 * br, 4) if word(j) is not None]
+        load = [(j, x) for j, x in window if x & 0xffe00c00 in (0x38600800, 0x78600800, 0xb8a00800)]   # ldrb/ldrh/ldrsw reg
+        require(load, f'Jump table at {start + i:#x}: cannot find its table load.')
+        j, x = load[-1]                                  # the table load nearest the br (earlier ones are other switches)
+        size = {0x38600800: 1, 0x78600800: 2, 0xb8a00800: 4}[x & 0xffe00c00]
+        tbl_reg = (x >> 5) & 31
+        tbl = None
+        for k, y in window:
+            if k < j and y & 0x9f000000 == 0x90000000 and y & 31 == tbl_reg:
+                z = word(k + 4)
+                if z is not None and z & 0xffc00000 == 0x91000000 and (z >> 5) & 31 == tbl_reg and z & 31 == tbl_reg:
+                    tbl = adrp_page(y, start + k) + ((z >> 10) & 0xfff)
+        cmp = [y for k, y in window if k < j and y & 0x7f80001f == 0x7100001f]                 # cmp wI/xI, #imm
+        require(tbl is not None, f'Jump table at {start + i:#x}: cannot find its table address.')
+        # Bound from the switch's `cmp`; without one nearby, read a generous over-estimate. Extra landings only cost
+        # folds (more veneers), never correctness, so only entries that land inside the code are kept.
+        count = ((cmp[-1] >> 10) & 0xfff) + 1 if cmp else (256 if size == 1 else 1024)
+        try:
+            data = read(tbl, count * size)
+        except Exception:
+            data = read(tbl, 256 * size); count = 256
+        for n in range(count):
+            entry = int.from_bytes(data[n * size:(n + 1) * size], 'little', signed=(size == 4))
+            if start <= target + entry * 4 < end:
+                out.add(target + entry * 4)
+    return out
+
 def xml_replace_entry(k, name, entry, source=None):
     """Replace the prelink entry of `name` in k.xml (or in `source`, XML bytes derived from it) by `entry`."""
     source=k.xml if source is None else source
@@ -232,7 +278,10 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     code=ds['__TEXT_EXEC'];raw=d.read(code['addr'],code['size'])
     tail=dst['__TEXT_EXEC']+((code['size']+3)&~3)
     adrp=[]
-    landing=branch_targets(raw,code['addr']) if fold_adrp_add else set()
+    landing=set()
+    if fold_adrp_add:
+        code_pointers=[struct.unpack('<Q',d.read(db+off,8))[0] for off in dr]
+        landing=branch_targets(raw,code['addr'])|indirect_landings(raw,code['addr'],d.read,code_pointers)
     for i in range(0,len(raw),4):
         pc=code['addr']+i;npc=local(pc);w=struct.unpack_from('<I',raw,i)[0]
         if w&0x9f000000==0x90000000:
