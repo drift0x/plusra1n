@@ -122,3 +122,26 @@ Corrections to the two sections above, from three more boots with the framebuffe
 
 Build: `ios17-kernel --fb-marker --trailer monitor16`, then the kernel-swap SSHRD as before.
 Next: move the marker deeper (start path, before and after the MMU switch) to bracket where it stops.
+
+## Progress and corrections (2026-12-02, hardware + adversarially verified static review)
+Fixed on the way through start_first_cpu (each confirmed by a marker before/after it):
+- `__LAST` pinst trampolines check their stub words: the two NOP-ed CTRR bound writes needed the checks updated
+  (`pinst_expect`); the A10 boot-CPU errata (HID0/1/3) is replaced by the A9 block from 16.7.16 (`kernel_a9errata`);
+  `msr CPACR_EL1` is skipped (the A9 KPP monitor traps it; FP still works -- probed after the first `ldr d0`).
+Reached: entry, MMU on, arm_init, the first PE_init_platform(FALSE), ml_parse_cpu_topology, arm_vm_init up to its
+TTBR0 switch.
+
+Corrections to readings made during the ladder runs:
+- Every marker placed after arm_vm_init+0x214 was itself fatal: arm_vm_init zeroes the bootstrap root/L2 tables the
+  markers borrow to reach the screen, so the first pixel store faults after the next TLB flush. The "stops" after
+  arm_vm_init (serial setup, PE_init_platform, the boot-CPU assertion) were marker faults, not kernel failures, and
+  the "kernel zeroes screen rows" reading was bands that never painted. Ladders now stop before +0x214 (enforced by a
+  test via the profile's `last_safe_va`).
+- The band in 0xfffffff00788021c is reached only from the FIRST PE_init_platform call (arm_init+0x334, before
+  arm_vm_init), never from the second one (+0x74c). The boot-CPU flag at 0xfffffff0071341ac stays 1 on this tree
+  (default cpumask -1, no cpus=/cpumask=); the temporary bypass of its two clears was reverted.
+- Real mismatch fixed: arm_vm_init read boot_args->memSizeActual at +0x478 (iOS 17 layout, 1024-byte CommandLine);
+  iBoot-7459 writes the 608-byte layout, so it is at +0x2d8 (`a9-errata.json` `patch`, kind `load_offset`).
+- /chosen dram-base/dram-size (read by arm_init+0x7e0, mandatory): iBoot-7459 adds both at boot; no patch needed.
+Next unknown: everything after arm_vm_init's TTBR0 switch. A marker that survives it has to re-create its own
+mapping (or use ml_io_map once the kernel can), not borrow the bootstrap tables.

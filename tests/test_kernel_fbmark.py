@@ -49,6 +49,19 @@ class EncodingTests(unittest.TestCase):
         for word in (0xf9400696, 0xd2800000, 0xd5033b9f, 0xaa1303fe, 0xaa1e03e1, 0xd503201f):
             self.assertFalse(fb.pc_relative(word), hex(word))
 
+    def test_no_marker_after_arm_vm_init_zeroes_the_bootstrap_tables(self):
+        # arm_vm_init zeroes the bootstrap root/L2 tables at +0x214: a later screen write faults (hardware 2026-12-02).
+        arm_vm_init, arm_init = 0xfffffff007337f48, 0xfffffff0078b1a3c
+        last_safe = int(LADDER['last_safe_va'], 16)
+        self.assertEqual(last_safe, arm_vm_init + 0x214)
+        post_vm = (0xfffffff0078806f8, 0xfffffff007881f10, 0xfffffff007881834, 0xfffffff007333de4,
+                   0xfffffff00733f44c, 0xfffffff007880d14, 0xfffffff007882dbc)   # functions arm_init calls after it
+        for point in LADDER['checkpoints']:
+            va = int(point['va'], 16)
+            self.assertFalse(last_safe <= va < arm_vm_init + 0x2000, point['label'])
+            self.assertFalse(arm_init + 0x5a0 <= va < arm_init + 0xe00, point['label'])
+            self.assertFalse(any(fn <= va < fn + 0x400 for fn in post_vm), point['label'])
+
     def test_ladder_profile_is_well_formed(self):
         self.assertEqual(LADDER['schema'], 1)
         self.assertTrue(LADDER['applies_to_both_boards'])

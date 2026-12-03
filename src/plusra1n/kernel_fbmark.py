@@ -56,8 +56,10 @@ MAP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0x
 # area is in kernel text, read-only after arm_vm_init, so the stub never writes it), cleans the data area's cached copy
 # with DC CIVAC (read-permission checked, unlike DC IVAC), then borrows TTBR0: the bootstrap identity table recorded by
 # 'map_fb' (same ASID), which still maps the screen after arm_vm_init has switched the kernel to its own tables. It
-# paints (each pixel cleaned to memory), restores the kernel's TTBR0 and flushes the TLB. TCR is never changed by
-# arm_vm_init, kernel memory is reached through TTBR1 throughout, and early on TTBR0 maps nothing the kernel uses.
+# paints (each pixel cleaned to memory), restores the kernel's TTBR0 and flushes the TLB.
+# NOT valid once arm_vm_init has zeroed the bootstrap root/L2 tables (arm_vm_init+0x214/+0x230 in 21H461): from then on
+# the borrowed table no longer maps the screen and the first pixel store faults after the next TLB flush. Profiles set
+# last_safe_va, and tests/test_kernel_fbmark.py refuses ladders with checkpoints in that stretch or after it.
 SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd50b7e29, 0x9100e12d, 0xd50b7e2d,
            0xd5033f9f, 0xf9401d2d, 0xb400038d, 0xa9402d2a, 0xb400034a, 0xd538200c, 0xf9001bec, 0x92503d8e,
            0xaa0d01ce, 0xd5033f9f, 0xd518200e, 0xd5033fdf, None, 0x9b0c296a, 0xaa0b03ed, None,
@@ -76,7 +78,7 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'map_fb': (MAP_STUB, (1, 9), (7, 12), (10, 11)),
          'vp': (VP_STUB, (7, 10), (12, 13), (15, 16)),
          'sp': (SP_STUB, (4, 9), (20, 12), (23, 24))}
-# Cumulative mode (hardware 2026-12-02: after arm_vm_init part of the screen is zeroed, erasing earlier bands): band k
+# Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
 # becomes NOP. Word positions are the band field + 1 and + 2 in every template. A checkpoint marked 'solo' still paints

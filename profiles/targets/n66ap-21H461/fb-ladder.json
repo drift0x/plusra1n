@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint (they borrow the bootstrap TTBR0, also after arm_vm_init switches tables). Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md. Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes.",
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel, one cumulative block from the top (its colour and height name the last checkpoint reached). Band 1 identity-maps the framebuffer in the bootstrap TTBR0 table; later stubs borrow that table. Markers must stay BEFORE arm_vm_init+0x214: arm_vm_init zeroes the bootstrap root and L2 tables there, so any later screen write faults after the next TLB flush and the marker itself becomes the crash (this is what stopped every post-arm_vm_init ladder until 2026-12-02). Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes. Read by kernel_ios17 --fb-ladder.",
  "checkpoints": [
   {
    "va": "0xfffffff0071d42bc",
@@ -10,91 +10,54 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
+   "va": "0xfffffff0078b1a5c",
+   "expected": "0xaa0003f3",
+   "kind": "sp",
+   "label": "arm_init entered"
+  },
+  {
    "va": "0xfffffff007880368",
    "expected": "0x910103ff",
    "kind": "sp",
-   "label": "device-tree flags function returning (reached last time)"
+   "label": "first PE_init_platform(FALSE) returning (its tail call), arm_init+0x338"
   },
   {
-   "va": "0xfffffff00733f44c",
-   "expected": "0xa9bc5ff8",
-   "kind": "sp",
-   "label": "boot-CPU check passed; entered the per-CPU register mapping"
-  },
-  {
-   "va": "0xfffffff00733f4fc",
-   "expected": "0xb9436e68",
-   "kind": "sp",
-   "label": "all CPU register blocks mapped"
-  },
-  {
-   "va": "0xfffffff00733f578",
-   "expected": "0xa9437bfd",
-   "kind": "sp",
-   "label": "cluster register blocks mapped"
-  },
-  {
-   "va": "0xfffffff0078b21b8",
-   "expected": "0xd5380008",
-   "kind": "sp",
-   "label": "arm_init: per-CPU mapping returned"
-  },
-  {
-   "va": "0xfffffff0078b2200",
-   "expected": "0x52800028",
-   "kind": "sp",
-   "label": "arm_init +0x7c4"
-  },
-  {
-   "va": "0xfffffff0078b22bc",
-   "expected": "0x9270dc08",
-   "kind": "sp",
-   "label": "arm_init: after early random setup"
-  },
-  {
-   "va": "0xfffffff0078b22d0",
-   "expected": "0x528055a8",
-   "kind": "sp",
-   "label": "arm_init +0x894"
-  },
-  {
-   "va": "0xfffffff0078b25d0",
-   "expected": "0xb940098a",
-   "kind": "sp",
-   "label": "arm_init: past the boot-arg parsing loop"
-  },
-  {
-   "va": "0xfffffff0072b23c4",
-   "expected": "0xd10203ff",
-   "kind": "sp",
-   "label": "entered the final call of arm_init (machine_startup?)"
-  },
-  {
-   "va": "0xfffffff0072bda64",
-   "expected": "0xa9bc5ff8",
-   "kind": "sp",
-   "label": "machine_startup?: entered its first call 0xfffffff0072bda64"
-  },
-  {
-   "va": "0xfffffff0072b6d3c",
+   "va": "0xfffffff00733e588",
    "expected": "0xd10503ff",
    "kind": "sp",
-   "label": "machine_startup?: entered its second call 0xfffffff0072b6d3c"
+   "label": "ml_parse_cpu_topology entered (arm_init+0x370)"
   },
   {
-   "va": "0xfffffff00733e620",
-   "expected": "0xd503201f",
+   "va": "0xfffffff0078b1db4",
+   "expected": "0xf941c508",
    "kind": "sp",
-   "label": "PROBE: topology parser +0xbc clear (cpus= and cpumask= both found) would run",
-   "solo": true
+   "label": "ml_parse_cpu_topology returned"
   },
   {
-   "va": "0xfffffff00733e714",
-   "expected": "0xd503201f",
+   "va": "0xfffffff007337f48",
+   "expected": "0xd10643ff",
    "kind": "sp",
-   "label": "PROBE: topology parser +0x1b0 clear (running CPU masked out) would run",
-   "solo": true
+   "label": "arm_vm_init entered (arm_init+0x59c)"
+  },
+  {
+   "va": "0xfffffff00733800c",
+   "expected": "0x92723c17",
+   "kind": "sp",
+   "label": "arm_vm_init +0xc4"
+  },
+  {
+   "va": "0xfffffff007338080",
+   "expected": "0xf94012c8",
+   "kind": "sp",
+   "label": "arm_vm_init +0x138"
+  },
+  {
+   "va": "0xfffffff0073380f4",
+   "expected": "0xaa0003f5",
+   "kind": "sp",
+   "label": "arm_vm_init +0x1ac: last marker; at +0x214/+0x230 it zeroes the bootstrap tables that map the screen"
   }
  ],
- "cumulative": true
+ "cumulative": true,
+ "last_safe_va": "0xfffffff00733815c"
 }

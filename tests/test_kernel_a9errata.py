@@ -17,9 +17,9 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(PROFILE['schema'], 1)
         self.assertTrue(PROFILE['applies_to_both_boards'])
         self.assertEqual(len(PROFILE['remove']['words']), 22)
-        self.assertEqual([(s.get('kind', 'sysreg'), s['expected']) for s in PROFILE['nop']],
-                         [('sysreg', '0xd5181040'),                                  # msr CPACR_EL1, x0
-                          ('store', '0x3906b11f'), ('store', '0x3906b13f')])         # boot-CPU flag clears
+        self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
+        self.assertEqual([(p['va'], p['expected'], p['replacement']) for p in PROFILE['patch']],
+                         [('0xfffffff007337fb8', '0xf9423c29', '0xf9416c29')])     # memSizeActual +0x478 -> +0x2d8
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -56,7 +56,7 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(self.word(out, cave + 4 * 28), int(PROFILE['hook']['expected'], 16))  # displaced
         self.assertEqual(fb._b_target(self.word(out, cave + 4 * 29), cave + 4 * 29), hook + 4)
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
-        self.assertEqual(changed, 22 + 1 + 30 + len(PROFILE['nop']))
+        self.assertEqual(changed, 22 + 1 + 30 + len(PROFILE['nop']) + len(PROFILE['patch']))
         for site in PROFILE['nop']:
             self.assertEqual(self.word(out, int(site['va'], 16)), NOP)
 
