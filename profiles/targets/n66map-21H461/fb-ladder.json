@@ -88,10 +88,10 @@
    "label": "kernel_bootstrap: console_init done"
   },
   {
-   "va": "0xfffffff00723eab4",
-   "expected": "0x6f00e400",
-   "kind": "io_paint",
-   "label": "kernel_bootstrap: sched_init done"
+   "va": "0xfffffff0078ac1f0",
+   "expected": "0xa94082c8",
+   "kind": "io_index",
+   "label": "kernel_startup_initialize_upto loop: code of the startup entry about to run (24 stripes below the status lines)"
   }
  ],
  "cumulative": false,
