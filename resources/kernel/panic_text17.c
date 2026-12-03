@@ -43,7 +43,7 @@ struct pt_config {
 #define PT_FMT_MAX 2048u      /* characters read from a format string */
 #define PT_STR_MAX 1024u      /* characters read from one %s argument without a precision */
 #define PT_OUT_MAX 8192u      /* characters emitted per formatter call */
-#define PT_ARGS_MAX 32u       /* varargs slots consumed */
+#define PT_ARGS_MAX 64u       /* varargs slots consumed (the exception panic format takes 41) */
 #define PT_FIRST 0x20
 #define PT_LAST 0x7e
 #define PT_CELL_W 6
@@ -350,7 +350,7 @@ static void pt_draw(const struct pt_view *view, const struct pt_panic_info *p) {
     struct pt_sink s = {&c, 0, 0, 0, PT_OUT_MAX};
     pt_format(&s, "PANIC  (plusra1n io_panic text)\n", 0, 0);
     pt_line(&s, "fmt    0x%016llx\ncaller 0x%016llx\n", (u64)(uptr)p->fmt - p->slide, p->caller - p->slide);
-    pt_line(&s, "slide  0x%llx  reason %llu\n", p->slide, p->reason);
+    pt_line(&s, "slide  0x%llx  reason %u\n", p->slide, (u32)p->reason);
     if (p->exception && p->slots && p->nslots >= 3)
         pt_line(&s, "pc     0x%016llx\nlr     0x%016llx  (unslid)\n", p->slots[1] - p->slide, p->slots[2] - p->slide);
     pt_emit(&s, '\n');
@@ -363,12 +363,32 @@ static void pt_draw(const struct pt_view *view, const struct pt_panic_info *p) {
 #endif
 }
 
+/* Re-entry guard without writable state: a fault inside this code panics again, and the nested panic reaches us with a
+ * frame of the faulting renderer somewhere up the frame-pointer chain. Walk at most 16 kernel frames. */
+static int pt_reentered(uptr slide, const struct pt_config *cfg) {
+#ifdef PT_HOST_TEST
+    (void)slide; (void)cfg;
+    return 0;
+#else
+    uptr fp = (uptr)__builtin_frame_address(0);
+    for (int i = 0; i < 16; i++) {
+        if (!PT_READABLE(fp) || (fp & 7)) return 0;
+        uptr next = ((const uptr *)fp)[0], lr = ((const uptr *)fp)[1];
+        if (lr - slide - cfg->start < cfg->size) return 1;
+        if (next <= fp) return 0;
+        fp = next;
+    }
+    return 0;
+#endif
+}
+
 /* The dispatcher's `bl` target (via _pt_entry). Returns 0 to fall back to the stripes; never returns otherwise. */
 int pt_panic(const char *fmt, const void *va_list_ptr, uptr reason, const void *ctx, u64 options, const void *data,
              uptr caller) {
     (void)ctx; (void)options; (void)data;
     const struct pt_config *cfg = pt_config();
     uptr slide = (uptr)cfg - cfg->self;
+    if (pt_reentered(slide, cfg)) return 0;
     struct pt_view view;
     if (!pt_view_from_vinfo((const struct vc_info *)(uptr)(cfg->vinfo + slide), &view)) return 0;
     struct pt_panic_info p = {fmt, 0, 0, slide, caller, reason, 0};

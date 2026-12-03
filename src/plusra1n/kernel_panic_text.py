@@ -30,8 +30,8 @@ SOURCE = ROOT / 'resources/kernel/panic_text17.c'
 ASSEMBLY = ROOT / 'resources/kernel/panic_text17.s'
 BLOB = ROOT / 'resources/kernel/panic_text17.flat'
 # tools/build_panic_text.py prints it; tests/test_kernel_panic_text.py rebuilds from source and compares.
-BLOB_SHA256 = 'd3704f075bd78fe09a723a116cf7ec9db2a2a915e0dcc68372428a905da25cf7'
-BLOB_SIZE = 4681
+BLOB_SHA256 = '17c930f52281cb1f37469b9e553412c3f504c42885c68f4bbe96aac33186f014'
+BLOB_SIZE = 4759
 ENTRY = '_pt_entry'
 PAGE = 0x1000
 # Anchors in panic_text17.s, in record order: self, vinfo, exception_format, start, size.

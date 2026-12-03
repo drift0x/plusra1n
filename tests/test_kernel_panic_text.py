@@ -177,6 +177,21 @@ class HostTests(unittest.TestCase):
                 + description[:800]).decode()
         self.assertEqual(got, want)
 
+    def test_the_41_argument_exception_panic_keeps_esr_and_far(self):
+        # The kernel's CPU-exception panic format (k17 0xfffffff00704f3e1) consumes 41 varargs; the last are esr, far.
+        fmt = (b'%s at pc 0x%016llx, lr 0x%016llx (saved state: %p%s)\n'
+               + b''.join(b'\t  x%d:  0x%%016llx' % n + (b'\n' if n % 4 == 3 else b'') for n in range(29))
+               + b' fp:  0x%016llx  lr:  0x%016llx  sp:  0x%016llx\n\t  pc:  0x%016llx cpsr: 0x%08x'
+               + b'         esr: 0x%08x          far: 0x%016llx\n')
+        self.assertEqual(fmt.count(b'%') - fmt.count(b'%%') * 2, 41)
+        args = [b'Kernel data abort.', 0x1111, 0x2222, 0x3333, b''] + list(range(0x100, 0x100 + 29)) + \
+               [0xf0, 0xf1, 0xf2, 0xf3, 0x60000004, 0x96000045, 0xdeadbeefcafe]
+        self.assertEqual(len(args), 41)
+        got = self.fmt(fmt, *args)
+        self.assertIn('esr: 0x96000045', got)
+        self.assertIn('far: 0x0000deadbeefcafe', got)
+        self.assertNotIn('?', got)
+
     def test_integers(self):
         cases = [(b'%d|%i|%u', (-5, -1, 4294967295), '-5|-1|4294967295'),
                  (b'%d', (2 ** 32 + 7,), '7'),                                   # int: low 32 bits
@@ -215,8 +230,8 @@ class HostTests(unittest.TestCase):
         self.assertEqual(self.fmt(0x20), '(bad format pointer)')
 
     def test_arguments_are_bounded(self):
-        many = self.fmt(b'%d ' * 40, *range(40))
-        self.assertEqual(many.split(), [str(i) for i in range(32)] + ['?'] * 8)
+        many = self.fmt(b'%d ' * 72, *range(72))
+        self.assertEqual(many.split(), [str(i) for i in range(64)] + ['?'] * 8)     # PT_ARGS_MAX
         self.assertEqual(len(self.fmt(b'%9999999999d', 1)), 256)                   # width clamped
         self.assertLessEqual(len(self.fmt(b'z' * 3000)), 2048)                      # format read is bounded
 
