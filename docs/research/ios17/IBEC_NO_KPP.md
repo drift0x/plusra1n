@@ -181,3 +181,9 @@ with a black gap after each stripe: format, caller, the message (first vararg) a
 Four-code screen (2026-12-03 morning): A/B as overnight, C = 0xfffffff00704fcd4 "Kernel data abort." -- a data abort
 in kernel mode. The pc code's low 15 bits read cleanly (…7f26) but its top bits sit under glare, so the panic screen
 now paints only the faulting pc and lr, 24 stripes each, with half of every stripe black.
+pc/lr screen (2026-12-03, 57 of 58 photo columns agree): pc 0xfffffff005b5f930, lr 0xfffffff005b5b9e0, both in
+com.apple.security.AppleImage4's __TEXT_EXEC (matches the last console lines: "magazine[...]: failed to read nonce
+slot data: 2", "root power domain not yet available: 19"). The faulting `ldr x0, [x9]` is a bounds-checked slot lookup
+(x9 = x0 + 0x40 + 8 * index) on its first argument, which the caller passes through from its own third argument:
+that object pointer is bad (most likely NULL). Before it, the progress codes showed the boot running the sysctl
+startup entries; the kernel itself is past machine_init.
