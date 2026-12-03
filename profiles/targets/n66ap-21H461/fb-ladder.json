@@ -1,52 +1,97 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel start path (start_first_cpu, entry target 0xfffffff0071d4078), all before the MMU switch at +0x354. Band 0 is the kernel entry; band k is checkpoint k. Read by kernel_ios17 with --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md.",
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint while the bootstrap TTBR0 is live. Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md.",
  "checkpoints": [
-  {
-   "va": "0xfffffff0071d4080",
-   "expected": "0xaa0003f4",
-   "label": "OSLAR unlocked, interrupts masked (before any call into __LAST)"
-  },
-  {
-   "va": "0xfffffff0071d4098",
-   "expected": "0xaa0103fe",
-   "label": "returned from the first __LAST stub (VBAR set): __LAST is loaded and executable"
-  },
-  {
-   "va": "0xfffffff0071d40c8",
-   "expected": "0xaa0103fe",
-   "label": "returned from the two NOP-ed __LAST stubs (A10 permission/CTRR registers)"
-  },
-  {
-   "va": "0xfffffff0071d40cc",
-   "expected": "0xf9400696",
-   "label": "vectors set; A10 permission/CTRR registers (NOP) written"
-  },
-  {
-   "va": "0xfffffff0071d4128",
-   "expected": "0xd2800000",
-   "label": "boot_args read; exception and interrupt stacks set"
-  },
   {
    "va": "0xfffffff0071d42bc",
    "expected": "0xd5033b9f",
-   "label": "bootstrap page tables built"
-  },
-  {
-   "va": "0xfffffff0071d42ec",
-   "expected": "0xaa1303fe",
-   "label": "TCR and TTBR0 set"
-  },
-  {
-   "va": "0xfffffff0071d4354",
-   "expected": "0xd5033b9f",
-   "label": "TTBR1 and MAIR set, TLB flushed"
+   "kind": "map_fb",
+   "label": "page tables built; screen identity-mapped (uncached) for later bands"
   },
   {
    "va": "0xfffffff0071d43c4",
    "expected": "0xaa1e03e1",
-   "label": "Apple S3_0_C15_C5_0 written, TTBR1/VBAR set again; next call turns the MMU on"
+   "kind": "paint",
+   "label": "just before the MMU switch"
+  },
+  {
+   "va": "0xfffffff0071d43d4",
+   "expected": "0xaa0103fe",
+   "kind": "sp",
+   "label": "MMU on: back in start code after the switch"
+  },
+  {
+   "va": "0xfffffff0071d43f4",
+   "expected": "0xd2a00600",
+   "kind": "sp",
+   "label": "MMU control self-check passed"
+  },
+  {
+   "va": "0xfffffff0071d447c",
+   "expected": "0x8b160280",
+   "kind": "sp",
+   "label": "CPU errata done; about to enter arm_init"
+  },
+  {
+   "va": "0xfffffff0078b1a5c",
+   "expected": "0xaa0003f3",
+   "kind": "sp",
+   "label": "arm_init entered"
+  },
+  {
+   "va": "0xfffffff0078b1e34",
+   "expected": "0x52800be8",
+   "kind": "sp",
+   "label": "arm_init: after call 6"
+  },
+  {
+   "va": "0xfffffff0078b1e5c",
+   "expected": "0xb9018a7f",
+   "kind": "sp",
+   "label": "arm_init: after call 7"
+  },
+  {
+   "va": "0xfffffff0078b1e88",
+   "expected": "0x6f00e400",
+   "kind": "sp",
+   "label": "arm_init: after call 8"
+  },
+  {
+   "va": "0xfffffff0078b1ea8",
+   "expected": "0xa9440be1",
+   "kind": "sp",
+   "label": "arm_init: after call 9"
+  },
+  {
+   "va": "0xfffffff0078b2000",
+   "expected": "0xaa0003f3",
+   "kind": "sp",
+   "label": "arm_init: after call 21"
+  },
+  {
+   "va": "0xfffffff0078b2084",
+   "expected": "0xb94fdec8",
+   "kind": "sp",
+   "label": "arm_init: after call 24"
+  },
+  {
+   "va": "0xfffffff0078b21b8",
+   "expected": "0xd5380008",
+   "kind": "sp",
+   "label": "arm_init: after call 29"
+  },
+  {
+   "va": "0xfffffff0078b2200",
+   "expected": "0x52800028",
+   "kind": "sp",
+   "label": "arm_init: after call 30"
+  },
+  {
+   "va": "0xfffffff0078b22bc",
+   "expected": "0x9270dc08",
+   "kind": "sp",
+   "label": "arm_init: after call 34"
   }
  ]
 }

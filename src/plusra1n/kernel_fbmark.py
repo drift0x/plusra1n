@@ -40,7 +40,29 @@ CP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0xb
            0xa9412d2a, 0xa942352c, 0xf940192e, 0xd538d089]
 CP_ADR, CP_BAND, CP_COLOUR, CP_DISPLACED, CP_BACK = 1, 7, (10, 11), 20, 21
 CP_WORDS = len(CP_STUB) + 2  # + displaced + branch back
-DATA_BYTES = 64
+DATA_BYTES = 64              # fb base, band bytes, saved x10..x14, bootstrap TTBR0 table (+56)
+
+# 'map_fb' checkpoint (MMU off, TPIDR_EL1 scratch): paints its band, records x25 (the bootstrap page tables, = the
+# identity TTBR0 table) at data+56, then adds an identity (V=P) block entry for the framebuffer's 32 MB block --
+# normal non-cacheable (MAIR index 1), PXN|UXN -- through the L1 entry, so screen writes keep working after the MMU
+# switch for as long as the bootstrap TTBR0 is live. Skips the mapping if the L1 entry is not a table, or the
+# L2 slot is already valid (inside the kernel's own identity range: never overwrite a live entry).
+MAP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0xb400032a, None,
+            0x9b0c296a, 0xaa0b03ed, None, None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd,
+            0xf9001d39, 0xf940012a, 0xd364994b, 0xf86b7b2c, 0x3600016c, 0x3608014c, 0x92748d8c, 0xd3598d4d,
+            0xf86d798e, 0x370000ce, 0x9267594b, 0xd281c0ae, 0xaa0e016b, 0xb24b056b, 0xf82d798b, 0xa9412d2a,
+            0xa942352c, 0xf940192e, 0xd538d089]
+# 'sp' checkpoint (after the MMU switch): saves x9..x14 on the stack (TPIDR_EL1 is live from here on), paints only if
+# TTBR0 still points at the bootstrap table recorded by 'map_fb' (otherwise the screen is unmapped and a write would
+# fault, turning the marker into the crash).
+SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd538200c, 0x92748d8c, 0xf9401d2d,
+           0xca0d018c, 0xb500018c, 0xa9402d2a, 0xb400014a, None, 0x9b0c296a, 0xaa0b03ed, None,
+           None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd, 0xa9423bed, 0xa94133eb, 0xa9402be9,
+           0x910103ff]
+# kind: (template, adr field (register), band field, colour fields)
+KINDS = {'paint': (CP_STUB, (1, 9), 7, (10, 11)),
+         'map_fb': (MAP_STUB, (1, 9), 7, (10, 11)),
+         'sp': (SP_STUB, (4, 9), 12, (15, 16))}
 
 PALETTE = [0xffffffff, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00, 0xff00ffff, 0xffff00ff, 0xffff8000]
 MAX_BANDS = 16
@@ -136,7 +158,10 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
     entry_off = kc.offset(ev)
     original_target = _b_target(struct.unpack_from('<I', out, entry_off)[0], ev)
 
-    code_bytes = len(ENTRY_STUB) * 4 + len(checkpoints) * CP_WORDS * 4
+    for point in checkpoints:
+        require(point.get('kind', 'paint') in KINDS, f"Unknown checkpoint kind {point.get('kind')!r}.")
+    words_of = lambda point: len(KINDS[point.get('kind', 'paint')][0]) + 2
+    code_bytes = len(ENTRY_STUB) * 4 + sum(words_of(p) for p in checkpoints) * 4
     need = code_bytes + 15 + DATA_BYTES
     if cave_va is None:
         cave_va = find_cave(kernel, kc, need)
@@ -168,17 +193,19 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         word = struct.unpack_from('<I', out, offset)[0]
         require(word == expected, f'Checkpoint {va:#x}: kernel word {word:#010x} != expected {expected:#010x}.')
         require(not pc_relative(word), f'Checkpoint {va:#x}: {word:#010x} is PC-relative and cannot be displaced.')
-        stub = list(CP_STUB) + [None, None]
-        stub[CP_ADR] = _adr(9, data_va - (stub_va + CP_ADR * 4))
-        stub[CP_BAND] = 0xd2800000 | (band << 5) | 12   # movz x12, #band
-        stub[CP_COLOUR[0]], stub[CP_COLOUR[1]] = _encode_colour(colours[band])
-        stub[CP_DISPLACED] = word
-        stub[CP_BACK] = _b((va + 4) - (stub_va + CP_BACK * 4))
+        kind = point.get('kind', 'paint')
+        template, (adr_at, adr_reg), band_at, colour_at = KINDS[kind]
+        stub = list(template) + [None, None]
+        stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
+        stub[band_at] = 0xd2800000 | (band << 5) | 12   # movz x12, #band
+        stub[colour_at[0]], stub[colour_at[1]] = _encode_colour(colours[band])
+        stub[-2] = word                                 # the displaced instruction
+        stub[-1] = _b((va + 4) - (stub_va + (len(stub) - 1) * 4))
         put(stub_va, stub)
         struct.pack_into('<I', out, offset, _b(stub_va - va))
-        bands.append({'band': band, 'label': point.get('label', ''), 'va': f'{va:#x}',
+        bands.append({'band': band, 'kind': kind, 'label': point.get('label', ''), 'va': f'{va:#x}',
                       'colour': f'{colours[band]:#010x}'})
-        stub_va += CP_WORDS * 4
+        stub_va += len(stub) * 4
     return {'patched': bytes(out), 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}', 'data_va': f'{data_va:#x}',
             'original_target': f'{original_target:#x}', 'bands': bands}
 

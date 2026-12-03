@@ -58,6 +58,7 @@ class EncodingTests(unittest.TestCase):
         for point in points:
             self.assertFalse(fb.pc_relative(int(point['expected'], 16)))
             self.assertTrue(point['label'])
+            self.assertIn(point.get('kind', 'paint'), fb.KINDS)
 
 
 @unittest.skipUnless(REAL_RAW.is_file(), 'iOS 17 decoded kernel (k17.raw) not present on this Mac')
@@ -92,23 +93,34 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(data % 16, 0)
         self.assertEqual([b['band'] for b in rec['bands']], list(range(len(points) + 1)))
         stub = cave + len(fb.ENTRY_STUB) * 4
+        total = 0
         for band, point in enumerate(points, start=1):
             va = int(point['va'], 16)
+            template, (adr_at, adr_reg), band_at, colour_at = fb.KINDS[point.get('kind', 'paint')]
+            size = len(template) + 2
             self.assertEqual(fb._b_target(self.word(out, va), va), stub)                    # hook -> stub
-            words = [self.word(out, stub + i * 4) for i in range(fb.CP_WORDS)]
-            fixed = [i for i, w in enumerate(fb.CP_STUB) if w is not None]
-            self.assertEqual([words[i] for i in fixed], [fb.CP_STUB[i] for i in fixed])  # template intact
-            self.assertEqual(adr_target(words[fb.CP_ADR], stub + fb.CP_ADR * 4), data)
-            self.assertEqual(words[fb.CP_BAND], 0xd2800000 | band << 5 | 12)
-            self.assertEqual(words[fb.CP_DISPLACED], int(point['expected'], 16))         # original instruction
-            self.assertEqual(fb._b_target(words[fb.CP_BACK], stub + fb.CP_BACK * 4), va + 4)  # and back
-            stub += fb.CP_WORDS * 4
-        # Only the entry, the hooks and the stubs change; the data area starts zeroed.
-        code = len(fb.ENTRY_STUB) + len(points) * fb.CP_WORDS
+            words = [self.word(out, stub + i * 4) for i in range(size)]
+            fixed = [i for i, w in enumerate(template) if w is not None]
+            self.assertEqual([words[i] for i in fixed], [template[i] for i in fixed])     # template intact
+            self.assertEqual(words[adr_at] & 0x1f, adr_reg)
+            self.assertEqual(adr_target(words[adr_at], stub + adr_at * 4), data)
+            self.assertEqual(words[band_at], 0xd2800000 | band << 5 | 12)
+            self.assertEqual(words[-2], int(point['expected'], 16))                       # original instruction
+            self.assertEqual(fb._b_target(words[-1], stub + (size - 1) * 4), va + 4)      # and back
+            stub += size * 4
+            total += size
+        code = len(fb.ENTRY_STUB) + total
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
         self.assertEqual(changed, 1 + len(points) + code)
         off = self.kc.offset(data)
         self.assertEqual(out[off:off + fb.DATA_BYTES], b'\0' * fb.DATA_BYTES)
+
+    def test_screen_is_mapped_before_any_post_mmu_band(self):
+        kinds = [p.get('kind', 'paint') for p in LADDER['checkpoints']]
+        self.assertEqual(kinds.count('map_fb'), 1)
+        first_sp = kinds.index('sp')
+        self.assertLess(kinds.index('map_fb'), first_sp)
+        self.assertNotIn('paint', kinds[first_sp:])             # TPIDR_EL1 scratch is unsafe after the MMU switch
 
     def test_refuses_a_wrong_checkpoint_word(self):
         point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')
