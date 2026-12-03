@@ -124,17 +124,23 @@ MARK_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, N
              0x14000002, 0x52bffff0, 0xaa0d03ee, 0xb400008e, 0xb8004550, 0xd10011ce, 0x17fffffd, 0xb400006f,
              0xd10005ef, 0x17fffff4, 0xd5033f9f, 0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
 MARK_ADRP, MARK_LDR, MARK_CODE = 5, 6, (18, 19)
-# 'io_panic' (hooked at panic_trap_to_debugger's first instruction; terminal, never returns): masks DAIF, paints the
-# panic format string's address (unslid, bits 23:0) and the panic caller (unslid, bits 25:2) as two 24-stripe codes in
-# white = 1 / BLUE = 0 (red is the progress codes'), then spins in `b .` -- no reboot path, so the screen keeps the
-# codes until someone photographs them. Words 42/43 hold the stub's own link address, to compute the KASLR slide.
-PANIC_STUB = [0xd5034fdf, None, None, 0xb40004ca, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
-              0x10ffff0c, 0x5800042d, 0xcb0d018c, 0xcb0c000e, 0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def,
-              0x8b0b054a, 0xd280030d, 0x9acd096d, 0xd342fdad, 0xd37ef5ad, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee,
-              0xd28002e9, 0x9ac9260c, 0x3600006c, 0x12800008, 0x14000002, 0x32083fe8, 0xaa0d03ec, 0xb400008c,
-              0xb8004548, 0xd100118c, 0x17fffffd, 0xb4000069, 0xd1000529, 0x17fffff4, 0xd1000631, 0xb5fffdf1,
-              0xd5033f9f, 0x14000000, None, None]
-PANIC_ADRP, PANIC_LDR, PANIC_LINK = 1, 2, (42, 43)
+# 'io_panic' (hooked at panic_trap_to_debugger's first instruction; terminal, never returns): masks DAIF and paints four
+# 24-stripe codes over the four mapped bands (status lines included), white = 1 / BLUE = 0, each stripe followed by a
+# black gap so camera glare cannot merge neighbours: A = panic format string (unslid, bits 23:0), B = panic caller
+# (unslid, bits 25:2), C = first vararg (unslid, bits 23:0; for CPU-exception panics the message, e.g. "Kernel data
+# abort"), D = second vararg (unslid, bits 25:2; for exception panics the faulting pc). The varargs are read through
+# x1 (va_list *) only when it holds a kernel pointer. Then it spins in `b .` -- no reboot path. Words 66/67 hold the
+# stub's own link address, to compute the KASLR slide.
+PANIC_STUB = [0xd5034fdf, None, None, 0xb40007aa, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
+              0x10ffff0c, 0x5800072d, 0xcb0d018c, 0xcb0c000e, 0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def,
+              0xd2800002, 0xd2800003, 0xb4000181, 0xf9400027, 0x9370fce8, 0xb100051f, 0x54000101, 0xf94000e2,
+              0xcb0c0042, 0x92405c42, 0xf94004e3, 0xcb0c0063, 0xd342fc63, 0x92405c63, 0xd280030d, 0x9acd096d,
+              0xd342fdad, 0xd37ef5ad, 0xd344fda4, 0xd37ef484, 0xcb0401a5, 0xd2800091, 0xaa0e03f0, 0xaa0f03ee,
+              0xaa0203ef, 0xaa0303e2, 0xd28002e9, 0x9ac9260c, 0x3600006c, 0x12800008, 0x14000002, 0x32083fe8,
+              0xaa0503ec, 0xb400008c, 0xb8004548, 0xd100118c, 0x17fffffd, 0xaa0403ec, 0xb400008c, 0xb800455f,
+              0xd100118c, 0x17fffffd, 0xb4000069, 0xd1000529, 0x17ffffef, 0xd1000631, 0xb5fffd11, 0xd5033f9f,
+              0x14000000, 0xd503201f, None, None]
+PANIC_ADRP, PANIC_LDR, PANIC_LINK = 1, 2, (66, 67)
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),

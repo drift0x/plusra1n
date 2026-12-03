@@ -171,3 +171,10 @@ white/BLUE stripe codes) and holds in `b .`; the kernel-swap bundle's iBEC (ibec
 arms the ~30 s SoC watchdog, and boots with `cpus=1 wfi=0` (cpu1 start/core wake need the EL3 monitor this kernel never
 initialises). Known next blocker, deliberately not patched unattended: AppleT8010IO wants a 4th arm-io reg range (GPIO,
 0x20f100000/0x4000 -- the A9's GPIO is at the same address) and would configure pins with the A10 pin map.
+
+### Overnight result (2026-12-03)
+With the lock-regs fix the kernel ran past machine_init and stopped in a CPU-exception panic; the hold kept the screen
+(no reset for 20+ min). Photo decode (glare widens white stripes by ~0.2 stripe per edge; fit run widths with that
+correction): format 0xfffffff00704f3e1 = "%s at pc 0x%016llx, lr 0x%016llx (saved state: ...)" (the kernel exception
+panic), caller 0xfffffff0078b29a8 = the `bl` right after loading that string. The panic screen now shows four codes
+with a black gap after each stripe: format, caller, the message (first vararg) and the faulting pc (second vararg).

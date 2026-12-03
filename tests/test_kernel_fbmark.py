@@ -208,8 +208,10 @@ class RealKernelTests(unittest.TestCase):
                 self.assertEqual(adrp_page(words[fb.PANIC_ADRP], stub + fb.PANIC_ADRP * 4), slot & ~0xfff)
                 self.assertEqual(words[fb.PANIC_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)
                 self.assertEqual(words[fb.PANIC_LINK[0]] | words[fb.PANIC_LINK[1]] << 32, stub)  # own link address
-                self.assertEqual(words[41], 0x14000000)                                         # ends in b .
-                self.assertFalse(any(w >> 26 == 0x25 for w in words[:42]))                      # no bl: no reboot path
+                self.assertEqual(words[64], 0x14000000)                                         # ends in b .
+                self.assertFalse(any(w >> 26 == 0x25 for w in words[:66]))                      # no bl: no reboot path
+                self.assertEqual(words[37], 0xd2800091)                                         # four codes
+                self.assertIn(0xb800455f, words)                                                # black gap stores
             elif point.get('kind') == 'io_mark':
                 code = int(point['code'], 16)
                 self.assertEqual(adrp_page(words[fb.MARK_ADRP], stub + fb.MARK_ADRP * 4), slot & ~0xfff)
