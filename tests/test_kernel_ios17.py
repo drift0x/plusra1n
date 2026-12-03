@@ -100,3 +100,19 @@ class A10CpuSiteTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TrailerTests(unittest.TestCase):
+    def test_append_trailer_keeps_everything_but_the_payload_tail(self):
+        from plusra1n.img4 import pack
+        from plusra1n.kernel_ios17 import append_trailer, payload_field
+        raw = b'kernel'
+        field = complzss(b'S' * 10, raw)
+        im4p = pack(0x30, pack(0x16, b'IM4P') + pack(0x16, b'rkrn') + pack(0x16, b'desc') + pack(4, field))
+        out = append_trailer(im4p, b'\0' * 0xC000)
+        self.assertEqual(payload_field(out), field + b'\0' * 0xC000)
+        self.assertEqual(complzss_layout(payload_field(out), 0xC000)['trailer'], 0xC000)
+        with self.assertRaisesRegex(PortError, 'trailer'):
+            complzss_layout(payload_field(out))                 # default still demands no trailer
+        with self.assertRaisesRegex(PortError, 'zero block'):
+            complzss_layout(field + b'M' * 0xC000, 0xC000)      # a real monitor is not the zero block
