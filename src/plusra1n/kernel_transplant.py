@@ -47,12 +47,24 @@ def owner(ranges, va):
         return ranges[i][2:]
     return ('XNU', None)
 
-def xml_replace_entry(k, name, entry):
-    a,z=entry_range(k.xml,name)
-    removed=k.xml[a:z]
-    xml=k.xml[:a]+xml_value(entry).encode()+k.xml[z:]
+def branch_targets(raw, start):
+    """Targets of every direct branch (B, BL, B.cond, CBZ/CBNZ, TBZ/TBNZ) in the code `raw` loaded at `start`."""
+    out=set()
+    for i in range(0,len(raw)-3,4):
+        w=struct.unpack_from('<I',raw,i)[0];pc=start+i
+        if w&0x7c000000==0x14000000:out.add(pc+signed(w&0x3ffffff,26)*4)
+        elif w&0xff000010==0x54000000 or w&0x7e000000==0x34000000:out.add(pc+signed((w>>5)&0x7ffff,19)*4)
+        elif w&0x7e000000==0x36000000:out.add(pc+signed((w>>5)&0x3fff,14)*4)
+    return out
+
+def xml_replace_entry(k, name, entry, source=None):
+    """Replace the prelink entry of `name` in k.xml (or in `source`, XML bytes derived from it) by `entry`."""
+    source=k.xml if source is None else source
+    a,z=entry_range(source,name)
+    removed=source[a:z]
+    xml=source[:a]+xml_value(entry).encode()+source[z:]
     ids=set(re.findall(rb'\bID="([^"]+)"',removed))
-    root=ET.fromstring(k.xml)
+    root=ET.fromstring(source)
     defs={e.attrib['ID']:e for e in root.iter() if 'ID' in e.attrib}
     def val(e):
         if 'IDREF' in e.attrib:return val(defs[e.attrib['IDREF']])
@@ -77,13 +89,31 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
           preserve_text_span=True, registration_only=False, full_donor_metadata=True,
           private_bindings=None, private_review=None, slot_overrides=None,
           extra_donor_slots=None, donor_word_patches=None, finalize=None, non_instruction_words=None,
-          skip_donor_slots=None, expanded_segments=None, entry_transform=None, version_marker=True):
+          skip_donor_slots=None, expanded_segments=None, entry_transform=None, version_marker=True,
+          same_bundle=False, rebind_words=None, evict=None, fold_adrp_add=False):
     """Transplant donor bundle NAME into the allocation of bundle OLD of `source`; writes work/kernelcache.raw.
 
     version_marker (default True, used by every iOS 16 chain stage): the source must contain SOURCE_MARKER exactly
     once and it is rewritten to TARGET_MARKER. False is an explicit opt-out for kernels that never carried a chain
     marker (the stock iOS 17 kernel re-host, kernel_rehost): both markers must then be None and no byte outside the
     reclaimed allocation and the prelink XML changes.
+
+    same_bundle, rebind_words, evict (defaults: off; only the iOS 17 re-host's R3a uses them) replace a kext that other
+    kexts depend on by a donor with the same bundle id:
+    - same_bundle=True: NAME may equal OLD (the donor replaces the kernel's own copy of that bundle);
+    - rebind_words {va: (old target, donor VA)}: pointer words outside the allocation that point into it; each must
+      still hold `old target` and is rewritten to the donor VA's new place. These words are the only bytes outside the
+      allocation and the prelink XML that change;
+    - evict [bundle ids]: kexts made unable to load (IOKitPersonalities and OSBundleRequired dropped from their
+      prelink entries; nothing outside `evict` may list them as a library); their pointers into the allocation stay,
+      stale, and are counted. Their code and data are not touched.
+    Every kext that lists OLD as a library must own a rebind word or be evicted, and every pointer into the
+    allocation must be a rebind word or belong to an evicted kext.
+
+    fold_adrp_add (default off): an ADRP whose segment moves by a non-page amount normally gets a 12-byte veneer in
+    the slot's spare __TEXT_EXEC. With this on, an ADRP immediately followed by ADD of the same register into itself
+    (and no direct branch landing on that ADD) is rewritten in place to form the final address, so a donor with
+    thousands of string references fits a slot with little spare code space (R3a). Other ADRPs still use veneers.
     """
     if not version_marker:
         require(SOURCE_MARKER is None and TARGET_MARKER is None, 'Markers given with version_marker=False')
@@ -91,8 +121,18 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     k, d = KC(source), KC(donor)
     old={s['name']:s for s in k.ksegments(OLD)}
     ds={s['name']:s for s in d.ksegments(NAME)}
-    require(not any(OLD in e.get('OSBundleLibraries',{}) for e in k.kexts.values()),'Orion has dependent bundle')
-    require(NAME not in k.kexts,'Amp already present')
+    rebind_words=dict(rebind_words or {});evict=list(evict or [])
+    if rebind_words or evict:
+        kowners=owner_ranges(k)
+        require(len(set(evict))==len(evict) and all(n in k.kexts and n not in (OLD,NAME) for n in evict),'Bad eviction list')
+        for n,e in k.kexts.items():
+            require(n in evict or not set(evict)&set(e.get('OSBundleLibraries',{})),'Evicted bundle has dependent '+n)
+        allowed_dependents=set(evict)|{owner(kowners,a)[0] for a in rebind_words}
+    else:
+        allowed_dependents=set()
+    require(not {n for n,e in k.kexts.items() if OLD in e.get('OSBundleLibraries',{})}-allowed_dependents,
+            'Orion has dependent bundle')
+    require(NAME not in k.kexts or (same_bundle and NAME==OLD),'Amp already present')
     # Preserve page offsets where capacity permits; otherwise exact page values
     # are reconstructed by a small ADRP+ADD veneer, as in the working DS2 port.
     dst={}
@@ -125,13 +165,20 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     db,dr=relocations(d);kb,kr=relocations(k)
     dn,da=fast_symbols(d);kn,ka=fast_symbols(k)
     ranges=owner_ranges(d)
-    uuids={};ptrs=[];newrel=[]
+    uuids={};ptrs=[];newrel=[];rebound=[];stale={}
     for off in kr:
         a=kb+off
         if inside_old(a):continue
         v=struct.unpack('<Q',k.read(a,8))[0]
-        require(not inside_old(v),'External pointer into Orion '+hex(a))
+        if inside_old(v) and a in rebind_words:
+            require(v==rebind_words[a][0],'Rebind word changed '+hex(a))
+            rebound.append(a)
+        elif inside_old(v) and evict and owner(kowners,a)[0] in evict:
+            stale[owner(kowners,a)[0]]=stale.get(owner(kowners,a)[0],0)+1
+        else:
+            require(not inside_old(v),'External pointer into Orion '+hex(a))
         newrel.append(off)
+    require(sorted(rebound)==sorted(rebind_words),'Rebind word is not a pointer into Orion')
     if extra_donor_slots:
         require(not set(extra_donor_slots)&set(dr),'Extra donor relocation already exists')
         dr=dr+list(extra_donor_slots)
@@ -173,21 +220,36 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
                 uuids[dep]=du.hex()
         write(na,struct.pack('<Q',nv));newrel.append(na-kb)
         ptrs.append(dict(old_slot=hex(a),new_slot=hex(na),old_target=hex(v),new_target=hex(nv),kind=kind))
+    rebinds=[]
+    for a,(was,target) in sorted(rebind_words.items()):
+        nv=local(target)
+        require(nv is not None and not inside_old(a),'Rebind target outside the donor '+hex(target))
+        off=k.offset(a);out[off:off+8]=struct.pack('<Q',nv)
+        rebinds.append(dict(slot=hex(a),old_target=hex(was),donor_target=hex(target),new_target=hex(nv)))
     dk=d.kexts[NAME]['_PrelinkKmodInfo']
     require(dk+156-db not in dr,'kmod.address would receive a duplicate slide')
     write(local(dk)+156,struct.pack('<Q',dst['__TEXT']))
     code=ds['__TEXT_EXEC'];raw=d.read(code['addr'],code['size'])
     tail=dst['__TEXT_EXEC']+((code['size']+3)&~3)
     adrp=[]
+    landing=branch_targets(raw,code['addr']) if fold_adrp_add else set()
     for i in range(0,len(raw),4):
         pc=code['addr']+i;npc=local(pc);w=struct.unpack_from('<I',raw,i)[0]
         if w&0x9f000000==0x90000000:
             page=adrp_page(w,pc);n=page_owner(page);reg=w&31
             require(reg not in (30,31),'Unexpected ADRP destination')
             value=page+dst[n]-ds[n]['addr']
+            nxt=struct.unpack_from('<I',raw,i+4)[0] if fold_adrp_add and i+8<=len(raw) else None
             if value%4096==0:
                 write(npc,struct.pack('<I',encode_adrp(w,npc,value)))
                 adrp.append(dict(pc=hex(npc),value=hex(value),kind='page'))
+            elif (nxt is not None and nxt&0xffc00000==0x91000000 and (nxt>>5)&31==reg and nxt&31==reg
+                  and pc+4 not in landing):
+                # ADRP xR / ADD xR, xR, #lo12 (64-bit, unshifted), nothing branches to the ADD: xR's page value is
+                # never observed, so the pair can form the final address itself without a veneer.
+                final=value+((nxt>>10)&4095)
+                write(npc,struct.pack('<II',encode_adrp(w,npc,final&~4095),(nxt&~(4095<<10))|((final&4095)<<10)))
+                adrp.append(dict(pc=hex(npc),value=hex(final),kind='page-add-fold'))
             else:
                 require(tail+12<=old['__TEXT_EXEC']['addr']+old['__TEXT_EXEC']['size'],'Veneer overflow')
                 add=0x91000000|((value&4095)<<10)|(reg<<5)|reg
@@ -290,6 +352,12 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     if entry_transform is not None:
         entry_transform(entry)
     xml,inlined=xml_replace_entry(k,OLD,entry)
+    evicted={}
+    for n in evict:
+        evicted[n]=copy.deepcopy(k.kexts[n])
+        evicted[n].pop('IOKitPersonalities',None);evicted[n].pop('OSBundleRequired',None)
+        xml,more=xml_replace_entry(k,n,evicted[n],xml)
+        inlined+=more
     require(len(newrel)==len(set(newrel)),'Duplicate relocation slots')
     packed=struct.pack('<I',len(newrel))+struct.pack('<'+'I'*len(newrel),*newrel)
     xml,count=re.subn(rb'(<key>_PrelinkLinkKASLROffsets</key><data>)[A-Za-z0-9+/=\s]*(</data>)',
@@ -298,6 +366,8 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     original=plist(k.xml);parsed=plist(xml)
     expected=copy.deepcopy(original)
     expected['_PrelinkInfoDictionary']=[entry if e['CFBundleIdentifier']==OLD else e for e in expected['_PrelinkInfoDictionary']]
+    if evict:
+        expected['_PrelinkInfoDictionary']=[evicted.get(e['CFBundleIdentifier'],e) for e in expected['_PrelinkInfoDictionary']]
     expected['_PrelinkLinkKASLROffsets']=packed
     require(parsed==expected,'Unrelated metadata changed')
     info=next(s for s in k.segments if s['name']=='__PRELINK_INFO')
@@ -305,6 +375,7 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     at=k.offset(info['addr']);out[at:at+info['size']]=xml.ljust(info['size'],b'\0')
     allowed=[(k.offset(old[n]['addr']),k.offset(old[n]['addr'])+old[n]['size']) for n in PARTS]
     allowed += [(at,at+info['size'])]
+    allowed += [(k.offset(a),k.offset(a)+8) for a in rebind_words]
     if version_marker:
         marker=SOURCE_MARKER
         newmarker=TARGET_MARKER or (b'\x1b[35mAU3:%.128s\x1b[0m\n\0' if preserve_text_span
@@ -320,12 +391,19 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     require(v.segments==k.segments and len(v.kexts)==len(k.kexts),'Outer Mach-O layout changed')
     for n in k.kexts:
         if n==OLD:continue
-        require(v.kexts[n]==k.kexts[n],'Unrelated metadata differs')
+        require(v.kexts[n]==(evicted[n] if n in evicted else k.kexts[n]),'Unrelated metadata differs')
         for s in k.ksegments(n):
             # A few original codeless kpi aliases expose a zero-VA LINKEDIT;
             # these have no mapped driver bytes and are preserved via metadata.
             if s['size'] and s['addr']:
-                require(v.read(s['addr'],s['size'])==k.read(s['addr'],s['size']),'Unrelated driver bytes differ '+n)
+                mine=v.read(s['addr'],s['size'])
+                if rebind_words:
+                    mine=bytearray(mine)
+                    for a in rebind_words:
+                        if s['addr']<=a<s['addr']+s['size']:
+                            mine[a-s['addr']:a-s['addr']+8]=k.read(a,8)
+                    mine=bytes(mine)
+                require(mine==k.read(s['addr'],s['size']),'Unrelated driver bytes differ '+n)
     return bytes(out), {
         'replaced_bundle': OLD, 'donor_bundle': NAME, 'identical_UUID_dependencies': uuids,
         'XML_bytes': len(xml), 'XML_capacity': info['size'], 'shared_XML_references_inlined': inlined,
@@ -333,4 +411,6 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
         'destination': {n: {'addr': hex(dst[n]), 'size': ds[n]['size'], 'capacity': old[n]['addr']+old[n]['size']-dst[n]} for n in PARTS},
         'veneer_end': hex(tail), 'allowed_raw_ranges': allowed, 'private_dependency_review': private_review,
         'ABI_adaptation': adaptation, 'other_driver_direct_branches_checked': direct_audit,
+        **({'rebound_dependent_words': rebinds, 'evicted': sorted(evicted), 'stale_evicted_pointers': stale}
+           if rebind_words or evict else {}),
     }

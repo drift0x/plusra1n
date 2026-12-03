@@ -94,7 +94,21 @@ class EngineOptInTests(unittest.TestCase):
         from plusra1n.kernel_transplant import apply
         parameter = inspect.signature(apply).parameters['version_marker']
         self.assertIs(parameter.default, True)
-        self.assertEqual(list(inspect.signature(apply).parameters)[-1], 'version_marker')   # appended: positions kept
+        # appended after version_marker, all off by default: every earlier position and default is kept
+        self.assertEqual(list(inspect.signature(apply).parameters)[-5:],
+                         ['version_marker', 'same_bundle', 'rebind_words', 'evict', 'fold_adrp_add'])
+
+    def test_branch_targets_sees_every_direct_branch_kind(self):
+        import struct
+        from plusra1n.kernel_transplant import branch_targets
+        words = [0x14000004,                 # b      +0x10
+                 0x94000004,                 # bl     +0x10
+                 0x54000080,                 # b.eq   +0x10
+                 0xb4000080,                 # cbz    x0, +0x10
+                 0x36000080,                 # tbz    w0, #0, +0x10
+                 0xd503201f]                 # nop
+        raw = struct.pack('<6I', *words)
+        self.assertEqual(branch_targets(raw, 0x1000), {0x1010, 0x1014, 0x1018, 0x101c, 0x1020})
 
     def test_opt_out_refuses_markers(self):
         from plusra1n.kernel_transplant import apply
@@ -279,6 +293,12 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(len(self.result.kexts), len(self.kc.kexts))
         for twin in ('com.apple.driver.AppleHurricaneErrorHandler', 'com.apple.driver.AppleT8010'):
             self.assertEqual(self.result.kexts[twin], self.kc.kexts[twin])
+
+    def test_r1_r2_output_is_byte_identical_to_before_r3(self):
+        # sha256 of the R1 and R2 outputs as built before the R3 engine options existed (commit 355f69b)
+        self.assertEqual([s['output_raw_sha256'] for s in self.receipt['stages'][:2]],
+                         ['e50a7316901886e801fb4acbcc7e77711ad6cecee8de1e1828fbaa94fbf35d55',
+                          'e01ff2023d7ab6e33900093a5cedd822295535606cba58e511e5c9872921bc09'])
 
     def test_cpu_ctrr_and_errata_words_are_unchanged(self):
         spans = rehost.patched_spans(self.cpu, self.ctrr, self.errata_profile, self.errata)
