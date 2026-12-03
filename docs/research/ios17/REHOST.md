@@ -120,3 +120,70 @@ The transplanted AppleS8000 (arm-io) starts and publishes its children: AppleInt
 (AppleS5L8960XUSBPhy), three AppleS5L8940XI2CController buses, IOSurface/scaler (IOSA), AppleSocHot, AppleDieTempController,
 AppleARMBacklight, AppleARMLightEmUp. Last console line: "MSR Driver Waiting for IOSurfaceRoot". Then the same green panic
 as before ("AMFI: No PMGR?", caller 0xfffffff005b85420), as expected until R3 (the PMGR stack).
+
+## R3 implemented: the PMGR stack (2026-12-03, static; not booted)
+Option B of the audit, as two more stages in `rehost.json` (identical on both boards; `enabled` per stage):
+- **R3a**: the iOS 16 `com.apple.driver.ApplePMGR` replaces the iOS 17 one *in its own allocation, under the same
+  bundle id* (every segment fits: TEXT 0xcd9f<=0xe5ca, TEXT_EXEC 0x38bec<=0x426bc, DATA 0x4e0<=0x510, DATA_CONST
+  0x71d0<=0x7c18). Its 1080 XNU imports relink by name (every name exists in 17; IOPMGR's 177-slot vtable is identical
+  by name in both kernels, so XNU <-> PMGR is unchanged). 14 private AppleARMPlatform bindings: 9 from core-private-17
+  and the 5 it left unmapped, resolved by hand and re-proven by the same rules (`HAND_SEEDS` in the derive tool):
+  0x…59b7690 -> 0x…5a48694 and 0x…59b76b0 -> 0x…5a486b4 (AppleARMFunctionAssertReset code), 0x…59b77cc -> 0x…5a487c8
+  (a 5-instruction virtual forwarder; the naive +0x91004 shift lands 8 bytes into a different function), 0x…6ce7758 ->
+  0x…6ccbce8 (its vtable), 0x…7a05c90 -> 0x…7addc90 (its OSMetaClass).
+- **R3b**: `AppleS8000PMGR` -> the `AppleT8010PMGR` allocation, 83 bindings. All 79 ApplePMGR targets (including the
+  five audited-wrong seeds) are `{"stage": "R3a"}`, i.e. addresses inside the transplanted iOS 16 ApplePMGR, so
+  core-private-17's ApplePMGR mappings are not used at all. The other four: 3 Libm (same bytes), 1 AppleARMPlatform
+  (the same binding as in R2).
+- **What depends on the iOS 17 ApplePMGR.** A full scan of the kernel's pointer slots finds exactly four kexts pointing
+  into it, and no XNU pointer, ADRP reference or direct branch from any other kext's code: AMFI (3 words, rebound) and
+  AppleT8010PMGR (86), AppleT8010CLPC (12), AppleT8010SOCTuner (21), which are evicted.
+- **AMFI rebinds.** Each word is pinned to its old value. The derive tool finds the donor's matching word by its named
+  neighbours in AMFI's import table and proves the target pair:
+
+  | AMFI word | iOS 17 target | iOS 16 target (now in the transplant) | what |
+  |---|---|---|---|
+  | 0xfffffff006d0a1c8 | 0x…5ae0adc | 0x…5a45734 | ApplePMGRNub forwarder: object at nub+0x88, vtable slot 320 (17) / 312 (16) |
+  | 0xfffffff006d0a1d0 | 0x…5adf0ec | 0x…5a43dbc | ApplePMGRNub forwarder: slot 321 (17) / 313 (16) |
+  | 0xfffffff006d0a1d8 | 0x…6cf7898 | 0x…6d105f8 | ApplePMGRNub vtable header (both constructors pass that class name) |
+
+  Slots 312/313 (16) and 320/321 (17) hold the same two methods (`mov w0,#-1; ret` and `ret`) in both ApplePMGR
+  vtables and in both SoC PMGR vtables. The +8 is the audited ABI shift, so AMFI still calls the same methods.
+- **Eviction** (opt-in engine mode, R3a only): the three A10 kexts lose `IOKitPersonalities` and `OSBundleRequired`.
+  Nothing links against them, so nothing can load them. Their code and data are not touched. Their pointers into
+  ApplePMGR stay (stale) and are counted in the profile; a different count stops the build. R3b then reuses
+  AppleT8010PMGR's allocation. AppleS8000CLPC, SOCTuner, PMPFirmware and SmartIO are *not* re-hosted: AMFI only needs
+  ApplePMGRNub, and USB only needs the PMGR clocks and power gates.
+- **Code space.** The iOS 16 ApplePMGR's __TEXT must start at the slot's start (for the KCGEN header walk), so it lands
+  0x3c0 off its page offset; __DATA lands 0x80 off. That gives 3607 ADRPs that each need a 12-byte veneer, but the slot
+  only has room for 3302. New opt-in engine flag `fold_adrp_add`: when an ADRP xR is immediately followed by
+  ADD xR, xR, #lo12 and no direct branch lands on the ADD, the pair is rewritten in place to form the final address
+  (3578 pairs). The other 29 ADRPs still use veneers. One FairPlayIOKit word (0xfffffff0062cab74) decodes as B into
+  ApplePMGR. It comes after a `br`, no branch lands on it, and 55 sibling words of the same kext "branch" outside the
+  kernel, so it is treated as data in code (`non_instruction_words`, pinned by its bytes).
+- **Engine.** `kernel_transplant.apply` gains `same_bundle`, `rebind_words`, `evict` and `fold_adrp_add` (all off by
+  default, added after `version_marker`), and `xml_replace_entry` gains `source=None`. With the defaults every code path
+  is the old one: the R1 and R2 outputs are byte-identical to the pre-R3 build (sha256 e50a7316…, e01ff202…, pinned in
+  the tests). Outside the slot allocations and the prelink XML, the only bytes that change are the 3 rebind words.
+- **Checks** (kernel_rehost, on every build):
+  - No binding, literal or resolved from an earlier stage, targets a slot or an evicted kext.
+  - After R3a, no pointer into ApplePMGR comes from outside it, the evicted kexts and the later re-hosted donors, except
+    the 3 rebind words.
+  - Nothing matches `pmgr1,t8010`.
+  - Every IONameMatch of every re-hosted donor is matched by exactly one personality in the kernel (so `pmgr1,s8000`
+    is matched by AppleS8000PMGR only).
+  - `ApplePMGR`, `ApplePMGRNub` (R3a) and `AppleS8000PMGR` (R3b) are each constructed by exactly one kext.
+  - The devicetree guard now also refuses a `bring-up` PMGR alias (DT17-2) alongside the re-host.
+- **Expected on the first R3 boot:** AMFI finds ApplePMGRNub, so "AMFI: No PMGR?" should be gone. AppleS8000PMGR
+  attaches to arm-io/pmgr and should publish the nub that AppleS8000PerformanceController (R2, `pmgr,s8000`) waits for.
+  To bisect, set R3b to `enabled: false`: R3a then stays as AMFI's library only, and the panic should come back.
+- **Unsure / unverified:**
+  - What ApplePMGR's ~1080 XNU imports do in Darwin 22 vs 23: the names match but the behaviour was not checked. R2 ran
+    on the same assumption and worked.
+  - The fold assumes no computed jump lands between an ADRP and its ADD; compilers do not emit that.
+  - Without CLPC, CPU DVFM stays at whatever AppleS8000PMGR programs on its own.
+
+Reproduce (no device): `PYTHONPATH=src python3 -m unittest tests.test_kernel_rehost` (~100 s; the real-kernel tests
+need `k17.raw` and `k16-ipad6f.raw`). To re-derive and check all four stages: `PYTHONPATH=src:tools python3
+tools/derive_rehost_bindings.py k16-ipad6f.raw k17.raw docs/research/ios17/rehost/core-private-17.json
+profiles/targets/n66ap-21H461/rehost.json --check` (exits 1 on any difference or on an unresolved binding or rebind).
