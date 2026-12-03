@@ -85,10 +85,15 @@ class RealKernelTests(unittest.TestCase):
         from plusra1n.kc import KC
         from plusra1n.kernel_a9errata import apply_a9_errata
         self.kc = KC(REAL_RAW)
+        from plusra1n.kernel_a10cpu import apply_a10_cpu
+        from plusra1n.kernel_ctrr import apply_ctrr_disable
         self.pristine = REAL_RAW.read_bytes()
-        # The build applies the markers after the A9 errata swap (checkpoint words are as they are then).
-        errata = json.loads((ROOT / 'profiles/targets/n66ap-21H461/a9-errata.json').read_text())
-        self.kernel = apply_a9_errata(self.pristine, self.kc, errata)['patched']
+        # The build applies the markers after the A10 CPU, CTRR and A9 errata passes (checkpoint words are as then).
+        target = ROOT / 'profiles/targets/n66ap-21H461'
+        cpu = apply_a10_cpu(self.pristine, self.kc, json.loads((target / 'a10-cpu.json').read_text()))
+        ctrr = apply_ctrr_disable(cpu, self.kc, json.loads((target / 'ctrr-disable.json').read_text()))
+        errata = json.loads((target / 'a9-errata.json').read_text())
+        self.kernel = apply_a9_errata(ctrr, self.kc, errata, original=self.pristine)['patched']
 
     def word(self, data, va):
         return struct.unpack_from('<I', data, self.kc.offset(va))[0]

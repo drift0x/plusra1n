@@ -11,9 +11,13 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
 - the A9 block (28 words, copied verbatim from the 16.7.16 kernel; its only branches stay inside it) runs from a code
   cave, through a hook just before the MMU switch, where the cave is reachable by physical address. The block uses
   only x12/x13, which are dead there (redefined after the switch before any read);
-- `patch`: `load_offset` entries change only the offset of an LDR (same size and registers). They make the kernel read
-  boot_args->memSizeActual (+0x2d8) and bootFlags (+0x2d0) where iBoot-7459 writes them (608-byte CommandLine), not at
-  the iOS 17 layout's +0x478 / +0x470.
+- `patch`, each kind narrowly checked:
+  - `load_offset`: only the offset of an LDR (same size and registers) changes. boot_args->memSizeActual (+0x2d8) and
+    bootFlags (+0x2d0) are read where iBoot-7459 writes them (608-byte CommandLine), not at iOS 17's +0x478 / +0x470.
+  - `aprr_result`: the ORR that combines the two APRR checks in the pmap becomes MOVZ #0 -- nothing is xPRR-protected,
+    as on the A9, which has no APRR (its register reads are zeroed, so every read-only mapping looked tampered with and
+    the first read-only zone page panicked).
+  - `pan_read_one`: the only two PAN reads (kernel_a10cpu makes them 0) feed "PAN disabled" panics; they read 1.
 - `nop`: system-register writes the A9 must not see during start. The only one is `msr CPACR_EL1` (FP enable): the A9's
   KPP monitor traps CPACR writes to EL3, and before the kernel has talked to it (smc #0x11) it never returns.
 
@@ -70,9 +74,17 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
     for site in patches:
         va, expected, replacement = int(site['va'], 16), int(site['expected'], 16), int(site['replacement'], 16)
         require(word(va) == expected, f'A9 patch site {va:#x} is not the profiled instruction.')
-        require(site.get('kind') == 'load_offset' and expected & 0xffc00000 in (0xf9400000, 0xb9400000)
-                and replacement & 0xffc00000 == expected & 0xffc00000 and (expected ^ replacement) & ~(0xfff << 10) == 0,
-                f'A9 patch site {va:#x}: only the offset of an LDR (same size and registers) may change.')
+        kind = site.get('kind')
+        if kind == 'load_offset':        # only the offset of an LDR (same size and registers)
+            ok = (expected & 0xffc00000 in (0xf9400000, 0xb9400000) and replacement & 0xffc00000 == expected & 0xffc00000
+                  and (expected ^ replacement) & ~(0xfff << 10) == 0)
+        elif kind == 'aprr_result':      # 64-bit ORR (shifted register) of the APRR checks -> MOVZ Xd, #0
+            ok = expected & 0xff200000 == 0xaa000000 and replacement == 0xd2800000 | (expected & 0x1f)
+        elif kind == 'pan_read_one':     # kernel_a10cpu's MOVZ Xt, #0 for a PAN read -> MOVZ Xt, #1
+            ok = expected & 0xffffffe0 == 0xd2800000 and replacement == expected | 0x20
+        else:
+            ok = False
+        require(ok, f'A9 patch site {va:#x}: {kind!r} does not allow {expected:#010x} -> {replacement:#010x}.')
         struct.pack_into('<I', out, kc.offset(va), replacement)
 
     stub = block + [hook_expected, None]

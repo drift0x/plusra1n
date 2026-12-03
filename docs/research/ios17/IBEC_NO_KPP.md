@@ -145,3 +145,16 @@ Corrections to readings made during the ladder runs:
 - /chosen dram-base/dram-size (read by arm_init+0x7e0, mandatory): iBoot-7459 adds both at boot; no patch needed.
 Next unknown: everything after arm_vm_init's TTBR0 switch. A marker that survives it has to re-create its own
 mapping (or use ml_io_map once the kernel can), not borrow the bootstrap tables.
+
+## Root cause found (2026-12-02): zeroed APRR reads made the first read-only page panic
+Paint-only markers and a stripe code (entry func/arg bits) showed: vm_mem_bootstrap runs through kmem/KMEM/vm_fault;
+in startup(7) the ZALLOC entry kauth_cred_init (0xfffffff0078b2c18) starts and never returns; inside it the first
+zalloc_ro (read-only zone 4) never returns. Adversarially verified static analysis: zalloc_ro -> zone_expand ->
+kernel_memory_populate(VM_PROT_READ) -> pmap_enter -> pmap_page_protect, whose xPRR check XORs APRR_EL0/EL1
+(S3_4_C15_C2_0/1 -- these are APRR, not CTRR bounds as the ctrr profile first said) with their boot values. The
+kernel_ctrr pass made those reads 0, so every read-only kernel PTE looked xPRR-remapped -> "modifying an xPRR
+mapping" panic, invisible with no console. The A9 16.7.16 kernel has no APRR code. Fix (a9-errata.json
+`aprr_result`): the ORR combining the two checks becomes MOVZ #0 (nothing xPRR-protected, the A9 behaviour) at all
+five check sites. Also `pan_read_one`: the kernel's only two PAN reads (zeroed by kernel_a10cpu) feed "context
+switch / stack handoff with PAN disabled" panics; they read 1. Audit of every other zeroed register read: the rest are
+overwritten, unused, architecturally 0 (ID_AA64*), PMC8/9 overflow tests, or in the A10-only Hurricane error handler.

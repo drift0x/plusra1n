@@ -90,6 +90,55 @@
    "replacement": "0xb942d108",
    "kind": "load_offset",
    "reason": "boot_args->bootFlags: iOS 17 layout +0x470 -> iBoot-7459 (608-byte CommandLine) +0x2d0, as for memSizeActual."
+  },
+  {
+   "va": "0xfffffff00732470c",
+   "expected": "0xaa0d018c",
+   "replacement": "0xd280000c",
+   "kind": "aprr_result",
+   "reason": "pmap_page_protect_options_with_flush_range: old-PTE xPRR check (\"modifying an xPRR mapping\" panic). The A10 kernel XORs APRR_EL0/EL1 (S3_4_C15_C2_0/1) with their boot values to spot xPRR-remapped PTEs; the A9 has no APRR and the reads are MOVZ #0, so every read-only mapping looked xPRR-protected and the first RO-zone page panicked (hardware 2026-12-02: kauth_cred_init stopped in its first zalloc_ro). Result 0 = nothing is xPRR-protected, the A9 behaviour."
+  },
+  {
+   "va": "0xfffffff007324770",
+   "expected": "0xaa0c016b",
+   "replacement": "0xd280000b",
+   "kind": "aprr_result",
+   "reason": "pmap_page_protect_options_with_flush_range: new-PTE xPRR check (\"creating an xPRR mapping\" panic). The A10 kernel XORs APRR_EL0/EL1 (S3_4_C15_C2_0/1) with their boot values to spot xPRR-remapped PTEs; the A9 has no APRR and the reads are MOVZ #0, so every read-only mapping looked xPRR-protected and the first RO-zone page panicked (hardware 2026-12-02: kauth_cred_init stopped in its first zalloc_ro). Result 0 = nothing is xPRR-protected, the A9 behaviour."
+  },
+  {
+   "va": "0xfffffff00732864c",
+   "expected": "0xaa0c016b",
+   "replacement": "0xd280000b",
+   "kind": "aprr_result",
+   "reason": "pmap_protect path: old-PTE xPRR check. The A10 kernel XORs APRR_EL0/EL1 (S3_4_C15_C2_0/1) with their boot values to spot xPRR-remapped PTEs; the A9 has no APRR and the reads are MOVZ #0, so every read-only mapping looked xPRR-protected and the first RO-zone page panicked (hardware 2026-12-02: kauth_cred_init stopped in its first zalloc_ro). Result 0 = nothing is xPRR-protected, the A9 behaviour."
+  },
+  {
+   "va": "0xfffffff0073286b0",
+   "expected": "0xaa0c016b",
+   "replacement": "0xd280000b",
+   "kind": "aprr_result",
+   "reason": "pmap_protect path: new-PTE xPRR check. The A10 kernel XORs APRR_EL0/EL1 (S3_4_C15_C2_0/1) with their boot values to spot xPRR-remapped PTEs; the A9 has no APRR and the reads are MOVZ #0, so every read-only mapping looked xPRR-protected and the first RO-zone page panicked (hardware 2026-12-02: kauth_cred_init stopped in its first zalloc_ro). Result 0 = nothing is xPRR-protected, the A9 behaviour."
+  },
+  {
+   "va": "0xfffffff00732a650",
+   "expected": "0xaa090108",
+   "replacement": "0xd2800008",
+   "kind": "aprr_result",
+   "reason": "fast-fault path: xPRR check. The A10 kernel XORs APRR_EL0/EL1 (S3_4_C15_C2_0/1) with their boot values to spot xPRR-remapped PTEs; the A9 has no APRR and the reads are MOVZ #0, so every read-only mapping looked xPRR-protected and the first RO-zone page panicked (hardware 2026-12-02: kauth_cred_init stopped in its first zalloc_ro). Result 0 = nothing is xPRR-protected, the A9 behaviour."
+  },
+  {
+   "va": "0xfffffff007342648",
+   "expected": "0xd2800008",
+   "replacement": "0xd2800028",
+   "kind": "pan_read_one",
+   "reason": "\"context switch with PAN disabled\" check (pcb.c): kernel_a10cpu makes this PAN read MOVZ #0 (the A9 has no PAN), and the cbz after it panics. Reads 1 instead. These are the only two PAN reads in the kernel."
+  },
+  {
+   "va": "0xfffffff007343590",
+   "expected": "0xd2800008",
+   "replacement": "0xd2800028",
+   "kind": "pan_read_one",
+   "reason": "\"stack handoff with PAN disabled\" check: kernel_a10cpu makes this PAN read MOVZ #0 (the A9 has no PAN), and the cbz after it panics. Reads 1 instead. These are the only two PAN reads in the kernel."
   }
  ]
 }

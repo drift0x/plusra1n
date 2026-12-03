@@ -20,7 +20,14 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
         self.assertEqual([(p['va'], p['expected'], p['replacement']) for p in PROFILE['patch']],
                          [('0xfffffff007337fb8', '0xf9423c29', '0xf9416c29'),       # memSizeActual +0x478 -> +0x2d8
-                          ('0xfffffff0075eac7c', '0xb9447108', '0xb942d108')])     # bootFlags +0x470 -> +0x2d0
+                          ('0xfffffff0075eac7c', '0xb9447108', '0xb942d108'),       # bootFlags +0x470 -> +0x2d0
+                          ('0xfffffff00732470c', '0xaa0d018c', '0xd280000c'),       # APRR check results -> 0
+                          ('0xfffffff007324770', '0xaa0c016b', '0xd280000b'),
+                          ('0xfffffff00732864c', '0xaa0c016b', '0xd280000b'),
+                          ('0xfffffff0073286b0', '0xaa0c016b', '0xd280000b'),
+                          ('0xfffffff00732a650', '0xaa090108', '0xd2800008'),
+                          ('0xfffffff007342648', '0xd2800008', '0xd2800028'),       # PAN reads -> 1
+                          ('0xfffffff007343590', '0xd2800008', '0xd2800028')])
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -37,14 +44,20 @@ class ProfileTests(unittest.TestCase):
 class RealKernelTests(unittest.TestCase):
     def setUp(self):
         from plusra1n.kc import KC
+        from plusra1n.kernel_a10cpu import apply_a10_cpu
+        from plusra1n.kernel_ctrr import apply_ctrr_disable
         self.kc = KC(REAL_RAW)
-        self.kernel = self.kc.data
+        self.pristine = self.kc.data
+        target = ROOT / 'profiles/targets/n66ap-21H461'
+        # Build order (kernel_ios17): A10 CPU pass, CTRR pass, then the A9 errata.
+        cpu = apply_a10_cpu(self.pristine, self.kc, json.loads((target / 'a10-cpu.json').read_text()))
+        self.kernel = apply_ctrr_disable(cpu, self.kc, json.loads((target / 'ctrr-disable.json').read_text()))
 
     def word(self, data, va):
         return struct.unpack_from('<I', data, self.kc.offset(va))[0]
 
     def test_replaces_the_a10_block_and_runs_the_a9_block_from_the_hook(self):
-        rec = apply_a9_errata(self.kernel, self.kc, PROFILE)
+        rec = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
         out = rec.pop('patched')
         remove = int(PROFILE['remove']['va'], 16)
         for n in range(22):
@@ -57,21 +70,20 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(self.word(out, cave + 4 * 28), int(PROFILE['hook']['expected'], 16))  # displaced
         self.assertEqual(fb._b_target(self.word(out, cave + 4 * 29), cave + 4 * 29), hook + 4)
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
-        self.assertEqual(changed, 22 + 1 + 30 + len(PROFILE['nop']) + len(PROFILE['patch']))
+        remove = int(PROFILE['remove']['va'], 16)
+        already_nop = sum(1 for n in range(22) if self.word(self.kernel, remove + 4 * n) == NOP)   # the A10 CPU pass
+        self.assertEqual(changed, (22 - already_nop) + 1 + 30 + len(PROFILE['nop']) + len(PROFILE['patch']))
         for site in PROFILE['nop']:
             self.assertEqual(self.word(out, int(site['va'], 16)), NOP)
 
     def test_after_the_a10_cpu_pass(self):
-        from plusra1n.kernel_a10cpu import apply_a10_cpu
-        cpu = json.loads((ROOT / 'profiles/targets/n66ap-21H461/a10-cpu.json').read_text())
-        after = apply_a10_cpu(self.kernel, self.kc, cpu)
-        rec = apply_a9_errata(after, self.kc, PROFILE, original=self.kernel)
+        rec = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
         out = rec.pop('patched')
         remove = int(PROFILE['remove']['va'], 16)
         self.assertEqual({self.word(out, remove + 4 * n) for n in range(22)}, {NOP})
 
     def test_markers_take_a_separate_cave(self):
-        rec = apply_a9_errata(self.kernel, self.kc, PROFILE)
+        rec = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
         out = rec.pop('patched')
         profile = json.loads((ROOT / 'profiles/targets/n66ap-21H461/fb-ladder.json').read_text())
         marks = fb.apply_fb_ladder(out, self.kc, checkpoints=profile['checkpoints'], io_map=profile['ml_io_map'],
@@ -79,15 +91,24 @@ class RealKernelTests(unittest.TestCase):
         errata_end = int(rec['cave_va'], 16) + 30 * 4
         self.assertGreaterEqual(int(marks['cave_va'], 16), errata_end)
 
+    def test_patch_kinds_refuse_anything_else(self):
+        for kind, bad in (('aprr_result', {'replacement': '0xd2800001'}),    # MOVZ to another register
+                          ('pan_read_one', {'replacement': '0xd2800048'}),   # MOVZ #2
+                          ('aprr_result', {'kind': 'mystery'})):             # unknown kind
+            prof = json.loads(json.dumps(PROFILE))
+            next(p for p in prof['patch'] if p['kind'] == kind).update(bad)
+            with self.assertRaises(PortError):
+                apply_a9_errata(self.kernel, self.kc, prof, original=self.pristine)
+
     def test_refuses_a_changed_kernel(self):
-        bad = bytearray(self.kernel)
+        bad = bytearray(self.pristine)
         struct.pack_into('<I', bad, self.kc.offset(int(PROFILE['remove']['va'], 16)), 0xdeadbeef)
         with self.assertRaisesRegex(PortError, 'A10 errata block'):
-            apply_a9_errata(bytes(bad), self.kc, PROFILE)
+            apply_a9_errata(self.kernel, self.kc, PROFILE, original=bytes(bad))
         tampered = json.loads(json.dumps(PROFILE))
         tampered['block']['words'][3] = '0xd503201f'
         with self.assertRaisesRegex(PortError, 'pinned hash'):
-            apply_a9_errata(self.kernel, self.kc, tampered)
+            apply_a9_errata(self.kernel, self.kc, tampered, original=self.pristine)
 
 
 if __name__ == '__main__':
