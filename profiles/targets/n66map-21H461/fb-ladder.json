@@ -94,137 +94,116 @@
    "label": "kernel_startup_initialize_upto loop: code of the startup entry about to run (24 stripes below the status lines)"
   },
   {
-   "va": "0xfffffff00723d768",
-   "expected": "0xaa0003f5",
-   "kind": "io_mark",
-   "code": "0xf00001",
-   "label": "MARK  1 (0xf00001): smr_shash_init: bucket array allocated"
-  },
-  {
-   "va": "0xfffffff00723d808",
-   "expected": "0xf10006c8",
-   "kind": "io_mark",
-   "code": "0xf00002",
-   "label": "MARK  2 (0xf00002): smr_shash_init: early_random returned"
-  },
-  {
-   "va": "0xfffffff00723d858",
-   "expected": "0xf9001660",
-   "kind": "io_mark",
-   "code": "0xf00003",
-   "label": "MARK  3 (0xf00003): smr_shash_init: per-CPU counters allocated"
-  },
-  {
-   "va": "0xfffffff00723d86c",
+   "va": "0xfffffff00723eb2c",
    "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00004",
-   "label": "MARK  4 (0xf00004): smr_shash_init: thread_call allocated"
+   "code": "0xf10001",
+   "label": "MARK 0xf10001: MACH_IPC startup stage returned done"
   },
   {
-   "va": "0xfffffff0078b2c54",
-   "expected": "0xb90023ff",
+   "va": "0xfffffff00723eb60",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00005",
-   "label": "MARK  5 (0xf00005): kauth_cred_init: smr_shash_init returned"
+   "code": "0xf10002",
+   "label": "MARK 0xf10002: PMAP_ACTIVATE_KERNEL done"
   },
   {
-   "va": "0xfffffff00788677c",
-   "expected": "0xaa0003f3",
+   "va": "0xfffffff00723eb98",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00006",
-   "label": "MARK  6 (0xf00006): mac_cred_label_alloc: first read-only zone allocation (zone 4) returned"
+   "code": "0xf10003",
+   "label": "MARK 0xf10003: mapping_free_prime done"
   },
   {
-   "va": "0xfffffff00732dd04",
-   "expected": "0x8b1302c8",
+   "va": "0xfffffff00723ebd0",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00007",
-   "label": "MARK  7 (0xf00007): pmap_ro_zone_memcpy: validation returned (shared)"
+   "code": "0xf10004",
+   "label": "MARK 0xf10004: machine_init done"
   },
   {
-   "va": "0xfffffff00732dd58",
-   "expected": "0xaa1503e0",
+   "va": "0xfffffff00723ecbc",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00008",
-   "label": "MARK  8 (0xf00008): pmap_ro_zone_memcpy: PV-head lock acquired (shared)"
+   "code": "0xf10005",
+   "label": "MARK 0xf10005: thread_group_init done"
   },
   {
-   "va": "0xfffffff00732dd6c",
-   "expected": "0xf940a748",
+   "va": "0xfffffff00723ecf4",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00009",
-   "label": "MARK  9 (0xf00009): pmap_ro_zone_memcpy: physical-aperture copy done (shared)"
+   "code": "0xf10006",
+   "label": "MARK 0xf10006: coalitions_init done"
   },
   {
-   "va": "0xfffffff0078867a4",
-   "expected": "0xb94bfea8",
+   "va": "0xfffffff00723edf0",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf0000a",
-   "label": "MARK 10 (0xf0000a): mac_cred_label_alloc: label written (zalloc_ro_mut returned)"
+   "code": "0xf10007",
+   "label": "MARK 0xf10007: task_init done"
   },
   {
-   "va": "0xfffffff00788680c",
-   "expected": "0xaa1303e0",
+   "va": "0xfffffff00723ee28",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf0000b",
-   "label": "MARK 11 (0xf0000b): mac_cred_label_alloc: policy loop done, returning"
+   "code": "0xf10008",
+   "label": "MARK 0xf10008: thread_init done"
   },
   {
-   "va": "0xfffffff0078b2c8c",
-   "expected": "0xf9003fe0",
+   "va": "0xfffffff00723ef18",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf0000c",
-   "label": "MARK 12 (0xf0000c): kauth_cred_init: mac_cred_label_alloc returned"
+   "code": "0xf10009",
+   "label": "MARK 0xf10009: workq_init done"
   },
   {
-   "va": "0xfffffff0075f7df8",
-   "expected": "0xf8777aa8",
+   "va": "0xfffffff00723ef50",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf0000d",
-   "label": "MARK 13 (0xf0000d): kauth_cred_create: SMR entered and hash computed"
+   "code": "0xf1000a",
+   "label": "MARK 0xf1000a: turnstiles_init done"
   },
   {
-   "va": "0xfffffff0075f7fe8",
-   "expected": "0xaa0003f5",
+   "va": "0xfffffff00723f038",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf0000e",
-   "label": "MARK 14 (0xf0000e): kauth_cred_create: credential reference allocated"
+   "code": "0xf1000b",
+   "label": "MARK 0xf1000b: sfi_init done"
   },
   {
-   "va": "0xfffffff0075f8008",
-   "expected": "0xaa0003f4",
+   "va": "0xfffffff00723f0d0",
+   "expected": "0x9125b042",
    "kind": "io_mark",
-   "code": "0xf0000f",
-   "label": "MARK 15 (0xf0000f): kauth_cred_create: read-only zone allocation (zone 7) returned"
+   "code": "0xf10010",
+   "label": "MARK 0xf10010: about to load_context (switch to kernel_bootstrap_thread)"
   },
   {
-   "va": "0xfffffff0075f8028",
-   "expected": "0xb9418b28",
+   "va": "0xfffffff00723f1e4",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00010",
-   "label": "MARK 16 (0xf00010): kauth_cred_create: credential written (zalloc_ro_mut returned)"
+   "code": "0xf1000c",
+   "label": "MARK 0xf1000c: idle_thread_create (in kernel_bootstrap_thread) done"
   },
   {
-   "va": "0xfffffff0075f8070",
-   "expected": "0xf940c328",
+   "va": "0xfffffff00723f21c",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00011",
-   "label": "MARK 17 (0xf00011): kauth_cred_create: hash-table insert returned"
+   "code": "0xf1000d",
+   "label": "MARK 0xf1000d: sched_startup done"
   },
   {
-   "va": "0xfffffff0075f80ac",
-   "expected": "0xaa1403e0",
+   "va": "0xfffffff00723f254",
+   "expected": "0x528001c0",
    "kind": "io_mark",
-   "code": "0xf00012",
-   "label": "MARK 18 (0xf00012): kauth_cred_create: returning"
+   "code": "0xf1000e",
+   "label": "MARK 0xf1000e: thread_daemon_init done"
   },
   {
-   "va": "0xfffffff0078b2ca4",
-   "expected": "0xa94a7bfd",
+   "va": "0xfffffff00723f25c",
+   "expected": "0x6f00e400",
    "kind": "io_mark",
-   "code": "0xf00013",
-   "label": "MARK 19 (0xf00013): kauth_cred_init: returning"
+   "code": "0xf1000f",
+   "label": "MARK 0xf1000f: stage 14 startup returned done"
   }
  ],
  "cumulative": false,
