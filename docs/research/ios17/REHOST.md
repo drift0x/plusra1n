@@ -221,3 +221,12 @@ hardware target n66ap, "hello from launchd.1", "ignition sequence complete"); th
 init-exit panic again, now exit reason namespace 14 subcode 0x1 (not a CPU fault). The panic screen no longer paints
 this one: for the detail_format it runs the displaced instruction and continues into the kernel's own panic, so the
 full text with the exit reason's description prints on the verbose console.
+
+### "could not set up inheritance port" (2026-12-03, panic text screen)
+The new panic text screen read the init-exit panic in one photo: "initproc exited -- exit reason namespace 7 subcode
+0x1 description: could not set up inheritance port" (namespace 7 = libxpc; the earlier stripe read of 14 was wrong).
+The ramdisk's iOS 16 launchd calls mach_ports_register right after task_set_special_port and exits on any error.
+iOS 17's handler for task MIG id 3403 (impl 0xfffffff007211fe4) has a new check absent from iOS 16: a port whose byte
++0xa has bit 2 set is refused (port 1: KERN_INVALID_ARGUMENT, ports 2/3: KERN_INVALID_RIGHT). Fix (a9-errata kinds
+`tbz_never`/`tbz_always`): the three tests never divert (0xfffffff007212020 tbnz -> NOP; 0x...20dc and 0x...20e8 tbz
+-> b to their continue targets), restoring iOS 16 behaviour for this research boot.

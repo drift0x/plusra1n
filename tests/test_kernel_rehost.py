@@ -387,7 +387,8 @@ class RealKernelTests(unittest.TestCase):
         # sites added since then are restored to their original words first, so this pins the re-host alone.
         import struct
         later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc',     # zalloc_ro_mut const check (after 355f69b)
-                        '0xfffffff00733c55c'}                           # EL0 SIMD-trap tripwire
+                        '0xfffffff00733c55c',                           # EL0 SIMD-trap tripwire
+                        '0xfffffff007212020', '0xfffffff0072120dc', '0xfffffff0072120e8'}  # mach_ports_register
         base = bytearray(self.before)
         for site in self.errata_profile['patch']:
             if site['va'] in later_errata:

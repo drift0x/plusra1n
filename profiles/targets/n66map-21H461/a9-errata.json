@@ -203,6 +203,27 @@
    "expected": "0x54000120",
    "replacement": "0xd503201f",
    "why": "TRIPWIRE (diagnostic): handle_simd_trap's 'came from EL0' branch falls through, so any EL0 FP/SIMD access trap panics with 'ESR (0x%x) for SIMD trap from userland, actually came from kernel?' instead of SIGILL-ing the process. Remove once EL0 FP is confirmed."
+  },
+  {
+   "va": "0xfffffff007212020",
+   "kind": "tbz_never",
+   "expected": "0x37100668",
+   "replacement": "0xd503201f",
+   "why": "iOS 17 mach_ports_register (task MIG id 3403, impl 0xfffffff007211fe4) refuses a registered port whose byte +0xa has bit 2 set (new hardening; iOS 16's impl has no such check). The ramdisk's iOS 16 launchd registers its inheritance port with mach_ports_register and exits on failure: 'initproc exited -- exit reason namespace 7 subcode 0x1 description: could not set up inheritance port' (panic text screen, hardware 2026-12-03). Port 1: tbnz -> NOP (was KERN_INVALID_ARGUMENT)."
+  },
+  {
+   "va": "0xfffffff0072120dc",
+   "kind": "tbz_always",
+   "expected": "0x3617faa8",
+   "replacement": "0x17ffffd5",
+   "why": "iOS 17 mach_ports_register (task MIG id 3403, impl 0xfffffff007211fe4) refuses a registered port whose byte +0xa has bit 2 set (new hardening; iOS 16's impl has no such check). The ramdisk's iOS 16 launchd registers its inheritance port with mach_ports_register and exits on failure: 'initproc exited -- exit reason namespace 7 subcode 0x1 description: could not set up inheritance port' (panic text screen, hardware 2026-12-03). Port 2: tbz -> b (always continue; was KERN_INVALID_RIGHT)."
+  },
+  {
+   "va": "0xfffffff0072120e8",
+   "kind": "tbz_always",
+   "expected": "0x3617faa8",
+   "replacement": "0x17ffffd5",
+   "why": "iOS 17 mach_ports_register (task MIG id 3403, impl 0xfffffff007211fe4) refuses a registered port whose byte +0xa has bit 2 set (new hardening; iOS 16's impl has no such check). The ramdisk's iOS 16 launchd registers its inheritance port with mach_ports_register and exits on failure: 'initproc exited -- exit reason namespace 7 subcode 0x1 description: could not set up inheritance port' (panic text screen, hardware 2026-12-03). Port 3: tbz -> b (always continue; was KERN_INVALID_RIGHT)."
   }
  ]
 }

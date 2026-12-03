@@ -36,7 +36,10 @@ class ProfileTests(unittest.TestCase):
                           ('0xfffffff005b55010', '0x34000160', '0x14000008'),       # AppleImage4 sha1 -> SHA2-384 chip
                           ('0xfffffff0072782bc', '0x54000303', '0xd503201f'),       # zalloc_ro_mut const check -> pass
                           ('0xfffffff0072782cc', '0x54000288', '0xd503201f'),
-                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f')])      # tripwire: EL0 SIMD trap -> panic
+                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f'),       # tripwire: EL0 SIMD trap -> panic
+                          ('0xfffffff007212020', '0x37100668', '0xd503201f'),       # mach_ports_register port 1
+                          ('0xfffffff0072120dc', '0x3617faa8', '0x17ffffd5'),       # ... port 2
+                          ('0xfffffff0072120e8', '0x3617faa8', '0x17ffffd5')])      # ... port 3
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -107,6 +110,8 @@ class RealKernelTests(unittest.TestCase):
                           ('nop_selfloop', {'replacement': '0xd65f03c0'}),   # not a NOP
                           ('cbz_to_b', {'target': '0xfffffff005b55034'}),    # replacement does not reach the target
                           ('nop_bcond', {'replacement': '0x14000000'}),      # not a NOP
+                          ('tbz_never', {'replacement': '0x14000000'}),      # not a NOP
+                          ('tbz_always', {'replacement': '0x17ffffd4'}),     # B to another target
                           ('cbz_to_b', {'replacement': '0x17fffff8'}),       # backward branch
                           ('aprr_result', {'kind': 'mystery'})):             # unknown kind
             prof = json.loads(json.dumps(PROFILE))
