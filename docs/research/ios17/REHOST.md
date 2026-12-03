@@ -78,3 +78,30 @@ Five investigators plus an adversarial re-check (static only):
   stock k17 lacks; same-id replacement with dependents (AMFI) needs an explicit mode.
 - Order: R1 Twister + R2 AppleS8000 (expect arm-io children to attach, AMFI's PMGR panic to remain), then R3 the PMGR
   stack. DT17-1/DT17-2 aliases must be disabled for re-host boots.
+
+## R1 + R2 implemented (2026-12-03, static; not booted)
+`ios17-kernel` now re-hosts after the A9 errata and before the framebuffer markers (`kernel_rehost`,
+`profiles/targets/<board>-21H461/rehost.json`, identical on both boards; `--no-rehost` skips it, `enabled` per stage):
+- **R1** `AppleTwisterErrorHandler` -> `ApplePencilDriver` slot, 6 private bindings. **R2** `AppleS8000` ->
+  `AGXG9P` slot, 96 private bindings (2 of them point into R1's driver and are resolved from R1's placement),
+  `keep_personalities` (false = registration only, to bisect).
+- **Donor pin.** Only the raw 4242a4d2... file is accepted: the 20H392 board target's `kernel-inputs/ipad_target/
+  kernel.source.raw` (the same decode its own chain uses) or `--rehost-donor PATH`; it is copied to the 21H461 target's
+  `kernel-inputs/rehost_donor/` after the check. k15-iphone.raw is refused.
+- **Bindings** come from `tools/derive_rehost_bindings.py` (seeded from core-private-17, each re-proven by masked code
+  match, re-found references/callers, vtable slots or import neighbourhoods; every binding carries its `why`). All
+  R1/R2 targets are in `AppleARMPlatform`; none is one of the five wrong ApplePMGR seeds (those stay for R3, and the
+  profile validator only accepts their corrections). A private target without a binding, or an unused binding, stops
+  the build.
+- **Engine.** `kernel_transplant.apply(..., version_marker=False)` is the only change: the stock kernel has no chain
+  marker. The default (True) is what every iOS 16 stage uses, so their output is unchanged.
+- **Untouched by construction and re-checked:** the engine writes only the two slots' segments and the prelink XML; the
+  1053 A10-CPU sites, 22 CTRR sites, the A9 errata block/hook/cave (XNU `__TEXT_EXEC`) and the AppleImage4 site
+  (0xfffffff005b55010) are compared before/after.
+- **Twins.** The phone's devicetree has no `cpu-error-handler` node and nothing `t8010`/`hurricane`: R1 loads only as
+  R2's library, and `AppleT8010`/`AppleHurricaneErrorHandler` cannot start once DT17-1 is disabled (it is, on both
+  boards). Note: R2's `AppleS8000PerformanceController` matches `pmgr,s8000`, which the phone's pmgr node
+  (`pmgr1,s8000`) does not carry by name or compatible; how it attaches on 16.x was not checked (open question).
+Reproduce: `PYTHONPATH=src python3 -m unittest tests.test_kernel_rehost` (needs `k17.raw` and `k16-ipad6f.raw` in
+`~/Developer/plusra1n-research/ios17/`); re-derive with `PYTHONPATH=src:tools python3 tools/derive_rehost_bindings.py
+k16-ipad6f.raw k17.raw docs/research/ios17/rehost/core-private-17.json profiles/targets/n66ap-21H461/rehost.json --check`.
