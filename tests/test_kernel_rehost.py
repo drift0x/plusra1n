@@ -383,8 +383,22 @@ class RealKernelTests(unittest.TestCase):
             self.assertEqual(self.result.kexts[twin], self.kc.kexts[twin])
 
     def test_r1_r2_output_is_byte_identical_to_before_r3(self):
-        # sha256 of the R1 and R2 outputs as built before the R3 engine options existed (commit 355f69b)
-        self.assertEqual([s['output_raw_sha256'] for s in self.receipt['stages'][:2]],
+        # sha256 of the R1 and R2 outputs as built before the R3 engine options existed (commit 355f69b). A9-errata
+        # sites added since then are restored to their original words first, so this pins the re-host alone.
+        import struct
+        later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc'}      # zalloc_ro_mut const check (after 355f69b)
+        base = bytearray(self.before)
+        for site in self.errata_profile['patch']:
+            if site['va'] in later_errata:
+                struct.pack_into('<I', base, self.kc.offset(int(site['va'], 16)), int(site['expected'], 16))
+        only = profile()
+        only['stages'] = [s for s in only['stages'] if s['id'] in ('R1', 'R2')]
+        work = Path(tempfile.mkdtemp())
+        try:
+            _, receipt = rehost.apply_stages(bytes(base), DONOR, only, work)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        self.assertEqual([s['output_raw_sha256'] for s in receipt['stages'][:2]],
                          ['e50a7316901886e801fb4acbcc7e77711ad6cecee8de1e1828fbaa94fbf35d55',
                           'e01ff2023d7ab6e33900093a5cedd822295535606cba58e511e5c9872921bc09'])
 

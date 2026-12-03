@@ -182,6 +182,20 @@
    "replacement": "0x14000008",
    "target": "0xfffffff005b55030",
    "why": "AppleImage4 6.3.0 chip getter (0xfffffff005b54f9c): crypto-hash-method 'sha1' (the A9 devicetree) selects a NULL chip because iOS 17 dropped the SHA1 AP chip; kmod realmain then reads chip+0x40+8*idx and data-aborts (hardware 2026-12-03, pc 0xfffffff005b5f930, lr 0xfffffff005b5b9e0). Branch to the 'aps2' CHIP_AP_SHA2_384 load at 0xfffffff005b55030 instead. Later digest-length mismatches with the SHA1 boot data are possible."
+  },
+  {
+   "va": "0xfffffff0072782bc",
+   "kind": "nop_bcond",
+   "expected": "0x54000303",
+   "replacement": "0xd503201f",
+   "why": "zalloc_ro_mut source validation, 'const memory' test (phys(src) >= [0xfffffff0071120a8] and phys(src)+size <= [0xfffffff0071120b0]). Those bounds are written only by rorgn_stash_range (0xfffffff007332d08/d20), which the lock-regs fix makes return at once (A9 has no AMCC read-only region), so they are 0 and the boot panicked 'zalloc_ro_mut failed: source ... not from RO zone map, current stack or const memory' (hardware 2026-12-03, after the ramdisk mounted). This branch falls through to the copy instead of the panic; nothing else reads the bounds' result here. (b.lo: below the lower bound)"
+  },
+  {
+   "va": "0xfffffff0072782cc",
+   "kind": "nop_bcond",
+   "expected": "0x54000288",
+   "replacement": "0xd503201f",
+   "why": "zalloc_ro_mut source validation, 'const memory' test (phys(src) >= [0xfffffff0071120a8] and phys(src)+size <= [0xfffffff0071120b0]). Those bounds are written only by rorgn_stash_range (0xfffffff007332d08/d20), which the lock-regs fix makes return at once (A9 has no AMCC read-only region), so they are 0 and the boot panicked 'zalloc_ro_mut failed: source ... not from RO zone map, current stack or const memory' (hardware 2026-12-03, after the ramdisk mounted). This branch falls through to the copy instead of the panic; nothing else reads the bounds' result here. (b.hi: past the upper bound)"
   }
  ]
 }

@@ -21,6 +21,9 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
   - `ret_function`: rorgn_stash_range and rorgn_lockdown (A10 AMCC/KTRR read-only region) return at once: their
     lock-regs parser panics on the A9 tree ("/chosen/lock-regs/amcc not found"); the A9 has no such lock.
   - `nop_selfloop`: the low reset vector's waits for the (now never set) region bounds / lockdown flag.
+  - `nop_bcond`: a B.cond becomes a NOP. Used in zalloc_ro_mut's source check: its "const memory" bounds are set
+    only by rorgn_stash_range (A10 AMCC read-only region, skipped above), so they stay 0 and every copy from constant
+    data panicked; the two "outside const memory" branches fall through instead (that check only).
   - `cbz_to_b`: a CBZ/CBNZ becomes an unconditional short forward B to a profiled `target`. Used in AppleImage4's AP
     chip getter: the phone's devicetree says crypto-hash-method = "sha1" (A9 boot chain), iOS 17 has no SHA1 AP chip
     and returns NULL for it (then faults on it), so "sha1" takes the SHA2-384 chip path instead.
@@ -92,6 +95,8 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
             ok = expected & 0xffc003e0 == 0xa98003e0 and replacement == 0xd65f03c0
         elif kind == 'nop_selfloop':     # CBZ/CBNZ to itself (a wait loop) -> NOP
             ok = expected & 0x7e000000 == 0x34000000 and (expected >> 5) & 0x7ffff == 0 and replacement == NOP
+        elif kind == 'nop_bcond':        # a conditional branch (B.cond) -> NOP: the check it ends always falls through
+            ok = expected & 0xff000010 == 0x54000000 and replacement == NOP
         elif kind == 'cbz_to_b':         # CBZ/CBNZ -> unconditional B to a short forward target named in the profile
             target = int(site.get('target', '0'), 16)
             ok = (expected & 0x7e000000 == 0x34000000 and replacement & 0xfc000000 == 0x14000000

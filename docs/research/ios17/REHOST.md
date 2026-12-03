@@ -187,3 +187,14 @@ Reproduce (no device): `PYTHONPATH=src python3 -m unittest tests.test_kernel_reh
 need `k17.raw` and `k16-ipad6f.raw`). To re-derive and check all four stages: `PYTHONPATH=src:tools python3
 tools/derive_rehost_bindings.py k16-ipad6f.raw k17.raw docs/research/ios17/rehost/core-private-17.json
 profiles/targets/n66ap-21H461/rehost.json --check` (exits 1 on any difference or on an unresolved binding or rebind).
+
+### First R1+R2+R3 boot (2026-12-03): PMGR works, ramdisk mounts
+"AMFI: No PMGR?" is gone. New on the console: AppleSEPManager (SEP memory coherent, endpoints, power state 0 -> 2),
+RTBuddy(AOP), AppleSPUFirmwareService, AppleSmartIO (CHIPID 0x8010), UARTs, the DARTs (dart-isp), AppleOLYHAL, APFS
+(apfs_module_start), "BSD root: md0" and "hfs: mounted SydneyUpdate20H392.arm64CustomerRamDisk". Then AppleImage4
+"magazine data cannot be written: 30" (EROFS, expected on a ramdisk) and the green panic
+"zalloc_ro_mut failed: source ... not from RO zone map, current stack or const memory (phys ... - ...)"
+(format 0xfffffff007046189, caller 0xfffffff0078ae684). Cause: the const-memory bounds (0xfffffff0071120a8/b0) are
+written only by rorgn_stash_range, which the lock-regs fix skips, so they are 0. Fix: a9-errata `nop_bcond` on the two
+out-of-bounds branches of that one check (0xfffffff0072782bc b.lo, 0xfffffff0072782cc b.hi); nothing else reads them
+on this path (rorgn_contains has no callers).
