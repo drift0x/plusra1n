@@ -37,6 +37,11 @@ They are applied **only** to the iOS 17 kernel-swap bundle (`build_kernel_swap_s
 devicetree with the kernel target's patches); never to 16.x bundles, where two PMGR drivers would match one node (a
 test enforces this). Verified to apply cleanly to the phone's real devicetree.
 
+**2026-12-03: both aliases are now `enabled: false`** (re-host boots, [REHOST.md](REHOST.md)): stage R2 brings the A9
+`AppleS8000IO`, which matches the phone's own `arm-io,s8000`; with DT17-1 on, `AppleT8010` would match too, load
+`AppleHurricaneErrorHandler` and register a second `AppleARM64ErrorHandler` class next to R1's. The build refuses an
+enabled t8010/hurricane alias while the re-host is on. Re-enable them only with `ios17-kernel --no-rehost`.
+
 ## First-boot plan (each a RAM-only boot from DFU; film the screen — the ramdisk boot is verbose)
 1. As built (A10 CPU fixes + CTRR + no monitor + DT17-1/2). Success signal: verbose text past CPU bring-up; best case
    USB comes up and SSH answers.

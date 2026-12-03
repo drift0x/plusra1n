@@ -10,7 +10,8 @@
       "entry": "arm-io,t8010",
       "hypothesis": "AppleT801xIO (iOS 17 AppleT8010) publishes the on-chip devices (UART, SPI, I2C, USB, ...). Its devicetree needs are function-clock_gate and function-power_gate, which the phone's arm-io node has (same layout as the iPad 6 node). Without some arm-io driver nothing under arm-io attaches.",
       "safety": "RAM-only boot. Risk: SoC-specific register writes in AppleT801xIO; the phone's node lacks the A10-only acc-impl-tunables on purpose (A10 CPU-complex values).",
-      "enabled": true
+      "enabled": false,
+      "disabled_because": "Replaced by re-host R2 (rehost.json): the A9 AppleS8000IO from the 16.7.16 iPad kernel matches the phone's own arm-io,s8000. With this alias AppleT8010 would also match, load AppleHurricaneErrorHandler and register a second AppleARM64ErrorHandler class next to R1's; kernel_rehost refuses a build with it enabled."
     },
     {
       "id": "DT17-2_pmgr_bring_up",
@@ -19,7 +20,8 @@
       "entry": "pmgr1,bring-up",
       "hypothesis": "The generic AppleBringUpPMGR (ApplePMGR, present in iOS 17) provides the clkG/pwrG functions arm-io calls, driven by the phone's own pmgr devicetree data, instead of the A9-only AppleS8000PMGR.",
       "safety": "RAM-only boot. Bring-up PMGR may power devices on that stock iOS keeps off; no persistent change.",
-      "enabled": true
+      "enabled": false,
+      "disabled_because": "Superseded by the re-host plan: the phone's PMGR is to be driven by the iOS 16 ApplePMGR + AppleS8000PMGR stack (R3, REHOST.md audit Option B), not by the generic bring-up PMGR; re-host boots test one platform-driver set at a time."
     }
   ]
 }
