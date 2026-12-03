@@ -52,17 +52,26 @@ MAP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0x
             0xf9001d39, 0xf940012a, 0xd364994b, 0xf86b7b2c, 0x3600016c, 0x3608014c, 0x92748d8c, 0xd3598d4d,
             0xf86d798e, 0x370000ce, 0x9267594b, 0xd281c0ae, 0xaa0e016b, 0xb24b056b, 0xf82d798b, 0xa9412d2a,
             0xa942352c, 0xf940192e, 0xd538d089]
-# 'sp' checkpoint (after the MMU switch): saves x9..x14 on the stack (TPIDR_EL1 is live from here on), paints only if
-# TTBR0 still points at the bootstrap table recorded by 'map_fb' (otherwise the screen is unmapped and a write would
-# fault, turning the marker into the crash).
-SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd538200c, 0x92748d8c, 0xf9401d2d,
-           0xca0d018c, 0xb500018c, 0xa9402d2a, 0xb400014a, None, 0x9b0c296a, 0xaa0b03ed, None,
-           None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd, 0xa9423bed, 0xa94133eb, 0xa9402be9,
-           0x910103ff]
-# kind: (template, adr field (register), band field, colour fields)
-KINDS = {'paint': (CP_STUB, (1, 9), 7, (10, 11)),
-         'map_fb': (MAP_STUB, (1, 9), 7, (10, 11)),
-         'sp': (SP_STUB, (4, 9), 12, (15, 16))}
+# 'sp' checkpoint (arm_init onwards): saves x9..x14 on the stack (TPIDR_EL1 is live), invalidates any stale cached copy
+# of the data area (written with the MMU off), paints only if TTBR0 is still the bootstrap table recorded by 'map_fb'
+# (otherwise the screen is unmapped and a write would fault, turning the marker into the crash), and cleans each
+# pixel to memory with DC CIVAC.
+SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd5087629, 0x9100e12d, 0xd508762d,
+           0xd5033f9f, 0xd538200c, 0x92748d8c, 0xf9401d2d, 0xca0d018c, 0xb50001ec, 0xa9402d2a, 0xb40001aa,
+           None, 0x9b0c296a, 0xaa0b03ed, None, None, 0xb40000cd, 0xb900014e, 0xd50b7e2a,
+           0x9100114a, 0xd10011ad, 0x17fffffb, 0xd5033f9f, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
+# 'vp' checkpoint (after the MMU switch, still executing at the physical address through the identity map, before
+# start_first_cpu returns into arm_init): turns the MMU off around the paint (x9 in TPIDR_EL1, x10 in TPIDRRO_EL0,
+# both left as the kernel set them: zero), so the band does not depend on any mapping or cache state.
+VP_STUB = [0xd518d089, 0xd51bd06a, 0xd5381009, 0x927ff92a, 0xd5033f9f, 0xd518100a, 0xd5033fdf, None,
+           0xa901314b, 0xa902394d, 0xa940314b, 0xb400014b, None, 0x9b0d2d8b, 0xaa0c03ed, None,
+           None, 0xb400008d, 0xb800456e, 0xd10011ad, 0x17fffffd, 0xa941314b, 0xa942394d, 0xd5033f9f,
+           0xd5181009, 0xd5033fdf, 0xd53bd06a, 0xd51bd07f, 0xd538d089, 0xd518d09f]
+# kind: (template, (adr field, register), (band field, register), colour fields)
+KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
+         'map_fb': (MAP_STUB, (1, 9), (7, 12), (10, 11)),
+         'vp': (VP_STUB, (7, 10), (12, 13), (15, 16)),
+         'sp': (SP_STUB, (4, 9), (16, 12), (19, 20))}
 
 PALETTE = [0xffffffff, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00, 0xff00ffff, 0xffff00ff, 0xffff8000]
 MAX_BANDS = 16
@@ -194,10 +203,10 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         require(word == expected, f'Checkpoint {va:#x}: kernel word {word:#010x} != expected {expected:#010x}.')
         require(not pc_relative(word), f'Checkpoint {va:#x}: {word:#010x} is PC-relative and cannot be displaced.')
         kind = point.get('kind', 'paint')
-        template, (adr_at, adr_reg), band_at, colour_at = KINDS[kind]
+        template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        stub[band_at] = 0xd2800000 | (band << 5) | 12   # movz x12, #band
+        stub[band_at] = 0xd2800000 | (band << 5) | band_reg   # movz xN, #band
         stub[colour_at[0]], stub[colour_at[1]] = _encode_colour(colours[band])
         stub[-2] = word                                 # the displaced instruction
         stub[-1] = _b((va + 4) - (stub_va + (len(stub) - 1) * 4))

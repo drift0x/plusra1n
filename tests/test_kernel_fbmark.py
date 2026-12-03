@@ -96,7 +96,7 @@ class RealKernelTests(unittest.TestCase):
         total = 0
         for band, point in enumerate(points, start=1):
             va = int(point['va'], 16)
-            template, (adr_at, adr_reg), band_at, colour_at = fb.KINDS[point.get('kind', 'paint')]
+            template, (adr_at, adr_reg), (band_at, band_reg), colour_at = fb.KINDS[point.get('kind', 'paint')]
             size = len(template) + 2
             self.assertEqual(fb._b_target(self.word(out, va), va), stub)                    # hook -> stub
             words = [self.word(out, stub + i * 4) for i in range(size)]
@@ -104,7 +104,7 @@ class RealKernelTests(unittest.TestCase):
             self.assertEqual([words[i] for i in fixed], [template[i] for i in fixed])     # template intact
             self.assertEqual(words[adr_at] & 0x1f, adr_reg)
             self.assertEqual(adr_target(words[adr_at], stub + adr_at * 4), data)
-            self.assertEqual(words[band_at], 0xd2800000 | band << 5 | 12)
+            self.assertEqual(words[band_at], 0xd2800000 | band << 5 | band_reg)
             self.assertEqual(words[-2], int(point['expected'], 16))                       # original instruction
             self.assertEqual(fb._b_target(words[-1], stub + (size - 1) * 4), va + 4)      # and back
             stub += size * 4
@@ -120,7 +120,8 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(kinds.count('map_fb'), 1)
         first_sp = kinds.index('sp')
         self.assertLess(kinds.index('map_fb'), first_sp)
-        self.assertNotIn('paint', kinds[first_sp:])             # TPIDR_EL1 scratch is unsafe after the MMU switch
+        self.assertNotIn('paint', kinds[kinds.index('map_fb') + 2:])   # TPIDR-only stubs: before the MMU switch only
+        self.assertEqual(set(kinds[first_sp:]), {'sp'})                 # once in arm_init, stack stubs only
 
     def test_refuses_a_wrong_checkpoint_word(self):
         point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')

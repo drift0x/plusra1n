@@ -18,19 +18,19 @@
   {
    "va": "0xfffffff0071d43d4",
    "expected": "0xaa0103fe",
-   "kind": "sp",
+   "kind": "vp",
    "label": "MMU on: back in start code after the switch"
   },
   {
    "va": "0xfffffff0071d43f4",
    "expected": "0xd2a00600",
-   "kind": "sp",
+   "kind": "vp",
    "label": "MMU control self-check passed"
   },
   {
    "va": "0xfffffff0071d447c",
    "expected": "0x8b160280",
-   "kind": "sp",
+   "kind": "vp",
    "label": "CPU errata done; about to enter arm_init"
   },
   {
