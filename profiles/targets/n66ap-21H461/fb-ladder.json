@@ -10,88 +10,89 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0073393a0",
-   "expected": "0x9240bd00",
-   "kind": "sp",
-   "label": "arm_vm_init: just before the TTBR0 switch (reached last time)"
-  },
-  {
-   "va": "0xfffffff0073393a8",
-   "expected": "0xd508831f",
-   "kind": "sp",
-   "label": "arm_vm_init: TTBR0 switched to the kernel's own page tables"
-  },
-  {
    "va": "0xfffffff0078b1fe0",
    "expected": "0xb9406108",
    "kind": "sp",
    "label": "arm_init: arm_vm_init returned"
   },
   {
-   "va": "0xfffffff0078806f8",
-   "expected": "0xd100c3ff",
-   "kind": "sp",
-   "label": "entry of the /chosen debug setup"
-  },
-  {
-   "va": "0xfffffff007881f10",
-   "expected": "0xd107c3ff",
-   "kind": "sp",
-   "label": "entry of serial setup"
-  },
-  {
-   "va": "0xfffffff0078b2000",
-   "expected": "0xaa0003f3",
-   "kind": "sp",
-   "label": "arm_init: serial setup returned"
-  },
-  {
-   "va": "0xfffffff0078b2084",
-   "expected": "0xb94fdec8",
-   "kind": "sp",
-   "label": "arm_init +0x648 (after a device-tree read)"
-  },
-  {
-   "va": "0xfffffff007881834",
-   "expected": "0xd10143ff",
-   "kind": "sp",
-   "label": "entry of the panic-log check (/chosen embedded-panic-log-size)"
-  },
-  {
-   "va": "0xfffffff007333de4",
-   "expected": "0xd10103ff",
-   "kind": "sp",
-   "label": "entry of the production-status check"
-  },
-  {
    "va": "0xfffffff007881440",
    "expected": "0xd10203ff",
    "kind": "sp",
-   "label": "entry of PE_init_platform (video setup: BBBBGGGGRRRR)"
+   "label": "PE_init_platform entered (reached last time)"
+  },
+  {
+   "va": "0xfffffff007881484",
+   "expected": "0xaa1303e0",
+   "kind": "sp",
+   "label": "PE_init_platform: interrupt-controller lookup returned"
+  },
+  {
+   "va": "0xfffffff00788156c",
+   "expected": "0xb94ee2a8",
+   "kind": "sp",
+   "label": "PE_init_platform: /cpus lookup returned"
+  },
+  {
+   "va": "0xfffffff007881598",
+   "expected": "0x7100041f",
+   "kind": "sp",
+   "label": "PE_init_platform: device-tree target-type read"
+  },
+  {
+   "va": "0xfffffff0078815f8",
+   "expected": "0x51000668",
+   "kind": "sp",
+   "label": "PE_init_platform +0x1b8"
+  },
+  {
+   "va": "0xfffffff007881688",
+   "expected": "0x51000668",
+   "kind": "sp",
+   "label": "PE_init_platform: model read"
+  },
+  {
+   "va": "0xfffffff007881700",
+   "expected": "0xf94766c4",
+   "kind": "sp",
+   "label": "PE_init_platform: debug-enabled read"
+  },
+  {
+   "va": "0xfffffff0078817b0",
+   "expected": "0xf94766c4",
+   "kind": "sp",
+   "label": "PE_init_platform: unique-chip-id read"
+  },
+  {
+   "va": "0xfffffff0078817fc",
+   "expected": "0xa9477bfd",
+   "kind": "sp",
+   "label": "PE_init_platform: dram-vendor-id read"
+  },
+  {
+   "va": "0xfffffff007881864",
+   "expected": "0x7100041f",
+   "kind": "sp",
+   "label": "PE_init_platform: pram lookup"
+  },
+  {
+   "va": "0xfffffff0078818e0",
+   "expected": "0x7100041f",
+   "kind": "sp",
+   "label": "PE_init_platform: embedded-panic-log-size read; next maps pram"
+  },
+  {
+   "va": "0xfffffff00788196c",
+   "expected": "0xf9475660",
+   "kind": "sp",
+   "label": "PE_init_platform: pram mapped, panic-log check"
   },
   {
    "va": "0xfffffff0078b21b8",
    "expected": "0xd5380008",
    "kind": "sp",
-   "label": "arm_init: after PE_init_platform and an assertion helper"
-  },
-  {
-   "va": "0xfffffff0078b2200",
-   "expected": "0x52800028",
-   "kind": "sp",
-   "label": "arm_init +0x7c4"
-  },
-  {
-   "va": "0xfffffff0078b22bc",
-   "expected": "0x9270dc08",
-   "kind": "sp",
-   "label": "arm_init: after early random setup"
-  },
-  {
-   "va": "0xfffffff0078b22d0",
-   "expected": "0x528055a8",
-   "kind": "sp",
-   "label": "arm_init +0x894"
+   "label": "arm_init: PE_init_platform returned"
   }
- ]
+ ],
+ "cumulative": true
 }

@@ -165,7 +165,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             from .kernel_fbmark import apply_fb_ladder
             ladder = load_json(project.profile_path('fb-ladder.json'))
             require(ladder.get('schema') == 1, 'Unexpected fb-ladder schema.')
-            marker = apply_fb_ladder(patched, kc, slice_offset=offset, checkpoints=ladder['checkpoints'])
+            marker = apply_fb_ladder(patched, kc, slice_offset=offset, checkpoints=ladder['checkpoints'],
+                                     cumulative=bool(ladder.get('cumulative')))
             patched = marker.pop('patched')
         elif fb_marker:
             from .kernel_fbmark import apply_fb_marker
@@ -216,8 +217,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
     if marker:
         bands = marker['bands']
-        say(f"Framebuffer markers ON: {len(bands)} band(s) from the top of the screen, each 1/16 of its height, painted "
-            f"before any console. The lowest band on screen is the last checkpoint reached:", 'info')
+        layout = ('one block from the top, in the colour of the last checkpoint reached, its height in sixteenths'
+                  if marker.get('cumulative') else 'one band per checkpoint from the top, each 1/16 of the screen')
+        say(f"Framebuffer markers ON: {len(bands)} checkpoints, {layout}, painted before any console:", 'info')
         for band in bands:
             say(f"  band {band['band']} ({band['colour']}): {band['label']}", 'info')
     say(f"Next: on the iOS 16.1 target, boot ios16-sshrd --kernel-from {project.target} (RAM only). RESEARCH, never booted.",

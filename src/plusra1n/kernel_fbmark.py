@@ -76,6 +76,12 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'map_fb': (MAP_STUB, (1, 9), (7, 12), (10, 11)),
          'vp': (VP_STUB, (7, 10), (12, 13), (15, 16)),
          'sp': (SP_STUB, (4, 9), (20, 12), (23, 24))}
+# Cumulative mode (hardware 2026-12-02: after arm_vm_init part of the screen is zeroed, erasing earlier bands): band k
+# paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
+# field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
+# becomes NOP. Word positions are the band field + 1 and + 2 in every template.
+CUMULATIVE_MUL = {'paint': 0x9b0c7d6d, 'map_fb': 0x9b0c7d6d, 'sp': 0x9b0c7d6d,   # mul x13, x11, x12
+                  'vp': 0x9b0d7d8d}                                            # mul x13, x12, x13
 
 PALETTE = [0xffffffff, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00, 0xff00ffff, 0xffff00ff, 0xffff8000]
 MAX_BANDS = 16
@@ -160,7 +166,7 @@ def find_cave(kernel: bytes, kc, need_bytes: int) -> int:
 
 
 def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: list | None = None,
-                    cave_va: int | None = None, colours: list | None = None) -> dict:
+                    cave_va: int | None = None, colours: list | None = None, cumulative: bool = False) -> dict:
     """Entry band plus one band per checkpoint ({'va', 'expected', 'label'}). Returns the patched kernel and a record."""
     checkpoints = checkpoints or []
     require(len(checkpoints) < MAX_BANDS, f'At most {MAX_BANDS - 1} checkpoints.')
@@ -210,7 +216,14 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        stub[band_at] = 0xd2800000 | (band << 5) | band_reg   # movz xN, #band
+        if cumulative:
+            require(template[band_at + 1] & 0xffe08000 == 0x9b000000 and template[band_at + 2] & 0xffe0ffe0 == 0xaa0003e0,
+                    f'{kind} template: no madd/mov after the band field.')
+            stub[band_at] = 0xd2800000 | ((band + 1) << 5) | band_reg   # movz xN, #band+1
+            stub[band_at + 1] = CUMULATIVE_MUL[kind]
+            stub[band_at + 2] = NOP
+        else:
+            stub[band_at] = 0xd2800000 | (band << 5) | band_reg   # movz xN, #band
         stub[colour_at[0]], stub[colour_at[1]] = _encode_colour(colours[band])
         stub[-2] = word                                 # the displaced instruction
         stub[-1] = _b((va + 4) - (stub_va + (len(stub) - 1) * 4))
@@ -219,7 +232,8 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         bands.append({'band': band, 'kind': kind, 'label': point.get('label', ''), 'va': f'{va:#x}',
                       'colour': f'{colours[band]:#010x}'})
         stub_va += len(stub) * 4
-    return {'patched': bytes(out), 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}', 'data_va': f'{data_va:#x}',
+    return {'patched': bytes(out), 'cumulative': cumulative, 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}',
+            'data_va': f'{data_va:#x}',
             'original_target': f'{original_target:#x}', 'bands': bands}
 
 

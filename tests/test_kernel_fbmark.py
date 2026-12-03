@@ -127,6 +127,20 @@ class RealKernelTests(unittest.TestCase):
         self.assertNotIn('paint', kinds[kinds.index('map_fb') + 2:])   # TPIDR-only stubs: before the MMU switch only
         self.assertEqual(set(kinds[first_sp:]), {'sp'})                 # once in arm_init, stack stubs only
 
+    def test_cumulative_mode_paints_from_the_top(self):
+        points = LADDER['checkpoints']
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, cumulative=True)
+        out = rec.pop('patched')
+        stub = int(rec['cave_va'], 16) + len(fb.ENTRY_STUB) * 4
+        for band, point in enumerate(points, start=1):
+            kind = point.get('kind', 'paint')
+            template, _, (band_at, band_reg), _ = fb.KINDS[kind]
+            words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
+            self.assertEqual(words[band_at], 0xd2800000 | (band + 1) << 5 | band_reg)   # k+1 bands
+            self.assertEqual(words[band_at + 1], fb.CUMULATIVE_MUL[kind])               # count = (k+1) * band
+            self.assertEqual(words[band_at + 2], fb.NOP)                                # start stays at the top
+            stub += (len(template) + 2) * 4
+
     def test_refuses_a_wrong_checkpoint_word(self):
         point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')
         with self.assertRaisesRegex(PortError, 'expected'):
