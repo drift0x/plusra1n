@@ -124,6 +124,17 @@ MARK_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, N
              0x14000002, 0x52bffff0, 0xaa0d03ee, 0xb400008e, 0xb8004550, 0xd10011ce, 0x17fffffd, 0xb400006f,
              0xd10005ef, 0x17fffff4, 0xd5033f9f, 0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
 MARK_ADRP, MARK_LDR, MARK_CODE = 5, 6, (18, 19)
+# 'io_panic' (hooked at panic_trap_to_debugger's first instruction; terminal, never returns): masks DAIF, paints the
+# panic format string's address (unslid, bits 23:0) and the panic caller (unslid, bits 25:2) as two 24-stripe codes in
+# white = 1 / BLUE = 0 (red is the progress codes'), then spins in `b .` -- no reboot path, so the screen keeps the
+# codes until someone photographs them. Words 42/43 hold the stub's own link address, to compute the KASLR slide.
+PANIC_STUB = [0xd5034fdf, None, None, 0xb40004ca, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
+              0x10ffff0c, 0x5800042d, 0xcb0d018c, 0xcb0c000e, 0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def,
+              0x8b0b054a, 0xd280030d, 0x9acd096d, 0xd342fdad, 0xd37ef5ad, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee,
+              0xd28002e9, 0x9ac9260c, 0x3600006c, 0x12800008, 0x14000002, 0x32083fe8, 0xaa0d03ec, 0xb400008c,
+              0xb8004548, 0xd100118c, 0x17fffffd, 0xb4000069, 0xd1000529, 0x17fffff4, 0xd1000631, 0xb5fffdf1,
+              0xd5033f9f, 0x14000000, None, None]
+PANIC_ADRP, PANIC_LDR, PANIC_LINK = 1, 2, (42, 43)
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
@@ -134,8 +145,9 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'io_once': (ONCE_STUB, (13, 9), (18, 12), (31, 32)),
          'io_paint': (PAINT_STUB, (7, 9), (12, 12), (15, 16)),
          'io_index': (IDX_STUB, (8, 9), (None, None), None),
-         'io_mark': (MARK_STUB, (8, 9), (None, None), None)}
-BANDLESS = {'io_index', 'io_mark'}
+         'io_mark': (MARK_STUB, (8, 9), (None, None), None),
+         'io_panic': (PANIC_STUB, (4, 9), (None, None), None)}
+BANDLESS = {'io_index', 'io_mark', 'io_panic'}
 # Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
@@ -252,12 +264,13 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
     out = bytearray(kernel)
     slot_va = int(status_slot['va'], 16) if status_slot else None
     kinds_used = {p.get('kind', 'paint') for p in checkpoints}
-    if kinds_used & {'io_once', 'io_paint', 'io_index', 'io_mark'}:
+    if kinds_used & {'io_once', 'io_paint', 'io_index', 'io_mark', 'io_panic'}:
         require(status_slot is not None, "'io_once'/'io_paint' checkpoints need the profile's status_slot.")
         require(slot_va % 8 == 0, 'The status slot must be 8-byte aligned.')
         once_at = [i for i, p in enumerate(checkpoints) if p.get('kind') == 'io_once']
         require(len(once_at) == 1, 'Exactly one io_once checkpoint is needed for io_paint.')
-        require(all(i > once_at[0] for i, p in enumerate(checkpoints) if p.get('kind') in ('io_paint', 'io_index', 'io_mark')),
+        require(all(i > once_at[0] for i, p in enumerate(checkpoints)
+                    if p.get('kind') in ('io_paint', 'io_index', 'io_mark', 'io_panic')),
                 'io_paint/io_index/io_mark checkpoints must come after the io_once one.')
         once_band = once_at[0] + 1
         require(all(i + 1 - once_band < STRIP_LINES for i, p in enumerate(checkpoints) if p.get('kind') == 'io_paint'),
@@ -315,7 +328,11 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        if kind == 'io_mark':                            # paints this site's constant code; no band/colour
+        if kind == 'io_panic':                           # terminal: paints fmt/caller codes, then holds
+            stub[PANIC_ADRP] = _adrp(9, stub_va + PANIC_ADRP * 4, slot_va)
+            stub[PANIC_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
+            stub[PANIC_LINK[0]], stub[PANIC_LINK[1]] = stub_va & 0xffffffff, stub_va >> 32
+        elif kind == 'io_mark':                          # paints this site's constant code; no band/colour
             code = int(point['code'], 16)
             require(0 <= code < (1 << 24), 'io_mark codes are 24-bit.')
             stub[MARK_ADRP] = _adrp(9, stub_va + MARK_ADRP * 4, slot_va)

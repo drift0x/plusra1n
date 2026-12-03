@@ -1,0 +1,19 @@
+{
+ "schema": 1,
+ "note": "Research-only iBEC byte patches applied ONLY to the kernel-swap SSHRD bundle built with this kernel target (offsets in the raw, decrypted iBEC of iBoot-7459.140.15 for n66ap). Not applied to any normal boot.",
+ "patches": [
+  {
+   "id": "IB17-1_no_soc_watchdog",
+   "offset": "0xb90",
+   "expected": "0xb5000040",
+   "replacement": "0x14000002",
+   "why": "cbnz x0,+8 -> b +8: skip bl 0x870004f58, which arms the SoC watchdog (0x2_102B_0000, ~30 s) just before the kernel jump. Without it a stopped kernel resets and wipes the framebuffer markers before anyone can read them; the kernel itself only reaches its own watchdog driver (and wdt=-1) much later."
+  },
+  {
+   "id": "IB17-2_boot_args_cpus1_wfi0",
+   "find_ascii": "keepsyms=1 panic=0",
+   "replace_ascii": "cpus=1 wfi=0      ",
+   "why": "Boot one CPU and never power-gate idle cores: starting cpu1 / waking a core on the A9 goes through the EL3 monitor, which this kernel never initialises. Replaces keepsyms=1 and panic=0 (no console to use symbols; the io_panic hold decides panics) keeping the string length. ml_parse_cpu_topology only clears the boot-CPU flag when cpus= AND cpumask= are both given."
+  }
+ ]
+}

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ROOT / 'profiles' / 'targets'
 
 # Files the TSMC target never carries (all their patches are disabled; see n66map-20B82).
-SKIP = {'devicetree-patches.json'}
+SKIP = {'devicetree-patches.json', 'ibec-patches.json'}  # ibec: offsets are for the n66ap iBEC build
 
 # Stock files whose name AND bytes differ between the boards (from the phone's 15.8.8 IPSW, both boards).
 STOCK = [

@@ -158,3 +158,16 @@ mapping" panic, invisible with no console. The A9 16.7.16 kernel has no APRR cod
 five check sites. Also `pan_read_one`: the kernel's only two PAN reads (zeroed by kernel_a10cpu) feed "context
 switch / stack handoff with PAN disabled" panics; they read 1. Audit of every other zeroed register read: the rest are
 overwritten, unused, architecturally 0 (ID_AA64*), PMC8/9 overflow tests, or in the A10-only Hurricane error handler.
+
+## machine_init: the A10 AMCC/KTRR lock-regs panic (2026-12-02/03)
+Stripe code 0xF10003: kernel_bootstrap passes mapping_free_prime and stops in machine_init; the phone then reset
+in ~5 s. Adversarially verified: machine_init tail-calls rorgn_stash_range (amcc_rorgn_ppl_amcc.c), whose lock-regs
+parser needs /chosen/lock-regs/amcc; the A9 tree's lock-regs node is empty, so it panics ("lock-regs:
+/chosen/lock-regs/%s not found", string 0xfffffff00704e709). rorgn_lockdown (machine_lockdown) calls the same parser.
+The A9 has no AMCC/KTRR region lock (the 16.7.16 kernel has no such code): a9-errata `ret_function` skips both, and
+`nop_selfloop` removes the low reset vector's waits for the never-set region bounds.
+For unattended boots: `io_panic` hooks panic_trap_to_debugger, paints the panic format string and caller (unslid,
+white/BLUE stripe codes) and holds in `b .`; the kernel-swap bundle's iBEC (ibec-patches.json, research only) no longer
+arms the ~30 s SoC watchdog, and boots with `cpus=1 wfi=0` (cpu1 start/core wake need the EL3 monitor this kernel never
+initialises). Known next blocker, deliberately not patched unattended: AppleT8010IO wants a 4th arm-io reg range (GPIO,
+0x20f100000/0x4000 -- the A9's GPIO is at the same address) and would configure pins with the A10 pin map.

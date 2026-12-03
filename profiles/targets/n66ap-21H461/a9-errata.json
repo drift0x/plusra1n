@@ -139,6 +139,41 @@
    "replacement": "0xd2800028",
    "kind": "pan_read_one",
    "reason": "\"stack handoff with PAN disabled\" check: kernel_a10cpu makes this PAN read MOVZ #0 (the A9 has no PAN), and the cbz after it panics. Reads 1 instead. These are the only two PAN reads in the kernel."
+  },
+  {
+   "va": "0xfffffff007332ac4",
+   "expected": "0xa9ba6ffc",
+   "replacement": "0xd65f03c0",
+   "kind": "ret_function",
+   "reason": "rorgn_stash_range (tail call of machine_init). A10 AMCC/KTRR read-only-region code (amcc_rorgn_ppl_amcc.c). Its lock-regs parser (0xfffffff00733229c) looks up /chosen/lock-regs/amcc, which the A9 tree lacks (empty lock-regs node), and panics. Hardware 2026-12-02: the marker after machine_init never paints and the phone resets. The A9 16.7.16 kernel has no such code: skip it."
+  },
+  {
+   "va": "0xfffffff0073321e4",
+   "expected": "0xa9bd57f6",
+   "replacement": "0xd65f03c0",
+   "kind": "ret_function",
+   "reason": "rorgn_lockdown (machine_lockdown, bl at 0xfffffff00723f5b4). A10 AMCC/KTRR read-only-region code (amcc_rorgn_ppl_amcc.c). Its lock-regs parser (0xfffffff00733229c) looks up /chosen/lock-regs/amcc, which the A9 tree lacks (empty lock-regs node), and panics. Hardware 2026-12-02: the marker after machine_init never paints and the phone resets. The A9 16.7.16 kernel has no such code: skip it."
+  },
+  {
+   "va": "0xfffffff0071d0438",
+   "expected": "0x34000011",
+   "replacement": "0xd503201f",
+   "kind": "nop_selfloop",
+   "reason": "cbz w17, . (lockdown_done). Low reset vector (LowResetVectorBase 0xfffffff0071d0400) waits for the region bounds / lockdown flag the skipped rorgn functions would set; any CPU entering it (cpu1 start, wake from power-down) would spin forever. The KTRR msrs after these waits are already NOPs."
+  },
+  {
+   "va": "0xfffffff0071d0448",
+   "expected": "0xb4000011",
+   "replacement": "0xd503201f",
+   "kind": "nop_selfloop",
+   "reason": "cbz x17, . (rorgn_begin). Low reset vector (LowResetVectorBase 0xfffffff0071d0400) waits for the region bounds / lockdown flag the skipped rorgn functions would set; any CPU entering it (cpu1 start, wake from power-down) would spin forever. The KTRR msrs after these waits are already NOPs."
+  },
+  {
+   "va": "0xfffffff0071d0458",
+   "expected": "0xb4000013",
+   "replacement": "0xd503201f",
+   "kind": "nop_selfloop",
+   "reason": "cbz x19, . (rorgn_end). Low reset vector (LowResetVectorBase 0xfffffff0071d0400) waits for the region bounds / lockdown flag the skipped rorgn functions would set; any CPU entering it (cpu1 start, wake from power-down) would spin forever. The KTRR msrs after these waits are already NOPs."
   }
  ]
 }

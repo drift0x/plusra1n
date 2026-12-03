@@ -9,6 +9,7 @@ import os
 import platform
 import plistlib
 import shutil
+import struct
 import socket
 import subprocess
 import tempfile
@@ -1113,6 +1114,26 @@ def kernel_swap_folder(project: Project, kernel_target: str) -> Path:
     return project.output / f'ios16-sshrd-kernel-{kernel_target}'
 
 
+def apply_ibec_patches(data: bytes, patches: list) -> bytes:
+    """Research-only iBEC patches, each checked first: words ({'offset', 'expected', 'replacement'}) or same-length
+    strings found exactly once ({'find_ascii', 'replace_ascii'}, e.g. boot-args)."""
+    out = bytearray(data)
+    for patch in patches:
+        if 'find_ascii' in patch:                      # same-length string replacement (boot-args), unique match
+            old, new = patch['find_ascii'].encode(), patch['replace_ascii'].encode()
+            require(len(old) == len(new), 'iBEC string patches must keep the length.')
+            require(out.count(old) == 1, f'iBEC string {old!r} is not present exactly once; refusing to patch.')
+            at = out.find(old)
+            out[at:at + len(old)] = new
+            continue
+        offset, expected, replacement = (int(patch[k], 16) for k in ('offset', 'expected', 'replacement'))
+        require(offset % 4 == 0 and offset + 4 <= len(out), f'iBEC patch offset {offset:#x} is outside the image.')
+        actual = struct.unpack_from('<I', out, offset)[0]
+        require(actual == expected, f'iBEC word at {offset:#x} is {actual:#010x}, not {expected:#010x}; refusing to patch.')
+        struct.pack_into('<I', out, offset, replacement)
+    return bytes(out)
+
+
 def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
@@ -1162,13 +1183,28 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         make_image(project, patched_dt, images / 'devicetree.img4', ticket, 'rdtr', raw=True)
         (images / 'build.im4m').unlink(missing_ok=True)
         say(f"Devicetree for this kernel test: {', '.join(p['id'] for p in swap_dt)}", 'info')
+    # Research-only iBEC changes for this kernel test (iOS 17: do not arm the SoC watchdog, so a stop holds the screen).
+    swap_ibec = []
+    ibec_file = other.target_dir / 'ibec-patches.json'
+    if ibec_file.is_file():
+        ibec_spec = load_json(ibec_file)
+        require(ibec_spec.get('schema') == 1, 'Unexpected ibec-patches.json.')
+        swap_ibec = [p for p in ibec_spec['patches'] if p.get('enabled', True)]
+    if swap_ibec:
+        base_ibec = work / 'iBEC.base.raw'
+        project.run([project.tool('img4'), '-i', source / 'iBEC.img4', '-o', base_ibec])
+        patched_ibec = work / 'iBEC.patched.raw'
+        patched_ibec.write_bytes(apply_ibec_patches(base_ibec.read_bytes(), swap_ibec))
+        make_image(project, patched_ibec, images / 'iBEC.img4', ticket, 'ibec', raw=True)
+        (images / 'build.im4m').unlink(missing_ok=True)
+        say(f"iBEC for this kernel test: {', '.join(p['id'] for p in swap_ibec)}", 'info')
     raw = work / 'kernel.raw'
     project.run([project.tool('img4'), '-i', images / 'kernelcache.img4', '-o', raw])
     require(digest_file(raw, ('sha256',))['sha256'] == kstage['raw_sha256'], 'The wrapped kernel does not decode to the recorded raw kernel.')
     raw.unlink()
     record = receipt(project, images, 'ios16-sshrd', ticket, identity,
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
-                      'devicetree_patches': [p['id'] for p in swap_dt],
+                      'devicetree_patches': [p['id'] for p in swap_dt], 'ibec_patches': [p['id'] for p in swap_ibec],
                       'base_bundle': str(source), 'research_unverified': True,
                       'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
     check_images(images)

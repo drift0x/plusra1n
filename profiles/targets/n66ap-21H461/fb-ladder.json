@@ -204,6 +204,40 @@
    "kind": "io_mark",
    "code": "0xf1000f",
    "label": "MARK 0xf1000f: stage 14 startup returned done"
+  },
+  {
+   "va": "0xfffffff00723f48c",
+   "expected": "0x52800200",
+   "kind": "io_mark",
+   "code": "0xf10020",
+   "label": "MARK 0xf10020: PE_init_iokit returned"
+  },
+  {
+   "va": "0xfffffff00723f5bc",
+   "expected": "0xf941e108",
+   "kind": "io_mark",
+   "code": "0xf10021",
+   "label": "MARK 0xf10021: machine_lockdown returned (rorgn_lockdown skipped)"
+  },
+  {
+   "va": "0xfffffff00723f67c",
+   "expected": "0xd2800000",
+   "kind": "io_mark",
+   "code": "0xf10022",
+   "label": "MARK 0xf10022: about to call bsd_init (last calls of kernel_bootstrap_thread)"
+  },
+  {
+   "va": "0xfffffff00723f688",
+   "expected": "0xf94017e8",
+   "kind": "io_mark",
+   "code": "0xf10023",
+   "label": "MARK 0xf10023: bsd_init-level call returned"
+  },
+  {
+   "va": "0xfffffff00720669c",
+   "expected": "0xa9ba6ffc",
+   "kind": "io_panic",
+   "label": "PANIC HOLD: panic_trap_to_debugger -> paints fmt / caller codes (white/BLUE) and spins forever"
   }
  ],
  "cumulative": false,

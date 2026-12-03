@@ -18,6 +18,9 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
     as on the A9, which has no APRR (its register reads are zeroed, so every read-only mapping looked tampered with and
     the first read-only zone page panicked).
   - `pan_read_one`: the only two PAN reads (kernel_a10cpu makes them 0) feed "PAN disabled" panics; they read 1.
+  - `ret_function`: rorgn_stash_range and rorgn_lockdown (A10 AMCC/KTRR read-only region) return at once: their
+    lock-regs parser panics on the A9 tree ("/chosen/lock-regs/amcc not found"); the A9 has no such lock.
+  - `nop_selfloop`: the low reset vector's waits for the (now never set) region bounds / lockdown flag.
 - `nop`: system-register writes the A9 must not see during start. The only one is `msr CPACR_EL1` (FP enable): the A9's
   KPP monitor traps CPACR writes to EL3, and before the kernel has talked to it (smc #0x11) it never returns.
 
@@ -82,6 +85,10 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
             ok = expected & 0xff200000 == 0xaa000000 and replacement == 0xd2800000 | (expected & 0x1f)
         elif kind == 'pan_read_one':     # kernel_a10cpu's MOVZ Xt, #0 for a PAN read -> MOVZ Xt, #1
             ok = expected & 0xffffffe0 == 0xd2800000 and replacement == expected | 0x20
+        elif kind == 'ret_function':     # a function's first instruction (STP pre-index on SP) -> RET
+            ok = expected & 0xffc003e0 == 0xa98003e0 and replacement == 0xd65f03c0
+        elif kind == 'nop_selfloop':     # CBZ/CBNZ to itself (a wait loop) -> NOP
+            ok = expected & 0x7e000000 == 0x34000000 and (expected >> 5) & 0x7ffff == 0 and replacement == NOP
         else:
             ok = False
         require(ok, f'A9 patch site {va:#x}: {kind!r} does not allow {expected:#010x} -> {replacement:#010x}.')

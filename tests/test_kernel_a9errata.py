@@ -27,7 +27,12 @@ class ProfileTests(unittest.TestCase):
                           ('0xfffffff0073286b0', '0xaa0c016b', '0xd280000b'),
                           ('0xfffffff00732a650', '0xaa090108', '0xd2800008'),
                           ('0xfffffff007342648', '0xd2800008', '0xd2800028'),       # PAN reads -> 1
-                          ('0xfffffff007343590', '0xd2800008', '0xd2800028')])
+                          ('0xfffffff007343590', '0xd2800008', '0xd2800028'),
+                          ('0xfffffff007332ac4', '0xa9ba6ffc', '0xd65f03c0'),       # rorgn_stash_range -> ret
+                          ('0xfffffff0073321e4', '0xa9bd57f6', '0xd65f03c0'),       # rorgn_lockdown -> ret
+                          ('0xfffffff0071d0438', '0x34000011', '0xd503201f'),       # reset-vector waits -> NOP
+                          ('0xfffffff0071d0448', '0xb4000011', '0xd503201f'),
+                          ('0xfffffff0071d0458', '0xb4000013', '0xd503201f')])
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -94,6 +99,8 @@ class RealKernelTests(unittest.TestCase):
     def test_patch_kinds_refuse_anything_else(self):
         for kind, bad in (('aprr_result', {'replacement': '0xd2800001'}),    # MOVZ to another register
                           ('pan_read_one', {'replacement': '0xd2800048'}),   # MOVZ #2
+                          ('ret_function', {'expected': '0xd503201f'}),      # not a prologue
+                          ('nop_selfloop', {'replacement': '0xd65f03c0'}),   # not a NOP
                           ('aprr_result', {'kind': 'mystery'})):             # unknown kind
             prof = json.loads(json.dumps(PROFILE))
             next(p for p in prof['patch'] if p['kind'] == kind).update(bad)
