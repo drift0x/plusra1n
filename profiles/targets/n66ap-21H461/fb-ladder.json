@@ -19,55 +19,13 @@
    "va": "0xfffffff0071d43d4",
    "expected": "0xaa0103fe",
    "kind": "vp",
-   "label": "MMU on: back in start code"
-  },
-  {
-   "va": "0xfffffff0071d43f4",
-   "expected": "0xd2a00600",
-   "kind": "vp",
-   "label": "MMU self-check passed; next: msr CPACR_EL1 (FP enable)"
-  },
-  {
-   "va": "0xfffffff0071d43fc",
-   "expected": "0xd518d09f",
-   "kind": "vp",
-   "label": "CPACR_EL1 written; next: msr TPIDR_EL1, xzr"
-  },
-  {
-   "va": "0xfffffff0071d4400",
-   "expected": "0xd530024c",
-   "kind": "vp",
-   "label": "TPIDR_EL1 cleared; next: MDSCR_EL1 read-modify-write"
-  },
-  {
-   "va": "0xfffffff0071d440c",
-   "expected": "0xd538f40c",
-   "kind": "vp",
-   "label": "MDSCR_EL1 written; next: HID4 read-modify-write"
-  },
-  {
-   "va": "0xfffffff0071d441c",
-   "expected": "0xd538000c",
-   "kind": "vp",
-   "label": "HID4 written; next: mrs MIDR_EL1"
-  },
-  {
-   "va": "0xfffffff0071d4420",
-   "expected": "0xd503201f",
-   "kind": "vp",
-   "label": "MIDR read; next: the NOP-ed A10 errata block (hooked on the NOP that replaced the A10 errata, see a9-errata.json)"
-  },
-  {
-   "va": "0xfffffff0071d4474",
-   "expected": "0xd503201f",
-   "kind": "vp",
-   "label": "end of the NOP-ed A10 errata block (hooked on the NOP that replaced the A10 errata, see a9-errata.json)"
+   "label": "MMU on"
   },
   {
    "va": "0xfffffff0071d447c",
    "expected": "0x8b160280",
    "kind": "vp",
-   "label": "start path done; about to enter arm_init"
+   "label": "start path done (CPACR write skipped)"
   },
   {
    "va": "0xfffffff0078b1a5c",
@@ -76,22 +34,64 @@
    "label": "arm_init entered"
   },
   {
-   "va": "0xfffffff0078b1e34",
-   "expected": "0x52800be8",
-   "kind": "sp",
-   "label": "arm_init: after call 6"
-  },
-  {
    "va": "0xfffffff0078b1ea8",
    "expected": "0xa9440be1",
    "kind": "sp",
    "label": "arm_init: after call 9"
   },
   {
+   "va": "0xfffffff0075f1170",
+   "expected": "0x39403108",
+   "kind": "sp",
+   "label": "entry of call 10"
+  },
+  {
+   "va": "0xfffffff0078ac0d0",
+   "expected": "0xd100c3ff",
+   "kind": "sp",
+   "label": "entry of kernel_startup_bootstrap (call 11)"
+  },
+  {
+   "va": "0xfffffff007264da8",
+   "expected": "0xd10103ff",
+   "kind": "sp",
+   "label": "entry of call 12"
+  },
+  {
+   "va": "0xfffffff00733393c",
+   "expected": "0xd100c3ff",
+   "kind": "sp",
+   "label": "entry of cpu data init (call 13)"
+  },
+  {
+   "va": "0xfffffff00733397c",
+   "expected": "0xfd009e60",
+   "kind": "sp",
+   "label": "cpu data init: after its first FP instruction (ldr d0): FP is enabled"
+  },
+  {
+   "va": "0xfffffff007227040",
+   "expected": "0xa9bd57f6",
+   "kind": "sp",
+   "label": "entry of call 14"
+  },
+  {
+   "va": "0xfffffff00787faf8",
+   "expected": "0xd10203ff",
+   "kind": "sp",
+   "label": "entry of the device-tree helper (call 16)"
+  },
+  {
+   "va": "0xfffffff007880154",
+   "expected": "0xd10143ff",
+   "kind": "sp",
+   "label": "entry of the /defaults lookup (call 17)"
+  },
+  {
    "va": "0xfffffff0078b2000",
    "expected": "0xaa0003f3",
    "kind": "sp",
-   "label": "arm_init: after call 21"
+   "label": "arm_init: after serial setup (call 21)"
   }
  ]
 }
