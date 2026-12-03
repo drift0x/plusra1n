@@ -281,3 +281,17 @@ in-tc-with-constraint-category". iOS 16 accepts these ad-hoc trust-cache binarie
 iOS 17's CoreTrust path bails before the trust-cache acceptance. Under investigation: whether the plusra1n trust cache
 is loaded/matched under iOS 17, and the minimal fix (restore the iOS 16 trust-cache short-circuit) that keeps the trust
 cache as the authorization. AMFI codesig routine booted 0xfffffff005b7184c / k16 0xfffffff005ac4c14.
+
+### Why the SSH shim is refused: cs_enforcement_disable, not a missing signature (2026-12-03)
+/usr/local/bin/restored_external is the SSHRD_Script shim ("by Nathan (verygenericname)") that launches
+/usr/local/bin/dropbear. It is NOT ad-hoc signed (CodeDirectory flags 0x0, no CMS BlobWrapper) and its cdhash
+(sha256 e59b6a52…) is NOT in the shipped trust cache (v1, 251 entries, stock ipad RestoreTrustCache). The stock
+binaries around it (xpcproxy, launchd, libsystem_kernel) are adhoc + in the TC. Yet plusra1n's normal iOS 16 boot
+runs this shim with the SAME stock 16.7.16 kernel (k16-ipad6f, confirmed: ios16-sshrd kernelcache == that kernel) and
+the SAME stock TC -- so a stock iOS 16 kernel accepts it. The only enabling factor is boot-arg cs_enforcement_disable=1
+(already set by plusra1n). iOS 16 AMFI mac_vnode_check_signature honours cs_enforcement_disable and returns success for
+unsigned code; iOS 17 AMFI tightened that path and bails to the CMS/CoreTrust requirement ("has no CMS blob?",
+"Unrecoverable CT signature issue, bailing out", "code signature validation failed"), refusing the exec. Fix direction:
+make iOS 17 AMFI honour cs_enforcement_disable for this path (the iOS 16 behaviour the boot already requests), gated on
+that flag so it is not a blanket accept. AMFI codesig routine booted 0xfffffff005b7184c / k16 0xfffffff005ac4c14; the
+no-CMS branch into the fatal tail is at 0xfffffff005b71f78, tail 0xfffffff005b72b8c.
