@@ -6,8 +6,12 @@ iBoot leaves in boot_args (the MMU is still off), so a boot shows how far execut
 - band 0 (top) at the kernel entry: the entry `B _start_first_cpu` is redirected through the entry stub, which also
   saves the framebuffer base and band size in a small data area in the cave;
 - band k at checkpoint k: the instruction at the checkpoint is replaced by a branch to a stub that saves every register
-  it uses (x9 via the DBGBVR0_EL1 debug register as scratch, the rest in the data area), paints band k, restores them,
+  it uses (x9 via TPIDR_EL1 as scratch, the rest in the data area), paints band k, restores them,
   runs the displaced instruction and branches back. Flags are untouched (no flag-setting instructions).
+
+Scratch register: TPIDR_EL1, which start_first_cpu does not touch before the MMU switch (it sets it after). A first
+version used the DBGBVR0_EL1 debug register; with the 16.7.16 KPP monitor underneath, debug-register access may trap to
+EL3, and that boot painted band 0 only (2026-12-02), so the ladder avoids debug registers.
 
 Only valid while the MMU is off: a physical framebuffer write after the MMU switch would itself fault. Checkpoints are
 therefore chosen before it (profiles/targets/<target>/fb-ladder.json).
@@ -31,9 +35,9 @@ E_ADR, E_COLOUR, E_BACK = 6, (9, 10), 15
 
 # Checkpoint stub, 20 template words + 2. Fields: 1 = adr x9, data; 7 = movz x12, #band; 10/11 = colour; then
 # 20 = the displaced instruction and 21 = the branch back to the checkpoint + 4.
-CP_STUB = [0xd5100089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0xb400014a, None,
+CP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0xb400014a, None,
            0x9b0c296a, 0xaa0b03ed, None, None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd,
-           0xa9412d2a, 0xa942352c, 0xf940192e, 0xd5300089]
+           0xa9412d2a, 0xa942352c, 0xf940192e, 0xd538d089]
 CP_ADR, CP_BAND, CP_COLOUR, CP_DISPLACED, CP_BACK = 1, 7, (10, 11), 20, 21
 CP_WORDS = len(CP_STUB) + 2  # + displaced + branch back
 DATA_BYTES = 64

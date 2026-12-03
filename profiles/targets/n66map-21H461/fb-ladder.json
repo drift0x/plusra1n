@@ -4,6 +4,21 @@
  "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel start path (start_first_cpu, entry target 0xfffffff0071d4078), all before the MMU switch at +0x354. Band 0 is the kernel entry; band k is checkpoint k. Read by kernel_ios17 with --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md.",
  "checkpoints": [
   {
+   "va": "0xfffffff0071d4080",
+   "expected": "0xaa0003f4",
+   "label": "OSLAR unlocked, interrupts masked (before any call into __LAST)"
+  },
+  {
+   "va": "0xfffffff0071d4098",
+   "expected": "0xaa0103fe",
+   "label": "returned from the first __LAST stub (VBAR set): __LAST is loaded and executable"
+  },
+  {
+   "va": "0xfffffff0071d40c8",
+   "expected": "0xaa0103fe",
+   "label": "returned from the two NOP-ed __LAST stubs (A10 permission/CTRR registers)"
+  },
+  {
    "va": "0xfffffff0071d40cc",
    "expected": "0xf9400696",
    "label": "vectors set; A10 permission/CTRR registers (NOP) written"
