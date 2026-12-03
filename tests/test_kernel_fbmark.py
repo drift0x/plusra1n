@@ -136,6 +136,11 @@ class RealKernelTests(unittest.TestCase):
             kind = point.get('kind', 'paint')
             template, _, (band_at, band_reg), _ = fb.KINDS[kind]
             words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
+            if point.get('solo'):                                                      # probe: its own band only
+                self.assertEqual(words[band_at], 0xd2800000 | band << 5 | band_reg)
+                self.assertEqual(words[band_at + 1:band_at + 3], template[band_at + 1:band_at + 3])
+                stub += (len(template) + 2) * 4
+                continue
             self.assertEqual(words[band_at], 0xd2800000 | (band + 1) << 5 | band_reg)   # k+1 bands
             self.assertEqual(words[band_at + 1], fb.CUMULATIVE_MUL[kind])               # count = (k+1) * band
             self.assertEqual(words[band_at + 2], fb.NOP)                                # start stays at the top

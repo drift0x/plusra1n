@@ -57,7 +57,10 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
     for site in nops:
         va, expected = int(site['va'], 16), int(site['expected'], 16)
         require(word(va) == expected, f'A9 NOP site {va:#x} is not the profiled instruction.')
-        require(expected & 0xffd00000 == 0xd5100000, f'A9 NOP site {va:#x} is not a system-register write.')
+        if site.get('kind') == 'store':   # STRB WZR, [Xn, #imm]: a flag clear
+            require(expected & 0xffc0001f == 0x3900001f, f'A9 NOP site {va:#x} is not a STRB WZR.')
+        else:
+            require(expected & 0xffd00000 == 0xd5100000, f'A9 NOP site {va:#x} is not a system-register write.')
         struct.pack_into('<I', out, kc.offset(va), NOP)
 
     stub = block + [hook_expected, None]

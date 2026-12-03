@@ -74,6 +74,18 @@
    "va": "0xfffffff0071d43f8",
    "expected": "0xd5181040",
    "reason": "msr CPACR_EL1, x0 (FP enable) in start_first_cpu. On the A9 the KPP monitor traps EL1 writes to CPACR_EL1 to EL3 (its check hook); the A9 16.7.16 kernel never writes it during start and reaches the monitor through smc #0x11 first. iOS 17 (A10, no monitor) writes it here and the uninitialised monitor never returns (hardware 2026-12-02: ladder band before it paints, the band right after it does not). It is the kernel's only CPACR write."
+  },
+  {
+   "va": "0xfffffff00733e620",
+   "expected": "0x3906b11f",
+   "kind": "store",
+   "reason": "Boot-CPU flag clear in ml_parse_cpu_topology (arm_init+0x370). Hardware 2026-12-02: the flag ends up 0 on the A9 and arm_init+0x774 panics \"the boot CPU must be enabled\" before any console. Neither clear's condition (cpus= and cpumask= boot args; the running CPU masked out) should hold; bypassed while the fb-ladder probes on these two sites show which one runs."
+  },
+  {
+   "va": "0xfffffff00733e714",
+   "expected": "0x3906b13f",
+   "kind": "store",
+   "reason": "Boot-CPU flag clear in ml_parse_cpu_topology (arm_init+0x370). Hardware 2026-12-02: the flag ends up 0 on the A9 and arm_init+0x774 panics \"the boot CPU must be enabled\" before any console. Neither clear's condition (cpus= and cpumask= boot args; the running CPU masked out) should hold; bypassed while the fb-ladder probes on these two sites show which one runs."
   }
  ]
 }

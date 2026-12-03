@@ -17,7 +17,9 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(PROFILE['schema'], 1)
         self.assertTrue(PROFILE['applies_to_both_boards'])
         self.assertEqual(len(PROFILE['remove']['words']), 22)
-        self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
+        self.assertEqual([(s.get('kind', 'sysreg'), s['expected']) for s in PROFILE['nop']],
+                         [('sysreg', '0xd5181040'),                                  # msr CPACR_EL1, x0
+                          ('store', '0x3906b11f'), ('store', '0x3906b13f')])         # boot-CPU flag clears
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1

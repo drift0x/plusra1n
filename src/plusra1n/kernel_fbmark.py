@@ -79,7 +79,8 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
 # Cumulative mode (hardware 2026-12-02: after arm_vm_init part of the screen is zeroed, erasing earlier bands): band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
-# becomes NOP. Word positions are the band field + 1 and + 2 in every template.
+# becomes NOP. Word positions are the band field + 1 and + 2 in every template. A checkpoint marked 'solo' still paints
+# only its own band (a probe: put it last, at the bottom, where no cumulative block reaches).
 CUMULATIVE_MUL = {'paint': 0x9b0c7d6d, 'map_fb': 0x9b0c7d6d, 'sp': 0x9b0c7d6d,   # mul x13, x11, x12
                   'vp': 0x9b0d7d8d}                                            # mul x13, x12, x13
 
@@ -216,7 +217,7 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        if cumulative:
+        if cumulative and not point.get('solo'):
             require(template[band_at + 1] & 0xffe08000 == 0x9b000000 and template[band_at + 2] & 0xffe0ffe0 == 0xaa0003e0,
                     f'{kind} template: no madd/mov after the band field.')
             stub[band_at] = 0xd2800000 | ((band + 1) << 5) | band_reg   # movz xN, #band+1
@@ -229,7 +230,8 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         stub[-1] = _b((va + 4) - (stub_va + (len(stub) - 1) * 4))
         put(stub_va, stub)
         struct.pack_into('<I', out, offset, _b(stub_va - va))
-        bands.append({'band': band, 'kind': kind, 'label': point.get('label', ''), 'va': f'{va:#x}',
+        bands.append({'band': band, 'kind': kind, 'solo': bool(point.get('solo')), 'label': point.get('label', ''),
+                      'va': f'{va:#x}',
                       'colour': f'{colours[band]:#010x}'})
         stub_va += len(stub) * 4
     return {'patched': bytes(out), 'cumulative': cumulative, 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}',

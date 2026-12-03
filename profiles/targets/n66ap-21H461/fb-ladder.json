@@ -10,88 +10,90 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0078817fc",
-   "expected": "0xa9477bfd",
-   "kind": "sp",
-   "label": "PE_init_platform body done (reached last time)"
-  },
-  {
-   "va": "0xfffffff00788021c",
-   "expected": "0xd10103ff",
-   "kind": "sp",
-   "label": "entered the device-tree flags function PE_init_platform tail-calls"
-  },
-  {
    "va": "0xfffffff007880368",
    "expected": "0x910103ff",
    "kind": "sp",
-   "label": "device-tree flags function about to return to arm_init"
+   "label": "device-tree flags function returning (reached last time)"
   },
   {
    "va": "0xfffffff00733f44c",
    "expected": "0xa9bc5ff8",
    "kind": "sp",
-   "label": "entered the per-CPU register mapping function"
-  },
-  {
-   "va": "0xfffffff00733f4a0",
-   "expected": "0xf85d0301",
-   "kind": "sp",
-   "label": "CPU loop: about to map a CPU's first register block"
-  },
-  {
-   "va": "0xfffffff00733f4b4",
-   "expected": "0xf81c0300",
-   "kind": "sp",
-   "label": "CPU loop: first block mapped"
-  },
-  {
-   "va": "0xfffffff00733f4cc",
-   "expected": "0xf81f0300",
-   "kind": "sp",
-   "label": "CPU loop: second block mapped"
-  },
-  {
-   "va": "0xfffffff00733f4f0",
-   "expected": "0xf81d82e0",
-   "kind": "sp",
-   "label": "CPU loop: third block mapped"
+   "label": "boot-CPU check passed; entered the per-CPU register mapping"
   },
   {
    "va": "0xfffffff00733f4fc",
    "expected": "0xb9436e68",
    "kind": "sp",
-   "label": "all CPUs mapped; starting clusters"
-  },
-  {
-   "va": "0xfffffff00733f538",
-   "expected": "0xf9401701",
-   "kind": "sp",
-   "label": "cluster loop: about to map a cluster block"
-  },
-  {
-   "va": "0xfffffff00733f54c",
-   "expected": "0xf9000f00",
-   "kind": "sp",
-   "label": "cluster loop: first cluster block mapped"
-  },
-  {
-   "va": "0xfffffff00733f570",
-   "expected": "0xf9001ae0",
-   "kind": "sp",
-   "label": "cluster loop: second cluster block mapped"
+   "label": "all CPU register blocks mapped"
   },
   {
    "va": "0xfffffff00733f578",
    "expected": "0xa9437bfd",
    "kind": "sp",
-   "label": "per-CPU register mapping done"
+   "label": "cluster register blocks mapped"
   },
   {
    "va": "0xfffffff0078b21b8",
    "expected": "0xd5380008",
    "kind": "sp",
    "label": "arm_init: per-CPU mapping returned"
+  },
+  {
+   "va": "0xfffffff0078b2200",
+   "expected": "0x52800028",
+   "kind": "sp",
+   "label": "arm_init +0x7c4"
+  },
+  {
+   "va": "0xfffffff0078b22bc",
+   "expected": "0x9270dc08",
+   "kind": "sp",
+   "label": "arm_init: after early random setup"
+  },
+  {
+   "va": "0xfffffff0078b22d0",
+   "expected": "0x528055a8",
+   "kind": "sp",
+   "label": "arm_init +0x894"
+  },
+  {
+   "va": "0xfffffff0078b25d0",
+   "expected": "0xb940098a",
+   "kind": "sp",
+   "label": "arm_init: past the boot-arg parsing loop"
+  },
+  {
+   "va": "0xfffffff0072b23c4",
+   "expected": "0xd10203ff",
+   "kind": "sp",
+   "label": "entered the final call of arm_init (machine_startup?)"
+  },
+  {
+   "va": "0xfffffff0072bda64",
+   "expected": "0xa9bc5ff8",
+   "kind": "sp",
+   "label": "machine_startup?: entered its first call 0xfffffff0072bda64"
+  },
+  {
+   "va": "0xfffffff0072b6d3c",
+   "expected": "0xd10503ff",
+   "kind": "sp",
+   "label": "machine_startup?: entered its second call 0xfffffff0072b6d3c"
+  },
+  {
+   "va": "0xfffffff00733e620",
+   "expected": "0xd503201f",
+   "kind": "sp",
+   "label": "PROBE: topology parser +0xbc clear (cpus= and cpumask= both found) would run",
+   "solo": true
+  },
+  {
+   "va": "0xfffffff00733e714",
+   "expected": "0xd503201f",
+   "kind": "sp",
+   "label": "PROBE: topology parser +0x1b0 clear (running CPU masked out) would run",
+   "solo": true
   }
  ],
  "cumulative": true
