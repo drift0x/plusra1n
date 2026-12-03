@@ -116,3 +116,9 @@ class TrailerTests(unittest.TestCase):
             complzss_layout(payload_field(out))                 # default still demands no trailer
         with self.assertRaisesRegex(PortError, 'zero block'):
             complzss_layout(field + b'M' * 0xC000, 0xC000)      # a real monitor is not the zero block
+
+    def test_monitor_trailer_must_be_the_pinned_bytes(self):
+        field = complzss(b'S' * 10, b'kernel') + b'M' * 0xC000
+        self.assertEqual(complzss_layout(field, 0xC000, b'M' * 0xC000)['trailer'], 0xC000)
+        with self.assertRaisesRegex(PortError, 'pinned monitor'):
+            complzss_layout(field, 0xC000, b'N' * 0xC000)

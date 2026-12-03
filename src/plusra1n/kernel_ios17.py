@@ -21,7 +21,7 @@ import zlib
 from pathlib import Path
 
 from .console import say
-from .core import Project, digest_file, load_json, publish_replacing, require
+from .core import PortError, Project, digest_file, load_json, publish_replacing, require
 from .img4 import im4p_type
 
 FORMATS = ('lzss', 'plain')
@@ -29,7 +29,11 @@ LZSS_HEADER = 0x180
 # Bytes after the LZSS stream. Hardware (2026-12-02): iBEC refuses an lzss kernel whose stream ends the payload (both
 # the monitor-less iOS 17 kernel and the stripped 16.7.16 one dropped straight back to Recovery). 'zeros' puts a
 # zero-filled block of the real monitor's size there: it satisfies the size check without being a monitor image.
-TRAILERS = {'none': 0, 'zeros': 0xC000}
+TRAILERS = {'none': 0, 'zeros': 0xC000, 'monitor16': 0xC000}
+# Hardware (2026-12-02): the zero block was refused too (iBEC error 339, the same exit): what follows the stream must be
+# a Mach-O. 'monitor16' appends the KPP monitor from the phone's own working 16.7.16 kernel (pinned). It only starts
+# protecting memory when the kernel asks it to, which the A10 iOS 17 kernel (built for CTRR) never does.
+MONITOR16_SHA256 = 'c463fae06c69ce8820ebb0d055ee161542fcccdb0bad55ee653a40da16174691'
 
 
 def kernel_source(project: Project) -> dict:
@@ -75,15 +79,17 @@ def fat_slice(data: bytes) -> tuple[int, int]:
     return offset, size
 
 
-def complzss_layout(payload_field: bytes, expected_trailer: int = 0) -> dict:
-    """Header of a complzss payload, checked for the expected trailer length after the stream (0 = monitor-less)."""
+def complzss_layout(payload_field: bytes, expected_trailer: int = 0, trailer_bytes: bytes | None = None) -> dict:
+    """Header of a complzss payload, checked for the expected trailer after the stream (0 = monitor-less)."""
     require(payload_field.startswith(b'complzss') and len(payload_field) >= LZSS_HEADER, 'Not a complzss payload.')
     _, adler, size, packed, _ = struct.unpack('>8sIIII', payload_field[:24])
     trailer = len(payload_field) - (LZSS_HEADER + packed)
     require(trailer == expected_trailer,
             f'The complzss payload carries a {trailer}-byte trailer; expected {expected_trailer}.')
     if expected_trailer:
-        require(payload_field[LZSS_HEADER + packed:] == b'\0' * expected_trailer, 'The trailer is not the zero block.')
+        want = b'\0' * expected_trailer if trailer_bytes is None else trailer_bytes
+        require(payload_field[LZSS_HEADER + packed:] == want,
+                'The trailer is not the zero block.' if trailer_bytes is None else 'The trailer is not the pinned monitor.')
     return {'adler32': adler, 'size': size, 'packed': packed, 'trailer': trailer}
 
 
@@ -103,6 +109,21 @@ def payload_field(im4p: bytes) -> bytes:
     rows = children(im4p)
     require(rows[0][1] == b'IM4P' and rows[3][0] == 4, 'Unexpected IM4P layout.')
     return rows[3][1]
+
+
+def monitor16(project: Project) -> bytes:
+    """The KPP monitor trailer of this board's working 16.7.16 kernelcache (already downloaded), checked by sha256."""
+    board = Project(project.root, project.target.replace('21H461', '20H392'))
+    for im4p in sorted((board.work / 'kernel-source').glob('*/kernelcache.im4p')):
+        field = payload_field(im4p.read_bytes())
+        if not field.startswith(b'complzss'):
+            continue
+        packed = struct.unpack('>I', field[16:20])[0]
+        trailer = field[LZSS_HEADER + packed:]
+        if hashlib.sha256(trailer).hexdigest() == MONITOR16_SHA256:
+            return trailer
+    raise PortError(f'The 16.7.16 KPP monitor was not found: build or boot {board.target} once so its kernel is '
+                    'downloaded.')
 
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
@@ -152,8 +173,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             out = work / 'kernelcache.im4p'
             project.run([img4, '-i', source_im4p, '-o', out, '-T', 'rkrn', '-R', work / 'patched.fat'])
             expected = patched
-        if TRAILERS[trailer]:
-            out.write_bytes(append_trailer(out.read_bytes(), b'\0' * TRAILERS[trailer]))
+        tail = monitor16(project) if trailer == 'monitor16' else b'\0' * TRAILERS[trailer]
+        if tail:
+            out.write_bytes(append_trailer(out.read_bytes(), tail))
         payload = out.read_bytes()
         require(im4p_type(payload) == 'rkrn', 'The packaged kernel is not type rkrn.')
         decoded = work / 'decoded.raw'
@@ -162,7 +184,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
                 'fb_marker': marker, 'trailer': trailer, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
-            header = complzss_layout(payload_field(payload), TRAILERS[trailer])
+            header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
             require(header['size'] == len(expected) and header['adler32'] == zlib.adler32(expected),
                     'The complzss header does not describe the patched kernel.')
             info['lzss_packed_size'] = header['packed']
@@ -181,7 +203,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     record = {'im4p': str(final), 'im4p_sha256': hashlib.sha256(payload).hexdigest(),
               'raw_sha256': hashlib.sha256(expected).hexdigest(), **info}
     project.record('kernel', record)
-    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, no KPP monitor, trailer {trailer}, {sites} CTRR sites and "
+    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites and "
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
     if marker:
         say(f"Framebuffer marker ON: entry {marker['entry_va']} paints colour {marker['colour']} (top of screen) "

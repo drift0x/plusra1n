@@ -99,7 +99,7 @@ def parser():
     commands.add_parser('nokpp-kernel', help='Research (no-KPP kernel targets): the 16.x kernel with its KPP monitor removed (kernel unchanged), for a RAM-only kernel test; no phone required')
     ios17 = commands.add_parser('ios17-kernel', help='Research (iOS 17 kernel targets): fetch the iPad iOS 17 kernel, disable CTRR and package it without a KPP monitor for an A9 kernel-test boot; no phone required')
     ios17.add_argument('--format', choices=['lzss', 'plain'], default='lzss', help='lzss: Apple\'s A9 kernel format without the monitor (default); plain: uncompressed fallback')
-    ios17.add_argument('--trailer', choices=['none', 'zeros'], default='none', help='Bytes after the LZSS stream: none (default) or zeros (a zero block the size of the A9 monitor; iBEC refuses a stream that ends the payload)')
+    ios17.add_argument('--trailer', choices=['none', 'zeros', 'monitor16'], default='none', help='Bytes after the LZSS stream: none (default), zeros (a zero block the size of the A9 monitor), or monitor16 (the 16.7.16 KPP monitor; iBEC requires a Mach-O there)')
     ios17.add_argument('--fb-marker', action='store_true', help='Paint the top of the screen at kernel entry (before any console), to tell a reached-entry boot from one that dies earlier; see docs/research/ios17/IBEC_NO_KPP.md')
     ios17.add_argument('--fb-colour', '--fb-color', dest='fb_colour', default='0xffffffff', help='Marker colour as a 32-bit hex value (default white 0xffffffff)')
     status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')

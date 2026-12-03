@@ -108,3 +108,17 @@ Options, in order of leverage:
 
 Entry point (iOS 17.7.11 kernel): PC `0xfffffff0071d04e8`, first 64 insns = a branch into init, no sysreg access at the
 stub. The early faulting code is past that branch.
+
+## MILESTONE (2026-12-02, hardware): the iOS 17 kernel reaches entry on the 6s Plus
+Corrections to the two sections above, from three more boots with the framebuffer entry marker (`kernel_fbmark`):
+- **No trailer** and a **zero-block trailer**: iBEC drops straight back to Recovery; its console prints the loader's
+  shared reject exit (`…:339`), the marker never paints. iBEC needs a **Mach-O after the LZSS stream**; the
+  "no-monitor skip" described above is not reachable with a monitor-less kernelcache. (The stripped 16.7.16 kernel was
+  refused at the same check, so the "red herring" note above is also wrong: it was the same loader rejection.)
+- **`--trailer monitor16`** (the phone's own 16.7.16 KPP monitor, sha256 `c463fae0…`, appended after the iOS 17 LZSS
+  stream): iBEC prints the normal boot sequence (`571, 613, 586, 589, 1397`, identical to a working 16.7.16 boot),
+  releases USB, and **the white entry bar appears**: the iOS 17.7.11 kernel's first instruction runs on the A9.
+  No verbose text follows, so execution stops (fault or hang) between entry and console bring-up.
+
+Build: `ios17-kernel --fb-marker --trailer monitor16`, then the kernel-swap SSHRD as before.
+Next: move the marker deeper (start path, before and after the MMU switch) to bracket where it stops.
