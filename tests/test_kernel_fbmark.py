@@ -60,7 +60,7 @@ class EncodingTests(unittest.TestCase):
             va = int(point['va'], 16)
             self.assertFalse(last_safe <= va < arm_vm_init + 0x2000, point['label'])   # inside arm_vm_init: never
             post = arm_init + 0x5a0 <= va < arm_init + 0xe00 or any(fn <= va < fn + 0x400 for fn in post_vm)
-            if point.get('kind') in ('io', 'io_once', 'io_paint', 'io_index'):
+            if point.get('kind') in ('io', 'io_once', 'io_paint', 'io_index', 'io_mark'):
                 self.assertFalse(va < arm_init + 0x5a0 and arm_init <= va, point['label'])  # ml_io_map needs the VM
             else:
                 self.assertFalse(post, point['label'])            # table-borrowing kinds only before the zeroing
@@ -70,7 +70,7 @@ class EncodingTests(unittest.TestCase):
         self.assertTrue(LADDER['applies_to_both_boards'])
         points = LADDER['checkpoints']
         self.assertEqual(len({p['va'] for p in points}), len(points))
-        self.assertLess(len(points), fb.MAX_BANDS)
+        self.assertLess(sum(1 for p in points if p.get('kind', 'paint') not in fb.BANDLESS), fb.MAX_BANDS)
         for point in points:
             self.assertFalse(fb.pc_relative(int(point['expected'], 16)))
             self.assertTrue(point['label'])
@@ -145,7 +145,7 @@ class RealKernelTests(unittest.TestCase):
         first_sp = kinds.index('sp')
         self.assertLess(kinds.index('map_fb'), first_sp)
         self.assertNotIn('paint', kinds[kinds.index('map_fb') + 2:])   # TPIDR-only stubs: before the MMU switch only
-        io_kinds = {'io', 'io_once', 'io_paint', 'io_index'}
+        io_kinds = {'io', 'io_once', 'io_paint', 'io_index', 'io_mark'}
         self.assertLessEqual(set(kinds[first_sp:]), {'sp'} | io_kinds)  # once in arm_init, stack or io stubs only
         first_io = min((i for i, k in enumerate(kinds) if k in io_kinds), default=len(kinds))
         self.assertNotIn('sp', kinds[first_io:])                        # io (needs the VM) strictly after every sp
@@ -161,7 +161,7 @@ class RealKernelTests(unittest.TestCase):
             kind = point.get('kind', 'paint')
             template, _, (band_at, band_reg), _ = fb.KINDS[kind]
             words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
-            if kind in ('io', 'io_once', 'io_paint', 'io_index'):                      # own layout, tested below
+            if kind in ('io', 'io_once', 'io_paint', 'io_index', 'io_mark'):           # own layout, tested below
                 stub += (len(template) + 2) * 4
                 continue
             if point.get('solo'):                                                      # probe: its own band only
@@ -199,6 +199,13 @@ class RealKernelTests(unittest.TestCase):
                 self.assertEqual(words[12], 0xd280000c | (band - once_band) << 5)               # strip line
                 self.assertFalse(any(w >> 26 == 0x25 for w in words[:-1]))                      # no bl at all
                 self.assertTrue(band - once_band < fb.STRIP_LINES)
+            elif point.get('kind') == 'io_mark':
+                code = int(point['code'], 16)
+                self.assertEqual(adrp_page(words[fb.MARK_ADRP], stub + fb.MARK_ADRP * 4), slot & ~0xfff)
+                self.assertEqual(words[fb.MARK_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)
+                self.assertEqual(words[fb.MARK_CODE[0]], 0xd280000c | (code & 0xffff) << 5)
+                self.assertEqual(words[fb.MARK_CODE[1]], 0xf2a0000c | (code >> 16) << 5)
+                self.assertFalse(any(w >> 26 == 0x25 for w in words[:-1]))                      # no bl at all
             elif point.get('kind') == 'io_index':
                 self.assertEqual(adrp_page(words[fb.IDX_ADRP], stub + fb.IDX_ADRP * 4), slot & ~0xfff)
                 self.assertEqual(words[fb.IDX_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)

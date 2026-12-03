@@ -27,11 +27,13 @@ from .core import require
 
 NOP = 0xd503201f
 
-# Entry stub, 16 words: paints band 0, saves (fb base, band bytes) at data+0, then word 15 branches to the original
-# entry target. Fields: 6 = adr x11, data; 9/10 = colour (movz/movk w14).
-ENTRY_STUB = [0xf9401409, 0xb40001c9, 0xf9401c0a, 0xf940240b, 0xd344fd6b, 0x9b0b7d4a, None, 0xa9002969,
-              0xaa0a03ed, None, None, 0xb400008d, 0xb800452e, 0xd10011ad, 0x17fffffd, None]
-E_ADR, E_COLOUR, E_BACK = 6, (9, 10), 15
+# Entry stub, 18 words: zeroes the status slot (words 0/1: adrp+str, physical with the MMU off; NOPs without a slot),
+# paints band 0, saves (fb base, band bytes) at data+0, then word 17 branches to the original entry target.
+# Fields: 8 = adr x11, data; 11/12 = colour (movz/movk w14).
+ENTRY_STUB = [None, None, 0xf9401409, 0xb40001c9, 0xf9401c0a, 0xf940240b, 0xd344fd6b, 0x9b0b7d4a,
+              None, 0xa9002969, 0xaa0a03ed, None, None, 0xb400008d, 0xb800452e, 0xd10011ad,
+              0x17fffffd, None]
+E_SLOT_ADRP, E_SLOT_STR, E_ADR, E_COLOUR, E_BACK = 0, 1, 8, (11, 12), 17
 
 # Checkpoint stub, 20 template words + 2. Fields: 1 = adr x9, data; 7 = movz x12, #band; 10/11 = colour; then
 # 20 = the displaced instruction and 21 = the branch back to the checkpoint + 4.
@@ -114,6 +116,14 @@ IDX_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, No
             0xb400008e, 0xb8004550, 0xd10011ce, 0x17fffffd, 0xb400006f, 0xd10005ef, 0x17fffff4, 0xd5033f9f,
             0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
 IDX_ADRP, IDX_LDR = 5, 6
+# 'io_mark': like io_index but paints this site's own constant 24-bit code (the profile's 'code'), for bisecting inside
+# a function. Paint-only; saves x9-x16; x0-x8 untouched.
+MARK_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, None, 0xb400038a,
+             None, 0xd50b7e29, 0xd5033f9f, 0xf940052b, 0x8b0b054a, 0xd37ff96d, 0xd280030e, 0x9ace09ad,
+             0xd342fdad, 0xd37ef5ad, None, None, 0xd28002ef, 0x9acf258e, 0x3600006e, 0x12800010,
+             0x14000002, 0x52bffff0, 0xaa0d03ee, 0xb400008e, 0xb8004550, 0xd10011ce, 0x17fffffd, 0xb400006f,
+             0xd10005ef, 0x17fffff4, 0xd5033f9f, 0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
+MARK_ADRP, MARK_LDR, MARK_CODE = 5, 6, (18, 19)
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
@@ -123,7 +133,9 @@ KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'io': (IO_STUB, (13, 9), (18, 12), (28, 29)),
          'io_once': (ONCE_STUB, (13, 9), (18, 12), (31, 32)),
          'io_paint': (PAINT_STUB, (7, 9), (12, 12), (15, 16)),
-         'io_index': (IDX_STUB, (8, 9), (None, None), None)}
+         'io_index': (IDX_STUB, (8, 9), (None, None), None),
+         'io_mark': (MARK_STUB, (8, 9), (None, None), None)}
+BANDLESS = {'io_index', 'io_mark'}
 # Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
@@ -233,21 +245,23 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
                     io_map: dict | None = None, status_slot: dict | None = None) -> dict:
     """Entry band plus one band per checkpoint ({'va', 'expected', 'label'}). Returns the patched kernel and a record."""
     checkpoints = checkpoints or []
-    require(len(checkpoints) < MAX_BANDS, f'At most {MAX_BANDS - 1} checkpoints.')
+    require(sum(1 for p in checkpoints if p.get('kind', 'paint') not in BANDLESS) < MAX_BANDS,
+            f'At most {MAX_BANDS - 1} band-painting checkpoints.')
     colours = colours or [PALETTE[i % len(PALETTE)] for i in range(len(checkpoints) + 1)]
     require(len(colours) == len(checkpoints) + 1, 'One colour per band.')
     out = bytearray(kernel)
+    slot_va = int(status_slot['va'], 16) if status_slot else None
     kinds_used = {p.get('kind', 'paint') for p in checkpoints}
-    if kinds_used & {'io_once', 'io_paint', 'io_index'}:
+    if kinds_used & {'io_once', 'io_paint', 'io_index', 'io_mark'}:
         require(status_slot is not None, "'io_once'/'io_paint' checkpoints need the profile's status_slot.")
-        slot_va = int(status_slot['va'], 16)
         require(slot_va % 8 == 0, 'The status slot must be 8-byte aligned.')
         once_at = [i for i, p in enumerate(checkpoints) if p.get('kind') == 'io_once']
         require(len(once_at) == 1, 'Exactly one io_once checkpoint is needed for io_paint.')
-        require(all(i > once_at[0] for i, p in enumerate(checkpoints) if p.get('kind') in ('io_paint', 'io_index')),
-                'io_paint/io_index checkpoints must come after the io_once one.')
+        require(all(i > once_at[0] for i, p in enumerate(checkpoints) if p.get('kind') in ('io_paint', 'io_index', 'io_mark')),
+                'io_paint/io_index/io_mark checkpoints must come after the io_once one.')
         once_band = once_at[0] + 1
-        require(len(checkpoints) + 1 - once_band <= STRIP_LINES, 'More status lines than the strip holds.')
+        require(all(i + 1 - once_band < STRIP_LINES for i, p in enumerate(checkpoints) if p.get('kind') == 'io_paint'),
+                'More status lines than the strip holds.')
     if kinds_used & {'io', 'io_once'}:
         require(io_map is not None, "'io' checkpoints need the profile's ml_io_map entry.")
         io_map_va = int(io_map['va'], 16)
@@ -275,6 +289,11 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
             struct.pack_into('<I', out, kc.offset(va) + n * 4, word)
 
     entry = list(ENTRY_STUB)
+    if slot_va is not None:                              # zero the status slot first (physical, MMU off)
+        entry[E_SLOT_ADRP] = _adrp(11, cave_va + E_SLOT_ADRP * 4, slot_va)
+        entry[E_SLOT_STR] = _with_imm12_x(0xf907f97f, slot_va & 0xfff)        # str xzr, [x11, #slot]
+    else:
+        entry[E_SLOT_ADRP] = entry[E_SLOT_STR] = NOP
     entry[E_ADR] = _adr(11, data_va - (cave_va + E_ADR * 4))
     entry[E_COLOUR[0]], entry[E_COLOUR[1]] = _encode_colour(colours[0])
     entry[E_BACK] = _b(original_target - (cave_va + E_BACK * 4))
@@ -296,7 +315,14 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        if kind == 'io_index':                           # paints the running startup entry's code; no band/colour
+        if kind == 'io_mark':                            # paints this site's constant code; no band/colour
+            code = int(point['code'], 16)
+            require(0 <= code < (1 << 24), 'io_mark codes are 24-bit.')
+            stub[MARK_ADRP] = _adrp(9, stub_va + MARK_ADRP * 4, slot_va)
+            stub[MARK_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
+            stub[MARK_CODE[0]] = 0xd2800000 | ((code & 0xffff) << 5) | 12          # movz x12, #lo
+            stub[MARK_CODE[1]] = 0xf2a00000 | ((code >> 16) << 5) | 12             # movk x12, #hi, lsl 16
+        elif kind == 'io_index':                         # paints the running startup entry's code; no band/colour
             stub[IDX_ADRP] = _adrp(9, stub_va + IDX_ADRP * 4, slot_va)
             stub[IDX_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
         elif kind == 'io_once':                          # maps bands k..k+3 once; paints line 0 of the strip

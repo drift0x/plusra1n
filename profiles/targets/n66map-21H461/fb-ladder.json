@@ -92,6 +92,139 @@
    "expected": "0xa94082c8",
    "kind": "io_index",
    "label": "kernel_startup_initialize_upto loop: code of the startup entry about to run (24 stripes below the status lines)"
+  },
+  {
+   "va": "0xfffffff00723d768",
+   "expected": "0xaa0003f5",
+   "kind": "io_mark",
+   "code": "0xf00001",
+   "label": "MARK  1 (0xf00001): smr_shash_init: bucket array allocated"
+  },
+  {
+   "va": "0xfffffff00723d808",
+   "expected": "0xf10006c8",
+   "kind": "io_mark",
+   "code": "0xf00002",
+   "label": "MARK  2 (0xf00002): smr_shash_init: early_random returned"
+  },
+  {
+   "va": "0xfffffff00723d858",
+   "expected": "0xf9001660",
+   "kind": "io_mark",
+   "code": "0xf00003",
+   "label": "MARK  3 (0xf00003): smr_shash_init: per-CPU counters allocated"
+  },
+  {
+   "va": "0xfffffff00723d86c",
+   "expected": "0x6f00e400",
+   "kind": "io_mark",
+   "code": "0xf00004",
+   "label": "MARK  4 (0xf00004): smr_shash_init: thread_call allocated"
+  },
+  {
+   "va": "0xfffffff0078b2c54",
+   "expected": "0xb90023ff",
+   "kind": "io_mark",
+   "code": "0xf00005",
+   "label": "MARK  5 (0xf00005): kauth_cred_init: smr_shash_init returned"
+  },
+  {
+   "va": "0xfffffff00788677c",
+   "expected": "0xaa0003f3",
+   "kind": "io_mark",
+   "code": "0xf00006",
+   "label": "MARK  6 (0xf00006): mac_cred_label_alloc: first read-only zone allocation (zone 4) returned"
+  },
+  {
+   "va": "0xfffffff00732dd04",
+   "expected": "0x8b1302c8",
+   "kind": "io_mark",
+   "code": "0xf00007",
+   "label": "MARK  7 (0xf00007): pmap_ro_zone_memcpy: validation returned (shared)"
+  },
+  {
+   "va": "0xfffffff00732dd58",
+   "expected": "0xaa1503e0",
+   "kind": "io_mark",
+   "code": "0xf00008",
+   "label": "MARK  8 (0xf00008): pmap_ro_zone_memcpy: PV-head lock acquired (shared)"
+  },
+  {
+   "va": "0xfffffff00732dd6c",
+   "expected": "0xf940a748",
+   "kind": "io_mark",
+   "code": "0xf00009",
+   "label": "MARK  9 (0xf00009): pmap_ro_zone_memcpy: physical-aperture copy done (shared)"
+  },
+  {
+   "va": "0xfffffff0078867a4",
+   "expected": "0xb94bfea8",
+   "kind": "io_mark",
+   "code": "0xf0000a",
+   "label": "MARK 10 (0xf0000a): mac_cred_label_alloc: label written (zalloc_ro_mut returned)"
+  },
+  {
+   "va": "0xfffffff00788680c",
+   "expected": "0xaa1303e0",
+   "kind": "io_mark",
+   "code": "0xf0000b",
+   "label": "MARK 11 (0xf0000b): mac_cred_label_alloc: policy loop done, returning"
+  },
+  {
+   "va": "0xfffffff0078b2c8c",
+   "expected": "0xf9003fe0",
+   "kind": "io_mark",
+   "code": "0xf0000c",
+   "label": "MARK 12 (0xf0000c): kauth_cred_init: mac_cred_label_alloc returned"
+  },
+  {
+   "va": "0xfffffff0075f7df8",
+   "expected": "0xf8777aa8",
+   "kind": "io_mark",
+   "code": "0xf0000d",
+   "label": "MARK 13 (0xf0000d): kauth_cred_create: SMR entered and hash computed"
+  },
+  {
+   "va": "0xfffffff0075f7fe8",
+   "expected": "0xaa0003f5",
+   "kind": "io_mark",
+   "code": "0xf0000e",
+   "label": "MARK 14 (0xf0000e): kauth_cred_create: credential reference allocated"
+  },
+  {
+   "va": "0xfffffff0075f8008",
+   "expected": "0xaa0003f4",
+   "kind": "io_mark",
+   "code": "0xf0000f",
+   "label": "MARK 15 (0xf0000f): kauth_cred_create: read-only zone allocation (zone 7) returned"
+  },
+  {
+   "va": "0xfffffff0075f8028",
+   "expected": "0xb9418b28",
+   "kind": "io_mark",
+   "code": "0xf00010",
+   "label": "MARK 16 (0xf00010): kauth_cred_create: credential written (zalloc_ro_mut returned)"
+  },
+  {
+   "va": "0xfffffff0075f8070",
+   "expected": "0xf940c328",
+   "kind": "io_mark",
+   "code": "0xf00011",
+   "label": "MARK 17 (0xf00011): kauth_cred_create: hash-table insert returned"
+  },
+  {
+   "va": "0xfffffff0075f80ac",
+   "expected": "0xaa1403e0",
+   "kind": "io_mark",
+   "code": "0xf00012",
+   "label": "MARK 18 (0xf00012): kauth_cred_create: returning"
+  },
+  {
+   "va": "0xfffffff0078b2ca4",
+   "expected": "0xa94a7bfd",
+   "kind": "io_mark",
+   "code": "0xf00013",
+   "label": "MARK 19 (0xf00013): kauth_cred_init: returning"
   }
  ],
  "cumulative": false,
