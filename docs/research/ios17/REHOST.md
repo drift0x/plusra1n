@@ -327,3 +327,14 @@ it. Fix: the AMFI f81 demoted-accept path now branches to a 4-word cave (0xfffff
 and returns via the same epilogue. Gated on f81, so enforcing devices are byte-identical. Dylibs go through the same
 no-CMS handler and are likewise marked platform on the demoted path. Next likely gate: dropbear exec / library
 validation / sandbox.
+
+### The real platform gate: AMFI final check (fix #2 was on the wrong path)
+Hardware refuted the cs_flags-arg fix (#2, 0xfffffff005b65fb4): identical launchd panic. Reason: restored_external
+carries the platform-application entitlement and IS signed, so it takes AMFI's signed/trust-cache path, not the no-CMS
+path #2 patched. Mapped mac_vnode_check_signature: the trust-cache-hit path (0xfffffff005b71bfc) sets CS_PLATFORM_BINARY
+when the cdhash is found, but restored_external's cdhash isn't matched in the loaded trust cache, so it falls through to
+the FINAL platform gate (0xfffffff005b72cb4+, strings 'disallowed on non-platform process' / 'only platform binaries
+until developer mode resolved'): 'and w9,w8,#0x4000000; cbz w9,reject'. Fix #3 (0xfffffff005b72cc8 -> cave
+0xfffffff005b47068): when f81 (demoted), force CS_PLATFORM_BINARY in *cs_flags before the 'and', so the binary is
+platform and launchd's exec check passes, as iOS 16 effectively treats trust-cached ramdisk binaries. f81-gated;
+enforcing devices byte-identical. Fix #2 kept (harmless, covers truly no-CMS binaries). Not yet hardware-tested.

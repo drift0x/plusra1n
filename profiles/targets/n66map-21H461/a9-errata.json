@@ -511,6 +511,47 @@
     "0xfffffff005b72c90"
    ],
    "why": "Cave reached only from the AMFI f81 demoted-accept path (0xfffffff005b71f80): ldr w8,[x28]; orr w8,w8,#0x4000000 (CS_PLATFORM_BINARY); str w8,[x28]; b 0xfffffff005b72c90 (the same success epilogue, w21=0). Marks the f81-accepted no-CMS image as a platform binary so the spawn is not rejected and launchd does not reboot(RB_PANIC) 'unexpected exec of non-platform binary'. Dead zero padding after a 'br x16' stub (0xfffffff005b65fb0); no inbound branches. x28 = *cs_flags, invariant from entry. Demotion-gated via the caller."
+  },
+  {
+   "va": "0xfffffff005b72cc8",
+   "expected": [
+    "0x12060109"
+   ],
+   "replacement": [
+    "0x17ff50e8"
+   ],
+   "branch_targets": [
+    "0xfffffff005b47068"
+   ],
+   "why": "iOS 17 AMFI final platform gate (0xfffffff005b72cb4+, feeds 'disallowed on non-platform process' / 'only platform binaries until developer mode resolved'). A signed binary whose cdhash is NOT in the loaded trust cache reaches here without CS_PLATFORM_BINARY; 'and w9,w8,#0x4000000; cbz w9,reject' then routes it to the non-platform path, so launchd reboot(RB_PANIC)s 'unexpected exec of non-platform binary' on restored_external (which carries the platform-application entitlement and should be platform). The trust-cache hit path (0xfffffff005b71bfc) already does 'orr w8,#0x4000000'; this makes the gate do the same when f81 (demoted) is set, via a cave: force CS_PLATFORM_BINARY in *cs_flags before the 'and', so w9 is non-zero and the binary is platform, as iOS 16 effectively treats trust-cached ramdisk binaries. Gated on f81; enforcing devices are byte-identical."
+  },
+  {
+   "va": "0xfffffff005b47068",
+   "expected": [
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000",
+    "0x00000000"
+   ],
+   "replacement": [
+    "0x90008e2a",
+    "0x397e054a",
+    "0x3400006a",
+    "0x32060108",
+    "0xb9000388",
+    "0x12060109",
+    "0x1400af13"
+   ],
+   "branch_targets": [
+    "0xfffffff005b72ccc"
+   ],
+   "data_targets": [
+    "0xfffffff006d0b000"
+   ],
+   "why": "Cave reached only from the AMFI final platform gate when f81 (demoted). w8 = *cs_flags (loaded at 0xfffffff005b72cc4). adrp x10,0x..6d0b000; ldrb w10,[x10,#0xf81]; cbz w10,Lorig (not demoted -> original 'and'); orr w8,w8,#0x4000000 (force CS_PLATFORM_BINARY); str w8,[x28]; Lorig: and w9,w8,#0x4000000; b 0xfffffff005b72ccc. Dead zero padding in AMFI __TEXT_EXEC, no inbound branches. x28 = *cs_flags."
   }
  ]
 }
