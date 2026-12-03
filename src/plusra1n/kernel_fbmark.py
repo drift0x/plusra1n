@@ -125,20 +125,24 @@ MARK_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, N
              0xd10005ef, 0x17fffff4, 0xd5033f9f, 0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
 MARK_ADRP, MARK_LDR, MARK_CODE = 5, 6, (18, 19)
 # 'io_panic' (hooked at panic_trap_to_debugger's first instruction; terminal, never returns): masks DAIF and paints two
-# 24-stripe codes over the four mapped bands (status lines included), white = 1 / BLUE = 0, each stripe's lower half
-# black so neighbours cannot merge under camera glare: P = second vararg (unslid, bits 25:2) and L = third vararg
-# (unslid, bits 25:2) -- for CPU-exception panics ("%s at pc %llx, lr %llx", "Kernel data abort.", decoded on
-# hardware 2026-12-03) the faulting pc and lr. The varargs are read through x1 (va_list *) only when it holds a
-# kernel pointer. Then it spins in `b .` -- no reboot path. Words 60/61 hold the stub's own link address (KASLR slide).
-PANIC_STUB = [0xd5034fdf, None, None, 0xb40006ea, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
-              0x10ffff0c, 0x5800066d, 0xcb0d018c, 0xd280000e, 0xd280000f, 0xb40001a1, 0xf9400027, 0x9370fce8,
-              0xb100051f, 0x54000121, 0xf94004ee, 0xcb0c01ce, 0xd342fdce, 0x92405dce, 0xf94008ef, 0xcb0c01ef,
-              0xd342fdef, 0x92405def, 0xd280018d, 0x9acd096d, 0xd342fdad, 0xd37ef5ad, 0xd343fda4, 0xd37ef484,
-              0xcb0401a5, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee, 0xd28002e9, 0x9ac9260c, 0x3600006c, 0x12800008,
-              0x14000002, 0x32083fe8, 0xaa0503ec, 0xb400008c, 0xb8004548, 0xd100118c, 0x17fffffd, 0xaa0403ec,
-              0xb400008c, 0xb800455f, 0xd100118c, 0x17fffffd, 0xb4000069, 0xd1000529, 0x17ffffef, 0xd1000631,
-              0xb5fffd51, 0xd5033f9f, 0x14000000, 0xd503201f, None, None]
-PANIC_ADRP, PANIC_LDR, PANIC_LINK = 1, 2, (60, 61)
+# 24-stripe codes over the four mapped bands (status lines included), white = 1, each stripe's lower half black so
+# neighbours cannot merge under camera glare. The zero colour tells the mode:
+#   BLUE  = CPU-exception panic (format == the profile's exception_format): P = second vararg (the faulting pc) and
+#           L = third vararg (lr), unslid, bits 25:2. Varargs are read through x1 (va_list *) only if it is a kernel pointer.
+#   GREEN = any other panic: the format string (unslid, bits 23:0) and the panic caller (unslid, bits 25:2).
+# Then it spins in `b .` -- no reboot path. Words 70/71 hold the stub's own link address (KASLR slide), 72/73 the
+# exception format string's unslid address.
+PANIC_STUB = [0xd5034fdf, None, None, 0xb400084a, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
+              0x10ffff0c, 0x580007ad, 0xcb0d018c, 0xcb0c000e, 0x5800078d, 0x32083fe3, 0xeb0d01df, 0x540000e0,
+              0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def, 0x32089fe3, 0x14000010, 0xd280000e, 0xd280000f,
+              0xb40001a1, 0xf9400027, 0x9370fce8, 0xb100051f, 0x54000121, 0xf94004ee, 0xcb0c01ce, 0xd342fdce,
+              0x92405dce, 0xf94008ef, 0xcb0c01ef, 0xd342fdef, 0x92405def, 0xd280018d, 0x9acd096d, 0xd342fdad,
+              0xd37ef5ad, 0xd343fda4, 0xd37ef484, 0xcb0401a5, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee, 0xd28002e9,
+              0x9ac9260c, 0x3600006c, 0x12800008, 0x14000002, 0x2a0303e8, 0xaa0503ec, 0xb400008c, 0xb8004548,
+              0xd100118c, 0x17fffffd, 0xaa0403ec, 0xb400008c, 0xb800455f, 0xd100118c, 0x17fffffd, 0xb4000069,
+              0xd1000529, 0x17ffffef, 0xd1000631, 0xb5fffd51, 0xd5033f9f, 0x14000000, None, None,
+              None, None]
+PANIC_ADRP, PANIC_LDR, PANIC_LINK, PANIC_EXCFMT = 1, 2, (70, 71), (72, 73)
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
@@ -336,6 +340,9 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
             stub[PANIC_ADRP] = _adrp(9, stub_va + PANIC_ADRP * 4, slot_va)
             stub[PANIC_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
             stub[PANIC_LINK[0]], stub[PANIC_LINK[1]] = stub_va & 0xffffffff, stub_va >> 32
+            require('exception_format' in point, 'io_panic needs the exception_format (unslid VA of the exception panic format).')
+            exc = int(point['exception_format'], 16)
+            stub[PANIC_EXCFMT[0]], stub[PANIC_EXCFMT[1]] = exc & 0xffffffff, exc >> 32
         elif kind == 'io_mark':                          # paints this site's constant code; no band/colour
             code = int(point['code'], 16)
             require(0 <= code < (1 << 24), 'io_mark codes are 24-bit.')

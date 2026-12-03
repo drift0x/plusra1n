@@ -200,3 +200,8 @@ half-built environment object and then dereferences it. This is downstream of th
 (AppleT8010IO arm-io ranges, PMGR), not a kernel-core A10/A9 difference. Band-aiding the NULL in AppleImage4 would
 only move the fault; the real next step is A9 platform/power support. That step modifies the device tree to describe
 A9 hardware and must be done with the user present (it drives real power/GPIO blocks), so it is not applied unattended.
+After the AppleImage4 SHA-1 chip fix (524cf17) the boot runs far into IOKit (AMFI, AppleARMBacklight, AppleSEPKeyStore,
+AppleCredentialManager/ACM, AppleLockdownMode: last line "LDMShouldEnforceParity] restoreOS check passed") and then
+panics. A straight photo read the pc/lr screen 33/35 columns (0x6ea03a / 0x93bf7c), but neither value is a faulting
+load or a return address, so it is not a CPU-exception panic. io_panic is now adaptive: BLUE zeros = exception panic
+(pc, lr), GREEN zeros = any other panic (format string, caller); the exception format address is a profile field.
