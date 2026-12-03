@@ -295,3 +295,13 @@ unsigned code; iOS 17 AMFI tightened that path and bails to the CMS/CoreTrust re
 make iOS 17 AMFI honour cs_enforcement_disable for this path (the iOS 16 behaviour the boot already requests), gated on
 that flag so it is not a blanket accept. AMFI codesig routine booted 0xfffffff005b7184c / k16 0xfffffff005ac4c14; the
 no-CMS branch into the fatal tail is at 0xfffffff005b71f78, tail 0xfffffff005b72b8c.
+
+### Fix: honour AMFI demotion (f81) for unsigned code, as iOS 16 does under cs_enforcement_disable
+Verified: the boot's devicetree /chosen amfi-only-platform-code = 0, so AMFI's demotion flag f81 (0xfffffff006d0bf81)
+= 1 (f81 = (property == 0)) -- the device is demoted. iOS 17 AMFI does not persist cs_enforcement_disable to a global
+mac_vnode_check_signature reads, but it does keep f81. A checked 5-word in-place a9-errata rewrite of the no-CMS block
+(0xfffffff005b71f70) reads f81: f81=0 (enforcing) -> original fatal tail (unchanged); f81=1 (demoted, this boot) ->
+success return 0, accepting the unsigned binary as iOS 16 does. Gated on demotion, so it is not a blanket accept; covers
+every later no-CMS exec (dropbear, ...). The rewrite patch kind now allows a replacement ADRP whose resolved page is
+declared in data_targets (the block is placed in-place, so the ADRP page is fixed). Next likely gate: dropbear exec, or
+downstream XNU CS_KILL if cs_enforcement is not actually disabled for these procs.

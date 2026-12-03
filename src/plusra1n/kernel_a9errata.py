@@ -27,7 +27,9 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
   - `rewrite` (separate list): a block of consecutive words replaced as a unit, each original word checked. The
     replacement may contain only these PC-relative instructions: B, BL, B.cond, CBZ/CBNZ, TBZ/TBNZ, each landing inside
     the block or on a target the profile lists; anything else PC-relative (ADR/ADRP/literal loads) is refused. Used to
-    give iOS 17's task MIG id 3403 (mach_ports_register) handler the iOS 16 request format back.
+    give iOS 17's task MIG id 3403 (mach_ports_register) handler the iOS 16 request format back. A replacement ADRP is
+    allowed only when its resolved page is listed in the block's `data_targets` (the block is written in place, so the
+    ADRP page is fixed).
   - `cbz_to_b`: a CBZ/CBNZ becomes an unconditional short forward B to a profiled `target`. Used in AppleImage4's AP
     chip getter: the phone's devicetree says crypto-hash-method = "sha1" (A9 boot chain), iOS 17 has no SHA1 AP chip
     and returns NULL for it (then faults on it), so "sha1" takes the SHA2-384 chip path instead.
@@ -116,6 +118,7 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
         old_words = [int(w, 16) for w in site['expected']]
         new_words = [int(w, 16) for w in site['replacement']]
         allowed = {int(t, 16) for t in site['branch_targets']}
+        data_pages = set(site.get('data_targets', []))
         require(len(old_words) == len(new_words) > 0, f'A9 rewrite {va:#x}: word counts differ.')
         for n, w in enumerate(old_words):
             require(word(va + 4 * n) == w, f'A9 rewrite {va:#x}: word {n} is not the profiled instruction.')
@@ -128,6 +131,12 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
                 t = pc + ((((w >> 5) & 0x7ffff) ^ 0x40000) - 0x40000) * 4
             elif w & 0x7e000000 == 0x36000000:                             # TBZ/TBNZ
                 t = pc + ((((w >> 5) & 0x3fff) ^ 0x2000) - 0x2000) * 4
+            elif w & 0x9f000000 == 0x90000000:                             # ADRP: in-place, so its page is fixed
+                imm = ((w >> 29) & 3) | (((w >> 5) & 0x7ffff) << 2)
+                page = (pc & ~0xfff) + ((imm - (1 << 21) if imm & (1 << 20) else imm) << 12)
+                require(f'{page:#x}' in data_pages,
+                        f'A9 rewrite {va:#x}: word {n} ADRP page {page:#x} is not in data_targets.')
+                continue
             else:
                 require(not pc_relative(w), f'A9 rewrite {va:#x}: word {n} ({w:#010x}) is PC-relative.')
                 continue

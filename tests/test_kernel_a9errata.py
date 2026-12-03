@@ -130,6 +130,14 @@ class RealKernelTests(unittest.TestCase):
         broken(lambda r: r['branch_targets'].remove('0xfffffff007211fe4'), 'outside the block')
         broken(lambda r: r['replacement'].__setitem__(0, '0x10000000'), 'PC-relative')        # adr x0, .
         broken(lambda r: r['replacement'].pop(), 'word counts differ')
+        amfi = next(r for r in PROFILE['rewrite'] if r['va'] == '0xfffffff005b71f70')   # has a declared ADRP
+        self.assertIn('0xfffffff006d0b000', amfi['data_targets'])
+        def broken_amfi(change, message):
+            prof = copy.deepcopy(PROFILE)
+            change(next(r for r in prof['rewrite'] if r['va'] == '0xfffffff005b71f70'))
+            with self.assertRaisesRegex(PortError, message):
+                apply_a9_errata(self.kernel, self.kc, prof, original=self.pristine)
+        broken_amfi(lambda r: r['data_targets'].clear(), 'not in data_targets')       # ADRP page must be declared
 
     def test_refuses_a_changed_kernel(self):
         bad = bytearray(self.pristine)

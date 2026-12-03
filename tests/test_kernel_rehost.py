@@ -461,9 +461,10 @@ class RealKernelTests(unittest.TestCase):
                 for va in (0xfffffff006d0a1c8, 0xfffffff006d0a1d0, 0xfffffff006d0a1d8):   # R3a rebind words (8 bytes)
                     if seg['addr'] <= va < seg['addr'] + seg['size']:
                         a[va - seg['addr']:va - seg['addr'] + 8] = b[va - seg['addr']:va - seg['addr'] + 8]
-                for va in (0xfffffff005b6eb64,):                                          # a9-errata launch-constraint word
+                for va, length in ((0xfffffff005b6eb64, 4),                                 # a9-errata launch-constraint word
+                                   (0xfffffff005b71f70, 20)):                                # a9-errata AMFI no-CMS rewrite
                     if seg['addr'] <= va < seg['addr'] + seg['size']:
-                        a[va - seg['addr']:va - seg['addr'] + 4] = b[va - seg['addr']:va - seg['addr'] + 4]
+                        a[va - seg['addr']:va - seg['addr'] + length] = b[va - seg['addr']:va - seg['addr'] + length]
                 self.assertEqual(a, b)
         self.assertEqual(self.result.kexts['com.apple.driver.AppleMobileFileIntegrity'],
                          self.kc.kexts['com.apple.driver.AppleMobileFileIntegrity'])
