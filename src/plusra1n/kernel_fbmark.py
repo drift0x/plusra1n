@@ -124,29 +124,31 @@ MARK_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, 0xa90343ef, None, N
              0x14000002, 0x52bffff0, 0xaa0d03ee, 0xb400008e, 0xb8004550, 0xd10011ce, 0x17fffffd, 0xb400006f,
              0xd10005ef, 0x17fffff4, 0xd5033f9f, 0xa94343ef, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]
 MARK_ADRP, MARK_LDR, MARK_CODE = 5, 6, (18, 19)
-# 'io_panic' (hooked at panic_trap_to_debugger's first instruction; terminal, never returns): masks DAIF and paints two
-# 24-stripe codes over the four mapped bands (status lines included), white = 1, each stripe's lower half black so
-# neighbours cannot merge under camera glare. The zero colour tells the mode:
-#   BLUE   = CPU-exception panic (format == the profile's exception_format): the second and third varargs (the
-#            faulting pc and lr), unslid, bits 25:2.
-#   YELLOW = exit-reason panic (format == the profile's detail_format, "%s %s -- exit reason namespace %d subcode
-#            0x%llx ..."): the third and fourth varargs (namespace, subcode), raw, bits 23:0.
-#   GREEN  = any other panic: the format string (unslid, bits 23:0) and the panic caller (unslid, bits 25:2).
-# Varargs are read through x1 (va_list *) only if it is a kernel pointer. Then it spins in `b .` -- no reboot path.
-# Words 86/87 hold the stub's own link address (KASLR slide), 88/89 and 90/91 the two format strings' unslid addresses.
-PANIC_STUB = [0xd5034fdf, None, None, 0xb4000a4a, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
-              0x10ffff0c, 0x580009ad, 0xcb0d018c, 0xcb0c000e, 0x5800098d, 0x32083fe3, 0xeb0d01df, 0x540002e0,
-              0x5800094d, 0xeb0d01df, 0x540000e0, 0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def, 0x32089fe3,
-              0x1400001d, 0x12801fe3, 0xd280000e, 0xd280000f, 0xb4000321, 0xf9400027, 0x9370fce8, 0xb100051f,
-              0x540002a1, 0xf94008ee, 0x92405dce, 0xf9400cef, 0x92405def, 0x14000010, 0xd280000e, 0xd280000f,
-              0xb40001a1, 0xf9400027, 0x9370fce8, 0xb100051f, 0x54000121, 0xf94004ee, 0xcb0c01ce, 0xd342fdce,
-              0x92405dce, 0xf94008ef, 0xcb0c01ef, 0xd342fdef, 0x92405def, 0xd280018d, 0x9acd096d, 0xd342fdad,
-              0xd37ef5ad, 0xd343fda4, 0xd37ef484, 0xcb0401a5, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee, 0xd28002e9,
-              0x9ac9260c, 0x3600006c, 0x12800008, 0x14000002, 0x2a0303e8, 0xaa0503ec, 0xb400008c, 0xb8004548,
-              0xd100118c, 0x17fffffd, 0xaa0403ec, 0xb400008c, 0xb800455f, 0xd100118c, 0x17fffffd, 0xb4000069,
-              0xd1000529, 0x17ffffef, 0xd1000631, 0xb5fffd51, 0xd5033f9f, 0x14000000, None, None,
-              None, None, None, None]
-PANIC_ADRP, PANIC_LDR, PANIC_LINK, PANIC_EXCFMT, PANIC_DETFMT = 1, 2, (86, 87), (88, 89), (90, 91)
+# 'io_panic' (hooked at panic_trap_to_debugger's first instruction): masks DAIF and, by the panic's format string:
+#   BLUE   = CPU-exception panic (format == the profile's exception_format): paints the second and third varargs (the
+#            faulting pc and lr, unslid, bits 25:2) and holds.
+#   detail = the profile's detail_format (the init-exit panic, "%s %s -- exit reason namespace %d subcode 0x%llx
+#            description: %.800s"): NOT painted -- the displaced instruction runs and the kernel's own panic continues,
+#            so its text (with the exit reason's description) prints on the verbose console. Only scratch registers
+#            (x9-x14) are touched before that, so the panic's arguments arrive unchanged.
+#   GREEN  = any other panic: paints the format string (unslid, bits 23:0) and the panic caller (unslid, bits 25:2) and
+#            holds.
+# Painted codes are two 24-stripe codes over the four mapped bands, white = 1, each stripe's lower half black. Holding
+# is `b .` -- no reboot path. Words 24/25 hold the displaced instruction and the branch back; 76/77 the stub's own link
+# address (KASLR slide); 78/79 and 80/81 the two format strings' unslid addresses.
+PANIC_STUB = [0xd5034fdf, None, None, 0xb40008ea, None, 0xd50b7e29, 0xd5033f9f, 0xf940052b,
+              0x10ffff0c, 0x5800086d, 0xcb0d018c, 0xcb0c000e, 0x5800084d, 0xeb0d01df, 0x54000180, 0x5800082d,
+              0xeb0d01df, 0x540000e0, 0x92405dce, 0xcb0c00cf, 0xd342fdef, 0x92405def, 0x32089fe3, 0x14000013,
+              None, None, 0x32083fe3, 0xd280000e, 0xd280000f, 0xb40001a1, 0xf9400027, 0x9370fce8,
+              0xb100051f, 0x54000121, 0xf94004ee, 0xcb0c01ce, 0xd342fdce, 0x92405dce, 0xf94008ef, 0xcb0c01ef,
+              0xd342fdef, 0x92405def, 0xd280018d, 0x9acd096d, 0xd342fdad, 0xd37ef5ad, 0xd343fda4, 0xd37ef484,
+              0xcb0401a5, 0xd2800051, 0xaa0e03f0, 0xaa0f03ee, 0xd28002e9, 0x9ac9260c, 0x3600006c, 0x12800008,
+              0x14000002, 0x2a0303e8, 0xaa0503ec, 0xb400008c, 0xb8004548, 0xd100118c, 0x17fffffd, 0xaa0403ec,
+              0xb400008c, 0xb800455f, 0xd100118c, 0x17fffffd, 0xb4000069, 0xd1000529, 0x17ffffef, 0xd1000631,
+              0xb5fffd51, 0xd5033f9f, 0x14000000, 0xd503201f, None, None, None, None,
+              None, None]
+PANIC_ADRP, PANIC_LDR, PANIC_LINK, PANIC_EXCFMT, PANIC_DETFMT = 1, 2, (76, 77), (78, 79), (80, 81)
+PANIC_PASS = (24, 25)
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
@@ -350,6 +352,8 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
             require('detail_format' in point, 'io_panic needs the detail_format (unslid VA of the exit-reason panic format).')
             det = int(point['detail_format'], 16)
             stub[PANIC_DETFMT[0]], stub[PANIC_DETFMT[1]] = det & 0xffffffff, det >> 32
+            stub[PANIC_PASS[0]] = word                   # detail panics continue in the kernel after the displaced word
+            stub[PANIC_PASS[1]] = _b((va + 4) - (stub_va + PANIC_PASS[1] * 4))
         elif kind == 'io_mark':                          # paints this site's constant code; no band/colour
             code = int(point['code'], 16)
             require(0 <= code < (1 << 24), 'io_mark codes are 24-bit.')

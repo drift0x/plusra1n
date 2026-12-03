@@ -214,3 +214,10 @@ check-in); iOS 17 writes CPACR once at start, a write this boot must skip. So la
 monitor-patches.json, applied after the monitor's sha256 pin): the cold and warm kernel-entry exits (0x5cb0/0x5cb8,
 0x5d00/0x5d08) now set CPTR_EL3=0 and CPACR_EL1=0x300000. Tripwire for this boot: handle_simd_trap's EL0 branch
 (0xfffffff00733c55c) is a NOP, so any remaining EL0 SIMD trap panics with its ESR instead of killing the process.
+
+### launchd runs (2026-12-03)
+With EL0 FP on, launchd runs its whole ignition sequence ("Darwin Ignition Sequence Version 1.0.0", program launchd,
+hardware target n66ap, "hello from launchd.1", "ignition sequence complete"); the SIMD tripwire never fired. Then the
+init-exit panic again, now exit reason namespace 14 subcode 0x1 (not a CPU fault). The panic screen no longer paints
+this one: for the detail_format it runs the displaced instruction and continues into the kernel's own panic, so the
+full text with the exit reason's description prints on the verbose console.
