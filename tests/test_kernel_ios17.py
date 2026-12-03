@@ -11,6 +11,7 @@ from plusra1n.kernel_ios17 import complzss_layout, fat_slice, kernel_source
 
 ROOT = Path(__file__).resolve().parents[1]
 REAL_IM4P = Path.home() / 'Developer/plusra1n-research/ios17/kernelcache.release.ipad7b'
+REHOST_DONOR = Path.home() / 'Developer/plusra1n-research/ios17/k16-ipad6f.raw'
 THIN = bytes.fromhex('cffaedfe0c000001') + b'\0' * 24
 
 
@@ -48,16 +49,17 @@ class LayoutTests(unittest.TestCase):
 class RealKernelBuildTests(unittest.TestCase):
     """Full build against Apple's iOS 17.7.11 kernel (seeded locally, no network), both formats."""
 
-    def build(self, fmt):
+    def build(self, fmt, **options):
         from plusra1n.kernel_ios17 import build_ios17_kernel, payload_field
         from plusra1n.img4 import im4p_type
+        options.setdefault('rehost', False)               # the re-host has its own test below and in test_kernel_rehost
         with tempfile.TemporaryDirectory() as temp:
             project = Project(ROOT, 'n66ap-21H461')
             project.work, project.output = Path(temp) / 'work', Path(temp) / 'output'
             inputs = project.work / 'kernel-inputs'
             inputs.mkdir(parents=True)
             shutil.copyfile(REAL_IM4P, inputs / 'kernelcache.release.ipad7b')
-            record = build_ios17_kernel(project, fmt=fmt)
+            record = build_ios17_kernel(project, fmt=fmt, **options)
             payload = Path(record['im4p']).read_bytes()
             self.assertEqual(im4p_type(payload), 'rkrn')
             self.assertEqual(hashlib.sha256(payload).hexdigest(), record['im4p_sha256'])
@@ -74,6 +76,16 @@ class RealKernelBuildTests(unittest.TestCase):
     def test_plain_is_uncompressed(self):
         _, field = self.build('plain')
         self.assertEqual(field[:4], bytes.fromhex('cafebabe'))
+
+    @unittest.skipUnless(REHOST_DONOR.is_file(), 'A9 16.7.16 donor kernel (k16-ipad6f.raw) absent')
+    def test_rehost_runs_between_the_errata_and_the_markers(self):
+        record, field = self.build('lzss', rehost=True, rehost_donor=REHOST_DONOR, fb_marker=True)
+        self.assertEqual([(s['id'], s['enabled']) for s in record['rehost']['stages']], [('R1', True), ('R2', True)])
+        self.assertEqual(complzss_layout(field)['packed'], record['lzss_packed_size'])
+        plain, _ = self.build('lzss', fb_marker=True)
+        self.assertEqual(plain['fb_marker']['cave_va'], record['fb_marker']['cave_va'])   # same XNU caves
+        self.assertEqual(plain['a9_errata'], record['a9_errata'])
+        self.assertIsNone(plain['rehost'])
 
 
 class A10CpuSiteTests(unittest.TestCase):

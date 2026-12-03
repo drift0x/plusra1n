@@ -9,7 +9,8 @@ Formats (`--format`):
   monitor trailer. Built by img4lib itself (`-P` byte patch over Apple's IM4P, `-J` LZFSE->LZSS, `-T rkrn`).
 - `plain`: the patched kernel stored uncompressed (`-R`). The fallback experiment if iBoot refuses the first.
 
-The A10-only CPU instructions (PAN, A10 Apple registers; `kernel_a10cpu`) are neutralised too. Every output is decoded again and compared byte for byte with the intended kernel before it is recorded. The result
+The A10-only CPU instructions (PAN, A10 Apple registers; `kernel_a10cpu`) are neutralised too, and the A9 SoC drivers
+are re-hosted from the pinned 16.7.16 iPad kernel (`kernel_rehost`, rehost.json; rehost=False / --no-rehost skips it). Every output is decoded again and compared byte for byte with the intended kernel before it is recorded. The result
 is recorded as this target's `kernel` stage, so `boot ios16-sshrd --kernel-from <this target>` (on the 16.1 target)
 builds a kernel-swap bundle with the phone's own ticket and boots it. RAM only. UNVERIFIED on hardware.
 """
@@ -127,7 +128,8 @@ def monitor16(project: Project) -> bytes:
 
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
-                       marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False) -> dict:
+                       marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
+                       rehost: bool = True, rehost_donor: Path | None = None) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -160,6 +162,17 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         from .kernel_a9errata import apply_a9_errata
         errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data)
         patched = errata.pop('patched')
+        # Re-host the A9 SoC drivers (rehost.json, R1/R2...): rewrites only the slot kexts' segments and the prelink
+        # XML, so the CPU/CTRR/errata words above and the marker caves below (XNU __TEXT_EXEC) are untouched.
+        rehosted = None
+        if rehost:
+            from .kernel_rehost import apply_rehost
+            before = patched
+            patched, rehosted = apply_rehost(project, patched, donor=rehost_donor)
+            if rehosted and patched != before:
+                from .kernel_rehost import patched_spans, require_unchanged
+                require_unchanged(before, patched, kc, patched_spans(
+                    cpu, profile, load_json(project.profile_path('a9-errata.json')), errata))
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder
@@ -193,7 +206,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted,
+                'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
             require(header['size'] == len(expected) and header['adler32'] == zlib.adler32(expected),
@@ -216,6 +230,12 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     project.record('kernel', record)
     say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites, A9 errata block, "
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
+    if rehosted:
+        ran = [stage['id'] for stage in rehosted['stages'] if stage.get('enabled')]
+        say(f"A9 drivers re-hosted: {', '.join(ran) or 'none (all stages disabled)'} (rehost.json; --no-rehost skips).",
+            'info')
+    elif not rehost:
+        say('Re-host skipped (--no-rehost): the A9 SoC drivers are not in this kernel.', 'warning')
     if marker:
         bands = marker['bands']
         layout = ('one block from the top, in the colour of the last checkpoint reached, its height in sixteenths'
