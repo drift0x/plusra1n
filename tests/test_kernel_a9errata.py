@@ -72,8 +72,8 @@ class RealKernelTests(unittest.TestCase):
     def test_markers_take_a_separate_cave(self):
         rec = apply_a9_errata(self.kernel, self.kc, PROFILE)
         out = rec.pop('patched')
-        ladder = json.loads((ROOT / 'profiles/targets/n66ap-21H461/fb-ladder.json').read_text())['checkpoints']
-        marks = fb.apply_fb_ladder(out, self.kc, checkpoints=ladder)
+        profile = json.loads((ROOT / 'profiles/targets/n66ap-21H461/fb-ladder.json').read_text())
+        marks = fb.apply_fb_ladder(out, self.kc, checkpoints=profile['checkpoints'], io_map=profile['ml_io_map'])
         errata_end = int(rec['cave_va'], 16) + 30 * 4
         self.assertGreaterEqual(int(marks['cave_va'], 16), errata_end)
 
