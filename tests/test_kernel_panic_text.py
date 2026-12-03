@@ -268,9 +268,10 @@ class HostTests(unittest.TestCase):
     def test_geometry_scales_with_the_panel(self):
         _, v = self.screen()
         scale, x0, y0, cols, rows = self.geometry(v)
-        self.assertEqual(scale, 3)                                  # 1080 px wide: 18 x 30 px cells
+        self.assertEqual(scale, 4)                                  # 1080 px wide: 24 x 40 px cells
         self.assertGreaterEqual(10 * scale, 16)
-        self.assertEqual((cols, rows), ((1080 - 2 * x0) // 18, (1920 - 2 * y0) // 30))
+        self.assertEqual((cols, rows), ((1080 - 2 * x0) // 24, (1920 - 2 * y0) // 40))
+        self.assertGreaterEqual(cols, 40)                           # a 16-digit hex line plus its label fits
         self.assertGreaterEqual(cols * rows, 2000)                  # header + an 800-character description fit
         _, small = self.screen(width=360, height=640)
         self.assertEqual(self.geometry(small)[0], 1)

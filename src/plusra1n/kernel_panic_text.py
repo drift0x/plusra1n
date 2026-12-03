@@ -5,7 +5,7 @@ masks interrupts, saves the panic's arguments and calls this blob (resources/ker
 video console is up -- the kernel's `vinfo` (osfmk/console/video_console.c, struct vc_info) has a mapped
 v_baseaddr and sane geometry -- the blob clears the screen, prints a header (format string and panic caller,
 unslid; pc/lr for CPU-exception panics) and the fully formatted panic message in its own 5x8 font, scaled to the
-panel width (1080 px -> 18 x 30 px cells), and holds in `b .`. Otherwise (early boot, before initialize_screen has
+panel width (1080 px -> 24 x 40 px cells), and holds in `b .`. Otherwise (early boot, before initialize_screen has
 mapped the screen) it returns and the stripe codes are painted as before.
 
 The blob is built from source with kernel_compile.c_helper and committed as panic_text17.flat with a pinned sha256,
@@ -30,8 +30,8 @@ SOURCE = ROOT / 'resources/kernel/panic_text17.c'
 ASSEMBLY = ROOT / 'resources/kernel/panic_text17.s'
 BLOB = ROOT / 'resources/kernel/panic_text17.flat'
 # tools/build_panic_text.py prints it; tests/test_kernel_panic_text.py rebuilds from source and compares.
-BLOB_SHA256 = '493b9adc00747a53d59fe006b1e95f956f52fd1768ed33df641a1eb9755cd75a'
-BLOB_SIZE = 4685
+BLOB_SHA256 = 'd3704f075bd78fe09a723a116cf7ec9db2a2a915e0dcc68372428a905da25cf7'
+BLOB_SIZE = 4681
 ENTRY = '_pt_entry'
 PAGE = 0x1000
 # Anchors in panic_text17.s, in record order: self, vinfo, exception_format, start, size.

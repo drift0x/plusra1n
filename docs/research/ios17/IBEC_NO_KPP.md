@@ -205,3 +205,25 @@ AppleCredentialManager/ACM, AppleLockdownMode: last line "LDMShouldEnforceParity
 panics. A straight photo read the pc/lr screen 33/35 columns (0x6ea03a / 0x93bf7c), but neither value is a faulting
 load or a return address, so it is not a CPU-exception panic. io_panic is now adaptive: BLUE zeros = exception panic
 (pc, lr), GREEN zeros = any other panic (format string, caller); the exception format address is a profile field.
+
+## Panic text screen (2026-12-03, off-phone; not yet booted)
+The yellow exit-reason screen gives only namespace/subcode; the kernel's own panic path prints the description but
+blanks the screen ~2 s later. io_panic now draws the whole formatted panic message itself and holds, whenever the
+video console is up (`kernel_panic_text`, `resources/kernel/panic_text17.c/.s`); before that it paints the stripes.
+- Console record: video_console.c `vinfo` (struct vc_info) = 0xfffffff0079203b8 (__DATA). Found from PE_init_platform
+  (0xfffffff007881440, the only user of "BBBBBBBBGGGGGGGGRRRRRRRR"): PE_state = 0xfffffff0071a2fb0, video at +8.
+  PE_initialize_console (cmp against &PE_state.video, then calls 0xfffffff007318e18) and the PE_init_iokit tail call
+  name initialize_screen = 0xfffffff007318e18. It sets x24 = &vinfo, maps the screen with
+  ml_io_map(phys page, size, 7, 3, 1), and under its lock stores height @0, width @4, depth @8, rowbytes @0xc,
+  baseaddr @0x10 (= mapping + v_offset), physaddr @0x40; it then derives rows/columns/rowscanbytes @0x48/0x4c/0x50.
+  Same layout as public XNU and as the iOS 16 overlay's `struct video`. v_depth is PE_state's (boot depth & 0xff).
+- Dispatcher (14 words before the unchanged stripe stub): DAIF masked, x0-x7/x30 saved, `bl` renderer with the panic's
+  own x0 (format), x1 (va_list *), x2 (reason), x6 (caller); restore; fall into the stripes if it returns.
+- Renderer: own formatter (%% %c %s %d %i %u %o %x %X %p, flags, width/precision incl. `*`, h/hh/l/ll/q/z/j/t),
+  8-byte va_list slots read only through kernel pointers, %s only from kernel addresses and at most 1024 bytes
+  (precision honoured, so %.800s gives 800), at most 32 slots, 2048 format bytes, 8192 output characters. Screen
+  cleared to black, white 5x8 font, scale = width/270 (1080 px: 24x40 px cells, 44 x 47 characters). Header: format
+  and caller unslid, slide, reason; pc/lr unslid for the exception-panic format. Returns (stripes) if vinfo base is 0,
+  the depth is not 32/30, the geometry is out of range, or the panic is an exception whose pc lies in the renderer.
+- Placement: page-aligned (its C code uses ADRP) in a __TEXT_EXEC zero run clear of the ladder cave:
+  0xfffffff0078b6000..0xfffffff0078b7249 in the current build. Blob pinned by sha256; tests rebuild it from source.

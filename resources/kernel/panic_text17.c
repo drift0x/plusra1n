@@ -321,12 +321,12 @@ static int pt_view_from_vinfo(const struct vc_info *v, struct pt_view *out) {
 
 static void pt_canvas_init(struct pt_canvas *c, const struct pt_view *view) {
     c->view = *view;
-    u32 scale = view->width / 360;                   /* 1080 px -> 3: 18 x 30 px cells, 60 columns */
+    u32 scale = view->width / 270;                   /* 1080 px -> 4: 24 x 40 px cells, 44 x 47 characters */
     if (scale < 1) scale = 1;
     if (scale > 8) scale = 8;
     c->scale = scale;
-    c->x0 = 4 * scale;
-    c->y0 = 8 * scale;
+    c->x0 = 2 * scale;
+    c->y0 = 4 * scale;
     c->cols = (view->width - 2 * c->x0) / (PT_CELL_W * scale);
     c->rows = (view->height - 2 * c->y0) / (PT_CELL_H * scale);
     c->col = c->row = 0;
