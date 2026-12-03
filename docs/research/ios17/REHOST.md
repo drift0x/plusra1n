@@ -255,3 +255,12 @@ and the 3404 stub, which now builds the iOS 16 reply (one OOL_PORTS descriptor o
 mach_port_ool_t kalloc_type view exactly as task_threads does) around the same lookup3 implementation.
 Next likely break (verified change, impact unknown): task-family MIG 4822 mach_vm_deferred_reclamation_buffer_init
 changed its request layout (0x40 -> 0x38).
+
+### AMFI launch constraints block the exec (2026-12-03)
+With the 3404 fix xpcproxy runs and tries to exec /usr/local/bin/restored_external; the iOS 17 kernel refuses
+(OS_REASON_EXEC, namespace 9). AMFI logged: "'/usr/local/bin/restored_external' has no CMS blob?", "Unrecoverable CT
+signature issue, bailing out", "code signature validation failed", then "Launch Constraint Violation (enforcing),
+error info: c(8)p(1)a(5)o(5), (in-tc-with-constraint-category) ... restored_external, launch type 1". xpcproxy hit the
+same launch-constraint logic a moment earlier but AMFI only logged it (not enforcing). iOS 17 adds launch constraints
+and a CMS/constraint-category requirement the iOS 16 trust-cache path does not satisfy. Under investigation: the
+minimal AMFI change to restore the iOS 16 outcome (trust-cache membership allows the exec).
