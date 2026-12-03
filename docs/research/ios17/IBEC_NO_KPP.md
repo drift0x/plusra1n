@@ -66,3 +66,45 @@ Which one is a single boot experiment; until then do not wire either into the pr
 Reproduce: decrypt the 15.8.8 iBEC (kept by `boot-stock-sshrd` in `build/stock-sshrd-chain-*/iBEC.dec`); it is a raw
 arm64 image at base `0x870000000`; scan for the string ADR and walk the callers (Xcode's `llvm-objdump` can't do raw
 binaries — a tiny in-repo ARM64 decoder was used).
+
+## DEVICE RESULT (2026-12-02) — first hardware boot of the monitor-less iOS 17 kernel
+Booted `ios16-sshrd --kernel-from n66ap-21H461` (iOS 17.7.11 kernel, CTRR-disabled + A10-CPU-neutralised, packaged
+monitor-less) from DFU, clean path, boot-args `-v panic-wait-forever=1 wdt=-1`. **Result: no console text at all; screen
+backlit-blank, phone then in Recovery.** Repeated once, same.
+
+### What the image structures confirmed afterwards (off-device, decisive)
+Parsed the complzss payloads of all three kernels:
+- Working 16.7.16 kernelcache = complzss stream **+ 49,152-byte trailer** = an ARM64 Mach-O (MH_EXECUTE, 8 LCs): the
+  KPP monitor.
+- iOS 17 (iPad 6 / A10) kernelcache = complzss stream, **no trailer** (A10 uses CTRR; no software monitor exists).
+- The `n66ap-20H392nk` build = the 16.7.16 kernel with that trailer stripped.
+
+### Reinterpretation (corrects this doc's optimism above)
+The static "no-monitor skip" (`cbz x0` @ 0x870037288) is consistent with the result but does **not** prove the kernel
+ran. Two failure shapes produce the same blank screen, and the device can't yet tell them apart:
+1. iBoot took the no-monitor path, reached kernel entry, and the **iOS 17 kernel faulted in early CPU/platform init,
+   before it brings up any console** (verbose text and `panic-wait-forever` only help *after* the kernel installs its
+   console + panic path; a fault in the first instructions of `start`/`arm_init` shows nothing).
+2. iBoot rejected/failed the image before entry.
+
+A kernel-entry fault (shape 1) is the most likely reading: the iOS 17 `start` stub branches immediately into init that,
+on A9, hits A10-only CPU/SoC state. The A10-CPU pass neutralises 1,053 sites across __TEXT_EXEC, but a single missed
+early `msr`/guarded-mode (`gxf`) access, or a platform register read, faults before console.
+
+### Why a `n66ap-20H392nk` isolation boot is a RED HERRING (do not rely on it)
+Stripping the monitor from the **16.x** kernel produces a kernel that needs a monitor it no longer has — the 16.x
+kernel is built coupled to KPP (early guarded-mode/monitor calls). It would fault regardless of iBoot. So a nokpp-16.x
+failure says nothing about the iOS 17 path. Only the iOS 17 kernel is correctly monitor-free by design.
+
+### The real blocker is now a pre-console early-boot fault, which needs EARLY output to debug
+Options, in order of leverage:
+1. **Serial console** (hardware): a Lightning->UART cable gives the kernel's earliest prints and the fault address
+   directly. The normal way to debug a pre-console bring-up; turns each boot into real data. Needs hardware.
+2. **Framebuffer early-logging**: patch `start` to write a progress marker to the boot framebuffer iBoot already set
+   up, before the kernel's own console. Bounded kernel patch; turns "blank" into "reached marker N".
+3. **Audit/expand the early path blind**: disassemble iOS 17 `start`->`arm_init` prologue, enumerate every
+   system-register / guarded-mode access before console, extend the A10-CPU pass to cover them, retest. Slow (one DFU
+   boot per iteration) but needs no hardware.
+
+Entry point (iOS 17.7.11 kernel): PC `0xfffffff0071d04e8`, first 64 insns = a branch into init, no sysreg access at the
+stub. The early faulting code is past that branch.
