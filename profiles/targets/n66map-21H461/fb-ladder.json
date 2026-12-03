@@ -10,88 +10,88 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0078b1fe0",
-   "expected": "0xb9406108",
-   "kind": "sp",
-   "label": "arm_init: arm_vm_init returned"
-  },
-  {
-   "va": "0xfffffff007881440",
-   "expected": "0xd10203ff",
-   "kind": "sp",
-   "label": "PE_init_platform entered (reached last time)"
-  },
-  {
-   "va": "0xfffffff007881484",
-   "expected": "0xaa1303e0",
-   "kind": "sp",
-   "label": "PE_init_platform: interrupt-controller lookup returned"
-  },
-  {
-   "va": "0xfffffff00788156c",
-   "expected": "0xb94ee2a8",
-   "kind": "sp",
-   "label": "PE_init_platform: /cpus lookup returned"
-  },
-  {
-   "va": "0xfffffff007881598",
-   "expected": "0x7100041f",
-   "kind": "sp",
-   "label": "PE_init_platform: device-tree target-type read"
-  },
-  {
-   "va": "0xfffffff0078815f8",
-   "expected": "0x51000668",
-   "kind": "sp",
-   "label": "PE_init_platform +0x1b8"
-  },
-  {
-   "va": "0xfffffff007881688",
-   "expected": "0x51000668",
-   "kind": "sp",
-   "label": "PE_init_platform: model read"
-  },
-  {
-   "va": "0xfffffff007881700",
-   "expected": "0xf94766c4",
-   "kind": "sp",
-   "label": "PE_init_platform: debug-enabled read"
-  },
-  {
-   "va": "0xfffffff0078817b0",
-   "expected": "0xf94766c4",
-   "kind": "sp",
-   "label": "PE_init_platform: unique-chip-id read"
-  },
-  {
    "va": "0xfffffff0078817fc",
    "expected": "0xa9477bfd",
    "kind": "sp",
-   "label": "PE_init_platform: dram-vendor-id read"
+   "label": "PE_init_platform body done (reached last time)"
   },
   {
-   "va": "0xfffffff007881864",
-   "expected": "0x7100041f",
+   "va": "0xfffffff00788021c",
+   "expected": "0xd10103ff",
    "kind": "sp",
-   "label": "PE_init_platform: pram lookup"
+   "label": "entered the device-tree flags function PE_init_platform tail-calls"
   },
   {
-   "va": "0xfffffff0078818e0",
-   "expected": "0x7100041f",
+   "va": "0xfffffff007880368",
+   "expected": "0x910103ff",
    "kind": "sp",
-   "label": "PE_init_platform: embedded-panic-log-size read; next maps pram"
+   "label": "device-tree flags function about to return to arm_init"
   },
   {
-   "va": "0xfffffff00788196c",
-   "expected": "0xf9475660",
+   "va": "0xfffffff00733f44c",
+   "expected": "0xa9bc5ff8",
    "kind": "sp",
-   "label": "PE_init_platform: pram mapped, panic-log check"
+   "label": "entered the per-CPU register mapping function"
+  },
+  {
+   "va": "0xfffffff00733f4a0",
+   "expected": "0xf85d0301",
+   "kind": "sp",
+   "label": "CPU loop: about to map a CPU's first register block"
+  },
+  {
+   "va": "0xfffffff00733f4b4",
+   "expected": "0xf81c0300",
+   "kind": "sp",
+   "label": "CPU loop: first block mapped"
+  },
+  {
+   "va": "0xfffffff00733f4cc",
+   "expected": "0xf81f0300",
+   "kind": "sp",
+   "label": "CPU loop: second block mapped"
+  },
+  {
+   "va": "0xfffffff00733f4f0",
+   "expected": "0xf81d82e0",
+   "kind": "sp",
+   "label": "CPU loop: third block mapped"
+  },
+  {
+   "va": "0xfffffff00733f4fc",
+   "expected": "0xb9436e68",
+   "kind": "sp",
+   "label": "all CPUs mapped; starting clusters"
+  },
+  {
+   "va": "0xfffffff00733f538",
+   "expected": "0xf9401701",
+   "kind": "sp",
+   "label": "cluster loop: about to map a cluster block"
+  },
+  {
+   "va": "0xfffffff00733f54c",
+   "expected": "0xf9000f00",
+   "kind": "sp",
+   "label": "cluster loop: first cluster block mapped"
+  },
+  {
+   "va": "0xfffffff00733f570",
+   "expected": "0xf9001ae0",
+   "kind": "sp",
+   "label": "cluster loop: second cluster block mapped"
+  },
+  {
+   "va": "0xfffffff00733f578",
+   "expected": "0xa9437bfd",
+   "kind": "sp",
+   "label": "per-CPU register mapping done"
   },
   {
    "va": "0xfffffff0078b21b8",
    "expected": "0xd5380008",
    "kind": "sp",
-   "label": "arm_init: PE_init_platform returned"
+   "label": "arm_init: per-CPU mapping returned"
   }
  ],
  "cumulative": true
