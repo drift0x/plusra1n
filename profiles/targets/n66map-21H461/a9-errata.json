@@ -1,0 +1,72 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "Replace the iPadOS 17 (A10) boot-CPU errata block in start_first_cpu (HID0/HID1/HID3/S3_3_C15_C1_0 chicken bits) with the A9 errata block of the phone's working 16.7.16 kernel (HID13/HID8/HID7/S3_3_C15_C0_0 and the revision-specific S3_5_C15_C4_0 bit). The A10 block becomes NOPs; the A9 block runs from a code cave hooked just before the MMU switch (x12/x13 are dead there). Hardware 2026-12-02: all 10 pre-MMU checkpoints paint, then nothing.",
+ "remove": {
+  "va": "0xfffffff0071d4420",
+  "words": [
+   "0xd538f00d",
+   "0x9241f1ad",
+   "0xb24401ad",
+   "0xd518f00d",
+   "0xd538f00d",
+   "0xb26701ad",
+   "0xd518f00d",
+   "0xd53bf10d",
+   "0x927cf9ad",
+   "0xd51bf10d",
+   "0xd538f10d",
+   "0xb25401ad",
+   "0xd518f10d",
+   "0x927c2d8d",
+   "0xf101c1bf",
+   "0x540000e1",
+   "0xd538f30d",
+   "0x9266f9ad",
+   "0xd518f30d",
+   "0xd538f32d",
+   "0x9266f9ad",
+   "0xd518f32d"
+  ]
+ },
+ "block": {
+  "source": "16.7.16 port kernel, start_first_cpu after msr SCTLR_EL1 (+0x40..+0xac)",
+  "source_va": "0xfffffff00718b37c",
+  "words": [
+   "0xd538000c",
+   "0xd538fd0d",
+   "0x9278f9ad",
+   "0xd518fd0d",
+   "0xd538f80d",
+   "0xb27c1dad",
+   "0xd518f80d",
+   "0xd538f80d",
+   "0xb2481dad",
+   "0xd518f80d",
+   "0xd538f70d",
+   "0xb27601ad",
+   "0xd518f70d",
+   "0xd53bf00d",
+   "0x9249f9ad",
+   "0xd51bf00d",
+   "0x927c2d8d",
+   "0xf10101bf",
+   "0x54000121",
+   "0xaa0c03ed",
+   "0xb3700dad",
+   "0xd3505dad",
+   "0xf10081bf",
+   "0x54000081",
+   "0xd53df40d",
+   "0xb26201ad",
+   "0xd51df40d",
+   "0xd5033fdf"
+  ],
+  "sha256": "e952f029e4aa9023f636dc055e757f010c65c867a6141bf5c048ef4851af7f50"
+ },
+ "hook": {
+  "va": "0xfffffff0071d43c0",
+  "expected": "0xf28b27a0",
+  "label": "start_first_cpu +0x348 (movk x0: SCTLR value), before the MMU switch"
+ }
+}

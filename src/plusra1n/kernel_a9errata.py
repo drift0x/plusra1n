@@ -1,0 +1,65 @@
+"""Give the iOS 17 boot CPU the A9's errata (chicken-bit) setup instead of the A10's.
+
+Why (docs/research/ios17/IBEC_NO_KPP.md, hardware 2026-12-02): with the framebuffer ladder, all ten checkpoints before
+the MMU switch paint and then the kernel stops. Right after the switch, start_first_cpu sets CPU-model-specific bits in
+Apple's HID registers. The iPadOS 17 kernel does the A10 set (HID0/HID1/HID3/S3_3_C15_C1_0); the A9 has registers of
+the same names with different meanings. The phone's working 16.7.16 kernel does the A9 set at the same place
+(HID13/HID8/HID7/S3_3_C15_C0_0, plus one revision-specific bit).
+
+What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checked):
+- the A10 block (22 words) becomes NOPs; execution falls through to the code after it, as when the block is done;
+- the A9 block (28 words, copied verbatim from the 16.7.16 kernel; its only branches stay inside it) runs from a code
+  cave, through a hook just before the MMU switch, where the cave is reachable by physical address. The block uses
+  only x12/x13, which are dead there (redefined after the switch before any read).
+
+Pure function, unit-tested against the real kernel bytes.
+"""
+import hashlib
+import struct
+
+from .core import require
+from .kernel_fbmark import _b, find_cave, pc_relative
+
+NOP = 0xd503201f
+
+
+def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None = None) -> dict:
+    """Return the patched kernel and a record of what moved where. The A10 block is verified against `original`
+    (the pristine kernel) when given: other passes (kernel_a10cpu) may already have neutralised words inside it."""
+    require(profile.get('schema') == 1, 'Unexpected a9-errata schema.')
+    out = bytearray(kernel)
+    word = lambda va: struct.unpack_from('<I', out, kc.offset(va))[0]
+
+    remove_va = int(profile['remove']['va'], 16)
+    old = [int(w, 16) for w in profile['remove']['words']]
+    reference = original if original is not None else kernel
+    for n, expected in enumerate(old):
+        require(struct.unpack_from('<I', reference, kc.offset(remove_va + 4 * n))[0] == expected,
+                f'A10 errata block word {n} at {remove_va + 4 * n:#x} is not the profiled instruction.')
+
+    block = [int(w, 16) for w in profile['block']['words']]
+    require(hashlib.sha256(struct.pack(f'<{len(block)}I', *block)).hexdigest() == profile['block']['sha256'],
+            'The A9 errata block does not match its pinned hash.')
+    for n, w in enumerate(block):
+        if pc_relative(w):  # only conditional branches inside the block are allowed
+            require(w & 0xff000010 == 0x54000000, f'A9 errata block word {n} is a PC-relative non-branch.')
+            imm = (w >> 5) & 0x7ffff
+            target = n + (imm - (1 << 19) if imm & (1 << 18) else imm)
+            require(0 <= target < len(block), f'A9 errata block word {n} branches outside the block.')
+
+    hook_va, hook_expected = int(profile['hook']['va'], 16), int(profile['hook']['expected'], 16)
+    require(word(hook_va) == hook_expected, f'Errata hook {hook_va:#x} is not the profiled instruction.')
+    require(not pc_relative(hook_expected), 'The errata hook instruction is PC-relative.')
+
+    stub = block + [hook_expected, None]
+    cave_va = find_cave(bytes(out), kc, len(stub) * 4)
+    cave_off = kc.offset(cave_va)
+    require(all(b == 0 for b in out[cave_off:cave_off + len(stub) * 4]), 'Errata cave is not zero-filled.')
+    stub[-1] = _b((hook_va + 4) - (cave_va + (len(stub) - 1) * 4))
+    for n, w in enumerate(stub):
+        struct.pack_into('<I', out, cave_off + 4 * n, w)
+    for n in range(len(old)):
+        struct.pack_into('<I', out, kc.offset(remove_va + 4 * n), NOP)
+    struct.pack_into('<I', out, kc.offset(hook_va), _b(cave_va - hook_va))
+    return {'patched': bytes(out), 'removed_a10_words': len(old), 'a9_block_words': len(block),
+            'cave_va': f'{cave_va:#x}', 'hook_va': f'{hook_va:#x}'}

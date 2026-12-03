@@ -156,6 +156,10 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         cpu_sites = len(cpu['sites'])
         patched = apply_ctrr_disable(patched, kc, profile)
         sites = len(profile['sites'])
+        # The A9's boot-CPU errata instead of the A10's (before the markers, so they take the next free cave).
+        from .kernel_a9errata import apply_a9_errata
+        errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data)
+        patched = errata.pop('patched')
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder
@@ -187,7 +191,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
             require(header['size'] == len(expected) and header['adler32'] == zlib.adler32(expected),
@@ -208,7 +212,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     record = {'im4p': str(final), 'im4p_sha256': hashlib.sha256(payload).hexdigest(),
               'raw_sha256': hashlib.sha256(expected).hexdigest(), **info}
     project.record('kernel', record)
-    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites and "
+    say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites, A9 errata block, "
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
     if marker:
         bands = marker['bands']
