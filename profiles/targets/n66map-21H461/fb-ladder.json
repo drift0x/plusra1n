@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint while the bootstrap TTBR0 is live. Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md. Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes.",
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint (they borrow the bootstrap TTBR0, also after arm_vm_init switches tables). Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md. Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes.",
  "checkpoints": [
   {
    "va": "0xfffffff0071d42bc",
@@ -10,88 +10,88 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0078b1fd4",
-   "expected": "0xaa1303e0",
-   "kind": "sp",
-   "label": "arm_init: about to call arm_vm_init (reached last time)"
-  },
-  {
-   "va": "0xfffffff007337f48",
-   "expected": "0xd10643ff",
-   "kind": "sp",
-   "label": "arm_vm_init entered"
-  },
-  {
-   "va": "0xfffffff00733800c",
-   "expected": "0x92723c17",
-   "kind": "sp",
-   "label": "arm_vm_init +0xc4 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff007338080",
-   "expected": "0xf94012c8",
-   "kind": "sp",
-   "label": "arm_vm_init +0x138 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff0073380f4",
-   "expected": "0xaa0003f5",
-   "kind": "sp",
-   "label": "arm_vm_init +0x1ac (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff007338168",
-   "expected": "0xb2400748",
-   "kind": "sp",
-   "label": "arm_vm_init +0x220 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff0073381f4",
-   "expected": "0xf9433b68",
-   "kind": "sp",
-   "label": "arm_vm_init +0x2ac (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff0073382e0",
-   "expected": "0xeb18027f",
-   "kind": "sp",
-   "label": "arm_vm_init +0x398 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff007338354",
-   "expected": "0x91401273",
-   "kind": "sp",
-   "label": "arm_vm_init +0x40c (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff00733916c",
-   "expected": "0xaa1c03f7",
-   "kind": "sp",
-   "label": "arm_vm_init +0x1224 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff0073391d8",
-   "expected": "0x92800028",
-   "kind": "sp",
-   "label": "arm_vm_init +0x1290 (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff0073392e4",
-   "expected": "0xf943fb88",
-   "kind": "sp",
-   "label": "arm_vm_init +0x139c (after a call; may be on a branch)"
-  },
-  {
-   "va": "0xfffffff00733930c",
-   "expected": "0xf9401368",
-   "kind": "sp",
-   "label": "arm_vm_init +0x13c4 (after a call; may be on a branch)"
-  },
-  {
    "va": "0xfffffff0073393a0",
    "expected": "0x9240bd00",
    "kind": "sp",
-   "label": "arm_vm_init +0x1458: next instruction switches TTBR0 to the new page tables"
+   "label": "arm_vm_init: just before the TTBR0 switch (reached last time)"
+  },
+  {
+   "va": "0xfffffff0073393a8",
+   "expected": "0xd508831f",
+   "kind": "sp",
+   "label": "arm_vm_init: TTBR0 switched to the kernel's own page tables"
+  },
+  {
+   "va": "0xfffffff0078b1fe0",
+   "expected": "0xb9406108",
+   "kind": "sp",
+   "label": "arm_init: arm_vm_init returned"
+  },
+  {
+   "va": "0xfffffff0078806f8",
+   "expected": "0xd100c3ff",
+   "kind": "sp",
+   "label": "entry of the /chosen debug setup"
+  },
+  {
+   "va": "0xfffffff007881f10",
+   "expected": "0xd107c3ff",
+   "kind": "sp",
+   "label": "entry of serial setup"
+  },
+  {
+   "va": "0xfffffff0078b2000",
+   "expected": "0xaa0003f3",
+   "kind": "sp",
+   "label": "arm_init: serial setup returned"
+  },
+  {
+   "va": "0xfffffff0078b2084",
+   "expected": "0xb94fdec8",
+   "kind": "sp",
+   "label": "arm_init +0x648 (after a device-tree read)"
+  },
+  {
+   "va": "0xfffffff007881834",
+   "expected": "0xd10143ff",
+   "kind": "sp",
+   "label": "entry of the panic-log check (/chosen embedded-panic-log-size)"
+  },
+  {
+   "va": "0xfffffff007333de4",
+   "expected": "0xd10103ff",
+   "kind": "sp",
+   "label": "entry of the production-status check"
+  },
+  {
+   "va": "0xfffffff007881440",
+   "expected": "0xd10203ff",
+   "kind": "sp",
+   "label": "entry of PE_init_platform (video setup: BBBBGGGGRRRR)"
+  },
+  {
+   "va": "0xfffffff0078b21b8",
+   "expected": "0xd5380008",
+   "kind": "sp",
+   "label": "arm_init: after PE_init_platform and an assertion helper"
+  },
+  {
+   "va": "0xfffffff0078b2200",
+   "expected": "0x52800028",
+   "kind": "sp",
+   "label": "arm_init +0x7c4"
+  },
+  {
+   "va": "0xfffffff0078b22bc",
+   "expected": "0x9270dc08",
+   "kind": "sp",
+   "label": "arm_init: after early random setup"
+  },
+  {
+   "va": "0xfffffff0078b22d0",
+   "expected": "0x528055a8",
+   "kind": "sp",
+   "label": "arm_init +0x894"
   }
  ]
 }
