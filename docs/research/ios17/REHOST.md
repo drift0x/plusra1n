@@ -55,3 +55,26 @@ bounded task: about 30 hand-checked bindings instead of ~270.
 Reproduce (no device): decode the 16.7.16 `kernelcache.release.ipad6f` with `img4 -i … -o`, build an input profile of
 the drivers' private targets from `imports/<driver>.json` (dropping targets in other A9-only kexts), then
 `PYTHONPATH=src:tools python3 tools/rechain_bindings.py k16a9.raw k17.raw in.json out.json` (~3.5 min for the core set).
+
+## Re-host audit (2026-12-03, after "AMFI: No PMGR?" on hardware) — go, with caveats
+Five investigators plus an adversarial re-check (static only):
+- **Donor file.** core-private-17.json was mapped from the iPad6,11 16.7.16 `kernelcache.release.ipad6f` (Darwin 22.6.0,
+  raw sha256 4242a4d2…). A research copy named k16.raw was actually the iPhone 15.8.8 kernel (Darwin 21.6.0); it is
+  renamed k15-iphone.raw. Every re-host stage must pin the 4242a4d2… raw and refuse anything else.
+- **core-private-17 has wrong ApplePMGR bindings — hardware-unsafe as is.** writeReg32 (0xfffffff005a30424) was mapped
+  to writeReg64 (0xfffffff005ac568c): 64-bit stores into 32-bit PMGR power-state/clock registers. Corrections:
+  writeReg32 -> 0xfffffff005ac6424; 0x…a2eb6c -> 0x…ac4b20; 0x…a2ee28 -> 0x…ac4db8; 0x…a2f060 -> 0x…ac4ff0;
+  0x…a2e588 -> 0x…ac4268. The mapper needs duplicate-target and vtable-index cross-checks.
+- **ApplePMGR ABI break.** Instance size 0x36968 (16) -> 0x4b8a8 (17); vtable 325 -> 340 slots with piecewise shifts
+  (+1 from slot 198, up to +9 at the end); ~50 AppleS8000PMGR base-field accesses and 26 virtual-call sites use iOS 16
+  offsets. A bindings-only AppleS8000PMGR transplant onto the iOS 17 ApplePMGR would corrupt the heap and drive MMIO
+  through wrong register-map pointers. **Chosen route (Option B): transplant the iOS 16 ApplePMGR kext itself** (fits the
+  iOS 17 ApplePMGR slot in all four segments) together with AppleS8000PMGR — the exact PMGR stack the iOS 16 port runs on
+  this phone — and rebind AMFI's 3 pointers into it; evict the A10 T8010 PMGR/CLPC/SOCTuner.
+- AppleS8000 (arm-io) and AppleTwisterErrorHandler look ABI-clean (AppleARMIO/AppleARMIODevice 0xd8,
+  AppleARMPerformanceController 0x7b0 / 241 slots unchanged). Slots: Twister -> com.apple.driver.ApplePencilDriver,
+  AppleS8000 -> com.apple.AGXG9P (no dependents, all segments fit).
+- Engine work: kernel_pmu.entry_range matches bundle ids by substring (must be exact); apply() requires a source marker
+  stock k17 lacks; same-id replacement with dependents (AMFI) needs an explicit mode.
+- Order: R1 Twister + R2 AppleS8000 (expect arm-io children to attach, AMFI's PMGR panic to remain), then R3 the PMGR
+  stack. DT17-1/DT17-2 aliases must be disabled for re-host boots.
