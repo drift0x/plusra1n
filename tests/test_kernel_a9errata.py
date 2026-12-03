@@ -36,10 +36,7 @@ class ProfileTests(unittest.TestCase):
                           ('0xfffffff005b55010', '0x34000160', '0x14000008'),       # AppleImage4 sha1 -> SHA2-384 chip
                           ('0xfffffff0072782bc', '0x54000303', '0xd503201f'),       # zalloc_ro_mut const check -> pass
                           ('0xfffffff0072782cc', '0x54000288', '0xd503201f'),
-                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f'),       # tripwire: EL0 SIMD trap -> panic
-                          ('0xfffffff007212020', '0x37100668', '0xd503201f'),       # mach_ports_register port 1
-                          ('0xfffffff0072120dc', '0x3617faa8', '0x17ffffd5'),       # ... port 2
-                          ('0xfffffff0072120e8', '0x3617faa8', '0x17ffffd5')])      # ... port 3
+                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f')])      # tripwire: EL0 SIMD trap -> panic
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -84,7 +81,12 @@ class RealKernelTests(unittest.TestCase):
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
         remove = int(PROFILE['remove']['va'], 16)
         already_nop = sum(1 for n in range(22) if self.word(self.kernel, remove + 4 * n) == NOP)   # the A10 CPU pass
-        self.assertEqual(changed, (22 - already_nop) + 1 + 30 + len(PROFILE['nop']) + len(PROFILE['patch']))
+        rewritten = sum(a != b for r in PROFILE['rewrite'] for a, b in zip(r['expected'], r['replacement']))
+        self.assertEqual(changed, (22 - already_nop) + 1 + 30 + len(PROFILE['nop']) + len(PROFILE['patch']) + rewritten)
+        for r in PROFILE['rewrite']:
+            va = int(r['va'], 16)
+            self.assertEqual([self.word(out, va + 4 * n) for n in range(len(r['replacement']))],
+                             [int(w, 16) for w in r['replacement']])
         for site in PROFILE['nop']:
             self.assertEqual(self.word(out, int(site['va'], 16)), NOP)
 
@@ -110,14 +112,24 @@ class RealKernelTests(unittest.TestCase):
                           ('nop_selfloop', {'replacement': '0xd65f03c0'}),   # not a NOP
                           ('cbz_to_b', {'target': '0xfffffff005b55034'}),    # replacement does not reach the target
                           ('nop_bcond', {'replacement': '0x14000000'}),      # not a NOP
-                          ('tbz_never', {'replacement': '0x14000000'}),      # not a NOP
-                          ('tbz_always', {'replacement': '0x17ffffd4'}),     # B to another target
                           ('cbz_to_b', {'replacement': '0x17fffff8'}),       # backward branch
                           ('aprr_result', {'kind': 'mystery'})):             # unknown kind
             prof = json.loads(json.dumps(PROFILE))
             next(p for p in prof['patch'] if p['kind'] == kind).update(bad)
             with self.assertRaises(PortError):
                 apply_a9_errata(self.kernel, self.kc, prof, original=self.pristine)
+
+    def test_rewrite_is_checked(self):
+        import copy
+        def broken(change, message):
+            prof = copy.deepcopy(PROFILE)
+            change(prof['rewrite'][0])
+            with self.assertRaisesRegex(PortError, message):
+                apply_a9_errata(self.kernel, self.kc, prof, original=self.pristine)
+        broken(lambda r: r['expected'].__setitem__(0, '0xd503201f'), 'not the profiled instruction')
+        broken(lambda r: r['branch_targets'].remove('0xfffffff007211fe4'), 'outside the block')
+        broken(lambda r: r['replacement'].__setitem__(0, '0x10000000'), 'PC-relative')        # adr x0, .
+        broken(lambda r: r['replacement'].pop(), 'word counts differ')
 
     def test_refuses_a_changed_kernel(self):
         bad = bytearray(self.pristine)

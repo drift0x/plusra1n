@@ -387,12 +387,14 @@ class RealKernelTests(unittest.TestCase):
         # sites added since then are restored to their original words first, so this pins the re-host alone.
         import struct
         later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc',     # zalloc_ro_mut const check (after 355f69b)
-                        '0xfffffff00733c55c',                           # EL0 SIMD-trap tripwire
-                        '0xfffffff007212020', '0xfffffff0072120dc', '0xfffffff0072120e8'}  # mach_ports_register
+                        '0xfffffff00733c55c'}                           # EL0 SIMD-trap tripwire
         base = bytearray(self.before)
         for site in self.errata_profile['patch']:
             if site['va'] in later_errata:
                 struct.pack_into('<I', base, self.kc.offset(int(site['va'], 16)), int(site['expected'], 16))
+        for r in self.errata_profile.get('rewrite', []):                # rewrite blocks are all after the pin
+            for n, w in enumerate(r['expected']):
+                struct.pack_into('<I', base, self.kc.offset(int(r['va'], 16) + 4 * n), int(w, 16))
         only = profile()
         only['stages'] = [s for s in only['stages'] if s['id'] in ('R1', 'R2')]
         work = Path(tempfile.mkdtemp())

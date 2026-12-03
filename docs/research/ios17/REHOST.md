@@ -230,3 +230,11 @@ iOS 17's handler for task MIG id 3403 (impl 0xfffffff007211fe4) has a new check 
 +0xa has bit 2 set is refused (port 1: KERN_INVALID_ARGUMENT, ports 2/3: KERN_INVALID_RIGHT). Fix (a9-errata kinds
 `tbz_never`/`tbz_always`): the three tests never divert (0xfffffff007212020 tbnz -> NOP; 0x...20dc and 0x...20e8 tbz
 -> b to their continue targets), restoring iOS 16 behaviour for this research boot.
+Correction (same day): the per-port flag test was never reached. Off-phone trace + skeptic (high confidence): iOS 17
+(xnu-10002) turned task MIG id 3403 into _kernelrpc_mach_ports_register3 (3 inline port descriptors, kernel size
+0x54); the ramdisk's iOS 16 libsystem_kernel sends the old request (one OOL_PORTS descriptor, size 0x40, halfword
+0x211, count 1 from launchd), so the stub's first check (descriptor count == 3) answers MIG_BAD_ARGUMENTS. Fix: the
+per-port patches are reverted (iOS 16 does the same test) and a checked a9-errata `rewrite` block replaces the stub
+body 0xfffffff00728cd08..cd78 with the iOS 16 validation (count 1, size 0x40, 0x211, <= 3 ports) feeding the same
+register3 implementation. Open: mach_ports_lookup (3404) still replies in the iOS 17 format; iOS 16 callers would get
+MIG_TYPE_ERROR.
