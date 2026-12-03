@@ -52,11 +52,12 @@ MAP_STUB = [0xd518d089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0x
             0xf9001d39, 0xf940012a, 0xd364994b, 0xf86b7b2c, 0x3600016c, 0x3608014c, 0x92748d8c, 0xd3598d4d,
             0xf86d798e, 0x370000ce, 0x9267594b, 0xd281c0ae, 0xaa0e016b, 0xb24b056b, 0xf82d798b, 0xa9412d2a,
             0xa942352c, 0xf940192e, 0xd538d089]
-# 'sp' checkpoint (arm_init onwards): saves x9..x14 on the stack (TPIDR_EL1 is live), invalidates any stale cached copy
-# of the data area (written with the MMU off), paints only if TTBR0 is still the bootstrap table recorded by 'map_fb'
+# 'sp' checkpoint (arm_init onwards): saves x9..x14 on the stack (TPIDR_EL1 is live), cleans and invalidates any stale
+# cached copy of the data area (written with the MMU off) with DC CIVAC -- not DC IVAC, which is checked for write
+# permission and faults once arm_vm_init maps the kernel text (where the cave is) read-only -- paints only if TTBR0 is still the bootstrap table recorded by 'map_fb'
 # (otherwise the screen is unmapped and a write would fault, turning the marker into the crash), and cleans each
 # pixel to memory with DC CIVAC.
-SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd5087629, 0x9100e12d, 0xd508762d,
+SP_STUB = [0xd10103ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, 0xd50b7e29, 0x9100e12d, 0xd50b7e2d,
            0xd5033f9f, 0xd538200c, 0x92748d8c, 0xf9401d2d, 0xca0d018c, 0xb50001ec, 0xa9402d2a, 0xb40001aa,
            None, 0x9b0c296a, 0xaa0b03ed, None, None, 0xb40000cd, 0xb900014e, 0xd50b7e2a,
            0x9100114a, 0xd10011ad, 0x17fffffb, 0xd5033f9f, 0xa9423bed, 0xa94133eb, 0xa9402be9, 0x910103ff]

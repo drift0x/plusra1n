@@ -10,88 +10,88 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0078b1a5c",
-   "expected": "0xaa0003f3",
-   "kind": "sp",
-   "label": "arm_init entered"
-  },
-  {
-   "va": "0xfffffff007880154",
-   "expected": "0xd10143ff",
-   "kind": "sp",
-   "label": "entry of the /defaults lookup (call 17) - reached last time"
-  },
-  {
-   "va": "0xfffffff0078b1f90",
-   "expected": "0xb94002a8",
-   "kind": "sp",
-   "label": "after call 17 (both paths join)"
-  },
-  {
-   "va": "0xfffffff0078b1fa4",
-   "expected": "0xf9402a88",
-   "kind": "sp",
-   "label": "arm_init +0x568"
-  },
-  {
    "va": "0xfffffff0078b1fd4",
    "expected": "0xaa1303e0",
    "kind": "sp",
-   "label": "after the device-tree helper and the NOP-ed msr PAN"
+   "label": "arm_init: about to call arm_vm_init (reached last time)"
   },
   {
-   "va": "0xfffffff0078b1fe0",
-   "expected": "0xb9406108",
+   "va": "0xfffffff007337f48",
+   "expected": "0xd10643ff",
    "kind": "sp",
-   "label": "after prelinked-kext segment setup"
+   "label": "arm_vm_init entered"
   },
   {
-   "va": "0xfffffff0078806f8",
-   "expected": "0xd100c3ff",
+   "va": "0xfffffff00733800c",
+   "expected": "0x92723c17",
    "kind": "sp",
-   "label": "entry of the /chosen debug setup"
+   "label": "arm_vm_init +0xc4 (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff007881f10",
-   "expected": "0xd107c3ff",
+   "va": "0xfffffff007338080",
+   "expected": "0xf94012c8",
    "kind": "sp",
-   "label": "entry of serial setup"
+   "label": "arm_vm_init +0x138 (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff007881fc0",
-   "expected": "0xb9002fff",
+   "va": "0xfffffff0073380f4",
+   "expected": "0xaa0003f5",
    "kind": "sp",
-   "label": "serial setup: after the arm-io lookup and a device-tree read"
+   "label": "arm_vm_init +0x1ac (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff007881ff8",
-   "expected": "0x7100041f",
+   "va": "0xfffffff007338168",
+   "expected": "0xb2400748",
    "kind": "sp",
-   "label": "serial setup +0xe8 (may be skipped by a branch)"
+   "label": "arm_vm_init +0x220 (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff00788202c",
-   "expected": "0xb94047e8",
+   "va": "0xfffffff0073381f4",
+   "expected": "0xf9433b68",
    "kind": "sp",
-   "label": "serial setup +0x11c (may be skipped by a branch)"
+   "label": "arm_vm_init +0x2ac (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff0078820a0",
-   "expected": "0xb9402fe8",
+   "va": "0xfffffff0073382e0",
+   "expected": "0xeb18027f",
    "kind": "sp",
-   "label": "serial setup: after the two I/O mappings"
+   "label": "arm_vm_init +0x398 (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff00788213c",
-   "expected": "0xf9401be8",
+   "va": "0xfffffff007338354",
+   "expected": "0x91401273",
    "kind": "sp",
-   "label": "serial setup +0x22c (may be skipped by a branch)"
+   "label": "arm_vm_init +0x40c (after a call; may be on a branch)"
   },
   {
-   "va": "0xfffffff0078b2000",
-   "expected": "0xaa0003f3",
+   "va": "0xfffffff00733916c",
+   "expected": "0xaa1c03f7",
    "kind": "sp",
-   "label": "arm_init: serial setup returned"
+   "label": "arm_vm_init +0x1224 (after a call; may be on a branch)"
+  },
+  {
+   "va": "0xfffffff0073391d8",
+   "expected": "0x92800028",
+   "kind": "sp",
+   "label": "arm_vm_init +0x1290 (after a call; may be on a branch)"
+  },
+  {
+   "va": "0xfffffff0073392e4",
+   "expected": "0xf943fb88",
+   "kind": "sp",
+   "label": "arm_vm_init +0x139c (after a call; may be on a branch)"
+  },
+  {
+   "va": "0xfffffff00733930c",
+   "expected": "0xf9401368",
+   "kind": "sp",
+   "label": "arm_vm_init +0x13c4 (after a call; may be on a branch)"
+  },
+  {
+   "va": "0xfffffff0073393a0",
+   "expected": "0x9240bd00",
+   "kind": "sp",
+   "label": "arm_vm_init +0x1458: next instruction switches TTBR0 to the new page tables"
   }
  ]
 }
