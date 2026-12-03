@@ -11,8 +11,9 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
 - the A9 block (28 words, copied verbatim from the 16.7.16 kernel; its only branches stay inside it) runs from a code
   cave, through a hook just before the MMU switch, where the cave is reachable by physical address. The block uses
   only x12/x13, which are dead there (redefined after the switch before any read);
-- `patch`: `load_offset` entries change only the offset of a 64-bit LDR. The one entry makes arm_vm_init read
-  boot_args->memSizeActual where iBoot-7459 writes it (+0x2d8, 608-byte CommandLine) instead of +0x478 (iOS 17 layout).
+- `patch`: `load_offset` entries change only the offset of an LDR (same size and registers). They make the kernel read
+  boot_args->memSizeActual (+0x2d8) and bootFlags (+0x2d0) where iBoot-7459 writes them (608-byte CommandLine), not at
+  the iOS 17 layout's +0x478 / +0x470.
 - `nop`: system-register writes the A9 must not see during start. The only one is `msr CPACR_EL1` (FP enable): the A9's
   KPP monitor traps CPACR writes to EL3, and before the kernel has talked to it (smc #0x11) it never returns.
 
@@ -69,9 +70,9 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
     for site in patches:
         va, expected, replacement = int(site['va'], 16), int(site['expected'], 16), int(site['replacement'], 16)
         require(word(va) == expected, f'A9 patch site {va:#x} is not the profiled instruction.')
-        require(site.get('kind') == 'load_offset' and expected & 0xffc00000 == 0xf9400000
-                and replacement & 0xffc00000 == 0xf9400000 and (expected ^ replacement) & 0x3ff == 0,
-                f'A9 patch site {va:#x}: only the offset of a 64-bit LDR (same registers) may change.')
+        require(site.get('kind') == 'load_offset' and expected & 0xffc00000 in (0xf9400000, 0xb9400000)
+                and replacement & 0xffc00000 == expected & 0xffc00000 and (expected ^ replacement) & ~(0xfff << 10) == 0,
+                f'A9 patch site {va:#x}: only the offset of an LDR (same size and registers) may change.')
         struct.pack_into('<I', out, kc.offset(va), replacement)
 
     stub = block + [hook_expected, None]

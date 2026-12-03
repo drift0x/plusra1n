@@ -167,7 +167,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             require(ladder.get('schema') == 1, 'Unexpected fb-ladder schema.')
             marker = apply_fb_ladder(patched, kc, slice_offset=offset, checkpoints=ladder['checkpoints'],
                                      cumulative=bool(ladder.get('cumulative')),
-                                     io_map=ladder.get('ml_io_map'))
+                                     io_map=ladder.get('ml_io_map'), status_slot=ladder.get('status_slot'))
             patched = marker.pop('patched')
         elif fb_marker:
             from .kernel_fbmark import apply_fb_marker

@@ -19,7 +19,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(len(PROFILE['remove']['words']), 22)
         self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
         self.assertEqual([(p['va'], p['expected'], p['replacement']) for p in PROFILE['patch']],
-                         [('0xfffffff007337fb8', '0xf9423c29', '0xf9416c29')])     # memSizeActual +0x478 -> +0x2d8
+                         [('0xfffffff007337fb8', '0xf9423c29', '0xf9416c29'),       # memSizeActual +0x478 -> +0x2d8
+                          ('0xfffffff0075eac7c', '0xb9447108', '0xb942d108')])     # bootFlags +0x470 -> +0x2d0
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -73,7 +74,8 @@ class RealKernelTests(unittest.TestCase):
         rec = apply_a9_errata(self.kernel, self.kc, PROFILE)
         out = rec.pop('patched')
         profile = json.loads((ROOT / 'profiles/targets/n66ap-21H461/fb-ladder.json').read_text())
-        marks = fb.apply_fb_ladder(out, self.kc, checkpoints=profile['checkpoints'], io_map=profile['ml_io_map'])
+        marks = fb.apply_fb_ladder(out, self.kc, checkpoints=profile['checkpoints'], io_map=profile['ml_io_map'],
+                                   status_slot=profile.get('status_slot'))
         errata_end = int(rec['cave_va'], 16) + 30 * 4
         self.assertGreaterEqual(int(marks['cave_va'], 16), errata_end)
 

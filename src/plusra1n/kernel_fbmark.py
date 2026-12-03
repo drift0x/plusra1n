@@ -85,12 +85,34 @@ IO_STUB = [0xd102c3ff, 0xa90007e0, 0xa9010fe2, 0xa90217e4, 0xa9031fe6, 0xa90427e
            0xa94637ec, 0xa9452fea, 0xa94427e8, 0xa9431fe6, 0xa94217e4, 0xa9410fe2, 0xa94007e0, 0x9102c3ff]
 IO_BL = 25
 
+# Status strip (hardware/review 2026-12-02): io_map has an early bump path (startup phase <= 5) and a late kmem path;
+# a marker calling it after vm_mem_bootstrap was the first to take the late path, so its failure could not be told from
+# the kernel's. 'io_once' (at a point proven to work, early path) maps TWO bands once and saves the VA in a writable,
+# unreferenced __DATA slot (profile 'status_slot'); every later 'io_paint' only loads that VA and paints line j of the
+# strip (a line = band/8; 16 lines) -- no call, no allocation, no lock, independent of the startup phase.
+ONCE_STUB = [0xd102c3ff, 0xa90007e0, 0xa9010fe2, 0xa90217e4, 0xa9031fe6, 0xa90427e8, 0xa9052fea, 0xa90637ec,
+             0xa9073fee, 0xa90847f0, 0xa9097bf2, 0xd53b4209, 0xf90053e9, None, 0xd50b7e29, 0xd5033f9f,
+             0xa9402d2a, 0xb40002aa, None, 0x9b0c2960, 0xf90057eb, 0xd37ff961, 0x528000e2, 0x52800063,
+             0x52800004, None, 0xb4000180, None, None, 0xf94057ed, 0xd343fdad, None,
+             None, 0xb400008d, 0xb800440e, 0xd10011ad, 0x17fffffd, 0xd5033f9f, 0xf94053e9, 0xd51b4209,
+             0xa9497bf2, 0xa94847f0, 0xa9473fee, 0xa94637ec, 0xa9452fea, 0xa94427e8, 0xa9431fe6, 0xa94217e4,
+             0xa9410fe2, 0xa94007e0, 0x9102c3ff]
+ONCE_BL, ONCE_ADRP, ONCE_STR = 25, 27, 28
+PAINT_STUB = [0xd100c3ff, 0xa9002be9, 0xa90133eb, 0xa9023bed, None, None, 0xb400020a, None,
+              0xd50b7e29, 0xd5033f9f, 0xf940052b, 0xd343fd6b, None, 0x9b0c296a, 0xaa0b03ed, None,
+              None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd, 0xd5033f9f, 0xa9423bed, 0xa94133eb,
+              0xa9402be9, 0x9100c3ff]
+PAINT_ADRP, PAINT_LDR = 4, 5
+STRIP_LINES = 16
+
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'map_fb': (MAP_STUB, (1, 9), (7, 12), (10, 11)),
          'vp': (VP_STUB, (7, 10), (12, 13), (15, 16)),
          'sp': (SP_STUB, (4, 9), (20, 12), (23, 24)),
-         'io': (IO_STUB, (13, 9), (18, 12), (28, 29))}
+         'io': (IO_STUB, (13, 9), (18, 12), (28, 29)),
+         'io_once': (ONCE_STUB, (13, 9), (18, 12), (31, 32)),
+         'io_paint': (PAINT_STUB, (7, 9), (12, 12), (15, 16))}
 # Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
@@ -124,6 +146,20 @@ def _adr(rd: int, delta_bytes: int) -> int:
     require(-(1 << 20) <= delta_bytes < (1 << 20), 'ADR out of range.')
     imm = delta_bytes & 0x1fffff
     return 0x10000000 | ((imm & 3) << 29) | ((imm >> 2) << 5) | rd
+
+
+def _adrp(rd: int, pc: int, target: int) -> int:
+    imm = ((target & ~0xfff) - (pc & ~0xfff)) >> 12
+    require(-(1 << 20) <= imm < (1 << 20), 'ADRP out of range.')
+    imm &= 0x1fffff
+    return 0x90000000 | ((imm & 3) << 29) | ((imm >> 2) << 5) | rd
+
+
+def _with_imm12_x(word: int, offset: int) -> int:
+    """A 64-bit LDR/STR (unsigned offset) with its byte offset replaced."""
+    require(word & 0xffc00000 in (0xf9000000, 0xf9400000) and offset % 8 == 0 and offset < 0x8000,
+            'Not a 64-bit LDR/STR, or an unencodable offset.')
+    return (word & ~(0xfff << 10)) | ((offset >> 3) << 10)
 
 
 def _encode_colour(colour: int) -> tuple[int, int]:
@@ -183,14 +219,25 @@ def find_cave(kernel: bytes, kc, need_bytes: int) -> int:
 
 def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: list | None = None,
                     cave_va: int | None = None, colours: list | None = None, cumulative: bool = False,
-                    io_map: dict | None = None) -> dict:
+                    io_map: dict | None = None, status_slot: dict | None = None) -> dict:
     """Entry band plus one band per checkpoint ({'va', 'expected', 'label'}). Returns the patched kernel and a record."""
     checkpoints = checkpoints or []
     require(len(checkpoints) < MAX_BANDS, f'At most {MAX_BANDS - 1} checkpoints.')
     colours = colours or [PALETTE[i % len(PALETTE)] for i in range(len(checkpoints) + 1)]
     require(len(colours) == len(checkpoints) + 1, 'One colour per band.')
     out = bytearray(kernel)
-    if any(p.get('kind') == 'io' for p in checkpoints):
+    kinds_used = {p.get('kind', 'paint') for p in checkpoints}
+    if kinds_used & {'io_once', 'io_paint'}:
+        require(status_slot is not None, "'io_once'/'io_paint' checkpoints need the profile's status_slot.")
+        slot_va = int(status_slot['va'], 16)
+        require(slot_va % 8 == 0, 'The status slot must be 8-byte aligned.')
+        once_at = [i for i, p in enumerate(checkpoints) if p.get('kind') == 'io_once']
+        require(len(once_at) == 1, 'Exactly one io_once checkpoint is needed for io_paint.')
+        require(all(i > once_at[0] for i, p in enumerate(checkpoints) if p.get('kind') == 'io_paint'),
+                'io_paint checkpoints must come after the io_once one.')
+        once_band = once_at[0] + 1
+        require(len(checkpoints) + 1 - once_band <= STRIP_LINES, 'More status lines than the strip holds.')
+    if kinds_used & {'io', 'io_once'}:
         require(io_map is not None, "'io' checkpoints need the profile's ml_io_map entry.")
         io_map_va = int(io_map['va'], 16)
         require(struct.unpack_from('<I', out, kc.offset(io_map_va))[0] == int(io_map['expected_first_word'], 16),
@@ -238,7 +285,16 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        if kind == 'io':                                 # maps and paints only band k (fb + k*band, one band)
+        if kind == 'io_once':                            # maps bands k, k+1 once; paints line 0 of the strip
+            stub[band_at] = 0xd2800000 | (band << 5) | band_reg
+            stub[ONCE_BL] = 0x94000000 | (_b(io_map_va - (stub_va + ONCE_BL * 4)) & 0x3ffffff)
+            stub[ONCE_ADRP] = _adrp(9, stub_va + ONCE_ADRP * 4, slot_va)
+            stub[ONCE_STR] = _with_imm12_x(0xf907f920, slot_va & 0xfff)   # str x0, [x9, #slot]
+        elif kind == 'io_paint':                         # paints line (k - io_once's k) of the strip, no call
+            stub[band_at] = 0xd2800000 | ((band - once_band) << 5) | band_reg
+            stub[PAINT_ADRP] = _adrp(9, stub_va + PAINT_ADRP * 4, slot_va)
+            stub[PAINT_LDR] = _with_imm12_x(0xf947f92a, slot_va & 0xfff)
+        elif kind == 'io':                               # maps and paints only band k (fb + k*band, one band)
             stub[band_at] = 0xd2800000 | (band << 5) | band_reg
             stub[IO_BL] = 0x94000000 | (_b(io_map_va - (stub_va + IO_BL * 4)) & 0x3ffffff)   # bl ml_io_map
         elif cumulative and not point.get('solo'):

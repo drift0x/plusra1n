@@ -83,6 +83,13 @@
    "replacement": "0xf9416c29",
    "kind": "load_offset",
    "reason": "arm_vm_init reads boot_args->memSizeActual at +0x478 (the iOS 17 boot_args layout, 1024-byte CommandLine). iBoot-7459 (iOS 16, A9) writes the 608-byte CommandLine layout, so its memSizeActual is at +0x2d8 (where the A9 16.7.16 kernel reads it) and +0x478 is past the end of the structure. ldr x9, [x1, #0x478] -> ldr x9, [x1, #0x2d8]."
+  },
+  {
+   "va": "0xfffffff0075eac7c",
+   "expected": "0xb9447108",
+   "replacement": "0xb942d108",
+   "kind": "load_offset",
+   "reason": "boot_args->bootFlags: iOS 17 layout +0x470 -> iBoot-7459 (608-byte CommandLine) +0x2d0, as for memSizeActual."
   }
  ]
 }

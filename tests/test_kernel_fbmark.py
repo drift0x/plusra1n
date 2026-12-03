@@ -60,7 +60,7 @@ class EncodingTests(unittest.TestCase):
             va = int(point['va'], 16)
             self.assertFalse(last_safe <= va < arm_vm_init + 0x2000, point['label'])   # inside arm_vm_init: never
             post = arm_init + 0x5a0 <= va < arm_init + 0xe00 or any(fn <= va < fn + 0x400 for fn in post_vm)
-            if point.get('kind') == 'io':
+            if point.get('kind') in ('io', 'io_once', 'io_paint'):
                 self.assertFalse(va < arm_init + 0x5a0 and arm_init <= va, point['label'])  # ml_io_map needs the VM
             else:
                 self.assertFalse(post, point['label'])            # table-borrowing kinds only before the zeroing
@@ -107,7 +107,8 @@ class RealKernelTests(unittest.TestCase):
 
     def test_ladder_hooks_every_checkpoint_and_returns(self):
         points = LADDER['checkpoints']
-        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'])
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'],
+                                 status_slot=LADDER.get('status_slot'))
         out = rec.pop('patched')
         cave, data = int(rec['cave_va'], 16), int(rec['data_va'], 16)
         self.assertEqual(data % 16, 0)
@@ -124,7 +125,9 @@ class RealKernelTests(unittest.TestCase):
             self.assertEqual([words[i] for i in fixed], [template[i] for i in fixed])     # template intact
             self.assertEqual(words[adr_at] & 0x1f, adr_reg)
             self.assertEqual(adr_target(words[adr_at], stub + adr_at * 4), data)
-            self.assertEqual(words[band_at], 0xd2800000 | band << 5 | band_reg)
+            once_band = 1 + next((i for i, p in enumerate(points) if p.get('kind') == 'io_once'), 0)
+            want = band - once_band if point.get('kind') == 'io_paint' else band             # io_paint: strip line
+            self.assertEqual(words[band_at], 0xd2800000 | want << 5 | band_reg)
             self.assertEqual(words[-2], int(point['expected'], 16))                       # original instruction
             self.assertEqual(fb._b_target(words[-1], stub + (size - 1) * 4), va + 4)      # and back
             stub += size * 4
@@ -141,21 +144,23 @@ class RealKernelTests(unittest.TestCase):
         first_sp = kinds.index('sp')
         self.assertLess(kinds.index('map_fb'), first_sp)
         self.assertNotIn('paint', kinds[kinds.index('map_fb') + 2:])   # TPIDR-only stubs: before the MMU switch only
-        self.assertLessEqual(set(kinds[first_sp:]), {'sp', 'io'})       # once in arm_init, stack or io stubs only
-        if 'io' in kinds:                                               # io (needs the VM) strictly after every sp
-            self.assertNotIn('sp', kinds[kinds.index('io'):])
+        io_kinds = {'io', 'io_once', 'io_paint'}
+        self.assertLessEqual(set(kinds[first_sp:]), {'sp'} | io_kinds)  # once in arm_init, stack or io stubs only
+        first_io = min((i for i, k in enumerate(kinds) if k in io_kinds), default=len(kinds))
+        self.assertNotIn('sp', kinds[first_io:])                        # io (needs the VM) strictly after every sp
 
     def test_cumulative_mode_paints_from_the_top(self):
         points = LADDER['checkpoints']
         rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, cumulative=True,
-                                 io_map=LADDER['ml_io_map'])
+                                 io_map=LADDER['ml_io_map'],
+                                 status_slot=LADDER.get('status_slot'))
         out = rec.pop('patched')
         stub = int(rec['cave_va'], 16) + len(fb.ENTRY_STUB) * 4
         for band, point in enumerate(points, start=1):
             kind = point.get('kind', 'paint')
             template, _, (band_at, band_reg), _ = fb.KINDS[kind]
             words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
-            if kind == 'io':                                                           # own layout, tested below
+            if kind in ('io', 'io_once', 'io_paint'):                                  # own layout, tested below
                 stub += (len(template) + 2) * 4
                 continue
             if point.get('solo'):                                                      # probe: its own band only
@@ -168,35 +173,34 @@ class RealKernelTests(unittest.TestCase):
             self.assertEqual(words[band_at + 2], fb.NOP)                                # start stays at the top
             stub += (len(template) + 2) * 4
 
-    def test_io_markers_call_ml_io_map_and_restore_everything(self):
+    def test_status_strip_maps_once_and_paints_without_calls(self):
         points = LADDER['checkpoints']
-        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, cumulative=True, io_map=LADDER['ml_io_map'])
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'],
+                                 status_slot=LADDER['status_slot'])
         out = rec.pop('patched')
-        io_map = int(LADDER['ml_io_map']['va'], 16)
+        io_map, slot = int(LADDER['ml_io_map']['va'], 16), int(LADDER['status_slot']['va'], 16)
+        adrp_page = lambda w, pc: (pc & ~0xfff) + ((((w >> 5) & 0x7ffff) << 2 | (w >> 29) & 3) - (1 << 21) * bool(w >> 23 & 1) << 12)
         stub = int(rec['cave_va'], 16) + len(fb.ENTRY_STUB) * 4
-        seen = 0
+        kinds = [p.get('kind', 'paint') for p in points]
+        self.assertEqual(kinds.count('io_once'), 1)
+        once_band = kinds.index('io_once') + 1
         for band, point in enumerate(points, start=1):
             template = fb.KINDS[point.get('kind', 'paint')][0]
-            if point.get('kind') == 'io':
-                words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
-                bl = words[fb.IO_BL]
-                self.assertEqual(bl & 0xfc000000, 0x94000000)
-                self.assertEqual(fb._b_target(0x14000000 | (bl & 0x3ffffff), stub + fb.IO_BL * 4), io_map)
-                self.assertEqual(words[18], 0xd2800000 | band << 5 | 12)                  # its own band only
-                # every register the call can clobber is saved and restored in matching slots
-                saves, restores = template[1:11], template[37:47]
-                self.assertTrue(all(w & 0xffc00000 == 0xa9000000 for w in saves))       # stp (signed offset)
-                self.assertTrue(all(w & 0xffc00000 == 0xa9400000 for w in restores))    # ldp (signed offset)
-                pair = lambda w: w & 0x3fffff                                           # Rt, Rn, Rt2, imm7
-                self.assertEqual({pair(w) for w in saves}, {pair(w) for w in restores})
-                regs = {w & 0x1f for w in saves} | {(w >> 10) & 0x1f for w in saves}
-                self.assertEqual(regs, set(range(19)) | {30})                            # x0-x18 and x30
-                seen += 1
+            words = [self.word(out, stub + i * 4) for i in range(len(template) + 2)]
+            if point.get('kind') == 'io_once':
+                self.assertEqual(fb._b_target(0x14000000 | (words[fb.ONCE_BL] & 0x3ffffff), stub + fb.ONCE_BL * 4), io_map)
+                self.assertEqual(adrp_page(words[fb.ONCE_ADRP], stub + fb.ONCE_ADRP * 4), slot & ~0xfff)
+                self.assertEqual(words[fb.ONCE_STR], 0xf9000120 | ((slot & 0xfff) >> 3) << 10)   # str x0, [x9, #off]
+                self.assertEqual([words[i] for i in (1, 10)], [template[1], template[10]])      # x0-x18/x30 saved
+            elif point.get('kind') == 'io_paint':
+                self.assertEqual(adrp_page(words[fb.PAINT_ADRP], stub + fb.PAINT_ADRP * 4), slot & ~0xfff)
+                self.assertEqual(words[fb.PAINT_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)  # ldr x10, [x9, #off]
+                self.assertEqual(words[12], 0xd280000c | (band - once_band) << 5)               # strip line
+                self.assertFalse(any(w >> 26 == 0x25 for w in words[:-1]))                      # no bl at all
+                self.assertTrue(band - once_band < fb.STRIP_LINES)
             stub += (len(template) + 2) * 4
-        self.assertGreater(seen, 0)
-        with self.assertRaisesRegex(PortError, 'ml_io_map'):
-            fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map={'va': LADDER['ml_io_map']['va'],
-                                                                                  'expected_first_word': '0xdeadbeef'})
+        with self.assertRaisesRegex(PortError, 'status_slot'):
+            fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points, io_map=LADDER['ml_io_map'])
 
     def test_refuses_a_wrong_checkpoint_word(self):
         point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')
