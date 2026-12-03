@@ -57,16 +57,23 @@ def bind_private(d, k, profile, cfg):
 
 
 def entry_range(xml, name):
+    """Byte range of the top-level prelink dict whose CFBundleIdentifier is exactly `name`.
+
+    Matching is exact: a substring test would also hit a longer id (AppleT8010 inside AppleT8010SmartIO) or any entry
+    that merely lists `name` as a library. Exactly one entry must match."""
     prefix = b'<dict><key>_PrelinkInfoDictionary</key><array>'; require(xml.startswith(prefix), 'Unexpected XML')
-    start = len(prefix); depth = 0; begin = None
+    ident = re.compile(rb'<key>CFBundleIdentifier</key>\s*<string(?: ID="[^"]*")?>' + re.escape(name.encode()) + rb'</string>')
+    start = len(prefix); depth = 0; begin = None; hits = []
     for m in re.finditer(rb'<dict\b[^>]*>|</dict>', xml[start:]):
         tag = m[0]; off = start + m.start()
         if tag.startswith(b'</'):
             depth -= 1
-            if depth == 0 and name.encode() in xml[begin:start + m.end()]: return begin, start + m.end()
+            if depth == 0 and ident.search(xml, begin, start + m.end()): hits.append((begin, start + m.end()))
         elif not tag.endswith(b'/>'):
             if depth == 0: begin = off
             depth += 1
+    require(len(hits) <= 1, f'{len(hits)} prelink entries have the bundle id {name}')
+    if hits: return hits[0]
     raise RuntimeError('Missing entry ' + name)
 
 
