@@ -68,5 +68,12 @@
   "va": "0xfffffff0071d43c0",
   "expected": "0xf28b27a0",
   "label": "start_first_cpu +0x348 (movk x0: SCTLR value), before the MMU switch"
- }
+ },
+ "nop": [
+  {
+   "va": "0xfffffff0071d43f8",
+   "expected": "0xd5181040",
+   "reason": "msr CPACR_EL1, x0 (FP enable) in start_first_cpu. On the A9 the KPP monitor traps EL1 writes to CPACR_EL1 to EL3 (its check hook); the A9 16.7.16 kernel never writes it during start and reaches the monitor through smc #0x11 first. iOS 17 (A10, no monitor) writes it here and the uninitialised monitor never returns (hardware 2026-12-02: ladder band before it paints, the band right after it does not). It is the kernel's only CPACR write."
+  }
+ ]
 }

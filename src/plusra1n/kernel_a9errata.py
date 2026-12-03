@@ -10,7 +10,9 @@ What changes (profiles/targets/<target>/a9-errata.json, reviewed and word-checke
 - the A10 block (22 words) becomes NOPs; execution falls through to the code after it, as when the block is done;
 - the A9 block (28 words, copied verbatim from the 16.7.16 kernel; its only branches stay inside it) runs from a code
   cave, through a hook just before the MMU switch, where the cave is reachable by physical address. The block uses
-  only x12/x13, which are dead there (redefined after the switch before any read).
+  only x12/x13, which are dead there (redefined after the switch before any read);
+- `nop`: system-register writes the A9 must not see during start. The only one is `msr CPACR_EL1` (FP enable): the A9's
+  KPP monitor traps CPACR writes to EL3, and before the kernel has talked to it (smc #0x11) it never returns.
 
 Pure function, unit-tested against the real kernel bytes.
 """
@@ -51,6 +53,13 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
     require(word(hook_va) == hook_expected, f'Errata hook {hook_va:#x} is not the profiled instruction.')
     require(not pc_relative(hook_expected), 'The errata hook instruction is PC-relative.')
 
+    nops = profile.get('nop', [])
+    for site in nops:
+        va, expected = int(site['va'], 16), int(site['expected'], 16)
+        require(word(va) == expected, f'A9 NOP site {va:#x} is not the profiled instruction.')
+        require(expected & 0xffd00000 == 0xd5100000, f'A9 NOP site {va:#x} is not a system-register write.')
+        struct.pack_into('<I', out, kc.offset(va), NOP)
+
     stub = block + [hook_expected, None]
     cave_va = find_cave(bytes(out), kc, len(stub) * 4)
     cave_off = kc.offset(cave_va)
@@ -61,5 +70,5 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
     for n in range(len(old)):
         struct.pack_into('<I', out, kc.offset(remove_va + 4 * n), NOP)
     struct.pack_into('<I', out, kc.offset(hook_va), _b(cave_va - hook_va))
-    return {'patched': bytes(out), 'removed_a10_words': len(old), 'a9_block_words': len(block),
+    return {'patched': bytes(out), 'removed_a10_words': len(old), 'a9_block_words': len(block), 'nops': len(nops),
             'cave_va': f'{cave_va:#x}', 'hook_va': f'{hook_va:#x}'}

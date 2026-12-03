@@ -17,6 +17,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(PROFILE['schema'], 1)
         self.assertTrue(PROFILE['applies_to_both_boards'])
         self.assertEqual(len(PROFILE['remove']['words']), 22)
+        self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1
@@ -53,7 +54,9 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual(self.word(out, cave + 4 * 28), int(PROFILE['hook']['expected'], 16))  # displaced
         self.assertEqual(fb._b_target(self.word(out, cave + 4 * 29), cave + 4 * 29), hook + 4)
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
-        self.assertEqual(changed, 22 + 1 + 30)
+        self.assertEqual(changed, 22 + 1 + 30 + len(PROFILE['nop']))
+        for site in PROFILE['nop']:
+            self.assertEqual(self.word(out, int(site['va'], 16)), NOP)
 
     def test_after_the_a10_cpu_pass(self):
         from plusra1n.kernel_a10cpu import apply_a10_cpu
