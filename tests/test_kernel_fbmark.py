@@ -208,9 +208,11 @@ class RealKernelTests(unittest.TestCase):
                 self.assertEqual(adrp_page(words[fb.PANIC_ADRP], stub + fb.PANIC_ADRP * 4), slot & ~0xfff)
                 self.assertEqual(words[fb.PANIC_LDR], 0xf940012a | ((slot & 0xfff) >> 3) << 10)
                 self.assertEqual(words[fb.PANIC_LINK[0]] | words[fb.PANIC_LINK[1]] << 32, stub)  # own link address
-                self.assertEqual(words[69], 0x14000000)                                         # ends in b .
-                self.assertFalse(any(w >> 26 == 0x25 for w in words[:70]))                      # no bl: no reboot path
-                self.assertEqual(words[44], 0xd2800051)                                         # two codes
+                self.assertEqual(words[85], 0x14000000)                                         # ends in b .
+                self.assertFalse(any(w >> 26 == 0x25 for w in words[:86]))                      # no bl: no reboot path
+                self.assertEqual(words[60], 0xd2800051)                                         # two codes
+                self.assertEqual(words[fb.PANIC_DETFMT[0]] | words[fb.PANIC_DETFMT[1]] << 32,
+                                 int(point['detail_format'], 16))                               # exit-reason format
                 self.assertEqual(words[fb.PANIC_EXCFMT[0]] | words[fb.PANIC_EXCFMT[1]] << 32,
                                  int(point['exception_format'], 16))                            # exception format literal
                 self.assertIn(0xf94004ee, words)                                                # ldr x14, [x7, #8]: pc

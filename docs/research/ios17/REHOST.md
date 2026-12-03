@@ -198,3 +198,9 @@ RTBuddy(AOP), AppleSPUFirmwareService, AppleSmartIO (CHIPID 0x8010), UARTs, the 
 written only by rorgn_stash_range, which the lock-regs fix skips, so they are 0. Fix: a9-errata `nop_bcond` on the two
 out-of-bounds branches of that one check (0xfffffff0072782bc b.lo, 0xfffffff0072782cc b.hi); nothing else reads them
 on this path (rorgn_contains has no callers).
+
+### Userland starts (2026-12-03)
+After the zalloc_ro_mut fix the green panic is "%s %s -- exit reason namespace %d subcode 0x%llx description: %.800s"
+(format 0xfffffff007079d2f, caller 0xfffffff0076222a8): the kernel launched the ramdisk's first process and it exited.
+First user code on the port. The panic screen gained a YELLOW mode for this format (profile `detail_format`) that
+paints the exit reason's namespace and subcode, to tell code signing / dyld / signal apart.

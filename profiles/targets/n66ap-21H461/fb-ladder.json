@@ -238,7 +238,8 @@
    "expected": "0xa9ba6ffc",
    "kind": "io_panic",
    "label": "PANIC HOLD: panic_trap_to_debugger -> paints fmt / caller codes (white/BLUE) and spins forever",
-   "exception_format": "0xfffffff00704f3e1"
+   "exception_format": "0xfffffff00704f3e1",
+   "detail_format": "0xfffffff007079d2f"
   }
  ],
  "cumulative": false,
