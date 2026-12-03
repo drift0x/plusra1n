@@ -271,3 +271,13 @@ constraint logger computes its enforce bool as global_enforce_flag() & (violatio
 (in-tc-with-constraint-category) gets 1 (enforced). A checked a9-errata rewrite makes it `movz w27,#0`, so every
 launch-constraint violation takes AMFI's own not-enforcing path (allow + log) -- the iOS 16 outcome. The code-signature
 / trust-cache check is untouched, so a binary not in the ramdisk trust cache is still refused.
+
+### AMFI code-signature validation is the real exec gate (2026-12-03, on hardware)
+The launch-constraint fix worked (the line now prints "(not enforcing)"), but the exec still fails with OS_REASON_EXEC:
+the terminal gate is AMFI's code-signature validation, not the launch constraint. The skeptic's call that Gate B
+"passes via trust cache" is refuted by hardware. Console (red): "AMFI: /usr/local/bin/restored_external: Unrecoverable
+CT signature issue, bailing out", "AMFI: code signature validation failed", then "(not enforcing) ... c(8)p(1)a(5)o(5)
+in-tc-with-constraint-category". iOS 16 accepts these ad-hoc trust-cache binaries (cdhash in trustcache, no CMS blob);
+iOS 17's CoreTrust path bails before the trust-cache acceptance. Under investigation: whether the plusra1n trust cache
+is loaded/matched under iOS 17, and the minimal fix (restore the iOS 16 trust-cache short-circuit) that keeps the trust
+cache as the authorization. AMFI codesig routine booted 0xfffffff005b7184c / k16 0xfffffff005ac4c14.
