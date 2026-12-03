@@ -1,0 +1,482 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "Re-host of the A9 SoC drivers into the iOS 17 kernel test (docs/research/ios17/REHOST.md, 'Re-host audit'). Applied by build_ios17_kernel after the A9 errata and before the framebuffer markers; 'ios17-kernel --no-rehost' skips all stages, and 'enabled' skips one (R2 needs R1). Each stage moves one driver of the pinned A9 donor into the allocation of an A10-only kext nothing depends on. Bindings are filled by tools/derive_rehost_bindings.py from rehost/core-private-17.json, each re-proven by independent evidence ('why'); a private target without a binding stops the build. R1/R2 reference no ApplePMGR target, so none of the five audited-wrong PMGR seeds is used here (R3). With the re-host, DT17-1/DT17-2 must stay disabled. RESEARCH, never booted.",
+ "donor": {
+  "description": "iPad6,11 iPadOS 16.7.16 (20H392) kernelcache.release.ipad6f, decoded with img4 -i (Darwin 22.6.0)",
+  "raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+  "found": "the 20H392 board target's kernel-inputs/ipad_target/kernel.source.raw, or ios17-kernel --rehost-donor PATH; copied to this target's kernel-inputs/rehost_donor/ after the pin check"
+ },
+ "stages": [
+  {
+   "id": "R1",
+   "enabled": true,
+   "donor": "com.apple.driver.AppleTwisterErrorHandler",
+   "slot": "com.apple.driver.ApplePencilDriver",
+   "twin": "com.apple.driver.AppleHurricaneErrorHandler",
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "purpose": "The A9 CPU error handler (class AppleARM64ErrorHandler); AppleS8000 links against it. Its personality (cpu-error-handler,twister) matches no node on the phone: it loads as R2's library. Its iOS 17 twin AppleHurricaneErrorHandler defines the same class and must not start (only AppleT8010 depends on it, and arm-io,t8010 is disabled).",
+   "slot_note": "ApplePencilDriver: iPad Pencil HID mergers, no dependents, every segment fits.",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff00552d240",
+     "0xfffffff00552e529"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff00612e000",
+     "0xfffffff0061311d4"
+    ],
+    "__DATA": [
+     "0xfffffff007b40640",
+     "0xfffffff007b40790"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006e49d80",
+     "0xfffffff006e4b670"
+    ]
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff006ce7620": {
+     "target": "0xfffffff006ccbbb0",
+     "why": "AppleARMPlatform __DATA_CONST: 10 of 10 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006ce9898": {
+     "target": "0xfffffff006ccde28",
+     "why": "AppleARMPlatform __DATA_CONST: the 16-byte header of a vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'AppleARMIO' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    }
+   }
+  },
+  {
+   "id": "R2",
+   "enabled": true,
+   "keep_personalities": true,
+   "donor": "com.apple.driver.AppleS8000",
+   "slot": "com.apple.AGXG9P",
+   "twin": "com.apple.driver.AppleT8010",
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "purpose": "The A9 arm-io platform driver (AppleS8000IO on arm-io,s8000) with its memory-cache controller (mcc,s8000), platform error handler (error-handler,s8000) and performance controller. Expected: arm-io children attach; AMFI's 'No PMGR?' panic remains until R3 (the PMGR stack).",
+   "slot_note": "AGXG9P: the A10 GPU driver (gpu,t8010), absent hardware on the phone, no dependents, every segment fits.",
+   "keep_personalities_note": "false = registration only (no IOKitPersonalities): the code is present but nothing matches, to bisect a boot.",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff0054e8280",
+     "0xfffffff0054f54c6"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff005fec000",
+     "0xfffffff006053834"
+    ],
+    "__DATA": [
+     "0xfffffff007b34dc0",
+     "0xfffffff007b37478"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006e16480",
+     "0xfffffff006e26108"
+    ]
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7100": {
+     "target": "0xfffffff005a48104",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7238": {
+     "target": "0xfffffff005a4823c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059bb07c": {
+     "target": "0xfffffff005a4bfd0",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb0bc": {
+     "target": "0xfffffff005a4c010",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb1c4": {
+     "target": "0xfffffff005a4c118",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb268": {
+     "target": "0xfffffff005a4c1bc",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb274": {
+     "target": "0xfffffff005a4c1c8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb280": {
+     "target": "0xfffffff005a4c1d4",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb3dc": {
+     "target": "0xfffffff005a4c330",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb448": {
+     "target": "0xfffffff005a4c39c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb4b0": {
+     "target": "0xfffffff005a4c404",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059bb51c": {
+     "target": "0xfffffff005a4c470",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059bb5d8": {
+     "target": "0xfffffff005a4c52c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bb718": {
+     "target": "0xfffffff005a4c66c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059bb724": {
+     "target": "0xfffffff005a4c678",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059bfdd8": {
+     "target": "0xfffffff005a50d10",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059bfdf8": {
+     "target": "0xfffffff005a50d30",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c0bc0": {
+     "target": "0xfffffff005a51ae0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c1050": {
+     "target": "0xfffffff005a51f70",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c10a8": {
+     "target": "0xfffffff005a51fc8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c121c": {
+     "target": "0xfffffff005a5213c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c1a20": {
+     "target": "0xfffffff005a52940",
+     "why": "AppleARMPlatform code: same vtable slot: 10 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff0059c2f34": {
+     "target": "0xfffffff005a53eb0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3094": {
+     "target": "0xfffffff005a54010",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c328c": {
+     "target": "0xfffffff005a54208",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c32c0": {
+     "target": "0xfffffff005a5423c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c32f4": {
+     "target": "0xfffffff005a54270",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3368": {
+     "target": "0xfffffff005a542e4",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3754": {
+     "target": "0xfffffff005a546d0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3898": {
+     "target": "0xfffffff005a54814",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3978": {
+     "target": "0xfffffff005a548f4",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3a1c": {
+     "target": "0xfffffff005a54998",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3a24": {
+     "target": "0xfffffff005a549a0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3a4c": {
+     "target": "0xfffffff005a549c8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3a74": {
+     "target": "0xfffffff005a549f0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3a9c": {
+     "target": "0xfffffff005a54a18",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c3ae0": {
+     "target": "0xfffffff005a54a5c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3b3c": {
+     "target": "0xfffffff005a54ab8",
+     "why": "AppleARMPlatform code: first 9 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3c34": {
+     "target": "0xfffffff005a54ba4",
+     "why": "AppleARMPlatform code: same vtable slot: 12 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff0059c3c84": {
+     "target": "0xfffffff005a54bf8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c3f5c": {
+     "target": "0xfffffff005a54ed0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c416c": {
+     "target": "0xfffffff005a550e0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c41bc": {
+     "target": "0xfffffff005a55130",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c41e8": {
+     "target": "0xfffffff005a5515c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c4200": {
+     "target": "0xfffffff005a55174",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c42b0": {
+     "target": "0xfffffff005a55224",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c466c": {
+     "target": "0xfffffff005a555e0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c4914": {
+     "target": "0xfffffff005a55888",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c4ba8": {
+     "target": "0xfffffff005a55b1c",
+     "why": "AppleARMPlatform code: first 9 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4bb4": {
+     "target": "0xfffffff005a55b28",
+     "why": "AppleARMPlatform code: first 9 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4c4c": {
+     "target": "0xfffffff005a55bc0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4d14": {
+     "target": "0xfffffff005a55c88",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4d64": {
+     "target": "0xfffffff005a55cd8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4e34": {
+     "target": "0xfffffff005a55da8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4f24": {
+     "target": "0xfffffff005a55e98",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c4f7c": {
+     "target": "0xfffffff005a55ef0",
+     "why": "AppleARMPlatform code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff0059c505c": {
+     "target": "0xfffffff005a55fd8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c50d8": {
+     "target": "0xfffffff005a56054",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c513c": {
+     "target": "0xfffffff005a560b8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c514c": {
+     "target": "0xfffffff005a560c8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c51bc": {
+     "target": "0xfffffff005a56138",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c572c": {
+     "target": "0xfffffff005a5669c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c5afc": {
+     "target": "0xfffffff005a56a68",
+     "why": "AppleARMPlatform code: same vtable slot: 12 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff0059c6480": {
+     "target": "0xfffffff005a5742c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c64a0": {
+     "target": "0xfffffff005a5744c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c64c8": {
+     "target": "0xfffffff005a57474",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6584": {
+     "target": "0xfffffff005a57530",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6634": {
+     "target": "0xfffffff005a575dc",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6648": {
+     "target": "0xfffffff005a575f0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6664": {
+     "target": "0xfffffff005a5760c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c66c8": {
+     "target": "0xfffffff005a57670",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6790": {
+     "target": "0xfffffff005a57738",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6850": {
+     "target": "0xfffffff005a577f8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6854": {
+     "target": "0xfffffff005a577fc",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c68c8": {
+     "target": "0xfffffff005a57870",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6948": {
+     "target": "0xfffffff005a578f0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6ac4": {
+     "target": "0xfffffff005a57a6c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c6d00": {
+     "target": "0xfffffff005a57ca4",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6d0c": {
+     "target": "0xfffffff005a57cb0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c6f80": {
+     "target": "0xfffffff005a57f24",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059c7108": {
+     "target": "0xfffffff005a580ac",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059c71fc": {
+     "target": "0xfffffff005a581a0",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff00642b158": {
+     "stage": "R1",
+     "why": "inside AppleTwisterErrorHandler __TEXT_EXEC+0x158, which stage R1 transplants; resolved from its placement"
+    },
+    "0xfffffff00642b168": {
+     "stage": "R1",
+     "why": "inside AppleTwisterErrorHandler __TEXT_EXEC+0x168, which stage R1 transplants; resolved from its placement"
+    },
+    "0xfffffff006ce7620": {
+     "target": "0xfffffff006ccbbb0",
+     "why": "AppleARMPlatform __DATA_CONST: 10 of 10 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006ce98a8": {
+     "target": "0xfffffff006ccde38",
+     "why": "AppleARMPlatform __DATA_CONST: vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'AppleARMIO' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff006ce9f18": {
+     "target": "0xfffffff006cce4a8",
+     "why": "AppleARMPlatform __DATA_CONST: imported by AppleAE2Audio in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006ced220": {
+     "target": "0xfffffff006cd17b0",
+     "why": "AppleARMPlatform __DATA_CONST: vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'AppleARMPerformanceController' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05c58": {
+     "target": "0xfffffff007addc58",
+     "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c60": {
+     "target": "0xfffffff007addc60",
+     "why": "AppleARMPlatform __DATA: 6 of 6 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05df8": {
+     "target": "0xfffffff007adddf8",
+     "why": "AppleARMPlatform __DATA: 2 of 4 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMIO' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05f78": {
+     "target": "0xfffffff007addf78",
+     "why": "AppleARMPlatform __DATA: 7 of 10 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMPerformanceController' (its constructor passes that name in both kernels)"
+    }
+   }
+  }
+ ]
+}
