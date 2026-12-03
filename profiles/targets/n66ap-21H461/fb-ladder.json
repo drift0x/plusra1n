@@ -1,13 +1,13 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint while the bootstrap TTBR0 is live. Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md.",
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel: band 0 is the kernel entry; band 1 (page tables built) also identity-maps the framebuffer uncached, so the stack-based bands after the MMU switch (start_first_cpu +0x354) and into arm_init can still paint while the bootstrap TTBR0 is live. Read by kernel_ios17 --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md. Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes.",
  "checkpoints": [
   {
    "va": "0xfffffff0071d42bc",
    "expected": "0xd5033b9f",
    "kind": "map_fb",
-   "label": "page tables built; screen identity-mapped (uncached) for later bands"
+   "label": "page tables built; screen identity-mapped"
   },
   {
    "va": "0xfffffff0071d43c4",
@@ -19,19 +19,55 @@
    "va": "0xfffffff0071d43d4",
    "expected": "0xaa0103fe",
    "kind": "vp",
-   "label": "MMU on: back in start code after the switch"
+   "label": "MMU on: back in start code"
   },
   {
    "va": "0xfffffff0071d43f4",
    "expected": "0xd2a00600",
    "kind": "vp",
-   "label": "MMU control self-check passed"
+   "label": "MMU self-check passed; next: msr CPACR_EL1 (FP enable)"
+  },
+  {
+   "va": "0xfffffff0071d43fc",
+   "expected": "0xd518d09f",
+   "kind": "vp",
+   "label": "CPACR_EL1 written; next: msr TPIDR_EL1, xzr"
+  },
+  {
+   "va": "0xfffffff0071d4400",
+   "expected": "0xd530024c",
+   "kind": "vp",
+   "label": "TPIDR_EL1 cleared; next: MDSCR_EL1 read-modify-write"
+  },
+  {
+   "va": "0xfffffff0071d440c",
+   "expected": "0xd538f40c",
+   "kind": "vp",
+   "label": "MDSCR_EL1 written; next: HID4 read-modify-write"
+  },
+  {
+   "va": "0xfffffff0071d441c",
+   "expected": "0xd538000c",
+   "kind": "vp",
+   "label": "HID4 written; next: mrs MIDR_EL1"
+  },
+  {
+   "va": "0xfffffff0071d4420",
+   "expected": "0xd503201f",
+   "kind": "vp",
+   "label": "MIDR read; next: the NOP-ed A10 errata block (hooked on the NOP that replaced the A10 errata, see a9-errata.json)"
+  },
+  {
+   "va": "0xfffffff0071d4474",
+   "expected": "0xd503201f",
+   "kind": "vp",
+   "label": "end of the NOP-ed A10 errata block (hooked on the NOP that replaced the A10 errata, see a9-errata.json)"
   },
   {
    "va": "0xfffffff0071d447c",
    "expected": "0x8b160280",
    "kind": "vp",
-   "label": "CPU errata done; about to enter arm_init"
+   "label": "start path done; about to enter arm_init"
   },
   {
    "va": "0xfffffff0078b1a5c",
@@ -46,18 +82,6 @@
    "label": "arm_init: after call 6"
   },
   {
-   "va": "0xfffffff0078b1e5c",
-   "expected": "0xb9018a7f",
-   "kind": "sp",
-   "label": "arm_init: after call 7"
-  },
-  {
-   "va": "0xfffffff0078b1e88",
-   "expected": "0x6f00e400",
-   "kind": "sp",
-   "label": "arm_init: after call 8"
-  },
-  {
    "va": "0xfffffff0078b1ea8",
    "expected": "0xa9440be1",
    "kind": "sp",
@@ -68,30 +92,6 @@
    "expected": "0xaa0003f3",
    "kind": "sp",
    "label": "arm_init: after call 21"
-  },
-  {
-   "va": "0xfffffff0078b2084",
-   "expected": "0xb94fdec8",
-   "kind": "sp",
-   "label": "arm_init: after call 24"
-  },
-  {
-   "va": "0xfffffff0078b21b8",
-   "expected": "0xd5380008",
-   "kind": "sp",
-   "label": "arm_init: after call 29"
-  },
-  {
-   "va": "0xfffffff0078b2200",
-   "expected": "0x52800028",
-   "kind": "sp",
-   "label": "arm_init: after call 30"
-  },
-  {
-   "va": "0xfffffff0078b22bc",
-   "expected": "0x9270dc08",
-   "kind": "sp",
-   "label": "arm_init: after call 34"
   }
  ]
 }

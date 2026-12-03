@@ -67,8 +67,12 @@ class RealKernelTests(unittest.TestCase):
 
     def setUp(self):
         from plusra1n.kc import KC
-        self.kernel = REAL_RAW.read_bytes()
+        from plusra1n.kernel_a9errata import apply_a9_errata
         self.kc = KC(REAL_RAW)
+        self.pristine = REAL_RAW.read_bytes()
+        # The build applies the markers after the A9 errata swap (checkpoint words are as they are then).
+        errata = json.loads((ROOT / 'profiles/targets/n66ap-21H461/a9-errata.json').read_text())
+        self.kernel = apply_a9_errata(self.pristine, self.kc, errata)['patched']
 
     def word(self, data, va):
         return struct.unpack_from('<I', data, self.kc.offset(va))[0]
