@@ -238,3 +238,11 @@ per-port patches are reverted (iOS 16 does the same test) and a checked a9-errat
 body 0xfffffff00728cd08..cd78 with the iOS 16 validation (count 1, size 0x40, 0x211, <= 3 ports) feeding the same
 register3 implementation. Open: mach_ports_lookup (3404) still replies in the iOS 17 format; iOS 16 callers would get
 MIG_TYPE_ERROR.
+
+### iOS userland runs (2026-12-03)
+With the MIG 3403 rewrite there is no panic: launchd (iOS 16) keeps running ("Darwin Bootstrapper", "Early boot
+complete. Continuing system boot."), loads its jobs and spawns xpcproxy for com.apple.restored_external. Then:
+"kpersona_find_by_type() failed with ret -1 errno 3", "Unable to find persona with type 6", "xpcproxy spawned with pid
+3", and ~0.8 s later "xpcproxy exited due to SIGTRAP | sent by exc handler(3)"; the job stays "not running", so SSH
+never comes up. Under investigation: likely another iOS 16 userland / iOS 17 kernel interface change (personas or
+spawn attributes).
