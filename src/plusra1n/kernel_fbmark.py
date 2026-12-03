@@ -74,24 +74,23 @@ VP_STUB = [0xd518d089, 0xd51bd06a, 0xd5381009, 0x927ff92a, 0xd5033f9f, 0xd518100
            None, 0xb400008d, 0xb800456e, 0xd10011ad, 0x17fffffd, 0xa941314b, 0xa942394d, 0xd5033f9f,
            0xd5181009, 0xd5033fdf, 0xd53bd06a, 0xd51bd07f, 0xd538d089, 0xd518d09f]
 # 'io' checkpoint (after arm_vm_init only, at top-level points with no kernel lock held): saves x0-x18, x30 and NZCV on
-# the stack, calls the kernel's own ml_io_map(fb_phys, (k+1)*band, 7, 3, 0) -- the arguments the kernel uses for its
-# per-CPU register blocks -- and paints the returned mapping from the top (always one block: band field = k+1). Needs
-# no bootstrap table, so it survives arm_vm_init zeroing them. Each call maps afresh (a few MB of kernel VA per marker).
+# the stack, calls the kernel's own ml_io_map(fb_phys + k*band, band, 7, 3, 0) -- the arguments the kernel uses for its
+# per-CPU register blocks -- and paints that one band through the returned mapping. Needs no bootstrap table, so it
+# survives arm_vm_init zeroing them. Each marker maps only its own band (~0.5 MB of early I/O VA, not the whole screen).
 IO_STUB = [0xd102c3ff, 0xa90007e0, 0xa9010fe2, 0xa90217e4, 0xa9031fe6, 0xa90427e8, 0xa9052fea, 0xa90637ec,
            0xa9073fee, 0xa90847f0, 0xa9097bf2, 0xd53b4209, 0xf90053e9, None, 0xd50b7e29, 0xd5033f9f,
-           0xa9402d2a, 0xb400026a, None, 0x9b0c7d6d, 0xf90057ed, 0xaa0a03e0, 0xaa0d03e1, 0x528000e2,
-           0x52800063, 0x52800004, None, 0xb4000120, 0xf94057ed, None, None, 0xb400008d,
-           0xb800440e, 0xd10011ad, 0x17fffffd, 0xd5033f9f, 0xf94053e9, 0xd51b4209, 0xa9497bf2, 0xa94847f0,
-           0xa9473fee, 0xa94637ec, 0xa9452fea, 0xa94427e8, 0xa9431fe6, 0xa94217e4, 0xa9410fe2, 0xa94007e0,
-           0x9102c3ff]
-IO_BL = 26
+           0xa9402d2a, 0xb400024a, None, 0x9b0c2960, 0xf90057eb, 0xaa0b03e1, 0x528000e2, 0x52800063,
+           0x52800004, None, 0xb4000120, 0xf94057ed, None, None, 0xb400008d, 0xb800440e,
+           0xd10011ad, 0x17fffffd, 0xd5033f9f, 0xf94053e9, 0xd51b4209, 0xa9497bf2, 0xa94847f0, 0xa9473fee,
+           0xa94637ec, 0xa9452fea, 0xa94427e8, 0xa9431fe6, 0xa94217e4, 0xa9410fe2, 0xa94007e0, 0x9102c3ff]
+IO_BL = 25
 
 # kind: (template, (adr field, register), (band field, register), colour fields)
 KINDS = {'paint': (CP_STUB, (1, 9), (7, 12), (10, 11)),
          'map_fb': (MAP_STUB, (1, 9), (7, 12), (10, 11)),
          'vp': (VP_STUB, (7, 10), (12, 13), (15, 16)),
          'sp': (SP_STUB, (4, 9), (20, 12), (23, 24)),
-         'io': (IO_STUB, (13, 9), (18, 12), (29, 30))}
+         'io': (IO_STUB, (13, 9), (18, 12), (28, 29))}
 # Cumulative mode: band k
 # paints one block from the top down to the end of band k, in band k's colour. In each template the word after the band
 # field (madd: start = fb + k*band) becomes `mul` (count = (k+1)*band, start stays fb) and the next (count = band)
@@ -239,8 +238,8 @@ def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: li
         template, (adr_at, adr_reg), (band_at, band_reg), colour_at = KINDS[kind]
         stub = list(template) + [None, None]
         stub[adr_at] = _adr(adr_reg, data_va - (stub_va + adr_at * 4))
-        if kind == 'io':                                 # always paints from the top: count = (k+1) * band
-            stub[band_at] = 0xd2800000 | ((band + 1) << 5) | band_reg
+        if kind == 'io':                                 # maps and paints only band k (fb + k*band, one band)
+            stub[band_at] = 0xd2800000 | (band << 5) | band_reg
             stub[IO_BL] = 0x94000000 | (_b(io_map_va - (stub_va + IO_BL * 4)) & 0x3ffffff)   # bl ml_io_map
         elif cumulative and not point.get('solo'):
             require(template[band_at + 1] & 0xffe08000 == 0x9b000000 and template[band_at + 2] & 0xffe0ffe0 == 0xaa0003e0,

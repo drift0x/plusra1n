@@ -124,8 +124,7 @@ class RealKernelTests(unittest.TestCase):
             self.assertEqual([words[i] for i in fixed], [template[i] for i in fixed])     # template intact
             self.assertEqual(words[adr_at] & 0x1f, adr_reg)
             self.assertEqual(adr_target(words[adr_at], stub + adr_at * 4), data)
-            want_band = band + 1 if point.get('kind') == 'io' else band                    # io: (k+1) from the top
-            self.assertEqual(words[band_at], 0xd2800000 | want_band << 5 | band_reg)
+            self.assertEqual(words[band_at], 0xd2800000 | band << 5 | band_reg)
             self.assertEqual(words[-2], int(point['expected'], 16))                       # original instruction
             self.assertEqual(fb._b_target(words[-1], stub + (size - 1) * 4), va + 4)      # and back
             stub += size * 4
@@ -183,9 +182,9 @@ class RealKernelTests(unittest.TestCase):
                 bl = words[fb.IO_BL]
                 self.assertEqual(bl & 0xfc000000, 0x94000000)
                 self.assertEqual(fb._b_target(0x14000000 | (bl & 0x3ffffff), stub + fb.IO_BL * 4), io_map)
-                self.assertEqual(words[18], 0xd2800000 | (band + 1) << 5 | 12)            # (k+1) bands from the top
+                self.assertEqual(words[18], 0xd2800000 | band << 5 | 12)                  # its own band only
                 # every register the call can clobber is saved and restored in matching slots
-                saves, restores = template[1:11], template[38:48]
+                saves, restores = template[1:11], template[37:47]
                 self.assertTrue(all(w & 0xffc00000 == 0xa9000000 for w in saves))       # stp (signed offset)
                 self.assertTrue(all(w & 0xffc00000 == 0xa9400000 for w in restores))    # ldp (signed offset)
                 pair = lambda w: w & 0x3fffff                                           # Rt, Rn, Rt2, imm7

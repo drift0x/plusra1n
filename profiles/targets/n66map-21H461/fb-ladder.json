@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel, one cumulative block from the top (its colour and height name the last checkpoint reached). Band 1 identity-maps the framebuffer in the bootstrap TTBR0 table; later stubs borrow that table. Markers must stay BEFORE arm_vm_init+0x214: arm_vm_init zeroes the bootstrap root and L2 tables there, so any later screen write faults after the next TLB flush and the marker itself becomes the crash (this is what stopped every post-arm_vm_init ladder until 2026-12-02). Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes. Read by kernel_ios17 --fb-ladder. After last_safe_va only 'io' markers are allowed: they map the screen through the kernel's own ml_io_map and are placed only at top-level arm_init points (no lock held) after arm_vm_init returns.",
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel, one band per checkpoint, 1/16 of the screen each, top to bottom. Band 1 identity-maps the framebuffer in the bootstrap TTBR0 table; later stubs borrow that table. Markers must stay BEFORE arm_vm_init+0x214: arm_vm_init zeroes the bootstrap root and L2 tables there, so any later screen write faults after the next TLB flush and the marker itself becomes the crash (this is what stopped every post-arm_vm_init ladder until 2026-12-02). Checkpoint words are the ones present after the CTRR, A10-CPU and A9-errata passes. Read by kernel_ios17 --fb-ladder. After last_safe_va only 'io' markers are allowed: they map the screen through the kernel's own ml_io_map and are placed only at top-level arm_init points (no lock held) after arm_vm_init returns.",
  "checkpoints": [
   {
    "va": "0xfffffff0071d42bc",
@@ -10,28 +10,10 @@
    "label": "page tables built; screen identity-mapped"
   },
   {
-   "va": "0xfffffff0078b1a5c",
-   "expected": "0xaa0003f3",
-   "kind": "sp",
-   "label": "arm_init entered"
-  },
-  {
-   "va": "0xfffffff0078b1db4",
-   "expected": "0xf941c508",
-   "kind": "sp",
-   "label": "ml_parse_cpu_topology returned"
-  },
-  {
-   "va": "0xfffffff007337f48",
-   "expected": "0xd10643ff",
-   "kind": "sp",
-   "label": "arm_vm_init entered"
-  },
-  {
    "va": "0xfffffff0073380f4",
    "expected": "0xaa0003f5",
    "kind": "sp",
-   "label": "arm_vm_init +0x1ac (last pre-zeroing marker; reached last time)"
+   "label": "arm_vm_init +0x1ac (last pre-zeroing marker)"
   },
   {
    "va": "0xfffffff0078b1fe0",
@@ -40,61 +22,79 @@
    "label": "arm_vm_init returned"
   },
   {
-   "va": "0xfffffff0078b2000",
-   "expected": "0xaa0003f3",
-   "kind": "io",
-   "label": "serial setup returned"
-  },
-  {
-   "va": "0xfffffff0078b2084",
-   "expected": "0xb94fdec8",
-   "kind": "io",
-   "label": "kernel_startup_initialize_upto and a device-tree read returned"
-  },
-  {
    "va": "0xfffffff0078b21b8",
    "expected": "0xd5380008",
    "kind": "io",
-   "label": "second PE_init_platform, boot-CPU check and per-CPU register mapping done"
-  },
-  {
-   "va": "0xfffffff0078b2200",
-   "expected": "0x52800028",
-   "kind": "io",
-   "label": "arm_init +0x7c4"
+   "label": "second PE_init_platform and per-CPU register mapping done"
   },
   {
    "va": "0xfffffff0078b22bc",
    "expected": "0x9270dc08",
    "kind": "io",
-   "label": "early random setup returned"
+   "label": "arm_init: about to call machine_startup"
   },
   {
-   "va": "0xfffffff0078b22d0",
-   "expected": "0x528055a8",
+   "va": "0xfffffff00733e27c",
+   "expected": "0xa9bf7bfd",
    "kind": "io",
-   "label": "arm_init +0x894 (after /chosen dram-base/dram-size read)"
+   "label": "machine_startup entered"
   },
   {
-   "va": "0xfffffff0072b23c4",
-   "expected": "0xd10203ff",
+   "va": "0xfffffff00723e784",
+   "expected": "0xd10243ff",
    "kind": "io",
-   "label": "entered arm_init's final call (machine_startup)"
+   "label": "kernel_bootstrap entered"
   },
   {
-   "va": "0xfffffff0072bda64",
-   "expected": "0xa9bc5ff8",
+   "va": "0xfffffff00723e890",
+   "expected": "0xf9463908",
    "kind": "io",
-   "label": "machine_startup: entered its first call"
+   "label": "kernel_bootstrap: vm_mem_bootstrap done"
   },
   {
-   "va": "0xfffffff0072b6d3c",
-   "expected": "0xd10503ff",
+   "va": "0xfffffff00723e9d0",
+   "expected": "0x6f00e400",
    "kind": "io",
-   "label": "machine_startup: entered its second call"
+   "label": "kernel_bootstrap: console_init done"
+  },
+  {
+   "va": "0xfffffff00723eab4",
+   "expected": "0x6f00e400",
+   "kind": "io",
+   "label": "kernel_bootstrap: sched_init done"
+  },
+  {
+   "va": "0xfffffff00723ebd0",
+   "expected": "0x6f00e400",
+   "kind": "io",
+   "label": "kernel_bootstrap: machine_init done"
+  },
+  {
+   "va": "0xfffffff00723edf0",
+   "expected": "0x6f00e400",
+   "kind": "io",
+   "label": "kernel_bootstrap: task_init done"
+  },
+  {
+   "va": "0xfffffff00723ee28",
+   "expected": "0x6f00e400",
+   "kind": "io",
+   "label": "kernel_bootstrap: thread_init done"
+  },
+  {
+   "va": "0xfffffff00723f038",
+   "expected": "0x6f00e400",
+   "kind": "io",
+   "label": "kernel_bootstrap: sfi_init done"
+  },
+  {
+   "va": "0xfffffff00723f0d0",
+   "expected": "0x9125b042",
+   "kind": "io",
+   "label": "kernel_bootstrap: kernel_thread_create done; about to load_context"
   }
  ],
- "cumulative": true,
+ "cumulative": false,
  "last_safe_va": "0xfffffff00733815c",
  "ml_io_map": {
   "va": "0xfffffff007339ccc",
