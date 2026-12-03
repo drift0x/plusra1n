@@ -99,3 +99,18 @@ hardware access): the "sha1" branch at 0xfffffff005b55010 now takes the CHIP_AP_
 stops: AppleImage4 digest-length checks against the 20-byte SHA1 boot data, the IOAESAccelerator wait in its finalize,
 then the arm-io (AppleT8010IO wants reg[3], GPIO) and pmgr (AppleBringUpPMGR wants misc-cores-offset/misc-acg-offset)
 items, which were reported but not re-verified and would drive hardware.
+
+## Update 2026-12-03 (evening): AMFI requires PMGR; the arm-io alias cannot start
+Green panic screen (34/35 photo columns): format 0xfffffff0053c4bad = "AMFI: No PMGR?" from
+com.apple.driver.AppleMobileFileIntegrity (caller 0xfffffff005b85420, ConfigurationSettings.cpp). AMFI looks up
+the `ApplePMGRNub` service (developer-mode latch in a PMGR always-on register, "AMFI: PMGRAON latched to: %x") and
+panics without it; iOS 16's AMFI has no such panic. PMGR drivers attach under arm-io (provider AppleARMIODevice), so
+the chain is: AppleT8010IO (DT17-1 alias) fails start because it maps arm-io reg[3] (GPIO, the iPad has
+0x20f100000/0x4000; the phone's arm-io reg has 3 entries) -> nothing under arm-io is published (pmgr, UART, SPI, I2C,
+USB) -> no ApplePMGRNub -> AMFI panic. AppleBringUpPMGR (DT17-2) would panic anyway on the required pmgr properties
+misc-cores-offset / misc-acg-offset, whose A9 values are unknown. iOS 17 ships AppleT8010PMGR (A10) and no S8000 PMGR.
+Without arm-io there is no USB, so an SSH ramdisk needs a working arm-io + PMGR regardless of AMFI.
+Options: (1) re-host the A9's own AppleS8000 (arm-io) and AppleS8000PMGR from 16.7.16 with the transplant engine
+(REHOST.md: ~90% of bindings mapped structurally, ~30 hand-checked) -- the A9's own register programming; (2) keep the
+A10 drivers and fake the missing device-tree data (arm-io reg[3], PMGR offsets), which runs A10 register sequences on
+A9 hardware. Both change only RAM-loaded code/data, but (2) programs the A9 power manager with A10 assumptions.
