@@ -264,3 +264,10 @@ error info: c(8)p(1)a(5)o(5), (in-tc-with-constraint-category) ... restored_exte
 same launch-constraint logic a moment earlier but AMFI only logged it (not enforcing). iOS 17 adds launch constraints
 and a CMS/constraint-category requirement the iOS 16 trust-cache path does not satisfy. Under investigation: the
 minimal AMFI change to restore the iOS 16 outcome (trust-cache membership allows the exec).
+Fix (off-phone trace + skeptic, high confidence): the terminal denial is the enforced launch-constraint violation,
+not the CMS lines (those are diagnostic; the trust cache still authorizes by cdhash, as on iOS 16). AMFI's launch-
+constraint logger computes its enforce bool as global_enforce_flag() & (violation marker) at one site,
+0xfffffff005b6eb64 `and w27,w0,w8`; xpcproxy's category gets 0 (logged only), restored_external's category 8
+(in-tc-with-constraint-category) gets 1 (enforced). A checked a9-errata rewrite makes it `movz w27,#0`, so every
+launch-constraint violation takes AMFI's own not-enforcing path (allow + log) -- the iOS 16 outcome. The code-signature
+/ trust-cache check is untouched, so a binary not in the ramdisk trust cache is still refused.

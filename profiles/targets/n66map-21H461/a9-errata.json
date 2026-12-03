@@ -456,6 +456,17 @@
    ],
    "branch_targets": [],
    "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). Task subsystem routine entry for 3404: reply descriptor count 3 -> 1 and max reply 0x54 -> 0x40, as task_threads (3402); the kobject server sizes the reply and the out-data pointer from it."
+  },
+  {
+   "va": "0xfffffff005b6eb64",
+   "expected": [
+    "0x0a08001b"
+   ],
+   "replacement": [
+    "0x5280001b"
+   ],
+   "branch_targets": [],
+   "why": "iOS 17 AMFI enforces launch constraints that iOS 16 does not hand to ad-hoc trust-cache binaries. At the single decision point (AMFI mac_proc_check_launch_constraints -> evaluator 0xfffffff005b6e634 -> logger 0xfffffff005b6eae4), the enforce bool w27 = global_enforce_flag() & (violation.no_enforce_marker). For xpcproxy (category 6, marker set) it is 0 -> '(not enforcing)', logged, exec allowed; for /usr/local/bin/restored_external (category 8, in-tc-with-constraint-category, marker 0) it is 1 -> '(enforcing)', exec refused with OS_REASON_EXEC (namespace 9), so launchd's SSH job never starts (hardware 2026-12-03). 'and w27,w0,w8' -> 'movz w27,#0' makes every launch-constraint violation take AMFI's own not-enforcing path (allow + log), the iOS 16 outcome. The trust-cache code-signature check is untouched: a binary whose cdhash is not in the ramdisk trust cache is still refused."
   }
  ]
 }
