@@ -127,7 +127,7 @@ def monitor16(project: Project) -> bytes:
 
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
-                       marker_colour: int = 0xffffffff, trailer: str = 'none') -> dict:
+                       marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -157,11 +157,16 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         patched = apply_ctrr_disable(patched, kc, profile)
         sites = len(profile['sites'])
         marker = None
-        if fb_marker:
+        if fb_ladder:
+            from .kernel_fbmark import apply_fb_ladder
+            ladder = load_json(project.profile_path('fb-ladder.json'))
+            require(ladder.get('schema') == 1, 'Unexpected fb-ladder schema.')
+            marker = apply_fb_ladder(patched, kc, slice_offset=offset, checkpoints=ladder['checkpoints'])
+            patched = marker.pop('patched')
+        elif fb_marker:
             from .kernel_fbmark import apply_fb_marker
-            result = apply_fb_marker(patched, kc, slice_offset=offset, colour=marker_colour)
-            patched = result.pop('patched')
-            marker = result
+            marker = apply_fb_marker(patched, kc, slice_offset=offset, colour=marker_colour)
+            patched = marker.pop('patched')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -206,9 +211,11 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites and "
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')
     if marker:
-        say(f"Framebuffer marker ON: entry {marker['entry_va']} paints colour {marker['colour']} (top of screen) "
-            f"before any console, then continues to {marker['original_target']}. If the boot shows that bar, the "
-            f"kernel reached entry.", 'info')
+        bands = marker['bands']
+        say(f"Framebuffer markers ON: {len(bands)} band(s) from the top of the screen, each 1/16 of its height, painted "
+            f"before any console. The lowest band on screen is the last checkpoint reached:", 'info')
+        for band in bands:
+            say(f"  band {band['band']} ({band['colour']}): {band['label']}", 'info')
     say(f"Next: on the iOS 16.1 target, boot ios16-sshrd --kernel-from {project.target} (RAM only). RESEARCH, never booted.",
         'info')
     return record

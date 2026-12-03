@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "Framebuffer checkpoint ladder for the iPadOS 17.7.11 (21H461) kernel start path (start_first_cpu, entry target 0xfffffff0071d4078), all before the MMU switch at +0x354. Band 0 is the kernel entry; band k is checkpoint k. Read by kernel_ios17 with --fb-ladder; see kernel_fbmark and docs/research/ios17/IBEC_NO_KPP.md.",
+ "checkpoints": [
+  {
+   "va": "0xfffffff0071d40cc",
+   "expected": "0xf9400696",
+   "label": "vectors set; A10 permission/CTRR registers (NOP) written"
+  },
+  {
+   "va": "0xfffffff0071d4128",
+   "expected": "0xd2800000",
+   "label": "boot_args read; exception and interrupt stacks set"
+  },
+  {
+   "va": "0xfffffff0071d42bc",
+   "expected": "0xd5033b9f",
+   "label": "bootstrap page tables built"
+  },
+  {
+   "va": "0xfffffff0071d42ec",
+   "expected": "0xaa1303fe",
+   "label": "TCR and TTBR0 set"
+  },
+  {
+   "va": "0xfffffff0071d4354",
+   "expected": "0xd5033b9f",
+   "label": "TTBR1 and MAIR set, TLB flushed"
+  },
+  {
+   "va": "0xfffffff0071d43c4",
+   "expected": "0xaa1e03e1",
+   "label": "Apple S3_0_C15_C5_0 written, TTBR1/VBAR set again; next call turns the MMU on"
+  }
+ ]
+}

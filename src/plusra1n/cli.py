@@ -101,6 +101,7 @@ def parser():
     ios17.add_argument('--format', choices=['lzss', 'plain'], default='lzss', help='lzss: Apple\'s A9 kernel format without the monitor (default); plain: uncompressed fallback')
     ios17.add_argument('--trailer', choices=['none', 'zeros', 'monitor16'], default='none', help='Bytes after the LZSS stream: none (default), zeros (a zero block the size of the A9 monitor), or monitor16 (the 16.7.16 KPP monitor; iBEC requires a Mach-O there)')
     ios17.add_argument('--fb-marker', action='store_true', help='Paint the top of the screen at kernel entry (before any console), to tell a reached-entry boot from one that dies earlier; see docs/research/ios17/IBEC_NO_KPP.md')
+    ios17.add_argument('--fb-ladder', action='store_true', help='Entry band plus one band per checkpoint in the target\'s fb-ladder.json (start path, before the MMU switch): the lowest band shown is the last checkpoint reached')
     ios17.add_argument('--fb-colour', '--fb-color', dest='fb_colour', default='0xffffffff', help='Marker colour as a 32-bit hex value (default white 0xffffffff)')
     status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')
     status.add_argument('--expect', choices=['target', 'stock'], default='target',
@@ -267,7 +268,7 @@ def main(argv=None):
             build_nokpp_kernel(project)
         elif args.command == 'ios17-kernel':
             from .kernel_ios17 import build_ios17_kernel
-            build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer)
+            build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer, fb_ladder=args.fb_ladder)
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)

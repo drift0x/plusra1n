@@ -1,38 +1,45 @@
-"""Paint a marker bar on the boot framebuffer the instant the kernel starts, before it has a console.
+"""Paint marker bands on the boot framebuffer as the kernel starts, before it has a console.
 
-Why (docs/research/ios17/IBEC_NO_KPP.md, DEVICE RESULT): the monitor-less iOS 17 kernel booted to a blank screen and
-no verbose text, because a fault in the first instructions of `start` happens before the kernel brings up its own
-console -- so `-v` and `panic-wait-forever` show nothing. This injects a tiny position-independent stub at the kernel's
-entry that fills the top of the framebuffer with a colour, using only the boot_args pointer iBoot leaves in x0 and
-physical addressing (the MMU is still off at entry). If the next boot shows the bar, the kernel reached entry and the
-fault is after it; the marker is then moved deeper, boot by boot, to bracket the fault.
+Why (docs/research/ios17/IBEC_NO_KPP.md): a fault early in `start` happens before the kernel brings up its console, so
+`-v` and `panic-wait-forever` show nothing. These stubs paint horizontal bands with the physical framebuffer address
+iBoot leaves in boot_args (the MMU is still off), so a boot shows how far execution got:
+- band 0 (top) at the kernel entry: the entry `B _start_first_cpu` is redirected through the entry stub, which also
+  saves the framebuffer base and band size in a small data area in the cave;
+- band k at checkpoint k: the instruction at the checkpoint is replaced by a branch to a stub that saves every register
+  it uses (x9 via the DBGBVR0_EL1 debug register as scratch, the rest in the data area), paints band k, restores them,
+  runs the displaced instruction and branches back. Flags are untouched (no flag-setting instructions).
 
-How it hooks in: the A9 iOS 17 kernelcache entry is a single `B _start_first_cpu` followed by NOP padding. We redirect
-that branch to a zero-filled code cave in __TEXT_EXEC holding the stub, and the stub ends by branching to the original
-target. Nothing is relocated; the only two words changed are the entry branch and (in the cave) the stub.
+Only valid while the MMU is off: a physical framebuffer write after the MMU switch would itself fault. Checkpoints are
+therefore chosen before it (profiles/targets/<target>/fb-ladder.json).
 
-boot_args (arm64 XNU, stable through iOS 17): Video.v_baseAddr @ 0x28, v_rowBytes @ 0x38, v_height @ 0x48 (all u64).
-
-Pure function, unit-tested against the real kernel bytes. The stub was assembled with clang (-arch arm64) and pinned
-here as words; `_encode_colour` only re-encodes the MOVZ/MOVK pair for the chosen fill colour.
+Bands are 1/16 of the screen height each. boot_args (arm64 XNU, stable through iOS 17): Video.v_baseAddr @ 0x28,
+v_rowBytes @ 0x38, v_height @ 0x48. The stubs were assembled with clang (-arch arm64) and are pinned here as words;
+only the ADR to the data area, the band number, the colour, the displaced word and the branches are filled in.
+Pure function, unit-tested against the real kernel bytes.
 """
 import struct
 
 from .core import require
 
 NOP = 0xd503201f
-# clang-assembled stub, 14 words. Word 6/7 are the colour (MOVZ/MOVK w14); word 13 is the branch-back placeholder.
-# 0 ldr x9,[x0,#0x28]   fb base (phys)        7 movk w14,#hi,lsl16
-# 1 cbz x9, Lskip                             8 Lloop: cbz x13, Lskip
-# 2 ldr x10,[x0,#0x38]  rowBytes              9 str  w14,[x9]
-# 3 ldr x11,[x0,#0x48]  height               10 add  x9,x9,#4
-# 4 lsr x11,x11,#2      top quarter          11 sub  x13,x13,#4
-# 5 mul x13,x10,x11     bytes to fill        12 b    Lloop
-# 6 movz w14,#lo                             13 b    <original entry target>   (patched in)
-STUB = [0xf9401409, 0xb4000189, 0xf9401c0a, 0xf940240b, 0xd342fd6b, 0x9b0b7d4d,
-        0x529fffee, 0x72bfffee, 0xb40000ad, 0xb900012e, 0x91001129, 0xd10011ad, 0x17fffffc, NOP]
-STUB_WORDS = len(STUB)
-COLOUR_LO, COLOUR_HI, BRANCH_BACK = 6, 7, 13
+
+# Entry stub, 16 words: paints band 0, saves (fb base, band bytes) at data+0, then word 15 branches to the original
+# entry target. Fields: 6 = adr x11, data; 9/10 = colour (movz/movk w14).
+ENTRY_STUB = [0xf9401409, 0xb40001c9, 0xf9401c0a, 0xf940240b, 0xd344fd6b, 0x9b0b7d4a, None, 0xa9002969,
+              0xaa0a03ed, None, None, 0xb400008d, 0xb800452e, 0xd10011ad, 0x17fffffd, None]
+E_ADR, E_COLOUR, E_BACK = 6, (9, 10), 15
+
+# Checkpoint stub, 20 template words + 2. Fields: 1 = adr x9, data; 7 = movz x12, #band; 10/11 = colour; then
+# 20 = the displaced instruction and 21 = the branch back to the checkpoint + 4.
+CP_STUB = [0xd5100089, None, 0xa9012d2a, 0xa902352c, 0xf900192e, 0xa9402d2a, 0xb400014a, None,
+           0x9b0c296a, 0xaa0b03ed, None, None, 0xb400008d, 0xb800454e, 0xd10011ad, 0x17fffffd,
+           0xa9412d2a, 0xa942352c, 0xf940192e, 0xd5300089]
+CP_ADR, CP_BAND, CP_COLOUR, CP_DISPLACED, CP_BACK = 1, 7, (10, 11), 20, 21
+CP_WORDS = len(CP_STUB) + 2  # + displaced + branch back
+DATA_BYTES = 64
+
+PALETTE = [0xffffffff, 0xffff0000, 0xff00ff00, 0xff0000ff, 0xffffff00, 0xff00ffff, 0xffff00ff, 0xffff8000]
+MAX_BANDS = 16
 
 
 def _b(delta_bytes: int) -> int:
@@ -45,11 +52,17 @@ def _b(delta_bytes: int) -> int:
 
 def _b_target(word: int, at_va: int) -> int:
     """Target VA of a B at at_va (raises if word is not a plain B)."""
-    require(word & 0xfc000000 == 0x14000000, f'Entry word {word:#010x} is not an unconditional branch.')
+    require(word & 0xfc000000 == 0x14000000, f'Word {word:#010x} is not an unconditional branch.')
     imm = word & 0x3ffffff
     if imm & (1 << 25):
         imm -= 1 << 26
     return at_va + imm * 4
+
+
+def _adr(rd: int, delta_bytes: int) -> int:
+    require(-(1 << 20) <= delta_bytes < (1 << 20), 'ADR out of range.')
+    imm = delta_bytes & 0x1fffff
+    return 0x10000000 | ((imm & 3) << 29) | ((imm >> 2) << 5) | rd
 
 
 def _encode_colour(colour: int) -> tuple[int, int]:
@@ -57,6 +70,16 @@ def _encode_colour(colour: int) -> tuple[int, int]:
     movz = 0x52800000 | ((colour & 0xffff) << 5) | 14          # movz w14, #lo
     movk = 0x72a00000 | (((colour >> 16) & 0xffff) << 5) | 14  # movk w14, #hi, lsl 16
     return movz, movk
+
+
+def pc_relative(word: int) -> bool:
+    """True for instructions whose meaning depends on their address (cannot be displaced into a stub)."""
+    return ((word & 0x7c000000) == 0x14000000          # B, BL
+            or (word & 0xff000010) == 0x54000000       # B.cond
+            or (word & 0x7e000000) in (0x34000000, 0x36000000)  # CBZ/CBNZ, TBZ/TBNZ
+            or (word & 0x1f000000) == 0x10000000       # ADR, ADRP
+            or (word & 0x3b000000) == 0x18000000       # LDR (literal), PRFM (literal)
+            or (word & 0xfe1f0000) == 0xd61f0000)      # BR, BLR, RET, ERET...
 
 
 def entry_va(kernel: bytes, slice_offset: int = 0) -> int:
@@ -73,20 +96,17 @@ def entry_va(kernel: bytes, slice_offset: int = 0) -> int:
     raise AssertionError('No LC_UNIXTHREAD entry in the kernel.')
 
 
-def find_cave(kernel: bytes, kc, need_words: int) -> int:
-    """VA of a 16-aligned run of >= need_words zero words inside __TEXT_EXEC (prefers the last, past live code)."""
+def find_cave(kernel: bytes, kc, need_bytes: int) -> int:
+    """VA of a 16-aligned zero run of >= need_bytes inside __TEXT_EXEC (the last one, past live code)."""
     segs = [s for s in kc.segments if s['name'] == '__TEXT_EXEC']
     require(segs, 'No __TEXT_EXEC segment.')
-    s = segs[0]
-    va0, size = s['addr'], s['size']
+    va0, size = segs[0]['addr'], segs[0]['size']
     fo = kc.offset(va0)
     blob = kernel[fo:fo + size]
-    need = need_words * 4 + 16  # a little slack so the 16-aligned start still fits
-    best = None
-    run = 0
-    start = 0
-    for off in range(len(blob)):
-        if blob[off] == 0:
+    need = need_bytes + 32  # slack for alignment and a zero gap before the stub
+    best, run, start = None, 0, 0
+    for off, byte in enumerate(blob):
+        if byte == 0:
             if run == 0:
                 start = off
             run += 1
@@ -97,30 +117,71 @@ def find_cave(kernel: bytes, kc, need_words: int) -> int:
     if run >= need:
         best = start
     require(best is not None, 'No code cave large enough in __TEXT_EXEC.')
-    return (va0 + best + 15) & ~15  # 16-align
+    return (va0 + best + 16 + 15) & ~15
+
+
+def apply_fb_ladder(kernel: bytes, kc, *, slice_offset: int = 0, checkpoints: list | None = None,
+                    cave_va: int | None = None, colours: list | None = None) -> dict:
+    """Entry band plus one band per checkpoint ({'va', 'expected', 'label'}). Returns the patched kernel and a record."""
+    checkpoints = checkpoints or []
+    require(len(checkpoints) < MAX_BANDS, f'At most {MAX_BANDS - 1} checkpoints.')
+    colours = colours or [PALETTE[i % len(PALETTE)] for i in range(len(checkpoints) + 1)]
+    require(len(colours) == len(checkpoints) + 1, 'One colour per band.')
+    out = bytearray(kernel)
+    ev = entry_va(kernel, slice_offset)
+    entry_off = kc.offset(ev)
+    original_target = _b_target(struct.unpack_from('<I', out, entry_off)[0], ev)
+
+    code_bytes = len(ENTRY_STUB) * 4 + len(checkpoints) * CP_WORDS * 4
+    need = code_bytes + 15 + DATA_BYTES
+    if cave_va is None:
+        cave_va = find_cave(kernel, kc, need)
+    require(cave_va % 16 == 0, 'The cave must be 16-aligned.')
+    cave_off = kc.offset(cave_va)
+    require(all(b == 0 for b in out[cave_off:cave_off + need]), f'Cave at {cave_va:#x} is not zero-filled.')
+    data_va = (cave_va + code_bytes + 15) & ~15
+
+    def put(va, words):
+        for n, word in enumerate(words):
+            require(word is not None, 'Unfilled stub field.')
+            struct.pack_into('<I', out, kc.offset(va) + n * 4, word)
+
+    entry = list(ENTRY_STUB)
+    entry[E_ADR] = _adr(11, data_va - (cave_va + E_ADR * 4))
+    entry[E_COLOUR[0]], entry[E_COLOUR[1]] = _encode_colour(colours[0])
+    entry[E_BACK] = _b(original_target - (cave_va + E_BACK * 4))
+    put(cave_va, entry)
+    struct.pack_into('<I', out, entry_off, _b(cave_va - ev))
+
+    bands = [{'band': 0, 'label': 'kernel entry', 'va': f'{ev:#x}', 'colour': f'{colours[0]:#010x}'}]
+    stub_va = cave_va + len(ENTRY_STUB) * 4
+    seen = {ev}
+    for band, point in enumerate(checkpoints, start=1):
+        va, expected = int(point['va'], 16), int(point['expected'], 16)
+        require(va not in seen, f'Checkpoint {va:#x} is used twice.')
+        seen.add(va)
+        offset = kc.offset(va)
+        word = struct.unpack_from('<I', out, offset)[0]
+        require(word == expected, f'Checkpoint {va:#x}: kernel word {word:#010x} != expected {expected:#010x}.')
+        require(not pc_relative(word), f'Checkpoint {va:#x}: {word:#010x} is PC-relative and cannot be displaced.')
+        stub = list(CP_STUB) + [None, None]
+        stub[CP_ADR] = _adr(9, data_va - (stub_va + CP_ADR * 4))
+        stub[CP_BAND] = 0xd2800000 | (band << 5) | 12   # movz x12, #band
+        stub[CP_COLOUR[0]], stub[CP_COLOUR[1]] = _encode_colour(colours[band])
+        stub[CP_DISPLACED] = word
+        stub[CP_BACK] = _b((va + 4) - (stub_va + CP_BACK * 4))
+        put(stub_va, stub)
+        struct.pack_into('<I', out, offset, _b(stub_va - va))
+        bands.append({'band': band, 'label': point.get('label', ''), 'va': f'{va:#x}',
+                      'colour': f'{colours[band]:#010x}'})
+        stub_va += CP_WORDS * 4
+    return {'patched': bytes(out), 'entry_va': f'{ev:#x}', 'cave_va': f'{cave_va:#x}', 'data_va': f'{data_va:#x}',
+            'original_target': f'{original_target:#x}', 'bands': bands}
 
 
 def apply_fb_marker(kernel: bytes, kc, *, slice_offset: int = 0, cave_va: int | None = None,
                     colour: int = 0xffffffff) -> dict:
-    """Return (patched kernel, record). Redirects the entry branch through a framebuffer-paint stub in a cave."""
-    out = bytearray(kernel)
-    evA = entry_va(kernel, slice_offset)
-    entry_off = kc.offset(evA)
-    entry_word = struct.unpack_from('<I', out, entry_off)[0]
-    original_target = _b_target(entry_word, evA)
-    if cave_va is None:
-        cave_va = find_cave(kernel, kc, STUB_WORDS)
-    cave_off = kc.offset(cave_va)
-    # The cave must be clear for the whole stub.
-    require(all(b == 0 for b in out[cave_off:cave_off + STUB_WORDS * 4]),
-            f'Cave at {cave_va:#x} is not zero-filled for {STUB_WORDS} words.')
-    stub = list(STUB)
-    stub[COLOUR_LO], stub[COLOUR_HI] = _encode_colour(colour)
-    back_va = cave_va + BRANCH_BACK * 4
-    stub[BRANCH_BACK] = _b(original_target - back_va)
-    for n, word in enumerate(stub):
-        struct.pack_into('<I', out, cave_off + n * 4, word)
-    struct.pack_into('<I', out, entry_off, _b(cave_va - evA))
-    return {'patched': bytes(out),
-            'entry_va': f'{evA:#x}', 'cave_va': f'{cave_va:#x}',
-            'original_target': f'{original_target:#x}', 'colour': f'{colour:#010x}'}
+    """The entry band alone (band 0)."""
+    result = apply_fb_ladder(kernel, kc, slice_offset=slice_offset, cave_va=cave_va, colours=[colour])
+    result['colour'] = f'{colour:#010x}'
+    return result

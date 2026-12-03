@@ -1,3 +1,4 @@
+import json
 import struct
 import unittest
 from pathlib import Path
@@ -5,74 +6,120 @@ from pathlib import Path
 from plusra1n.core import PortError
 from plusra1n import kernel_fbmark as fb
 
+ROOT = Path(__file__).resolve().parents[1]
 REAL_RAW = Path.home() / 'Developer/plusra1n-research/ios17/k17.raw'
+LADDER = json.loads((ROOT / 'profiles/targets/n66ap-21H461/fb-ladder.json').read_text())
+
+
+def adr_target(word: int, at: int) -> int:
+    assert word & 0x9f000000 == 0x10000000
+    imm = ((word >> 5) & 0x7ffff) << 2 | (word >> 29) & 3
+    if imm & (1 << 20):
+        imm -= 1 << 21
+    return at + imm
 
 
 class EncodingTests(unittest.TestCase):
     def test_b_roundtrips_forward_and_back(self):
         for delta in (4, -4, 0x8040, -0x44e4, (1 << 25) * 4 - 4, -(1 << 25) * 4):
-            word = fb._b(delta)
-            self.assertEqual(word & 0xfc000000, 0x14000000)
-            self.assertEqual(fb._b_target(word, 0x1000), 0x1000 + delta)
+            self.assertEqual(fb._b_target(fb._b(delta), 0x1000), 0x1000 + delta)
 
     def test_b_rejects_unaligned_and_out_of_range(self):
         with self.assertRaises(PortError):
             fb._b(6)
         with self.assertRaises(PortError):
-            fb._b((1 << 25) * 4)  # one past the positive limit
+            fb._b((1 << 25) * 4)
 
-    def test_b_target_rejects_non_branch(self):
-        with self.assertRaises(PortError):
-            fb._b_target(0xd503201f, 0x1000)  # a NOP is not a branch
+    def test_adr_roundtrips(self):
+        for delta in (0, 4, 0x5c, -0x100, (1 << 20) - 1, -(1 << 20)):
+            self.assertEqual(adr_target(fb._adr(9, delta), 0x4000), 0x4000 + delta)
+        self.assertEqual(fb._adr(11, 0x88), 0x1000044b)      # clang: adr x11, data (+0x88)
 
     def test_colour_encodes_movz_movk(self):
         for colour in (0xffffffff, 0x0000ff00, 0x12345678, 0):
             movz, movk = fb._encode_colour(colour)
-            self.assertEqual(movz & 0x7f80001f, 0x5280000e)      # movz w14
-            self.assertEqual(movk & 0x7fa0001f, 0x72a0000e)      # movk w14, lsl 16
-            lo, hi = (movz >> 5) & 0xffff, (movk >> 5) & 0xffff
-            self.assertEqual((hi << 16) | lo, colour)
-
-    def test_colour_rejects_over_32_bits(self):
+            self.assertEqual(((movk >> 5) & 0xffff) << 16 | (movz >> 5) & 0xffff, colour)
         with self.assertRaises(PortError):
             fb._encode_colour(0x1_0000_0000)
+
+    def test_pc_relative_classes(self):
+        for word in (0x14000010, 0x94000010, 0x54000041, 0xb4000189, 0x36080040, 0x10000449, 0x90000009,
+                     0x58000040, 0xd61f0200, 0xd63f0100, 0xd65f03c0):
+            self.assertTrue(fb.pc_relative(word), hex(word))
+        for word in (0xf9400696, 0xd2800000, 0xd5033b9f, 0xaa1303fe, 0xaa1e03e1, 0xd503201f):
+            self.assertFalse(fb.pc_relative(word), hex(word))
+
+    def test_ladder_profile_is_well_formed(self):
+        self.assertEqual(LADDER['schema'], 1)
+        self.assertTrue(LADDER['applies_to_both_boards'])
+        points = LADDER['checkpoints']
+        self.assertEqual(len({p['va'] for p in points}), len(points))
+        self.assertLess(len(points), fb.MAX_BANDS)
+        for point in points:
+            self.assertFalse(fb.pc_relative(int(point['expected'], 16)))
+            self.assertTrue(point['label'])
 
 
 @unittest.skipUnless(REAL_RAW.is_file(), 'iOS 17 decoded kernel (k17.raw) not present on this Mac')
 class RealKernelTests(unittest.TestCase):
-    """Inject the marker into Apple's iOS 17.7.11 kernel and verify every invariant."""
+    """Inject the markers into Apple's iOS 17.7.11 kernel and verify every invariant."""
 
     def setUp(self):
         from plusra1n.kc import KC
         self.kernel = REAL_RAW.read_bytes()
         self.kc = KC(REAL_RAW)
 
-    def apply(self, colour=0xffffffff):
-        rec = fb.apply_fb_marker(self.kernel, self.kc, colour=colour)
-        return rec.pop('patched'), rec
+    def word(self, data, va):
+        return struct.unpack_from('<I', data, self.kc.offset(va))[0]
 
-    def test_entry_redirects_to_cave_and_stub_returns_to_original(self):
-        out, rec = self.apply()
-        evA, cave, orig = (int(rec[k], 16) for k in ('entry_va', 'cave_va', 'original_target'))
-        entry_word = struct.unpack_from('<I', out, self.kc.offset(evA))[0]
-        self.assertEqual(fb._b_target(entry_word, evA), cave)
-        words = struct.unpack_from('<14I', out, self.kc.offset(cave))
-        self.assertEqual(list(words[:13]), fb.STUB[:13])          # body unchanged except colour words
-        self.assertEqual(fb._b_target(words[fb.BRANCH_BACK], cave + fb.BRANCH_BACK * 4), orig)
-
-    def test_exactly_fifteen_words_change_and_cave_was_blank(self):
-        out, rec = self.apply()
-        cave_off = self.kc.offset(int(rec['cave_va'], 16))
-        self.assertTrue(all(b == 0 for b in self.kernel[cave_off:cave_off + fb.STUB_WORDS * 4]))
+    def test_entry_marker_alone(self):
+        rec = fb.apply_fb_marker(self.kernel, self.kc, colour=0x00ff0000)
+        out = rec.pop('patched')
+        ev, cave, orig = (int(rec[k], 16) for k in ('entry_va', 'cave_va', 'original_target'))
+        self.assertEqual(fb._b_target(self.word(out, ev), ev), cave)
+        self.assertEqual(fb._b_target(self.word(out, cave + fb.E_BACK * 4), cave + fb.E_BACK * 4), orig)
+        self.assertEqual(adr_target(self.word(out, cave + fb.E_ADR * 4), cave + fb.E_ADR * 4), int(rec['data_va'], 16))
+        movz, movk = (self.word(out, cave + i * 4) for i in fb.E_COLOUR)
+        self.assertEqual(((movk >> 5) & 0xffff) << 16 | (movz >> 5) & 0xffff, 0x00ff0000)
         changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
-        self.assertEqual(changed, 1 + fb.STUB_WORDS)
+        self.assertEqual(changed, 1 + len(fb.ENTRY_STUB))
 
-    def test_colour_is_honoured(self):
-        out, rec = self.apply(colour=0x00ff0000)
-        words = struct.unpack_from('<14I', out, self.kc.offset(int(rec['cave_va'], 16)))
-        lo, hi = (words[fb.COLOUR_LO] >> 5) & 0xffff, (words[fb.COLOUR_HI] >> 5) & 0xffff
-        self.assertEqual((hi << 16) | lo, 0x00ff0000)
-        self.assertEqual(rec['colour'], '0x00ff0000')
+    def test_ladder_hooks_every_checkpoint_and_returns(self):
+        points = LADDER['checkpoints']
+        rec = fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=points)
+        out = rec.pop('patched')
+        cave, data = int(rec['cave_va'], 16), int(rec['data_va'], 16)
+        self.assertEqual(data % 16, 0)
+        self.assertEqual([b['band'] for b in rec['bands']], list(range(len(points) + 1)))
+        stub = cave + len(fb.ENTRY_STUB) * 4
+        for band, point in enumerate(points, start=1):
+            va = int(point['va'], 16)
+            self.assertEqual(fb._b_target(self.word(out, va), va), stub)                    # hook -> stub
+            words = [self.word(out, stub + i * 4) for i in range(fb.CP_WORDS)]
+            fixed = [i for i, w in enumerate(fb.CP_STUB) if w is not None]
+            self.assertEqual([words[i] for i in fixed], [fb.CP_STUB[i] for i in fixed])  # template intact
+            self.assertEqual(adr_target(words[fb.CP_ADR], stub + fb.CP_ADR * 4), data)
+            self.assertEqual(words[fb.CP_BAND], 0xd2800000 | band << 5 | 12)
+            self.assertEqual(words[fb.CP_DISPLACED], int(point['expected'], 16))         # original instruction
+            self.assertEqual(fb._b_target(words[fb.CP_BACK], stub + fb.CP_BACK * 4), va + 4)  # and back
+            stub += fb.CP_WORDS * 4
+        # Only the entry, the hooks and the stubs change; the data area starts zeroed.
+        code = len(fb.ENTRY_STUB) + len(points) * fb.CP_WORDS
+        changed = sum(1 for i in range(0, len(self.kernel), 4) if self.kernel[i:i + 4] != out[i:i + 4])
+        self.assertEqual(changed, 1 + len(points) + code)
+        off = self.kc.offset(data)
+        self.assertEqual(out[off:off + fb.DATA_BYTES], b'\0' * fb.DATA_BYTES)
+
+    def test_refuses_a_wrong_checkpoint_word(self):
+        point = dict(LADDER['checkpoints'][0], expected='0xdeadbeef')
+        with self.assertRaisesRegex(PortError, 'expected'):
+            fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=[point])
+
+    def test_refuses_a_pc_relative_checkpoint(self):
+        va = 0xfffffff0071d4078 + 0x10                       # adrp x0, ... in start_first_cpu
+        word = self.word(self.kernel, va)
+        with self.assertRaisesRegex(PortError, 'PC-relative'):
+            fb.apply_fb_ladder(self.kernel, self.kc, checkpoints=[{'va': f'{va:#x}', 'expected': f'{word:#010x}'}])
 
 
 if __name__ == '__main__':
