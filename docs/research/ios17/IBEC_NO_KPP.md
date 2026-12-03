@@ -187,3 +187,16 @@ slot data: 2", "root power domain not yet available: 19"). The faulting `ldr x0,
 (x9 = x0 + 0x40 + 8 * index) on its first argument, which the caller passes through from its own third argument:
 that object pointer is bad (most likely NULL). Before it, the progress codes showed the boot running the sysctl
 startup entries; the kernel itself is past machine_init.
+
+### Why AppleImage4 faults (off-phone analysis, 2026-12-03)
+The console tail and the decoded fault agree. AppleImage4 reaches IOKit init and tries to set up its nonce "magazines"
+(pdmg, cptx, dvdl, c1bt, c1ab, c1gn, c1sm, c1ep): each logs "failed to read nonce slot data: 2" (ENOENT), then
+"root power domain not yet available: 19" (printed from 0xfffffff005b5411c). Shortly after, the data abort: the
+crashing leaf (0xfffffff005b5f904) reads entry[idx] from a fixed property table at obj+0x40..obj+0x138 (31 slots);
+obj is the context passed down as the caller's 3rd argument and is NULL/near-NULL, so obj+0x40+8*idx faults.
+Interpretation: AppleImage4's nonce/power setup depends on platform services the A9 boot does not yet bring up
+(PMGR root power domain; nonce storage behind nvram/SIO). With the power domain absent it proceeds with a
+half-built environment object and then dereferences it. This is downstream of the deferred platform-driver work
+(AppleT8010IO arm-io ranges, PMGR), not a kernel-core A10/A9 difference. Band-aiding the NULL in AppleImage4 would
+only move the fault; the real next step is A9 platform/power support. That step modifies the device tree to describe
+A9 hardware and must be done with the user present (it drives real power/GPIO blocks), so it is not applied unattended.
