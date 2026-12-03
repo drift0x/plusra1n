@@ -20,9 +20,21 @@ from pathlib import Path
 
 from plusra1n.kc import KC
 from plusra1n.kernel_base import signed
+from plusra1n.kernel_chestnut import relocations
 from plusra1n.kernel_rehost import KNOWN_CORRECTIONS, private_targets, slot_segments
 from plusra1n.kernel_transplant import owner, owner_ranges
 from port_sites import mask
+
+# R3a: the five AppleARMPlatform targets of the iOS 16 ApplePMGR that core-private-17 left unmapped, seeded by hand
+# from the two kernels' ApplePMGR import tables (the same named neighbours on both sides) and the masked code. A hand
+# seed is still only accepted with the same independent evidence as any other seed (evidence()/neighbour_rule()).
+HAND_SEEDS = {
+    0xfffffff0059b7690: 0xfffffff005a48694,   # AppleARMFunctionAssertReset code (import slot next to its metaclass)
+    0xfffffff0059b76b0: 0xfffffff005a486b4,   # the function after it (same import neighbourhood)
+    0xfffffff0059b77cc: 0xfffffff005a487c8,   # a 5-instruction virtual forwarder; NOT +0x91004 (that lands mid-function)
+    0xfffffff006ce7758: 0xfffffff006ccbce8,   # AppleARMFunctionAssertReset vtable (import slot after AppleARMFunction's)
+    0xfffffff007a05c90: 0xfffffff007addc90,   # OSMetaClass of AppleARMFunctionAssertReset
+}
 
 
 class Kext:
@@ -324,15 +336,150 @@ def neighbour_rule(d, k, v, t, known, twin):
     return None
 
 
+def slot_pointers(k, stage):
+    """{word VA: (owning kext, target)} for every pointer of the iOS 17 kernel outside the stage's slot into it."""
+    segs = [s for s in k.ksegments(stage['slot']) if s['size']]
+    inside = lambda a: any(s['addr'] <= a < s['addr'] + s['size'] for s in segs)
+    ranges, (base, offsets) = owner_ranges(k), relocations(k)
+    out = {}
+    for off in offsets:
+        a = base + off
+        v = struct.unpack('<Q', k.read(a, 8))[0]
+        if not inside(a) and inside(v):
+            out[a] = (owner(ranges, a)[0], v)
+    return out
+
+
+def counterpart_word(d, k, bundle, word, donor_bundle, known):
+    """The donor kernel's word in the same kext that imports from `donor_bundle` and whose neighbours (4 each side)
+    map to the iOS 17 word's neighbours by exported name: (donor word, donor target, agreeing neighbours), or None
+    unless exactly one candidate agrees on at least two neighbours and disagrees on none."""
+    segs = [s for s in d.ksegments(donor_bundle) if s['size']]
+    inside = lambda a: any(s['addr'] <= a < s['addr'] + s['size'] for s in segs)
+    found = []
+    for seg in d.ksegments(bundle):
+        if seg['name'] not in ('__DATA', '__DATA_CONST') or not seg['size']:
+            continue
+        blob = d.read(seg['addr'], seg['size'])
+        for at in range(0, len(blob) - 7, 8):
+            if not inside(struct.unpack_from('<Q', blob, at)[0]):
+                continue
+            s = seg['addr'] + at
+            agree = disagree = 0
+            for j in (-4, -3, -2, -1, 1, 2, 3, 4):
+                try:
+                    a = struct.unpack('<Q', d.read(s + 8 * j, 8))[0]
+                    b = struct.unpack('<Q', k.read(word + 8 * j, 8))[0]
+                except ValueError:
+                    continue
+                want = known(a)
+                if want is None:
+                    continue
+                agree, disagree = (agree + 1, disagree) if want == b else (agree, disagree + 1)
+            if agree >= 2 and not disagree:
+                found.append((s, struct.unpack_from('<Q', blob, at)[0], agree))
+    return found[0] if len(found) == 1 else None
+
+
+def branch_lookalikes(k, slot):
+    """Words in other kexts' code that decode as B/BL into the slot. The engine refuses a direct branch into a
+    replaced kext; such a word is accepted (listed with its bytes) only if it cannot be an instruction that runs: no
+    direct branch lands on it, the instruction before it never falls through (BR/RET/B), and the address it would
+    branch to is not a branch target inside the slot kext."""
+    from plusra1n.kernel_transplant import branch_targets
+    segs = [s for s in k.ksegments(slot) if s['size']]
+    inside = lambda a: any(s['addr'] <= a < s['addr'] + s['size'] for s in segs)
+    code = next(s for s in segs if s['name'] == '__TEXT_EXEC')
+    slot_targets = branch_targets(k.read(code['addr'], code['size']), code['addr'])
+    found, problems = {}, []
+    for name, entry in k.kexts.items():
+        if name == slot or not entry.get('_PrelinkExecutableLoadAddr'):
+            continue
+        for seg in k.ksegments(name):
+            if seg['name'] != '__TEXT_EXEC' or not seg['size']:
+                continue
+            raw = k.read(seg['addr'], seg['size'])
+            hits = []
+            for i in range(4, len(raw) - 3, 4):
+                w = struct.unpack_from('<I', raw, i)[0]
+                if w & 0x7c000000 == 0x14000000 and inside(seg['addr'] + i + 4 * signed(w & 0x3ffffff, 26)):
+                    hits.append(i)
+            if not hits:
+                continue
+            landing = branch_targets(raw, seg['addr'])
+            mapped = [(s['addr'], s['addr'] + s['vmsize']) for s in k.segments if s['vmsize']]
+            wild = 0
+            for i in range(0, len(raw) - 3, 4):
+                w = struct.unpack_from('<I', raw, i)[0]
+                t = seg['addr'] + i + 4 * signed(w & 0x3ffffff, 26)
+                wild += w & 0x7c000000 == 0x14000000 and not any(a <= t < b for a, b in mapped)
+            for i in hits:
+                va, w = seg['addr'] + i, struct.unpack_from('<I', raw, i)[0]
+                before = struct.unpack_from('<I', raw, i - 4)[0]
+                target = va + 4 * signed(w & 0x3ffffff, 26)
+                stops = before & 0xfffffc1f in (0xd61f0000, 0xd65f0000) or before & 0xfc000000 == 0x14000000
+                if va in landing or not stops or target in slot_targets:
+                    problems.append(f'{va:#x} ({name}): a direct branch into {slot} that may run')
+                    continue
+                found[f'{va:#x}'] = {'kext': name, 'bytes': k.read(va, 8).hex(),
+                                     'why': f'{name.rsplit(".", 1)[-1]} code: decodes as B to {target:#x} inside '
+                                            f'{slot.rsplit(".", 1)[-1]}, which no branch there lands on; the instruction '
+                                            'before it never falls through and no direct branch lands on it: data in '
+                                            f'code ({wild} other B/BL-looking words of this kext point outside the kernel)'}
+    return found, problems
+
+
+def derive_dependents(d, k, stage, kexts, known):
+    """Fill a same_bundle stage's rebind words and its evicted kexts' segments/stale pointer counts; returns problems."""
+    problems = []
+    pointers = slot_pointers(k, stage)
+    evict = stage.get('evict') or {}
+    for name, row in evict.items():
+        row['segments'] = slot_segments(k, name)
+        row['stale_pointers'] = sum(1 for who, _ in pointers.values() if who == name)
+    rebind = {}
+    for word, (who, target) in sorted(pointers.items()):
+        if who in evict:
+            continue
+        hit = counterpart_word(d, k, who, word, stage['donor'], known)
+        if hit is None:
+            problems.append(f'{word:#x} ({who}): no unique counterpart word in the donor kernel')
+            continue
+        donor_word, donor_target, agree = hit
+        why = evidence(d, k, kexts, donor_target, target)
+        if why is None:
+            problems.append(f'{word:#x} ({who}): {donor_target:#x} -> {target:#x} has no evidence')
+            continue
+        short = who.rsplit('.', 1)[-1]
+        rebind[f'{word:#x}'] = {'kext': who, 'old': f'{target:#x}', 'donor': f'{donor_target:#x}',
+                                'why': f'{short} imports it; its donor counterpart {donor_word:#x} (same kext, {agree} '
+                                       f'neighbouring import slots map by name) holds {donor_target:#x}; {why}'}
+    stage['non_instruction_words'], more = branch_lookalikes(k, stage['slot'])
+    problems += more
+    dependents = {n for n, e in k.kexts.items() if stage['slot'] in e.get('OSBundleLibraries', {})}
+    owners = {row['kext'] for row in rebind.values()}
+    if dependents - owners - set(evict):
+        problems.append(f'dependents neither rebound nor evicted: {sorted(dependents - owners - set(evict))}')
+    stage['rebind'] = rebind
+    return problems
+
+
 def derive(d, k, seeds, profile):
     """Fill each stage's slot_segments and bindings; returns {stage id: [unresolved donor VAs]}."""
     from plusra1n.kernel_transplant import fast_symbols
     kexts, earlier, unresolved, proven = {}, {}, {}, {}
-    seeds = {**seeds, **KNOWN_CORRECTIONS}
+    seeds = {**seeds, **KNOWN_CORRECTIONS, **HAND_SEEDS}
     _, donor_names = fast_symbols(d)
     names, _ = fast_symbols(k)
     for stage in profile['stages']:
         stage['slot_segments'] = slot_segments(k, stage['slot'])
+        if stage.get('same_bundle'):
+            def by_name(value):
+                hits = {names[n] for n in donor_names.get(value, []) if n in names}
+                return hits.pop() if len(hits) == 1 else None
+            problems = derive_dependents(d, k, stage, kexts, by_name)
+            if problems:
+                unresolved.setdefault(stage['id'] + ' dependents', []).extend(problems)
         bindings, missing = {}, []
         for v, slots in sorted(private_targets(d, k, stage['donor']).items()):
             bundle, seg = owner(owner_ranges(d), v)
@@ -382,13 +529,14 @@ def main(argv):
     profile = json.loads(path.read_text())
     unresolved = derive(d, k, seeds, profile)
     for sid, missing in unresolved.items():
-        print(f'{sid}: unresolved {len(missing)}: {", ".join(f"{v:#x}" for v in missing)}')
+        print(f'{sid}: unresolved {len(missing)}: {", ".join(v if isinstance(v, str) else f"{v:#x}" for v in missing)}')
+    complete = not any(unresolved.values())
     if check:
         same = original == profile
         print('profile matches the derivation' if same else 'profile DIFFERS from the derivation')
-        return 0 if same else 1
+        return 0 if same and complete else 1
     path.write_text(json.dumps(profile, indent=1) + '\n')
-    return 0
+    return 0 if complete else 1
 
 
 if __name__ == '__main__':

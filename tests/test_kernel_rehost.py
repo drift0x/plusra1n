@@ -98,6 +98,16 @@ class EngineOptInTests(unittest.TestCase):
         self.assertEqual(list(inspect.signature(apply).parameters)[-5:],
                          ['version_marker', 'same_bundle', 'rebind_words', 'evict', 'fold_adrp_add'])
 
+    def test_r3_options_are_off_by_default_and_used_only_by_the_rehost(self):
+        from plusra1n.kernel_transplant import apply, xml_replace_entry
+        parameters = inspect.signature(apply).parameters
+        self.assertEqual({n: parameters[n].default for n in ('same_bundle', 'rebind_words', 'evict', 'fold_adrp_add')},
+                         {'same_bundle': False, 'rebind_words': None, 'evict': None, 'fold_adrp_add': False})
+        self.assertIsNone(inspect.signature(xml_replace_entry).parameters['source'].default)
+        for option in ('same_bundle', 'rebind_words', 'fold_adrp_add'):
+            users = sorted(p.name for p in (ROOT / 'src/plusra1n').glob('*.py') if option in p.read_text())
+            self.assertEqual(users, ['kernel_rehost.py', 'kernel_transplant.py'], option)
+
     def test_branch_targets_sees_every_direct_branch_kind(self):
         import struct
         from plusra1n.kernel_transplant import branch_targets
@@ -109,6 +119,14 @@ class EngineOptInTests(unittest.TestCase):
                  0xd503201f]                 # nop
         raw = struct.pack('<6I', *words)
         self.assertEqual(branch_targets(raw, 0x1000), {0x1010, 0x1014, 0x1018, 0x101c, 0x1020})
+
+    def test_class_scanner_follows_page_value_veneers(self):
+        from plusra1n.kernel_rehost import _adrp_add_loads
+        # 0: adrp x1, page+1 ; 1: add x1, x1, #0x10 ; 2: b veneer(4) ; 3: add x0, x0, #0x8
+        # 4: adrp x0, page+2 ; 5: add x0, x0, #0x20 ; 6: b 3
+        words = (0xb0000001, 0x91004021, 0x14000002, 0x91002000, 0xd0000000, 0x91008000, 0x17fffffd)
+        self.assertEqual(list(_adrp_add_loads(words, 0x10000)),
+                         [(0, 1, 0x11010), (2, 0, 0x12028), (4, 0, 0x12020)])
 
     def test_opt_out_refuses_markers(self):
         from plusra1n.kernel_transplant import apply
@@ -125,16 +143,54 @@ class ProfileTests(unittest.TestCase):
     def test_both_boards_are_equal(self):
         self.assertEqual(*(profile(board) for board in BOARDS))
 
-    def test_stages_are_r1_twister_then_r2_s8000(self):
+    def test_stages_are_r1_twister_r2_s8000_then_r3_the_pmgr_stack(self):
         p = profile()
         rehost.validate_profile(p)
         self.assertEqual([(s['id'], s['donor'], s['slot']) for s in p['stages']],
                          [('R1', 'com.apple.driver.AppleTwisterErrorHandler', 'com.apple.driver.ApplePencilDriver'),
-                          ('R2', 'com.apple.driver.AppleS8000', 'com.apple.AGXG9P')])
+                          ('R2', 'com.apple.driver.AppleS8000', 'com.apple.AGXG9P'),
+                          ('R3a', 'com.apple.driver.ApplePMGR', 'com.apple.driver.ApplePMGR'),
+                          ('R3b', 'com.apple.driver.AppleS8000PMGR', 'com.apple.driver.AppleT8010PMGR')])
         self.assertTrue(all(isinstance(s['enabled'], bool) for s in p['stages']))
         self.assertIs(stage(p, 'R2')['keep_personalities'], True)
-        self.assertEqual(len(stage(p, 'R1')['bindings']), 6)
-        self.assertEqual(len(stage(p, 'R2')['bindings']), 96)
+        self.assertEqual([len(s['bindings']) for s in p['stages']], [6, 96, 14, 83])
+        self.assertEqual([s.get('same_bundle', False) for s in p['stages']], [False, False, True, False])
+
+    def test_no_clpc_soctuner_or_pmp_firmware_is_rehosted(self):
+        donors = {s['donor'] for s in profile()['stages']}
+        for name in ('AppleS8000CLPC', 'AppleS8000SOCTuner', 'ApplePMPFirmware', 'AppleS8000SmartIO'):
+            self.assertNotIn(f'com.apple.driver.{name}', donors)
+
+    def test_r3a_rebinds_exactly_amfis_three_words(self):
+        r3a = stage(profile(), 'R3a')
+        amfi = 'com.apple.driver.AppleMobileFileIntegrity'
+        self.assertEqual({va: (row['kext'], row['old'], row['donor']) for va, row in r3a['rebind'].items()}, {
+            '0xfffffff006d0a1c8': (amfi, '0xfffffff005ae0adc', '0xfffffff005a45734'),   # ApplePMGRNub forwarder
+            '0xfffffff006d0a1d0': (amfi, '0xfffffff005adf0ec', '0xfffffff005a43dbc'),   # ApplePMGRNub forwarder
+            '0xfffffff006d0a1d8': (amfi, '0xfffffff006cf7898', '0xfffffff006d105f8')})  # ApplePMGRNub vtable header
+        self.assertTrue(all('ApplePMGRNub' in row['why'] or 'code' in row['why'] for row in r3a['rebind'].values()))
+
+    def test_r3a_evicts_the_a10_pmgr_clpc_and_soctuner(self):
+        r3a = stage(profile(), 'R3a')
+        self.assertEqual({n: row['stale_pointers'] for n, row in r3a['evict'].items()},
+                         {'com.apple.driver.AppleT8010PMGR': 86, 'com.apple.driver.AppleT8010CLPC': 12,
+                          'com.apple.driver.AppleT8010SOCTuner': 21})
+        self.assertEqual(r3a['defines_once'], ['ApplePMGR', 'ApplePMGRNub'])
+        self.assertIs(r3a['fold_adrp_add'], True)
+        self.assertEqual(list(r3a['non_instruction_words']), ['0xfffffff0062cab74'])     # FairPlayIOKit data in code
+
+    def test_r3b_reaches_applepmgr_only_through_r3a(self):
+        p = profile()
+        r3b = stage(p, 'R3b')['bindings']
+        pmgr = [k for k in r3b if 0xfffffff005a17000 <= int(k, 16) < 0xfffffff005a4fbec
+                or 0xfffffff006d0ac40 <= int(k, 16) < 0xfffffff006d11e10 or 0xfffffff007a071c0 <= int(k, 16) < 0xfffffff007a076a0]
+        self.assertEqual(len(pmgr), 79)
+        self.assertTrue(all(r3b[k] == {**r3b[k], 'stage': 'R3a'} for k in pmgr))
+        self.assertEqual(sorted(k for k, row in r3b.items() if 'target' in row),
+                         ['0xfffffff005c75048', '0xfffffff005c75068', '0xfffffff005c75300', '0xfffffff006ce9f18'])
+        # the five audited-wrong core-private-17 seeds are reached only through R3a, never by a target address
+        for va in rehost.KNOWN_CORRECTIONS:
+            self.assertEqual(r3b[f'{va:#x}']['stage'], 'R3a')
 
     def test_every_binding_explains_itself_and_targets_are_unique(self):
         for s in profile()['stages']:
@@ -152,14 +208,18 @@ class ProfileTests(unittest.TestCase):
         wrong = {0xfffffff005ac568c}
         for s in profile()['stages']:
             for key, row in s['bindings'].items():
-                self.assertNotIn(int(key, 16), rehost.KNOWN_CORRECTIONS)
                 if 'target' in row:
+                    self.assertNotIn(int(key, 16), rehost.KNOWN_CORRECTIONS)
                     self.assertNotIn(int(row['target'], 16), wrong | set(rehost.KNOWN_CORRECTIONS.values()))
-                    self.assertTrue(row['why'].startswith('AppleARMPlatform'), key)    # R1/R2 only reach AppleARMPlatform
+                    self.assertFalse(0xfffffff005aac000 <= int(row['target'], 16) < 0xfffffff005aee6bc, key)  # 17 PMGR
+                    if s['id'] in ('R1', 'R2'):
+                        self.assertTrue(row['why'].startswith('AppleARMPlatform'), key)  # R1/R2 only reach it
 
-    def test_no_binding_points_into_an_evicted_slot(self):
+    def test_no_binding_points_into_an_evicted_slot_or_kext(self):
         p = profile()
         ranges = [(int(a, 16), int(b, 16)) for s in p['stages'] for a, b in s['slot_segments'].values()]
+        ranges += [(int(a, 16), int(b, 16)) for s in p['stages'] for row in (s.get('evict') or {}).values()
+                   for a, b in row['segments'].values()]
         for s in p['stages']:
             for row in s['bindings'].values():
                 if 'target' in row:
@@ -189,6 +249,27 @@ class ProfileTests(unittest.TestCase):
             'stage': 'R2', 'why': 'refers forward to a later stage'}}), 'not an earlier stage')
         self.broken(lambda p: first(p, 'R1').update(stage='R1'), 'exactly one of target/stage')
 
+    def test_validation_refuses_broken_r3_profiles(self):
+        r3a = lambda p: stage(p, 'R3a')
+        a1c8 = lambda p: r3a(p)['rebind']['0xfffffff006d0a1c8']
+        clpc = lambda p: r3a(p)['evict']['com.apple.driver.AppleT8010CLPC']
+        self.broken(lambda p: r3a(p).update(same_bundle=False), 'same_bundle')
+        self.broken(lambda p: stage(p, 'R3b').update(same_bundle=True), 'same_bundle')
+        self.broken(lambda p: stage(p, 'R2').update(rebind={'0xfffffff006d0a1c8': {}}), 'same_bundle|rebind')
+        self.broken(lambda p: a1c8(p).pop('why'), 'no "why"')
+        self.broken(lambda p: a1c8(p).update(old='0xfffffff005a45734'), 'old target is not in the slot')
+        self.broken(lambda p: a1c8(p).update(donor='nonsense'), 'bad old/donor')
+        self.broken(lambda p: clpc(p).pop('why'), 'no "why"')
+        self.broken(lambda p: clpc(p).pop('stale_pointers'), 'stale_pointers')
+        self.broken(lambda p: clpc(p).pop('segments'), 'segments')
+        self.broken(lambda p: r3a(p)['evict'].update({'com.apple.driver.AppleS8000PMGR': clpc(p)}), 'also evicted')
+        self.broken(lambda p: r3a(p)['non_instruction_words']['0xfffffff0062cab74'].update(bytes='17df'), 'bytes')
+        self.broken(lambda p: r3a(p).update(fold_adrp_add='yes'), 'fold_adrp_add')
+        self.broken(lambda p: r3a(p).update(defines_once='ApplePMGRNub'), 'defines_once')
+        # a target binding into an evicted kext (AppleT8010CLPC's code) is refused like one into a slot
+        self.broken(lambda p: stage(p, 'R3b')['bindings']['0xfffffff005c75048'].update(target='0xfffffff006c4f010'),
+                    'evicted kext')
+
 
 class DevicetreeTests(unittest.TestCase):
     def test_aliases_are_disabled_with_a_reason_on_both_boards(self):
@@ -203,6 +284,12 @@ class DevicetreeTests(unittest.TestCase):
         spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
         spec['patches'][0]['enabled'] = True
         with self.assertRaisesRegex(PortError, 'DT17-1'):
+            rehost.check_devicetree(spec)
+
+    def test_an_enabled_bring_up_pmgr_alias_is_refused(self):
+        spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
+        spec['patches'][1]['enabled'] = True
+        with self.assertRaisesRegex(PortError, 'DT17-2.*PMGR'):
             rehost.check_devicetree(spec)
 
     def test_any_field_of_any_kind_is_checked_but_not_commentary(self):
@@ -278,7 +365,8 @@ class RealKernelTests(unittest.TestCase):
         shutil.rmtree(cls.temp, ignore_errors=True)
 
     def test_donors_are_present_with_their_personalities(self):
-        for name in ('com.apple.driver.AppleTwisterErrorHandler', 'com.apple.driver.AppleS8000'):
+        for name in ('com.apple.driver.AppleTwisterErrorHandler', 'com.apple.driver.AppleS8000',
+                     'com.apple.driver.ApplePMGR', 'com.apple.driver.AppleS8000PMGR'):
             self.assertIn(name, self.result.kexts)
             self.assertEqual(self.result.kexts[name]['IOKitPersonalities'], self.donor.kexts[name]['IOKitPersonalities'])
             for library in self.result.kexts[name]['OSBundleLibraries']:
@@ -288,8 +376,8 @@ class RealKernelTests(unittest.TestCase):
                           'AppleS8000PerformanceController', 'AppleS8000PlatformErrorHandler'])
 
     def test_slots_are_gone_and_twins_untouched(self):
-        self.assertNotIn('com.apple.driver.ApplePencilDriver', self.result.kexts)
-        self.assertNotIn('com.apple.AGXG9P', self.result.kexts)
+        for gone in ('com.apple.driver.ApplePencilDriver', 'com.apple.AGXG9P', 'com.apple.driver.AppleT8010PMGR'):
+            self.assertNotIn(gone, self.result.kexts)
         self.assertEqual(len(self.result.kexts), len(self.kc.kexts))
         for twin in ('com.apple.driver.AppleHurricaneErrorHandler', 'com.apple.driver.AppleT8010'):
             self.assertEqual(self.result.kexts[twin], self.kc.kexts[twin])
@@ -299,6 +387,73 @@ class RealKernelTests(unittest.TestCase):
         self.assertEqual([s['output_raw_sha256'] for s in self.receipt['stages'][:2]],
                          ['e50a7316901886e801fb4acbcc7e77711ad6cecee8de1e1828fbaa94fbf35d55',
                           'e01ff2023d7ab6e33900093a5cedd822295535606cba58e511e5c9872921bc09'])
+
+    def test_the_ios17_applepmgr_is_replaced_by_the_ios16_one(self):
+        entry, donor = self.result.kexts['com.apple.driver.ApplePMGR'], self.donor.kexts['com.apple.driver.ApplePMGR']
+        self.assertEqual(entry['IOKitPersonalities'], donor['IOKitPersonalities'])
+        self.assertEqual(entry['_PrelinkExecutableLoadAddr'], self.kc.kexts['com.apple.driver.ApplePMGR']['_PrelinkExecutableLoadAddr'])
+        sizes = {s['name']: s['size'] for s in self.result.ksegments('com.apple.driver.ApplePMGR')}
+        self.assertEqual((sizes['__DATA'], sizes['__DATA_CONST']), (0x4e0, 0x71d0))       # the iOS 16 sizes
+
+    def test_a10_pmgr_clpc_and_soctuner_can_never_load(self):
+        for name in ('com.apple.driver.AppleT8010CLPC', 'com.apple.driver.AppleT8010SOCTuner'):
+            entry = self.result.kexts[name]
+            self.assertNotIn('IOKitPersonalities', entry)
+            self.assertNotIn('OSBundleRequired', entry)
+            self.assertEqual({k: v for k, v in entry.items() if k != 'IOKitPersonalities'},
+                             {k: v for k, v in self.kc.kexts[name].items() if k != 'IOKitPersonalities'})
+            self.assertFalse([n for n, e in self.result.kexts.items() if name in e.get('OSBundleLibraries', {})])
+            for seg in self.kc.ksegments(name):                                    # their code and data are untouched
+                if seg['size'] and seg['addr']:
+                    self.assertEqual(self.result.read(seg['addr'], seg['size']), self.kc.read(seg['addr'], seg['size']))
+        self.assertEqual(rehost.name_matchers(self.result, 'pmgr1,t8010'), [])
+
+    def test_exactly_one_driver_matches_the_phone_pmgr_and_classes_are_defined_once(self):
+        self.assertEqual(rehost.name_matchers(self.result, rehost.PHONE_PMGR),
+                         [('com.apple.driver.AppleS8000PMGR', 'AppleS8000PMGR')])
+        self.assertEqual(rehost.class_definers(self.result, 'ApplePMGRNub'), ['com.apple.driver.ApplePMGR'])
+        self.assertEqual(rehost.class_definers(self.kc, 'ApplePMGRNub'), ['com.apple.driver.ApplePMGR'])
+        self.assertEqual(rehost.class_definers(self.result, 'AppleS8000PMGR'), ['com.apple.driver.AppleS8000PMGR'])
+        self.assertEqual(rehost.class_definers(self.result, 'AppleT8010PMGR'), [])
+        self.assertEqual(self.receipt['checks']['pmgr1,s8000'], 'AppleS8000PMGR')
+
+    def test_amfi_words_point_at_the_transplanted_nub(self):
+        import struct
+        r3a = next(s for s in self.receipt['stages'] if s['id'] == 'R3a')
+        donor_segs = {s['name']: s for s in self.donor.ksegments('com.apple.driver.ApplePMGR')}
+
+        def placed(va):
+            name = next(n for n, s in donor_segs.items() if s['addr'] <= va < s['addr'] + s['size'])
+            return int(r3a['destination'][name]['addr'], 16) + va - donor_segs[name]['addr']
+        word = lambda kc, va: struct.unpack('<Q', kc.read(va, 8))[0]
+        for va, (old, target) in {0xfffffff006d0a1c8: (0xfffffff005ae0adc, 0xfffffff005a45734),
+                                  0xfffffff006d0a1d0: (0xfffffff005adf0ec, 0xfffffff005a43dbc),
+                                  0xfffffff006d0a1d8: (0xfffffff006cf7898, 0xfffffff006d105f8)}.items():
+            self.assertEqual(word(self.kc, va), old)
+            self.assertEqual(word(self.result, va), placed(target))
+        # the forwarders (ldr x0,[x0,#0x88]; cbz; ldr x8,[x0]; ldr x1/x2,[x8,#slot]; br) arrive byte for byte
+        for target in (0xfffffff005a45734, 0xfffffff005a43dbc):
+            self.assertEqual(self.result.read(placed(target), 20), self.donor.read(target, 20))
+        # the vtable header points at the transplanted ApplePMGRNub metaclass (its own pointer, relocated)
+        self.assertEqual(word(self.result, placed(0xfffffff006d105f8)), placed(word(self.donor, 0xfffffff006d105f8)))
+        # nothing else of AMFI changed
+        for seg in self.kc.ksegments('com.apple.driver.AppleMobileFileIntegrity'):
+            if seg['size'] and seg['addr']:
+                a, b = bytearray(self.kc.read(seg['addr'], seg['size'])), bytearray(self.result.read(seg['addr'], seg['size']))
+                for va in (0xfffffff006d0a1c8, 0xfffffff006d0a1d0, 0xfffffff006d0a1d8):
+                    if seg['addr'] <= va < seg['addr'] + seg['size']:
+                        a[va - seg['addr']:va - seg['addr'] + 8] = b[va - seg['addr']:va - seg['addr'] + 8]
+                self.assertEqual(a, b)
+        self.assertEqual(self.result.kexts['com.apple.driver.AppleMobileFileIntegrity'],
+                         self.kc.kexts['com.apple.driver.AppleMobileFileIntegrity'])
+
+    def test_no_other_pointer_into_the_replaced_applepmgr(self):
+        r3a = stage(profile(), 'R3a')
+        exempt = {'com.apple.driver.AppleT8010CLPC', 'com.apple.driver.AppleT8010SOCTuner',
+                  'com.apple.driver.AppleS8000PMGR'}
+        self.assertEqual(rehost.check_slot_pointers(self.result, r3a, exempt), 3 + 12 + 21 + 80)
+        with self.assertRaisesRegex(PortError, 'still points into'):
+            rehost.check_slot_pointers(self.result, r3a, exempt - {'com.apple.driver.AppleT8010CLPC'})
 
     def test_cpu_ctrr_and_errata_words_are_unchanged(self):
         spans = rehost.patched_spans(self.cpu, self.ctrr, self.errata_profile, self.errata)
@@ -310,8 +465,13 @@ class RealKernelTests(unittest.TestCase):
     def test_result_is_still_a_kernelcache_with_the_same_outer_layout(self):
         self.assertEqual(self.result.segments, self.kc.segments)
         self.assertEqual(len(self.after), len(self.before))
-        self.assertEqual([s['id'] for s in self.receipt['stages']], ['R1', 'R2'])
-        self.assertEqual([s['private_bindings'] for s in self.receipt['stages']], [6, 96])
+        self.assertEqual([s['id'] for s in self.receipt['stages']], ['R1', 'R2', 'R3a', 'R3b'])
+        self.assertEqual([s['private_bindings'] for s in self.receipt['stages']], [6, 96, 14, 83])
+        r3a = self.receipt['stages'][2]
+        self.assertEqual(r3a['stale_evicted_pointers'], {'com.apple.driver.AppleT8010PMGR': 86,
+                                                         'com.apple.driver.AppleT8010CLPC': 12,
+                                                         'com.apple.driver.AppleT8010SOCTuner': 21})
+        self.assertEqual(len(r3a['rebound_dependent_words']), 3)
 
     def test_profile_matches_its_derivation(self):
         sys.path.insert(0, str(ROOT / 'tools'))
@@ -321,8 +481,43 @@ class RealKernelTests(unittest.TestCase):
         seeds = json.loads((ROOT / 'docs/research/ios17/rehost/core-private-17.json').read_text())['mapped']
         unresolved = derive_rehost_bindings.derive(self.donor, self.kc, {int(a, 16): int(b, 16) for a, b in seeds.items()},
                                                    fresh)
-        self.assertEqual(unresolved, {'R1': [], 'R2': []})
+        self.assertEqual(unresolved, {'R1': [], 'R2': [], 'R3a': [], 'R3b': []})
         self.assertEqual(fresh, p)
+
+    def r3_variant(self, edit):
+        p = profile()
+        edit(p)
+        temp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, temp, True)
+        return rehost.apply_stages(self.before, DONOR, p, temp)
+
+    def test_a_dependent_pointer_neither_rebound_nor_evicted_stops_the_build(self):
+        with self.assertRaisesRegex(PortError, 'External pointer into Orion|dependent bundle'):
+            self.r3_variant(lambda p: stage(p, 'R3a')['rebind'].pop('0xfffffff006d0a1d8'))
+        with self.assertRaisesRegex(PortError, 'External pointer into Orion|dependent bundle'):
+            self.r3_variant(lambda p: stage(p, 'R3a')['evict'].pop('com.apple.driver.AppleT8010CLPC'))
+
+    def test_a_moved_rebind_word_or_wrong_stale_count_stops_the_build(self):
+        with self.assertRaisesRegex(PortError, 'Rebind word changed'):
+            self.r3_variant(lambda p: stage(p, 'R3a')['rebind']['0xfffffff006d0a1c8'].update(old='0xfffffff005ae0ae0'))
+        with self.assertRaisesRegex(PortError, 'pointers into'):
+            self.r3_variant(lambda p: stage(p, 'R3a')['evict']['com.apple.driver.AppleT8010CLPC'].update(stale_pointers=11))
+
+    def test_r3b_without_r3a_stops_the_build(self):
+        with self.assertRaisesRegex(PortError, 'needs stage R3a'):
+            self.r3_variant(lambda p: stage(p, 'R3a').update(enabled=False))
+
+    def test_r3a_alone_leaves_the_phone_pmgr_unmatched(self):
+        # bisect mode: the iOS 16 ApplePMGR only as AMFI's library, no PMGR driver for pmgr1,s8000, A10 PMGR evicted
+        out, receipt = self.r3_variant(lambda p: stage(p, 'R3b').update(enabled=False))
+        path = self.temp / 'r3a-only.raw'
+        path.write_bytes(out)
+        from plusra1n.kc import KC
+        kc = KC(path)
+        self.assertEqual(rehost.name_matchers(kc, rehost.PHONE_PMGR), [])
+        self.assertEqual(rehost.name_matchers(kc, rehost.A10_PMGR), [])
+        self.assertNotIn('IOKitPersonalities', kc.kexts['com.apple.driver.AppleT8010PMGR'])
+        self.assertEqual(receipt['stages'][3], {'id': 'R3b', 'enabled': False})
 
     def test_an_unresolved_binding_stops_the_build(self):
         p = profile()

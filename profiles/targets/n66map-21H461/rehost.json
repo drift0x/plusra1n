@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "applies_to_both_boards": true,
- "note": "Re-host of the A9 SoC drivers into the iOS 17 kernel test (docs/research/ios17/REHOST.md, 'Re-host audit'). Applied by build_ios17_kernel after the A9 errata and before the framebuffer markers; 'ios17-kernel --no-rehost' skips all stages, and 'enabled' skips one (R2 needs R1). Each stage moves one driver of the pinned A9 donor into the allocation of an A10-only kext nothing depends on. Bindings are filled by tools/derive_rehost_bindings.py from rehost/core-private-17.json, each re-proven by independent evidence ('why'); a private target without a binding stops the build. R1/R2 reference no ApplePMGR target, so none of the five audited-wrong PMGR seeds is used here (R3). With the re-host, DT17-1/DT17-2 must stay disabled. RESEARCH, never booted.",
+ "note": "Re-host of the A9 SoC drivers into the iOS 17 kernel test (docs/research/ios17/REHOST.md, 'Re-host audit'). Applied by build_ios17_kernel after the A9 errata and before the framebuffer markers; 'ios17-kernel --no-rehost' skips all stages, and 'enabled' skips one (R2 needs R1). Each stage moves one driver of the pinned A9 donor into the allocation of an A10-only kext nothing depends on. Bindings are filled by tools/derive_rehost_bindings.py from rehost/core-private-17.json, each re-proven by independent evidence ('why'); a private target without a binding stops the build. R1/R2 reference no ApplePMGR target; R3a transplants the iOS 16 ApplePMGR itself and R3b binds AppleS8000PMGR into it through the stage, so none of the five audited-wrong PMGR seeds is used. R3a is the one same_bundle stage: it rebinds AMFI's three ApplePMGR imports and evicts the A10 PMGR/CLPC/SOCTuner. With the re-host, DT17-1/DT17-2 must stay disabled. RESEARCH: R1+R2 booted (arm-io works); R3 never booted. R3b can be disabled alone to bisect (R3a then only replaces AMFI's library).",
  "donor": {
   "description": "iPad6,11 iPadOS 16.7.16 (20H392) kernelcache.release.ipad6f, decoded with img4 -i (Darwin 22.6.0)",
   "raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
@@ -475,6 +475,560 @@
     "0xfffffff007a05f78": {
      "target": "0xfffffff007addf78",
      "why": "AppleARMPlatform __DATA: 7 of 10 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMPerformanceController' (its constructor passes that name in both kernels)"
+    }
+   }
+  },
+  {
+   "id": "R3a",
+   "enabled": true,
+   "keep_personalities": true,
+   "same_bundle": true,
+   "fold_adrp_add": true,
+   "fold_adrp_add_note": "The iOS 16 ApplePMGR's __TEXT lands 0x3c0 off its page offset (its header must stay at the slot's start) and __DATA 0x80 off: 3607 ADRPs would need 12-byte veneers but the slot's spare __TEXT_EXEC holds 3302. Each ADRP xR immediately followed by ADD xR, xR, #lo12 (no branch lands on the ADD) is rewritten in place to the final address instead; the ~30 other ADRPs still get veneers.",
+   "donor": "com.apple.driver.ApplePMGR",
+   "slot": "com.apple.driver.ApplePMGR",
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "purpose": "REHOST.md audit Option B: the iOS 16 ApplePMGR (the base class AppleS8000PMGR was built against: instance 0x36968, 325-slot vtable) replaces the iOS 17 ApplePMGR (0x4b8a8, 340 slots, parses DT properties the phone lacks) in that kext's own allocation, under the same bundle id, so R3b's AppleS8000PMGR runs on the ABI it was compiled for. ApplePMGR's own personality (AppleBringUpPMGR, pmgr1,bring-up) matches no phone node: it loads as AMFI's and AppleS8000PMGR's library. AMFI's three imports (ApplePMGRNub's vtable header and two forwarders) are rebound into the transplanted driver; the A10 PMGR/CLPC/SOCTuner, which link against the iOS 17 ApplePMGR's layout, are evicted.",
+   "slot_note": "Every segment of the iOS 16 ApplePMGR fits the iOS 17 one (TEXT 0xcd9f<=0xe5ca, TEXT_EXEC 0x38bec<=0x426bc, DATA 0x4e0<=0x510, DATA_CONST 0x71d0<=0x7c18). XNU <-> ApplePMGR goes through IOPMGR, whose 177-slot vtable is identical by name in both kernels.",
+   "defines_once": [
+    "ApplePMGR",
+    "ApplePMGRNub"
+   ],
+   "evict": {
+    "com.apple.driver.AppleT8010PMGR": {
+     "why": "A10 PMGR (pmgr1,t8010), built against the iOS 17 ApplePMGR's layout; its pointers into ApplePMGR would land in the iOS 16 code. Personalities dropped so it can never load; R3b then reuses its allocation for AppleS8000PMGR.",
+     "segments": {
+      "__TEXT": [
+       "0xfffffff00595e440",
+       "0xfffffff00595f605"
+      ],
+      "__TEXT_EXEC": [
+       "0xfffffff006a3c000",
+       "0xfffffff006a3fad8"
+      ],
+      "__DATA": [
+       "0xfffffff007bffd80",
+       "0xfffffff007bffec8"
+      ],
+      "__DATA_CONST": [
+       "0xfffffff006f81dc0",
+       "0xfffffff006f82b60"
+      ]
+     },
+     "stale_pointers": 86
+    },
+    "com.apple.driver.AppleT8010CLPC": {
+     "why": "A10 CPU performance controller, links against the iOS 17 ApplePMGR's layout (its pointers would land in the iOS 16 code). Not needed for AMFI/USB; personalities dropped, nothing links against it, so it can never load. Its code and data stay, unused.",
+     "segments": {
+      "__TEXT": [
+       "0xfffffff0059c7f00",
+       "0xfffffff0059ceee0"
+      ],
+      "__TEXT_EXEC": [
+       "0xfffffff006c4f000",
+       "0xfffffff006c73b60"
+      ],
+      "__DATA": [
+       "0xfffffff007c2db80",
+       "0xfffffff007c30320"
+      ],
+      "__DATA_CONST": [
+       "0xfffffff006fe7080",
+       "0xfffffff006ff0bf8"
+      ]
+     },
+     "stale_pointers": 12
+    },
+    "com.apple.driver.AppleT8010SOCTuner": {
+     "why": "A10 SoC tuner, links against the iOS 17 ApplePMGR's layout (its pointers would land in the iOS 16 code). Not needed for AMFI/USB; personalities dropped, nothing links against it, so it can never load. Its code and data stay, unused.",
+     "segments": {
+      "__TEXT": [
+       "0xfffffff0056cda80",
+       "0xfffffff0056ce3f8"
+      ],
+      "__TEXT_EXEC": [
+       "0xfffffff006671000",
+       "0xfffffff0066723d4"
+      ],
+      "__DATA": [
+       "0xfffffff007bde2c0",
+       "0xfffffff007bde3e8"
+      ],
+      "__DATA_CONST": [
+       "0xfffffff006f16a40",
+       "0xfffffff006f178d0"
+      ]
+     },
+     "stale_pointers": 21
+    }
+   },
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff00538c080",
+     "0xfffffff00539a64a"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff005aac000",
+     "0xfffffff005aee6bc"
+    ],
+    "__DATA": [
+     "0xfffffff007adf240",
+     "0xfffffff007adf750"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006cf1800",
+     "0xfffffff006cf9418"
+    ]
+   },
+   "rebind": {
+    "0xfffffff006d0a1c8": {
+     "kext": "com.apple.driver.AppleMobileFileIntegrity",
+     "old": "0xfffffff005ae0adc",
+     "donor": "0xfffffff005a45734",
+     "why": "AppleMobileFileIntegrity imports it; its donor counterpart 0xfffffff006d20c78 (same kext, 6 neighbouring import slots map by name) holds 0xfffffff005a45734; ApplePMGR code: first 9 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff006d0a1d0": {
+     "kext": "com.apple.driver.AppleMobileFileIntegrity",
+     "old": "0xfffffff005adf0ec",
+     "donor": "0xfffffff005a43dbc",
+     "why": "AppleMobileFileIntegrity imports it; its donor counterpart 0xfffffff006d20c80 (same kext, 6 neighbouring import slots map by name) holds 0xfffffff005a43dbc; ApplePMGR code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff006d0a1d8": {
+     "kext": "com.apple.driver.AppleMobileFileIntegrity",
+     "old": "0xfffffff006cf7898",
+     "donor": "0xfffffff006d105f8",
+     "why": "AppleMobileFileIntegrity imports it; its donor counterpart 0xfffffff006d20c88 (same kext, 6 neighbouring import slots map by name) holds 0xfffffff006d105f8; ApplePMGR __DATA_CONST: the 16-byte header of a vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'ApplePMGRNub' (its constructor passes that name in both kernels)"
+    }
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7100": {
+     "target": "0xfffffff005a48104",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7238": {
+     "target": "0xfffffff005a4823c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059b7690": {
+     "target": "0xfffffff005a48694",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b76b0": {
+     "target": "0xfffffff005a486b4",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b77cc": {
+     "target": "0xfffffff005a487c8",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff006ce7620": {
+     "target": "0xfffffff006ccbbb0",
+     "why": "AppleARMPlatform __DATA_CONST: 10 of 10 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006ce7758": {
+     "target": "0xfffffff006ccbce8",
+     "why": "AppleARMPlatform __DATA_CONST: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c58": {
+     "target": "0xfffffff007addc58",
+     "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c60": {
+     "target": "0xfffffff007addc60",
+     "why": "AppleARMPlatform __DATA: 6 of 6 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05c90": {
+     "target": "0xfffffff007addc90",
+     "why": "AppleARMPlatform __DATA: 3 of 8 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunctionAssertReset' (its constructor passes that name in both kernels)"
+    }
+   },
+   "non_instruction_words": {
+    "0xfffffff0062cab74": {
+     "kext": "com.apple.driver.FairPlayIOKit",
+     "bytes": "0d96df174ac88052",
+     "why": "FairPlayIOKit code: decodes as B to 0xfffffff005ab03a8 inside ApplePMGR, which no branch there lands on; the instruction before it never falls through and no direct branch lands on it: data in code (55 other B/BL-looking words of this kext point outside the kernel)"
+    }
+   }
+  },
+  {
+   "id": "R3b",
+   "enabled": true,
+   "keep_personalities": true,
+   "donor": "com.apple.driver.AppleS8000PMGR",
+   "slot": "com.apple.driver.AppleT8010PMGR",
+   "twin": "com.apple.driver.AppleT8010PMGR",
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "purpose": "The A9 PMGR (AppleS8000PMGR on the phone's pmgr1,s8000 node): power gates, clocks, DVFM, and the ApplePMGRNub AMFI looks up ('AMFI: No PMGR?'). Every one of its ApplePMGR targets is inside R3a's transplanted iOS 16 ApplePMGR (resolved from R3a's placement), so none of core-private-17's ApplePMGR bindings (five of them audited wrong) is used.",
+   "slot_note": "AppleT8010PMGR: its iOS 17 twin, evicted by R3a, no dependents, every segment fits.",
+   "defines_once": [
+    "AppleS8000PMGR"
+   ],
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff00595e440",
+     "0xfffffff00595f605"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff006a3c000",
+     "0xfffffff006a3fad8"
+    ],
+    "__DATA": [
+     "0xfffffff007bffd80",
+     "0xfffffff007bffec8"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006f81dc0",
+     "0xfffffff006f82b60"
+    ]
+   },
+   "bindings": {
+    "0xfffffff005a1703c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x3c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a17164": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x164, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a171e0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1e0, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a17e0c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0xe0c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a19410": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2410, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a19420": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2420, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1961c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x261c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1962c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x262c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1aec0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x3ec0, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1b7a4": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x47a4, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1b7ac": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x47ac, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1d8c8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x68c8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a1da7c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x6a7c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a299d0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x129d0, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a29d14": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x12d14, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a29eac": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x12eac, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2a22c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1322c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2bc10": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x14c10, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2c0d4": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x150d4, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2dde8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x16de8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2de6c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x16e6c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e080": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17080, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e0ac": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x170ac, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e180": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17180, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e588": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17588, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e714": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17714, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2e94c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1794c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2eb6c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17b6c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ec48": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17c48, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ec60": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17c60, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ec78": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17c78, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ed9c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17d9c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ee28": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17e28, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ef54": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17f54, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2ef88": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17f88, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2efc0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x17fc0, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f02c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1802c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f044": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18044, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f060": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18060, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f100": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18100, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f1a4": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x181a4, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f628": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18628, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f698": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18698, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f700": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18700, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f774": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18774, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f848": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18848, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2f8f4": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x188f4, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a2fdf8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x18df8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a303ac": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x193ac, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a30424": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x19424, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a30498": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x19498, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a32dc8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1bdc8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3302c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c02c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a330d8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c0d8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3315c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c15c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a334f8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c4f8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a33504": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c504, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3382c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c82c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a33874": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1c874, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a346ac": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x1d6ac, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a374c8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x204c8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a37edc": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x20edc, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a38264": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x21264, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3a890": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x23890, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3abd0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x23bd0, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3ac10": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x23c10, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3c018": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x25018, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3c01c": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2501c, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3c0ec": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x250ec, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3c1bc": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x251bc, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3ce28": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x25e28, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3d2fc": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x262fc, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a3d560": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x26560, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a411b8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2a1b8, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a41404": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2a404, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a41850": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2a850, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005a41974": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __TEXT_EXEC+0x2a974, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff005c75048": {
+     "target": "0xfffffff005c45048",
+     "why": "Libm code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005c75068": {
+     "target": "0xfffffff005c45068",
+     "why": "Libm code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005c75300": {
+     "target": "0xfffffff005c45240",
+     "why": "Libm code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff006ce9f18": {
+     "target": "0xfffffff006cce4a8",
+     "why": "AppleARMPlatform __DATA_CONST: imported by AppleAE2Audio in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006d0b0a8": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __DATA_CONST+0x468, which stage R3a transplants; resolved from its placement"
+    },
+    "0xfffffff007a072d0": {
+     "stage": "R3a",
+     "why": "inside ApplePMGR __DATA+0x110, which stage R3a transplants; resolved from its placement"
     }
    }
   }

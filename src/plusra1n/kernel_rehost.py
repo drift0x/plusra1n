@@ -9,12 +9,19 @@ docs/research/ios17/rehost/core-private-17.json by tools/derive_rehost_bindings.
 - {"stage": "R1"}: an address inside the driver an earlier stage transplanted (resolved from that stage's placement).
 Every private target of the donor must have a binding and every binding must be used, or the build stops.
 
+A stage may also replace a kext that others depend on by the donor's copy of the same bundle (R3a: the iOS 16
+ApplePMGR into the iOS 17 ApplePMGR's allocation): "same_bundle": true, "rebind" (the dependents' pointer words into
+the slot, each pinned to its old target and moved to a reviewed donor address) and "evict" (kexts that still point into
+the slot and are made unable to load). After every such stage no pointer outside the slot, the evicted kexts and the
+re-hosted donors may point into the slot except the rebind words (check_slot_pointers).
+
 The engine changes only the slot's four segments and the prelink XML, so the A10-CPU/CTRR/A9-errata words, their code
 caves (in XNU's own __TEXT_EXEC) and the AppleImage4 errata site (another kext) are untouched; build_ios17_kernel
 runs the re-host after the A9 errata and before the framebuffer markers, and checks those words again afterwards.
 RESEARCH, unverified on hardware.
 """
 import hashlib
+import re
 import shutil
 import struct
 import tempfile
@@ -38,7 +45,51 @@ KNOWN_CORRECTIONS = {0xfffffff005a30424: 0xfffffff005ac6424, 0xfffffff005a2eb6c:
 # Devicetree compatibles that would start the iOS 17 twins of R1/R2 (AppleHurricaneErrorHandler defines the same
 # AppleARM64ErrorHandler class as AppleTwisterErrorHandler; AppleT8010 depends on it): never alongside the re-host.
 TWIN_COMPATIBLES = ('t8010', 'hurricane', 'cpu-error-handler')
+# With R3 the phone's pmgr node (pmgr1,s8000) is driven by the transplanted iOS 16 ApplePMGR + AppleS8000PMGR; an
+# alias to the generic bring-up PMGR (DT17-2) would start a second PMGR driver on the same registers.
+FORBIDDEN_ALIASES = TWIN_COMPATIBLES + ('bring-up',)
+# The phone's pmgr node: exactly one driver may match it once R3b runs, and nothing may match the A10's.
+PHONE_PMGR, A10_PMGR = 'pmgr1,s8000', 'pmgr1,t8010'
 SEGMENTS = ('__TEXT', '__TEXT_EXEC', '__DATA', '__DATA_CONST')
+HEX = re.compile(r'0xfffffff0[0-9a-f]{8}')
+
+
+def segment_ranges(segs, what: str) -> dict[str, tuple[int, int]]:
+    require(isinstance(segs, dict) and set(segs) == set(SEGMENTS), f'{what} must list {", ".join(SEGMENTS)}.')
+    ranges = {n: (int(a, 16), int(b, 16)) for n, (a, b) in segs.items()}
+    require(all(a < b for a, b in ranges.values()), f'{what}: empty segment.')
+    return ranges
+
+
+def _check_dependents(stage: dict, ranges: dict, evicted: list) -> None:
+    """rebind/evict/defines_once of one stage (see the module docstring)."""
+    sid, same = stage['id'], stage.get('same_bundle', False)
+    require(isinstance(same, bool) and same == (stage['donor'] == stage['slot']),
+            f'{sid}: same_bundle must be true exactly when the donor replaces its own bundle id.')
+    for va, row in (stage.get('rebind') or {}).items():
+        require(same, f'{sid}: rebind is only for a same_bundle stage.')
+        require(bool(HEX.fullmatch(va)) and isinstance(row.get('kext'), str) and row['kext'].startswith('com.apple.'),
+                f'{sid} rebind {va}: needs the owning kext.')
+        require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} rebind {va}: no "why".')
+        require(all(HEX.fullmatch(str(row.get(key, ''))) for key in ('old', 'donor')), f'{sid} rebind {va}: bad old/donor.')
+        require(any(a <= int(row['old'], 16) < b for a, b in ranges.values()),
+                f'{sid} rebind {va}: its old target is not in the slot.')
+        require(not any(a <= int(va, 16) < b for a, b in ranges.values()), f'{sid} rebind {va}: the word is in the slot.')
+    for name, row in (stage.get('evict') or {}).items():
+        require(same, f'{sid}: evict is only for a same_bundle stage.')
+        require(name.startswith('com.apple.') and name != stage['slot'], f'{sid}: bad eviction {name}.')
+        require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} evict {name}: no "why".')
+        require(isinstance(row.get('stale_pointers'), int), f'{sid} evict {name}: stale_pointers must be counted.')
+        evicted.append((sid, name, segment_ranges(row.get('segments'), f'{sid} evict {name}: segments')))
+    for va, row in (stage.get('non_instruction_words') or {}).items():
+        require(same, f'{sid}: non_instruction_words is only for a same_bundle stage.')
+        require(bool(HEX.fullmatch(va)) and bool(re.fullmatch(r'[0-9a-f]{16}', str(row.get('bytes')))),
+                f'{sid} non-instruction word {va}: bad address or bytes.')
+        require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} non-instruction word {va}: no "why".')
+    require(isinstance(stage.get('fold_adrp_add', False), bool), f'{sid}: fold_adrp_add must be a boolean.')
+    defines = stage.get('defines_once', [])
+    require(isinstance(defines, list) and all(isinstance(c, str) and c for c in defines),
+            f'{sid}: defines_once must list class names.')
 
 
 def validate_profile(profile: dict) -> list[dict]:
@@ -46,7 +97,7 @@ def validate_profile(profile: dict) -> list[dict]:
     require(profile.get('schema') == 1, f'Unexpected {PROFILE} schema.')
     require(profile.get('donor', {}).get('raw_sha256') == DONOR_SHA256,
             f'{PROFILE} must pin the iPad6,11 16.7.16 donor kernel ({DONOR_SHA256[:16]}...).')
-    stages, seen, slots = profile.get('stages') or [], [], []
+    stages, seen, slots, evicted = profile.get('stages') or [], [], [], []
     require(stages, f'{PROFILE} has no stages.')
     by_donor_va = {}
     for stage in stages:
@@ -57,11 +108,9 @@ def validate_profile(profile: dict) -> list[dict]:
         require(isinstance(stage.get('keep_personalities', True), bool), f'{sid}: keep_personalities must be a boolean.')
         for key in ('donor', 'slot'):
             require(isinstance(stage.get(key), str) and stage[key].startswith('com.apple.'), f'{sid}: bad {key}.')
-        segs = stage.get('slot_segments') or {}
-        require(set(segs) == set(SEGMENTS), f'{sid}: slot_segments must list {", ".join(SEGMENTS)}.')
-        ranges = {n: (int(a, 16), int(b, 16)) for n, (a, b) in segs.items()}
-        require(all(a < b for a, b in ranges.values()), f'{sid}: empty slot segment.')
+        ranges = segment_ranges(stage.get('slot_segments'), f'{sid}: slot_segments')
         slots.append((sid, ranges))
+        _check_dependents(stage, ranges, evicted)
         targets = {}
         for donor_va, row in (stage.get('bindings') or {}).items():
             va = int(donor_va, 16)
@@ -77,18 +126,28 @@ def validate_profile(profile: dict) -> list[dict]:
             targets[target] = donor_va
             require(by_donor_va.setdefault(va, target) == target, f'{donor_va}: stages disagree on its target.')
         seen.append(sid)
-    for sid, ranges in slots:
+    regions = [(sid, 'slot', ranges) for sid, ranges in slots]
+    regions += [(sid, f'kext {name}', ranges) for sid, name, ranges in evicted]
+    for sid, what, ranges in regions:
         for other in stages:
             for donor_va, row in (other.get('bindings') or {}).items():
                 if 'target' in row:
                     t = int(row['target'], 16)
                     require(not any(a <= t < b for a, b in ranges.values()),
-                            f'{other["id"]} {donor_va}: binds into {sid}\'s evicted slot.')
+                            f'{other["id"]} {donor_va}: binds into {sid}\'s evicted {what}.')
+    require(not {s['donor'] for s in stages} & {name for _, name, _ in evicted}, 'A re-host donor is also evicted.')
     return stages
 
 
+def evicted_ranges(stages: list[dict]) -> dict[str, dict[str, tuple[int, int]]]:
+    """{bundle: segment ranges} of every kext an enabled stage evicts."""
+    return {name: segment_ranges(row['segments'], name) for stage in stages if stage['enabled']
+            for name, row in (stage.get('evict') or {}).items()}
+
+
 def check_devicetree(patches: dict) -> None:
-    """No enabled devicetree patch may start R1/R2's iOS 17 twins (AppleT8010, AppleHurricaneErrorHandler).
+    """No enabled devicetree patch may start R1/R2's iOS 17 twins (AppleT8010, AppleHurricaneErrorHandler) or a
+    second PMGR driver next to R3's (the generic bring-up PMGR).
 
     Every string the patch carries is checked (any kind, any field), except its own commentary."""
     commentary = {'id', 'hypothesis', 'safety', 'note', 'disabled_because', 'why'}
@@ -107,9 +166,9 @@ def check_devicetree(patches: dict) -> None:
     for patch in patches.get('patches', []):
         if patch.get('enabled', True):
             text = ' '.join(strings(patch)).lower()
-            require(not any(word in text for word in TWIN_COMPATIBLES),
+            require(not any(word in text for word in FORBIDDEN_ALIASES),
                     f"Devicetree patch {patch['id']} is enabled: with the re-host it would start a second "
-                    'AppleARM64ErrorHandler/arm-io driver. Disable it (enabled=false) or build with --no-rehost.')
+                    'AppleARM64ErrorHandler/arm-io/PMGR driver. Disable it (enabled=false) or build with --no-rehost.')
 
 
 def pinned_donor(candidates: list[Path], cache: Path, pin: str = DONOR_SHA256) -> Path:
@@ -173,6 +232,135 @@ def slot_segments(kernel, bundle: str) -> dict[str, list[str]]:
             if s['name'] in SEGMENTS}
 
 
+def _adrp_add_loads(words: tuple, start: int):
+    """(index, destination register, address) for each ADRP + ADD (immediate) pair, the ADD within 4 instructions.
+    A transplant's page-value veneer (the ADRP replaced by B to ADRP; ADD; B back) counts as an ADRP at the B, with
+    the veneer's value as its page."""
+    def page_of(w, pc):
+        imm = ((w >> 29) & 3) | (((w >> 5) & 0x7ffff) << 2)
+        return (pc & ~0xfff) + ((imm - (1 << 21) if imm >> 20 else imm) << 12)
+
+    def adrp(i):
+        w = words[i]
+        if w & 0x9f000000 == 0x90000000:
+            return w & 31, page_of(w, start + 4 * i)
+        if w & 0xfc000000 == 0x14000000:                   # B: a veneer?
+            j = i + ((w & 0x3ffffff) - (1 << 26) if w & (1 << 25) else w & 0x3ffffff)
+            if 0 <= j and j + 2 < len(words) and words[j] & 0x9f000000 == 0x90000000:
+                reg, add, back = words[j] & 31, words[j + 1], words[j + 2]
+                k = j + 2 + ((back & 0x3ffffff) - (1 << 26) if back & (1 << 25) else back & 0x3ffffff)
+                if (add & 0xffc00000 == 0x91000000 and (add >> 5) & 31 == reg == add & 31
+                        and back & 0xfc000000 == 0x14000000 and k == i + 1):
+                    return reg, page_of(words[j], start + 4 * j) + ((add >> 10) & 0xfff)
+        return None
+
+    for i in range(len(words)):
+        hit = adrp(i)
+        if hit is None:
+            continue
+        reg, page = hit
+        for a in words[i + 1:i + 5]:
+            if a & 0xffc00000 == 0x91000000 and (a >> 5) & 31 == reg:
+                yield i, a & 31, page + ((a >> 10) & 0xfff)
+                break
+
+
+def class_definers(kc, cls: str) -> list[str]:
+    """Kexts whose code constructs an OSMetaClass named `cls`: an ADRP+ADD of the class-name string into x1 next to
+    (within 8 instructions of) an ADRP+ADD of an address in the same kext's __DATA/__DATA_CONST into x0, as every
+    OSMetaClass constructor call does. A kext that only looks the class up by name (x0 = the string) does not count."""
+    needle, found = cls.encode() + b'\0', []
+    for name, entry in kc.kexts.items():
+        if not entry.get('_PrelinkExecutableLoadAddr'):
+            continue
+        segs = {s['name']: s for s in kc.ksegments(name) if s['size'] and s['addr']}
+        if '__TEXT' not in segs or '__TEXT_EXEC' not in segs:
+            continue
+        text = kc.read(segs['__TEXT']['addr'], segs['__TEXT']['size'])
+        strings, at = set(), text.find(needle)
+        while at >= 0:                  # the linker may merge a name into the tail of a longer string: any start counts
+            strings.add(segs['__TEXT']['addr'] + at)
+            at = text.find(needle, at + 1)
+        if not strings:
+            continue
+        data = [(s['addr'], s['addr'] + s['size']) for n, s in segs.items() if n in ('__DATA', '__DATA_CONST')]
+        code = segs['__TEXT_EXEC']
+        blob = kc.read(code['addr'], code['size'])
+        loads = list(_adrp_add_loads(struct.unpack(f'<{len(blob) // 4}I', blob[:len(blob) // 4 * 4]), code['addr']))
+        names = [i for i, reg, addr in loads if reg == 1 and addr in strings]
+        objects = [i for i, reg, addr in loads if reg == 0 and any(a <= addr < b for a, b in data)]
+        if any(abs(i - j) <= 8 for i in names for j in objects):
+            found.append(name)
+    return sorted(found)
+
+
+def name_matchers(kc, name: str) -> list[tuple[str, str]]:
+    """(bundle, personality) of every IOKit personality whose IONameMatch (a string or a list) contains `name`."""
+    out = []
+    for bundle, entry in kc.kexts.items():
+        for key, personality in (entry.get('IOKitPersonalities') or {}).items():
+            match = personality.get('IONameMatch', [])
+            if name in ([match] if isinstance(match, str) else match):
+                out.append((bundle, key))
+    return sorted(out)
+
+
+def check_slot_pointers(kc, stage: dict, exempt: set[str]) -> int:
+    """After a same_bundle stage: every pointer into the slot from outside it comes from the slot itself, an `exempt`
+    kext (evicted, or a later re-hosted donor that binds into it) or is one of the stage's rebind words, and every
+    rebind word points into the slot. Returns how many pointers into the slot were checked."""
+    from .kernel_chestnut import relocations
+    from .kernel_transplant import owner, owner_ranges
+    ranges = segment_ranges(stage['slot_segments'], stage['id']).values()
+    inside = lambda a: any(lo <= a < hi for lo, hi in ranges)
+    rebind = {int(va, 16) for va in stage.get('rebind') or {}}
+    owners, (base, offsets) = owner_ranges(kc), relocations(kc)
+    seen, count = set(), 0
+    for off in offsets:
+        a = base + off
+        if inside(a) or not inside(struct.unpack('<Q', kc.read(a, 8))[0]):
+            continue
+        count += 1
+        if a in rebind:
+            seen.add(a)
+            continue
+        who = owner(owners, a)[0]
+        require(who in exempt, f"{stage['id']}: {who} still points into the replaced {stage['slot']} at {a:#x}; "
+                               'rebind or evict it.')
+    require(seen == rebind, f"{stage['id']}: rebind word(s) {', '.join(f'{a:#x}' for a in sorted(rebind - seen))} "
+                            'do not point into the transplanted driver.')
+    return count
+
+
+def check_result(kc, stages: list[dict], ran: list[str], evicted: set[str]) -> dict:
+    """Whole-kernel checks after the stages: the evicted kexts cannot load, nothing matches the A10 PMGR, exactly one
+    driver matches the phone's pmgr node once a stage brought its driver, every name the re-hosted donors match is
+    matched by them alone, and each defines_once class is defined by exactly one kext."""
+    done = [s for s in stages if s['id'] in ran]
+    for name in evicted:
+        entry = kc.kexts.get(name)
+        require(entry is None or not entry.get('IOKitPersonalities') and 'OSBundleRequired' not in entry,
+                f'{name} is evicted but can still load.')
+        require(not [n for n, e in kc.kexts.items() if name in e.get('OSBundleLibraries', {}) and n not in evicted],
+                f'{name} is evicted but a loadable kext links against it.')
+    report = {}
+    if evicted:
+        require(not name_matchers(kc, A10_PMGR), f'A driver still matches {A10_PMGR}.')
+    for stage in done:
+        for key, personality in (kc.kexts[stage['donor']].get('IOKitPersonalities') or {}).items():
+            match = personality.get('IONameMatch', [])
+            for word in [match] if isinstance(match, str) else match:
+                hits = name_matchers(kc, word)
+                require(len(hits) == 1, f"{stage['id']}: {len(hits)} drivers match {word!r}: {hits}.")
+                report[word] = hits[0][1]
+        for cls in stage.get('defines_once', []):
+            definers = class_definers(kc, cls)
+            require(definers == [stage['donor']], f"{stage['id']}: class {cls} is defined by {definers or 'no kext'}, "
+                                                  f"not only by {stage['donor']}.")
+            report[f'class {cls}'] = definers[0]
+    return report
+
+
 def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabled_only: bool = True) -> tuple[bytes, dict]:
     """Run the enabled stages in order on `kernel` (thin or fat Mach-O bytes); returns (bytes, receipt)."""
     from .kc import KC
@@ -182,7 +370,9 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
     d = KC(donor)
     placed, receipt = {}, {'donor_raw_sha256': DONOR_SHA256, 'input_raw_sha256': hashlib.sha256(kernel).hexdigest(),
                            'stages': []}
-    current = kernel
+    current, ran, final = kernel, [], None
+    evicted = evicted_ranges(stages) if enabled_only else {
+        name: segment_ranges(row['segments'], name) for s in stages for name, row in (s.get('evict') or {}).items()}
     for stage in stages:
         sid = stage['id']
         if enabled_only and not stage['enabled']:
@@ -192,10 +382,16 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         source.write_bytes(current)
         k = KC(source)
         name, old = stage['donor'], stage['slot']
+        same = stage.get('same_bundle', False)
         require(name in d.kexts, f'{sid}: {name} is not in the donor kernel.')
-        require(name not in k.kexts, f'{sid}: {name} is already in the kernel.')
+        require(same or name not in k.kexts, f'{sid}: {name} is already in the kernel.')
         require(old in k.kexts, f'{sid}: slot {old} is not in the kernel.')
         require(slot_segments(k, old) == stage['slot_segments'], f'{sid}: the slot {old} is not where {PROFILE} says.')
+        evict = sorted(stage.get('evict') or {})
+        for victim in evict:
+            require(victim in k.kexts and slot_segments(k, victim) == stage['evict'][victim]['segments'],
+                    f'{sid}: the evicted {victim} is not where {PROFILE} says.')
+        rebind = {int(va, 16): (int(row['old'], 16), int(row['donor'], 16)) for va, row in (stage.get('rebind') or {}).items()}
         missing = sorted(lib for lib in d.kexts[name].get('OSBundleLibraries', {}) if lib not in k.kexts)
         require(not missing, f'{sid}: {name} needs {", ".join(missing)}, which the kernel does not have (yet).')
         bindings = {}
@@ -216,23 +412,55 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         unused = sorted(set(bindings) - set(needed))
         require(not unused, f"{sid}: binding(s) {', '.join(f'{v:#x}' for v in unused[:8])} are not used by {name}; "
                             f'{PROFILE} is stale.')
+        for va, target in bindings.items():
+            hit = [n for n, ranges in evicted.items() if any(a <= target < b for a, b in ranges.values())]
+            require(not hit, f'{sid}: binding {va:#x} -> {target:#x} lands in the evicted {hit and hit[0]}.')
         out = work / sid
         out.mkdir()
         keep = stage.get('keep_personalities', True)
+        extra = dict(same_bundle=True, rebind_words=rebind, evict=evict) if same else {}
+        if stage.get('non_instruction_words'):
+            extra['non_instruction_words'] = {int(va, 16): {'bytes': row['bytes']}
+                                              for va, row in stage['non_instruction_words'].items()}
+        if stage.get('fold_adrp_add'):
+            extra['fold_adrp_add'] = True
         current, edits = apply(source, donor, out, old, name, None, version_marker=False,
-                               private_bindings=bindings, registration_only=not keep)
+                               private_bindings=bindings, registration_only=not keep, **extra)
         source.unlink()
         after = KC(out / 'kernelcache.raw')
-        require(name in after.kexts and old not in after.kexts, f'{sid}: the transplant did not replace {old}.')
+        if same:
+            sizes = {s['name']: s['size'] for s in after.ksegments(name)}
+            require(all(sizes[n] == s['size'] for n, s in edits['destination'].items() if n in ('__DATA', '__DATA_CONST')),
+                    f'{sid}: {old} still has its own segments.')
+        else:
+            require(name in after.kexts and old not in after.kexts, f'{sid}: the transplant did not replace {old}.')
         placed[sid] = (name, {s['name']: s for s in d.ksegments(name) if s['name'] in SEGMENTS},
                        {n: int(v['addr'], 16) for n, v in edits['destination'].items()})
-        receipt['stages'].append({'id': sid, 'enabled': True, 'donor': name, 'slot': old, 'keep_personalities': keep,
-                                  'private_bindings': len(bindings), 'rebound_pointers': edits['rebound_pointer_count'],
-                                  'destination': edits['destination'], 'veneer_end': edits['veneer_end'],
-                                  'output_raw_sha256': hashlib.sha256(current).hexdigest()})
+        row = {'id': sid, 'enabled': True, 'donor': name, 'slot': old, 'keep_personalities': keep,
+               'private_bindings': len(bindings), 'rebound_pointers': edits['rebound_pointer_count'],
+               'destination': edits['destination'], 'veneer_end': edits['veneer_end']}
+        if same:
+            stale = edits['stale_evicted_pointers']
+            for victim in evict:
+                require(stale.get(victim, 0) == stage['evict'][victim]['stale_pointers'],
+                        f"{sid}: {victim} has {stale.get(victim, 0)} pointers into {old}, {PROFILE} counted "
+                        f"{stage['evict'][victim]['stale_pointers']}.")
+            row.update(rebound_dependent_words=edits['rebound_dependent_words'], evicted=evict, stale_evicted_pointers=stale)
+            later = {s['donor'] for s in stages[stages.index(stage) + 1:]}
+            row['pointers_into_slot_checked'] = check_slot_pointers(after, stage, set(evict) | later)
+        receipt['stages'].append({**row, 'output_raw_sha256': hashlib.sha256(current).hexdigest()})
+        ran.append(sid)
+        final = after
         (out / 'kernelcache.raw').unlink()
         say(f"Re-host {sid}: {name} now lives in {old}'s allocation ({len(bindings)} private bindings, "
-            f"{'personalities kept' if keep else 'registration only, no personalities'}).", 'info')
+            f"{'personalities kept' if keep else 'registration only, no personalities'}"
+            f"{f', {len(rebind)} dependent words rebound, {len(evict)} kexts evicted' if same else ''}).", 'info')
+    if final is not None:
+        for stage in stages:
+            if stage['id'] in ran and stage.get('same_bundle'):
+                exempt = set(evicted) | {s['donor'] for s in stages if s['id'] in ran and s is not stage}
+                check_slot_pointers(final, stage, exempt)
+        receipt['checks'] = check_result(final, stages, ran, set(evicted))
     receipt['output_raw_sha256'] = hashlib.sha256(current).hexdigest()
     return current, receipt
 

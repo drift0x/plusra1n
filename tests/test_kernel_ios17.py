@@ -80,7 +80,8 @@ class RealKernelBuildTests(unittest.TestCase):
     @unittest.skipUnless(REHOST_DONOR.is_file(), 'A9 16.7.16 donor kernel (k16-ipad6f.raw) absent')
     def test_rehost_runs_between_the_errata_and_the_markers(self):
         record, field = self.build('lzss', rehost=True, rehost_donor=REHOST_DONOR, fb_marker=True)
-        self.assertEqual([(s['id'], s['enabled']) for s in record['rehost']['stages']], [('R1', True), ('R2', True)])
+        self.assertEqual([(s['id'], s['enabled']) for s in record['rehost']['stages']],
+                         [('R1', True), ('R2', True), ('R3a', True), ('R3b', True)])
         self.assertEqual(complzss_layout(field)['packed'], record['lzss_packed_size'])
         plain, _ = self.build('lzss', fb_marker=True)
         self.assertEqual(plain['fb_marker']['cave_va'], record['fb_marker']['cave_va'])   # same XNU caves

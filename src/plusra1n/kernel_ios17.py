@@ -162,8 +162,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         from .kernel_a9errata import apply_a9_errata
         errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data)
         patched = errata.pop('patched')
-        # Re-host the A9 SoC drivers (rehost.json, R1/R2...): rewrites only the slot kexts' segments and the prelink
-        # XML, so the CPU/CTRR/errata words above and the marker caves below (XNU __TEXT_EXEC) are untouched.
+        # Re-host the A9 SoC drivers (rehost.json, R1/R2/R3a/R3b): rewrites only the slot kexts' segments, the prelink
+        # XML and (R3a) AMFI's three ApplePMGR import words, so the CPU/CTRR/errata words above and the marker caves
+        # below (XNU __TEXT_EXEC) are untouched.
         rehosted = None
         if rehost:
             from .kernel_rehost import apply_rehost

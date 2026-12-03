@@ -102,7 +102,7 @@ def parser():
     ios17.add_argument('--trailer', choices=['none', 'zeros', 'monitor16'], default='none', help='Bytes after the LZSS stream: none (default), zeros (a zero block the size of the A9 monitor), or monitor16 (the 16.7.16 KPP monitor; iBEC requires a Mach-O there)')
     ios17.add_argument('--fb-marker', action='store_true', help='Paint the top of the screen at kernel entry (before any console), to tell a reached-entry boot from one that dies earlier; see docs/research/ios17/IBEC_NO_KPP.md')
     ios17.add_argument('--fb-ladder', action='store_true', help='Entry band plus one band per checkpoint in the target\'s fb-ladder.json (start path, before the MMU switch): the lowest band shown is the last checkpoint reached')
-    ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000), to bisect a boot')
+    ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
     ios17.add_argument('--rehost-donor', type=Path, default=None, help='Path to the decoded iPad6,11 16.7.16 kernel (kernelcache.release.ipad6f, raw sha256 4242a4d2...), if the 20H392 target has not decoded it; any other file is refused')
     ios17.add_argument('--fb-colour', '--fb-color', dest='fb_colour', default='0xffffffff', help='Marker colour as a 32-bit hex value (default white 0xffffffff)')
     status = commands.add_parser('ramdisk-status', help='Read-only: is the phone on a responsive ramdisk? Prints one JSON line')
