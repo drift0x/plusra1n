@@ -141,7 +141,7 @@ def monitor16(project: Project) -> bytes:
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
-                       rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False) -> dict:
+                       rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -150,6 +150,10 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     require(trailer == 'none' or fmt == 'lzss', 'A trailer only applies to the lzss format.')
     require(project.research and project.profile['target']['version'].startswith('17'),
             'This builder is for the iOS 17 kernel research targets.')
+    if charging:   # P5: only on top of the whole B3 power chain, else the restored usb_500_100 lookup blocks USB
+        require(pmu and sn2400 and rehost, '--charging needs --pmu and --sn2400 (the B3 power chain).')
+        require(load_json(project.profile_path('d2255-bindings.json')).get('hold_charger', True) is False,
+                '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
     profile = load_json(project.profile_path('ctrr-disable.json'))
     source_im4p = fetch_kernel(project)
     img4 = project.tool('img4')
@@ -172,7 +176,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         sites = len(profile['sites'])
         # The A9's boot-CPU errata instead of the A10's (before the markers, so they take the next free cave).
         from .kernel_a9errata import apply_a9_errata
-        errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data, userland=userland)
+        errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data, userland=userland,
+                                 drop=('charging',) if charging else ())
         patched = errata.pop('patched')
         # Re-host the A9 SoC drivers (rehost.json, R1/R2/R3a/R3b): rewrites only the slot kexts' segments, the prelink
         # XML and (R3a) AMFI's three ApplePMGR import words, so the CPU/CTRR/errata words above and the marker caves
