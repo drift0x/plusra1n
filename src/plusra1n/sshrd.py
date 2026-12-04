@@ -76,7 +76,13 @@ def install_statfs_helper(project: Project, work: Path, destination: Path, *, na
     # Shipped prebuilt (built and ad-hoc signed once by a developer with Xcode), keyed by the source and flags,
     # so end users need neither Xcode nor ldid. Rebuilt only when the source changes.
     flags = ['-arch', 'arm64', '-miphoneos-version-min=12.0', '-O2']
-    key = hashlib.sha256(' '.join(flags).encode() + b'\0' + source.read_bytes()).hexdigest()[:24]
+    # Signed with the same two entitlements as the SSH payload's own tools (platform-application, container-required
+    # false): iOS 17's Sandbox kills an entitlement-less ad-hoc binary spawned from a shell ("only launchd is allowed to
+    # spawn untrusted binaries", hardware 2026-12-04). The entitlements are part of the prebuilt key.
+    entitlements = project.root / 'tools/statfs/helper-entitlements.plist'
+    require(entitlements.is_file(), 'Missing tools/statfs/helper-entitlements.plist.')
+    key = hashlib.sha256(' '.join(flags).encode() + b'\0' + source.read_bytes() + b'\0' +
+                         entitlements.read_bytes()).hexdigest()[:24]
     prebuilt = Path(__file__).resolve().parents[2] / 'resources' / 'prebuilt' / 'ramdisk' / f'{name}-{key}'
     if prebuilt.is_file():
         shutil.copyfile(prebuilt, binary)
@@ -84,7 +90,7 @@ def install_statfs_helper(project: Project, work: Path, destination: Path, *, na
         require(shutil.which('xcrun') is not None and shutil.which('ldid') is not None,
                 f'No prebuilt {name} for this source and Xcode/ldid are not installed. Reinstall Plusra1n.')
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', *flags, '-o', binary, source])
-        project.run(['ldid', '-S', binary])
+        project.run(['ldid', f'-S{entitlements}', binary])
         prebuilt.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(binary, prebuilt)
     shutil.copyfile(binary, destination)
