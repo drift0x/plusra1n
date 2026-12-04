@@ -2536,3 +2536,10 @@ prebuilts, verified on the phone). The bootlog helper for the installed 16.7.16 
 ### iOS 17 PMU P1 passed (2026-12-04)
 The phone's D2255 PMU driver runs on the re-hosted iOS 17 kernel (RAM-only): AppleD2255PMU + PMURTC registered, boot stage 48,
 no register read/write failures, RTC gives the real date, all held drivers stayed off, stable 10 min. Next: P2 (battery gauge).
+
+### iOS 17: P3 passed (TriStar); SN2400 charger-driver plan (2026-12-04)
+TriStar/Lightning registered on the D2255 PMU, power mode off without an accessory, stable. Off-phone SN2400 study (verified,
+37/40 claims confirmed): transplant into AppleOrion like 16.x NT5 (dry run passes, 20/20 bindings rechained, walk 214/214).
+The driver writes only input-side limits (regs 0x09/0x0d/0x10 via AppleARMPMUCharger slots 27/32, never with the charger
+personality held), HDQ control (0x1d) and interrupt masks; never charge voltage/current/termination. Open: TempSensor factory
+argument ABI (gate G7) before any boot. Steps B0-B3 in REHOST.md.
