@@ -1755,3 +1755,23 @@ consistent with the constant-voltage taper near full (UNVERIFIED without the IC 
 Open: ChargerConfiguration (reg 0x0e × 10, a raw register read) read 1400 for the first ~2.5 min, then 0 while IsCharging stayed
 Yes and the gauge kept showing +0.5 A; the plan treats it as not a stop signal; meaning to be checked before longer runs.
 Files: plusra1n-research/ios17/2026-12-05-p5-s3/.
+
+### P5 60-minute run: pre-check (verified) and limits (2026-12-04)
+Owner chose one attended 60-minute run instead of 30 + 60. Pre-check workflow (investigator + adversarial verifier):
+- **ChargerConfiguration** = SN2400 slot 36, a live I2C read of reg 0x0e × 10 (0 on an I2C error), published only at the end of an
+  AppleARMPMUCharger setCharger pass (a snapshot, not read by ioreg). 16.1 full-boot data line it up with the gauge-requested
+  charge current (reg 0x0f ↔ charge voltage, 3000 + 10 mV/LSB); stock 15.8.8 and the 16.1 ramdisk showed 1420. The 1400 → 0
+  drop most likely follows the gauge helper's first read: releasing the HDQ lock while charging writes reg 0x1d = 0 ("No Master
+  when charging"), after which the IC no longer refreshes the gauge request (UNVERIFIED). Not a fault signature (IsCharging
+  Yes, current and voltage unchanged); not a stop signal.
+- **Termination** is autonomous in the IC: IsCharging / FullyCharged come from reg 7 bits 0 / 2; the kernel never programs
+  charge voltage, current or termination (slot 35 vset unsupported); its restart/timeout paths need SOC estimates < 90-95 %.
+- **Cell:** 4.35 V-class high-voltage Li-ion — the pack's own gauge data (16.1 full boot): MaximumPackVoltage 4342, design
+  2725 mAh, FCC ≈ 2131-2159 mAh, CycleCount 912. Verifier correction: S3 was still constant-current (flat ≈ 0.5 A while voltage
+  rose), so the iOS 17 CV setpoint is only known to be ≥ 4.24 V; reaching 4300 mV is a likely, safe and informative end.
+- **Stop limits** (tools/battery/charge_monitor.py, gauge every 120 s → 60 s at ≥ 4250 mV or ≥ 33 °C, ioreg every 30 s, exits
+  on the first): V ≥ 4300 mV; T ≥ 40 °C, +2 K between reads or +5 K over baseline; I > 1500 mA, > 1000 mA if baseline SoC ≥ 85 %,
+  or > baseline + 300 mA after 5 min; > 300 mA for 15 min at ≥ 4270 mV; > 100 mA for 15 min after FC/100 %; FullyCharged with
+  > 100 mA on 2 reads; 2 failed/implausible gauge reads or lost SSH; boottime change; PMUConfiguration > 2000 or adapter Current /
+  IOAccessoryUSBCurrentLimit > 2100; IsCharging with adapter Current 0; 60 min. Normal end: FC set, ≤ 50 mA, IsCharging No.
+  Not stop signals: ChargerConfiguration, CurrentCapacity, recharge after FC. Owner touch check every ~5 min.
