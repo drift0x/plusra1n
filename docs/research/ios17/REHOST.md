@@ -1446,3 +1446,15 @@ Rules for every boot:
   boottime constant 10 min; phone cool. Expected writes: only interrupt masks (regs 1-3 = 0xff) at start. **Stop:** panic,
   reset, I2C error flood, any sign of input-limit activity (AppleARMPMUCharger is held, so regs 0x09/0x0d/0x10 cannot be
   written), warmth.
+
+### B1 PASSED: the phone's SN2400 charger-chip driver runs under iOS 17 (2026-12-04, on hardware, RAM-only)
+Kernel 4021bd6f (PMU + SN2400), gauge/baseband/mesa/isp/stockholm and the charger personality held. Results:
+- tigris@75 → **AppleSN2400Charger registered/matched/active**, `IOFunctionParent00000053` (it now provides the 'chrg' and
+  'HDQm' functions the charger driver and the gauge look up), with exactly its **8 sensors** (7 AppleARMPMUPowerSensor +
+  1 AppleARMPMUTempSensor = tjunc).
+- New this boot: AppleD2255PMU now also registers its rail sensors (~70 AppleARMPMUPower/TempSensor; 78 sensors in total,
+  0 in P1/P3) — it waits for the charger chip before creating them. So the G7 TempSensor path is now live for both drivers.
+- Kernel log: no I2C/charger/PMU errors (only the usual "port 22 failed: 61" lines while SSH comes up). PMU, TriStar,
+  SN2400 and all 78 sensors still registered after >10 min; boottime constant over 10 one-minute checks. No input-limit path
+  can run (AppleARMPMUCharger held). Files: plusra1n-research/ios17/2026-12-05-sn2400-b1/.
+Next per plan: B2 = release the gauge (drop P1-hold-hdq again), one variable.

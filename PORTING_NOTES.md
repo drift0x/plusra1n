@@ -2543,3 +2543,7 @@ TriStar/Lightning registered on the D2255 PMU, power mode off without an accesso
 The driver writes only input-side limits (regs 0x09/0x0d/0x10 via AppleARMPMUCharger slots 27/32, never with the charger
 personality held), HDQ control (0x1d) and interrupt masks; never charge voltage/current/termination. Open: TempSensor factory
 argument ABI (gate G7) before any boot. Steps B0-B3 in REHOST.md.
+
+### iOS 17: SN2400 B1 passed (2026-12-04)
+The phone's SN2400 charger-chip driver runs under iOS 17 (RAM-only, gated transplant into AppleOrion): registered with its 8
+sensors; the PMU then registers its ~70 rail sensors; no errors; stable 10 min. Next: B2 (battery gauge).
