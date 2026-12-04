@@ -2561,3 +2561,10 @@ charged from the Mac for the 5-minute test: ilim 0→100→2100 mA as on 16.1, I
 One hour from the Mac on the S3 kernel: clean constant-voltage taper at ≈ 4.28 V (gauge 4266 → 4280 mV), current 414 → 66 mA,
 SoC 92 → 99 %, battery 27.2 → 28.5 °C peak (owner: felt fine the whole time), no monitor limit tripped, no resets, input limits stock (2100/2000 mA). The IC had not
 yet terminated at 60 min (66 mA, FC 0). Charging under iOS 17 is considered sorted; next is the full-system plan.
+
+### iOS 17 storage: PCIe stack re-hosted, E1 kernel built (2026-12-04, off-phone)
+iOS 17 has no driver for the A9 PCIe root complex, so the NVMe storage is invisible. Study: iOS 17 also changed
+AppleEmbeddedPCIE's layout, so the 16.7.16 AppleEmbeddedPCIE comes along (same-bundle replace) with AppleS800xPCIe and
+AppleS8000PCIe (`ios17-kernel --pcie e1`, pcie-rehost.json, 468 bindings, gated). NVMe and baseband PCI are held so the first
+boot (E1) can only enumerate the PCIe link, never touch NAND. Kernel raw 6d3a52ce. Next: E1 RAM-only boot.
+
