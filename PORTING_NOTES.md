@@ -2572,3 +2572,7 @@ boot (E1) can only enumerate the PCIe link, never touch NAND. Kernel raw 6d3a52c
 AppleS8000PCIe active under iOS 17, the NVMe storage chip s3e (106b:2002) and the Wi-Fi chip (BCM4350) enumerate, AppleNVMeMMU and
 the MSI controller attach; same tree as iOS 16.1. NVMe driver held, so no storage access. Stable 10 min, no errors.
 
+### iOS 17: E2 passed, the storage is visible read-only (2026-12-04, RAM-only)
+NVMe controller attached (NAND Ready), the 16 GB disk, GPT and APFS container partition visible; APFS, Effaceable, NVRAM-to-NAND
+and raw-namespace writers held. iOS 16 before/after: NVRAM and storage identical.
+

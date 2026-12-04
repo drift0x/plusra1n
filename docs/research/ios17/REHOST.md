@@ -1898,3 +1898,20 @@ as IODTNVRAM's controller, a reboot or any NVRAM sync writes the NVRAM image to 
   the next boot, a ramdisk daemon opening /dev/disk*. UNVERIFIED list in the plan (14 items, e.g. the drive's namespace types,
   that GPT/IOBlockStorageDriver probing only reads).
 
+### E2 PASSED: iOS 17 sees the phone's storage read-only; 16.x before/after identical (2026-12-04, on hardware, RAM-only)
+O6 baseline (16.1 SSHRD, RAM-only, `plusra1n-research/ios17/2026-12-05-o6/`): `nvram -p` 14 variables (boot-args empty),
+NANDStatus Ready, NS_01 16000000000 B GPT → Container@1 → 8 APFS volumes (Plusra1nSystem … Xystem), NS_02 8 MiB, NS_06,
+disk0/disk0s1/disk1/disk1s1-8/disk2, IODTNVRAMDiags Generation 2103.
+E2 (kernel raw 4bb5833e, `--pcie e2`, logs `2026-12-05-pcie-e2/`):
+- AppleEmbeddedNVMeController active, **AppleNANDStatus Ready**; dmesg: nsid 5 → type 5, 6 → 6, 7 → 8 (no type 13, so no EAN),
+  "Swap limit set to 0bytes", NVRAM size 8192 (log only); NS_01 → IOBlockStorageDriver → "APPLE SSD AP0016K Media" →
+  IOGUIDPartitionScheme → Container@1 with **no APFS objects** ("Couldn't alloc class AppleAPFSContainerSchemX" ×4 = H4 works);
+  NS_02 media; NS_06 IONVMeEffaceableDevice → raw "Apple Effaceable Media" (H3); **AppleEmbeddedNVMeNVRAM !registered** (H5a);
+  **NS_07 AppleNVMeNamespaceDevice !registered** (H5c). /dev: disk0, disk0s1, disk1, disk2; only the ramdisk mounted. No
+  timeout, firmware, format, commit or NSID errors. 10-min watch: no reset, NANDStatus Ready, battery 100 % / 29 °C.
+- After (16.1 SSHRD again, force-reset in between): **`nvram -p` byte-identical**, /dev/disk list identical, storage tree
+  (sizes, contents, BSD names, volumes) identical. IODTNVRAMDiags Generation 2100 (E1) → 2103 (16.x) → 2104 (E2) → 2107 (16.x):
+  +3 per 16.x boot (its NVRAM controller syncs) and +1 per iOS 17 boot even in E1, which had no NVMe driver at all, so the E2
+  +1 is iBoot's own per-boot NVRAM write, not the iOS 17 kernel.
+Next: APFS read-only (E3: release H4 only, still no mount), then the iOS 17 system-install plan (storage writes; owner approval).
+

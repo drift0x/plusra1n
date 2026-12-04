@@ -87,7 +87,8 @@ grew out of is paused in-tree.
   iOS 17** (P5, 2026-12-04: attended 60-minute run from the Mac, clean taper at ≈ 4.28 V, 92 → 99 %, battery
   peak 28.5 °C, no limit tripped). Full system: iOS 17 cannot see the internal storage (no A9 PCIe driver); the
   phone's PCIe stack now runs under iOS 17 (E1 passed 2026-12-04: storage chip and Wi-Fi chip enumerate, NVMe
-  driver still held, no storage access). Next: release the NVMe controller read-only (E2).
+  driver still held) and **iOS 17 sees the internal storage read-only** (E2 passed: NVMe Ready, disk + GPT visible, APFS/
+  NVRAM/Effaceable writers held; NVRAM and storage unchanged when checked from iOS 16). Next: APFS read-only, then the system install.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
