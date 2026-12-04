@@ -1963,3 +1963,17 @@ Workflow (4 investigators, 4 verifiers, synthesis); `plusra1n-research/ios17/202
 - **Fallback endpoint:** display re-host + a CPU-drawn UI into an IOSurface swapped through IOMobileFramebuffer (as the 17 restore
   ramdisk's restored_external does), 2-6 weeks; the CoreAnimation software renderer path is not realistic.
 
+### GPU step A: IOGPUFamily 65 vs 93 user clients — SHIMMABLE (2026-12-04, off-phone, verified)
+Analyst + independent re-derivation; table `plusra1n-research/ios17/2026-12-05-gpu/step-a/table.md`.
+- Same two user clients (IOGPUDeviceUserClient, IOGPUMemoryInfoUserClient), same newUserClient types (1 device, 0x21 memory
+  info), no version handshake. Device externalMethod identical in logic (65 0x6c57eb4, 93 0x5fc9138): **50 selectors, same order,
+  same restricted mask, argument sizes identical for 49/50**. MemoryInfo: 3 selectors identical.
+- Differences: **selector 20** (create IOGPUMTLEvent) 65 `{0 in, 2 scalar out}` vs 93 `{1 scalar in, 0x18 struct out}`; selectors 9
+  and 15 only stricter checks / one new flag in 93; **93 adds 4 external traps** (fast paths of selectors 26, 10, 11, 12; 65 has
+  none); **kernel commands** in command buffers: 65 types 2-10, 93 adds 11-13 (shared-event variants) and 14 (ResponsibleTaskIDs);
+  an unknown type faults the queue in 65.
+- Shims (kernel-side, small): selector-20 thunk; trap table override on slot 185; widen the 65 kernel-command switch (14 as no-op,
+  11-13 re-implemented). AGX-private selectors stay consistent as long as AGXMetalA9 16.7.16 pairs with AGXG5P 16.7.16.
+- Not blocked at the user-client level. Next: step B (AGXMetalA9's 462 imports vs the iOS 17 Metal/IOGPU frameworks; which traps and
+  kernel commands IOGPU.framework 93 actually uses).
+
