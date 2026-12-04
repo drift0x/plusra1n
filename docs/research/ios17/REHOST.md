@@ -491,3 +491,30 @@ So the blocker is the A9 USB device port under the re-hosted kernel: `AppleNubSy
 but does not end up publishing an `IOUSBDeviceController` (start failure, or a dependency — PHY/arbitrator, PMGR clock or
 power domain served by the re-hosted iOS 16 PMGR, interrupt, DART — that never arrives). Next: off-phone, what that
 driver's start needs on iOS 17 vs iOS 16 and which piece the A9 boot does not provide.
+
+### Why no controller: AppleUSBCableType is never published — port NB1's USB half (2026-12-04, off-phone)
+Workflow (3 investigators, each adversarially verified, 1 synthesis), key bytes re-checked by hand:
+- **The 16.x SSH ramdisk does not boot a stock kernel.** It boots the ported 16.1 (20B82) kernel, which carries the
+  engine's base patch D (`kernel_base.watchdog_usb`, "Retain the historical no-PMU watchdog/USB path"): among others it
+  NOPs a `cbz x0` (`200100b4` → `1f2003d5`) in `com.apple.driver.AppleEmbeddedUSB`. The right comparison is "16.1 + that
+  NOP" (USB works) against "iOS 17 without it".
+- In the booted iOS 17 kernel the same code is at **0xfffffff0061fa1b8** (file offset 0x18e61b8), still `cbz x0`:
+  `AppleEmbeddedUSBArbitrator::start` calls `provider->getProperty("no-pmu")` (vtable +0x118, string 0xfffffff00555b110
+  = `no-pmu`), `OSDynamicCast(OSData)`, and `cbz x0, 0x…1dc` skips the block that pins `[this+0x1c0]` = USBHost and
+  calls `publishResource(AppleUSBCableType, …)` (0x…1d8). The phone DT's `usb-complex` has no `no-pmu` (DT identical to
+  the 16.x boot). Only `IOAccessoryManager` and `AppleEmbeddedUSB` reference that resource key; with the A9 accessory
+  stack not publishing it under iOS 17 (inferred from the symptom; not traced), nothing does, `handleUSBCableTypeChange`
+  publishes no nub, the `usb-device` nub never appears, `AppleNubSynopsysOTGDevice` never starts, and no
+  `IOUSBDeviceController` registers — exactly what the screen and the Mac showed.
+- Ruled out by the workflow (verified): PMGR clocks/power for USB (every USB clock gate exists; same clkG path as
+  iOS 16), DT differences, code changes in AppleS5L8960XUSB / AppleEmbeddedUSB beyond relocation, and plusra1n patches
+  inside the USB kexts (none).
+
+**Change #2 (one variable, RAM-only):** a9-errata `patch` site `0xfffffff0061fa1b8` `0xb4000120` → `0xd503201f`, new
+kind `nop_cbz` (forward CBZ/CBNZ only). Both boards. Rebuilt kernel raw `f746db27…` differs from the booted
+`278a3f5c…` in exactly those 4 bytes; the kernel-swap bundle is otherwise unchanged (same re-stamped dropbear, same
+trust cache). Expected if right: the shim prints `USB init done`, the Mac sees an Apple device (vendor 0x05ac), then SSH
+(or the next blocker). Hardware note: this makes the arbitrator announce a USB host cable, the same state the working
+16.1 boot runs in; it writes no PMU/charger/battery registers (no D2255/SN2400 driver in this kernel). Not booted yet.
+Fallback if still `USB init FAIL`: the same bundle plus the USB drivers' `-debug` boot-args to see whether the
+arbitrator runs at all.

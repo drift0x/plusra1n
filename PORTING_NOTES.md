@@ -2450,3 +2450,10 @@ Not built yet; nothing about NT7 has run on the phone.
   kernel (fits the Mac seeing no Apple USB device). Same driver personalities and property names in both kernels
   (`AppleNubSynopsysOTGDevice` on `usb-device,t7000`), so it's a start/dependency failure of the A9 USB device port on
   the re-hosted kernel, not a renamed interface. Details: docs/research/ios17/REHOST.md.
+- 2026-12-04 (iOS 17, off-phone): **root cause candidate for "no USB device controller": the NB1 USB patch was never
+  ported.** The working 16.x SSHRD boots the ported 16.1 kernel, whose base D NOPs AppleEmbeddedUSB's
+  `getProperty("no-pmu")` `cbz` so the arbitrator always publishes `AppleUSBCableType`. iOS 17 still has the `cbz` at
+  0xfffffff0061fa1b8; the phone DT has no `no-pmu`, so nothing publishes the cable type, no `usb-device` nub, no OTG
+  device driver, no controller. Change #2: a9-errata `nop_cbz` at that site (new checked kind; both boards), kernel
+  raw f746db27 = booted 278a3f5c + those 4 bytes only; bundle rebuilt. Tests: errata shape pin updated; the re-host
+  pin test restores the new site like the other later errata (pins unchanged). Not booted yet — needs DFU.

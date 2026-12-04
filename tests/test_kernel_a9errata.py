@@ -36,7 +36,8 @@ class ProfileTests(unittest.TestCase):
                           ('0xfffffff005b55010', '0x34000160', '0x14000008'),       # AppleImage4 sha1 -> SHA2-384 chip
                           ('0xfffffff0072782bc', '0x54000303', '0xd503201f'),       # zalloc_ro_mut const check -> pass
                           ('0xfffffff0072782cc', '0x54000288', '0xd503201f'),
-                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f')])      # tripwire: EL0 SIMD trap -> panic
+                          ('0xfffffff00733c55c', '0x54000120', '0xd503201f'),       # tripwire: EL0 SIMD trap -> panic
+                          ('0xfffffff0061fa1b8', '0xb4000120', '0xd503201f')])      # AppleEmbeddedUSB no-pmu cbz -> NOP
         block = [int(w, 16) for w in PROFILE['block']['words']]
         self.assertEqual(len(block), 28)
         self.assertEqual(block[0], 0xd538000c)          # mrs x12, MIDR_EL1

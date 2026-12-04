@@ -203,6 +203,13 @@
    "expected": "0x54000120",
    "replacement": "0xd503201f",
    "why": "TRIPWIRE (diagnostic): handle_simd_trap's 'came from EL0' branch falls through, so any EL0 FP/SIMD access trap panics with 'ESR (0x%x) for SIMD trap from userland, actually came from kernel?' instead of SIGILL-ing the process. Remove once EL0 FP is confirmed."
+  },
+  {
+   "va": "0xfffffff0061fa1b8",
+   "expected": "0xb4000120",
+   "replacement": "0xd503201f",
+   "kind": "nop_cbz",
+   "reason": "AppleEmbeddedUSBArbitrator::start: provider->getProperty(\"no-pmu\") -> OSDynamicCast(OSData); cbz x0 skips the block that pins the cable type ([this+0x1c0] = USBHost) and calls publishResource(AppleUSBCableType). The phone DT's usb-complex has no no-pmu, so on iOS 17 AppleUSBCableType is never published, the arbitrator never publishes the usb-device nub, AppleNubSynopsysOTGDevice never starts and no IOUSBDeviceController registers (shim: USB init FAIL; Mac: no Apple USB device, hardware 2026-12-04). The working 16.x SSHRD kernel NOPs the same instruction (kernel_base.watchdog_usb, base D / NB1, 'Retain the historical no-PMU watchdog/USB path'). Port of the USB half of NB1 only; no watchdog sites, no boot-args, no DT edit."
   }
  ],
  "rewrite": [
