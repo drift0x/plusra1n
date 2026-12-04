@@ -1410,7 +1410,8 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     if spec_file.is_file():
         spec = load_json(spec_file)
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
-        swap_dt = [p for p in spec['patches'] if p.get('enabled', True)]
+        # Entries marked requires_pmu (P1 holds) only go with a kernel built with --pmu.
+        swap_dt = [p for p in spec['patches'] if p.get('enabled', True) and (not p.get('requires_pmu') or kstage.get('pmu'))]
         if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
             from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
             check_devicetree(spec)
