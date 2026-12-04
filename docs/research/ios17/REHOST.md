@@ -901,3 +901,18 @@ Do not let the phone sleep during P1-P4. Sleep would enter callPlatformFunction 
 8. When do the iOS 17 multi-touch, ISP and mesa drivers create their LDO functions in the SSH ramdisk? That sets when the init-time rail writes happen.
 9. Should the setDebugProperties override (slot 0x5e0) be pointed at base 0x6b7c030 as an extra guard against user-triggered UVLO and buck writes? It is optional and not needed on normal paths.
 10. Why does the SHA-256 of the 20H392 `iphone7_bootstrap` input differ from `k15-iphone.raw`, and does it matter for donor provenance?
+
+### Next: iOS 17's own userland (RAM-only); bundle built (2026-12-04)
+Owner's call: continue the iOS 17 boot before the PMU. New research path, one coupled change (the userland):
+- `ios17-kernel --userland 17` leaves out the four a9-errata rewrites tagged `"userland": "ios16"` (the
+  `mach_ports_register`/`mach_ports_lookup` MIG shims at 0xfffffff00728cd08, …cdc0, …ce94, 0xfffffff00710e1d0, which
+  exist only for the 16.1 ramdisk's libsystem_kernel). Kernel raw `38e3cee3` = the SSH-working `5e6a02db` with exactly
+  those 4 blocks (88 words) back to Apple's code. The kernel stage records `userland`.
+- The kernel-swap bundle follows the kernel: with `userland 17` it builds the SSH ramdisk from the iPad7,5 17.7.11 Erase
+  restore ramdisk `044-75545-038.dmg` and its trust cache (`userland17.json`: partial download from the pinned IPSW, sha256
+  pinned, equal to the BuildManifest SHA-384), with the same SSH payload, statfs/dmesg helpers, dropbear re-stamp +
+  syslog rebind and the +3 trust-cache cdhashes. Bootchain, DT, SEP and iBEC patches unchanged.
+- Off-phone preflight of the built ramdisk: every SSH-payload binary's libraries exist (only unused netbottom/file/sqlite3
+  lack theirs; Apple's own binaries ship with optional links); launchd plists root-owned, payload owners as in the
+  working 16.1 SSHRD; the iOS 17 restored_external plist (same env as 16's) is in place.
+Expected read-out: SSH answers with `sw_vers` 17.7.11, or a held panic / stall photo to read.

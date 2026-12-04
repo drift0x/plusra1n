@@ -295,7 +295,8 @@
     "0xfffffff007211fe4",
     "0xfffffff007254a24"
    ],
-   "why": "iOS 17 (xnu-10002) turned task MIG id 3403 into _kernelrpc_mach_ports_register3: exactly 3 inline port descriptors, kernel size 0x54. The ramdisk's iOS 16 libsystem_kernel still sends the old mach_ports_register: one OOL_PORTS descriptor (kernel size 0x40, halfword 0x211), count = 1 from launchd. The stub's first check (descriptor count == 3, 0xfffffff00728cd0c) answers MIG_BAD_ARGUMENTS and launchd exits 'could not set up inheritance port' (namespace 7). This body (cd08..cd78; cd7c..cd8c unchanged) validates the iOS 16 request exactly as the iOS 16 stub does (desc count 1, size 0x40, 0x211, count <= 3), loads up to 3 ports from the kernel OOL array (unused slots IP_NULL) and calls the same convert-to-task (0x...119b8), register3 implementation (0x...11fe4) and task release (0x...54a24) as before. Errors leave through the stub's own -304/-300 exits with the reply pointer x3 untouched. Known: the OOL array (8 bytes for launchd) is not freed on success; iOS 17-format 3403 requests are now refused (no iOS 17 userland here); mach_ports_lookup (3404) still replies in the iOS 17 format."
+   "why": "iOS 17 (xnu-10002) turned task MIG id 3403 into _kernelrpc_mach_ports_register3: exactly 3 inline port descriptors, kernel size 0x54. The ramdisk's iOS 16 libsystem_kernel still sends the old mach_ports_register: one OOL_PORTS descriptor (kernel size 0x40, halfword 0x211), count = 1 from launchd. The stub's first check (descriptor count == 3, 0xfffffff00728cd0c) answers MIG_BAD_ARGUMENTS and launchd exits 'could not set up inheritance port' (namespace 7). This body (cd08..cd78; cd7c..cd8c unchanged) validates the iOS 16 request exactly as the iOS 16 stub does (desc count 1, size 0x40, 0x211, count <= 3), loads up to 3 ports from the kernel OOL array (unused slots IP_NULL) and calls the same convert-to-task (0x...119b8), register3 implementation (0x...11fe4) and task release (0x...54a24) as before. Errors leave through the stub's own -304/-300 exits with the reply pointer x3 untouched. Known: the OOL array (8 bytes for launchd) is not freed on success; iOS 17-format 3403 requests are now refused (no iOS 17 userland here); mach_ports_lookup (3404) still replies in the iOS 17 format.",
+   "userland": "ios16"
   },
   {
    "va": "0xfffffff00728cdc0",
@@ -406,7 +407,8 @@
     "0xfffffff007254a24",
     "0xfffffff00728ce94"
    ],
-   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). 3404 stub body A (same frame): validate the request as before, write the OOL_PORTS template as task_threads does, call the same convert-to-task (0x...119b8) and lookup3 implementation (0x...1216c), release the task (0x...54a24), allocate the 3-entry port array from the mach_port_ool_t kalloc_type view as task_threads does (0x...16354), then block B; errors store RetCode/NDR as the original and fall into the original epilogue."
+   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). 3404 stub body A (same frame): validate the request as before, write the OOL_PORTS template as task_threads does, call the same convert-to-task (0x...119b8) and lookup3 implementation (0x...1216c), release the task (0x...54a24), allocate the 3-entry port array from the mach_port_ool_t kalloc_type view as task_threads does (0x...16354), then block B; errors store RetCode/NDR as the original and fall into the original epilogue.",
+   "userland": "ios16"
   },
   {
    "va": "0xfffffff00728ce94",
@@ -449,7 +451,8 @@
    "branch_targets": [
     "0xfffffff00728ce80"
    ],
-   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). 3404 stub body B (former unreachable tail): fill the array [p1,p2,p3], point the descriptor at it (count 3), write NDR + portsCnt 3 to the out-data, mark the reply complex with size 0x40 and one descriptor, return through the original epilogue (0x...ce80)."
+   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). 3404 stub body B (former unreachable tail): fill the array [p1,p2,p3], point the descriptor at it (count 3), write NDR + portsCnt 3 to the out-data, mark the reply complex with size 0x40 and one descriptor, return through the original epilogue (0x...ce80).",
+   "userland": "ios16"
   },
   {
    "va": "0xfffffff00710e1d0",
@@ -462,7 +465,8 @@
     "0x00000040"
    ],
    "branch_targets": [],
-   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). Task subsystem routine entry for 3404: reply descriptor count 3 -> 1 and max reply 0x54 -> 0x40, as task_threads (3402); the kobject server sizes the reply and the out-data pointer from it."
+   "why": "iOS 17 (xnu-10002) turned task MIG id 3404 into mach_ports_lookup3: the reply carries 3 inline port descriptors (kernel size 0x54). The ramdisk's iOS 16 libsystem_kernel mach_ports_lookup only accepts the old reply (one OOL_PORTS descriptor, user size 0x38, halfword 0x211, count == portsCnt) and returns MIG_TYPE_ERROR; libxpc's load-time initializer in xpcproxy then traps ('Kernel bug: mach_ports_lookup() failed.', brk) -> 'xpcproxy exited due to SIGTRAP' (hardware 2026-12-03). Task subsystem routine entry for 3404: reply descriptor count 3 -> 1 and max reply 0x54 -> 0x40, as task_threads (3402); the kobject server sizes the reply and the out-data pointer from it.",
+   "userland": "ios16"
   },
   {
    "va": "0xfffffff005b6eb64",

@@ -1,0 +1,8 @@
+{
+ "schema": 1,
+ "note": "iOS 17 userland for the kernel-swap SSHRD (RESEARCH): the iPad7,5 17.7.11 'Customer Erase Install' restore ramdisk and its trust cache, fetched by partial download from the pinned IPSW (sources.lock.json). Used only when the kernel was built with `ios17-kernel --userland 17`; the SSH payload, statfs helpers, ramdisk-extra re-stamps and trustcache-extra cdhashes are added as for the 16.1 SSHRD. Digests also equal the BuildManifest (j71bap, Erase) SHA-384 entries.",
+ "ramdisk": {"member": "044-75545-038.dmg", "size": 184549403,
+             "sha256": "5292e46076a5a2b5e1daf3b7b7c45a24fa4137becf01cca7e8d71c175680a42b"},
+ "trustcache": {"member": "Firmware/044-75545-038.dmg.trustcache", "size": 5921,
+                "sha256": "377229a6742e4cbe0f91375c31ce23a7045428a5098ce1a7253d279862aae66b"}
+}
