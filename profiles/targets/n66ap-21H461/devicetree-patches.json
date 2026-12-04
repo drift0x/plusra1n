@@ -44,10 +44,10 @@
       "old": "gas-gauge,hdq",
       "new": "gas-gauge,hld",
       "requires_pmu": true,
-      "enabled": true,
+      "enabled": false,
       "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleHDQGasGaugeControl: battery gauge; writes PMU scratch (ramU log_shutdown). Held until P2.",
       "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step.",
-      "hold_note": "Re-enabled for SN2400 step B1 (2026-12-04): with the SN2400 driver present the gauge would start (its HDQm provider exists), so B1 tests the charger-chip driver alone; released in B2."
+      "disabled_because": "SN2400 step B2 (2026-12-04): B1 passed; the battery gauge is the one variable released now (its HDQm provider, AppleSN2400Charger, is present)."
     },
     {
       "id": "P1-hold-baseband",
