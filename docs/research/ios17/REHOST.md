@@ -1092,3 +1092,17 @@ forever; no battery readings, no gauge writes. PMU unaffected (AppleD2255PMU reg
 time, boottime stable over 3 min. Files: plusra1n-research/ios17/2026-12-05-pmu-p2/.
 Consequence: battery data (P2) and the charger state machine (P4) both need an iOS 17 SN2400 (tigris) charger driver
 first — the NT5 equivalent, safety-critical (it programs charge current/voltage). P3 (TriStar) does not depend on tigris.
+
+### P3 pre-check: iOS 17 TriStar's PMU requests equal stock (2026-12-04, off-phone, verified)
+AppleTriStar2BuiltIn (IOClass AppleTriStarBuiltIn, IC AppleCBTL1610) reads /device-tree/dock: acc_pwr <0x4d 'pmuL' 5>,
+acc_sw_en <… 0x80000005>, acc_sleep_pwr <… 0x21c>; no buck/ldobm3/supports-acc_sleep_pwr. Only PMU LDO/switch path:
+`setAccessoryPower` (k17 0xfffffff006152274, vtable 0x6e8): acc_pwr → `_setLDO(5, 3300 mV, 0, E)` (0x2600 ← 0x54, 0x30e bit0 =
+E), acc_sw_en → `_setLDO(5, 0, switch, HC)` (0x2602 ← 0/1, LDO6 bypass "highCurrent"), acc_sleep_pwr → `_setLDO(0x1c,0,0,SP)`
+(0x30e bits1-3). Constants 3300/2500 identical in k17, the 16.1 port and the **phone's stock 15.8.8 TriStar**; enable values
+always 0/1 (D2255 `cset ne`); out-of-range voltages are refused by `_setLDO` before any write. Function-object creation
+writes "off" states first. High-current mode needs IOAccessoryManager [0x1d4] bit0 (may never engage). Extra read path:
+`function-brick_id_voltage` → D2255 'adcV' (ADC read, no LDO write; also in 16.1). AppleCBTL1610 I2C sequence table
+(952 bytes) byte-identical in all three kernels; the new iOS 17 code (test mode, power gate) is CBTL1614-only. Slot 0x7d0
+(caller-chosen acc_pwr voltage) has no TriStar caller (only IOAccessoryManagerOrion casts); D2255 bounds it to ≤4375 mV anyway.
+Verdict: low risk, stock behaviour. P3 checks: TriStar registered; dock functions resolve; USB stays up; no PMU failures;
+boottime stable; phone cool.
