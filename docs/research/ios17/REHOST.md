@@ -1860,3 +1860,17 @@ booted charging kernel 743602c2… (every kext touched here is byte-identical be
   ApplePCIEHostBridge → s3e@0 IOPCIDevice `pci106b,2002` with **no driver**; nvme-mmu0 → AppleNVMeMMU; ApplePCIEMSIController;
   power chain and charging unchanged. Stop: panic, SError, DART/MSI/AER storm, link loop, no s3e after 60 s, any NVMe/IOMedia, heat.
 
+### E1 PASSED: the phone's PCIe storage link runs under iOS 17 (2026-12-04, on hardware, RAM-only, NVMe held)
+Kernel raw 6d3a52ce (bundle `ios16-sshrd-kernel-n66ap-21H461`), boot 17:09, SSH on the first try. Logs in
+`plusra1n-research/ios17/2026-12-05-pcie-e1/` (ioreg-e1, dmesg-e1, watch-e1).
+- `apcie@10000000` → **AppleS8000PCIe** registered/active; pci-bridge0/1/2 → IOPCI2PCIBridge (IOPP); **s3e@0** IOPCIDevice
+  `pci106b,2002` (vendor 0x106b, device 0x2002, class 0x018002, compatible pci106b,2002/pciclass,018002/s3e),
+  IOPCIResourced Yes, link status 0x1021, **no driver** (H1 works); **wlan@0** enumerated on port 1 (0x14e4:0x43a3, BCM4350, link
+  0x1011); port 2 empty; nvme-mmu0 → **AppleNVMeMMU**; **ApplePCIEMSIController-apcie** active. The tree has exactly the shape of
+  the phone's iOS 16.1 NT6 ioreg (same classes and nodes).
+- No IOMedia, no NVMe objects; dmesg (ring from 58 s; earlier lines lost to the buffer) has no PCIe/DART/AER/MSI errors.
+- 10-min watch: boottime unchanged, s3e present every minute; battery 100 %, FC set, 0 mA, 4255 mV, 28.7 → 29.2 °C (IsCharging No
+  = terminated at full, consistent with P5); charger input 2100/2000 as before.
+- Next: O6 (16.x baseline of `nvram -p` + storage ioreg, phone), O7 (off-phone: IONVMe 17 namespaces, NVRAM, panic log → H5),
+  then E2 (release the NVMe controller with Effaceable and APFS held) with the owner's acceptance.
+

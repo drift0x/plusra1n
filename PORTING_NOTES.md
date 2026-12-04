@@ -2568,3 +2568,7 @@ AppleEmbeddedPCIE's layout, so the 16.7.16 AppleEmbeddedPCIE comes along (same-b
 AppleS8000PCIe (`ios17-kernel --pcie e1`, pcie-rehost.json, 468 bindings, gated). NVMe and baseband PCI are held so the first
 boot (E1) can only enumerate the PCIe link, never touch NAND. Kernel raw 6d3a52ce. Next: E1 RAM-only boot.
 
+### iOS 17: E1 passed, the storage link (PCIe) runs (2026-12-04, RAM-only)
+AppleS8000PCIe active under iOS 17, the NVMe storage chip s3e (106b:2002) and the Wi-Fi chip (BCM4350) enumerate, AppleNVMeMMU and
+the MSI controller attach; same tree as iOS 16.1. NVMe driver held, so no storage access. Stable 10 min, no errors.
+
