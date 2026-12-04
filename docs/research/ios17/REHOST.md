@@ -1942,3 +1942,24 @@ because of the GPU. Recommended order: trace the E3 functions → read the 16.x 
 install pieces off-phone → E4 (mount Xystem17 read-only, chroot launchd smoke test) → create/fill Xystem17 (approval) → console boot
 → SEP → display → GPU research last.
 
+### GPU under iOS 17 — off-phone research verdict (2026-12-04, verified)
+Workflow (4 investigators, 4 verifiers, synthesis); `plusra1n-research/ios17/2026-12-05-gpu/verdict.md` and `{kernel,slot,userland,fallback}/`.
+- **Facts:** k17 has only AGXG9P 282.14 (+ G9PRTBuddy/RTBuddy). The phone needs AGXG5P 227.6.5 (`gpu,s8000`, AGXAcceleratorG5P_C0 runs
+  on 16.x) + AGXFirmwareKextG5P (separate kext, non-RTKit firmware). AGXG5P: 490 private pointers → 325 targets, 309 in IOGPUFamily.
+- **Kernel path (b):** same-bundle replace IOGPUFamily 93.40.4 by 65.60.1 (fits; no dependents in the current chain; needs an engine
+  change: 644 unfoldable ADRPs = 0x1e30 B of veneers vs 0xc68 spare → ADRP+LDR folding or merging with the adjacent AGXG9P
+  allocation); move R2 (AppleS8000) from AGXG9P to AppleAOPAudio and put AGXG5P in AGXG9P, AGXFirmwareKextG5P in G9PRTBuddy.
+  IOGPUFamily 65 private targets 45 (35 proven, 1 corroborated, 9 by GOT position, 1 conflict); AGXG5P non-IOGPU 16 (2 IOSurface
+  unmapped). Path (a) (AGXG5P on IOGPUFamily 93) rejected: 3 parent layouts changed, IOGPU gained a mid-vtable slot (194).
+- **Userland:** iPad 17.7.11 ships only AGXMetalA10 (G9P). AGXMetalA9 + AGXCompilerCore(-S2A8) must come from 16.7.16 and run on
+  Metal 343.21 / IOGPU.framework 93.40.4 / iOS 17 MTLCompilerService; AGXMetalA9 has 462 undefined imports (15 IOGPU, 26 ivars, 124
+  Metal, 31 superclasses).
+- **Display** (ADBE/CLCD/IOMFB, panel, display PMU) is absent under 17 and is needed for any home screen, GPU or not.
+- **Verdict (estimate):** ≈10 % or less for an accelerated SpringBoard; ~2-4 months total. Biggest unknown: iOS 17 userland
+  (IOGPU.framework 93 / Metal 343) against the IOGPUFamily 65 user client and AGXMetalA9.
+- **Decisive cheap test:** (A) off-phone, kernels on disk: diff the IOGPUFamily user-client externalMethod tables (selectors,
+  argument sizes) 65 vs 93; a superset/reorder in 93 likely kills the path. (B) stream only the needed 17 dyld subcaches and
+  resolve AGXMetalA9's 462 imports. Phone tests only if A and B pass.
+- **Fallback endpoint:** display re-host + a CPU-drawn UI into an IOSurface swapped through IOMobileFramebuffer (as the 17 restore
+  ramdisk's restored_external does), 2-6 weeks; the CoreAnimation software renderer path is not realistic.
+
