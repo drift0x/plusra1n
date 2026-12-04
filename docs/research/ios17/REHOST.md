@@ -1106,3 +1106,318 @@ writes "off" states first. High-current mode needs IOAccessoryManager [0x1d4] bi
 (caller-chosen acc_pwr voltage) has no TriStar caller (only IOAccessoryManagerOrion casts); D2255 bounds it to ≤4375 mV anyway.
 Verdict: low risk, stock behaviour. P3 checks: TriStar registered; dock functions resolve; USB stays up; no PMU failures;
 boottime stable; phone cool.
+
+### P3 PASSED: TriStar (Lightning) runs on the D2255 PMU under iOS 17 (2026-12-04, on hardware, RAM-only)
+Same kernel 55e70708; holds left: baseband, mesa, isp, stockholm (+ charger personality). tristar@1A → AppleCBTL1610,
+**Port-Lightning@101 (AppleTriStarBuiltIn) registered**, IOAccessoryUSBConnectShim, IOAccessoryTRM,
+IOAccessoryUSBPowerSourceDetect; IOAccessoryPowerMode / ActivePowerMode 1 (off, no accessory) for 5 minutes,
+SupportedPowerModes (1,3,4), PowerCurrentLimits (0,100,100,500,500). No PMU read/write failures, USB/SSH up throughout,
+boottime constant 5 min. Files: plusra1n-research/ios17/2026-12-05-pmu-p3/.
+
+### SN2400 charger driver under iOS 17 — off-phone study
+
+Scope: this is a read-only, off-phone study. Nothing was run on the phone and no git operations were made. Short VAs drop the `0xfffffff0` prefix. "donor" means the pinned N66 15.8.8 kernel (sha256 7648bfbf…). "k16f" means k16-ipad6f.raw (16.7.16, sha256 4242a4d2…, byte-identical to the runtime's 20H392 `ipad_target/kernel.source.raw`). "k17" means the pristine 21H461 kernel. "kp1" means the booted PMU P1 kernel (sha256 55e70708…). Scratch evidence is under `snwf/{slotabi,bind,hw,chk3}`.
+
+#### 1. Findings
+
+##### 1a. Verified, each item independently re-checked
+
+**How NT5 was applied on 16.x**
+- `kernel_chain.py` line 51 has `SLOT_TRANSPLANTS = {NT2, NT3, NT5}`. Lines 177-198 dispatch NT5 to `kernel_transplant.apply`.
+- Donor `com.apple.driver.AppleSN2400Charger` went into slot `com.apple.driver.AppleOrion`, with dt_node `/device-tree/arm-io/i2c1/tigris`.
+- It used `sn2400-bindings.json`, `private_review = profile['checks']` and the default `preserve_text_span=True` (kernel_transplant.py line 135).
+- Other 16.x slot owners: NT1 AppleD2365PMU, NT2 AppleBasebandN61, NT3 usb.cdc.acm, NT6 AppleANXDPTX, NT7 AppleCS42L81Audio.
+
+**The donor kext**
+- AppleSN2400Charger v1.0.1, with one personality, "Tigris": IONameMatch `charger,sn2400`, provider AppleARMIICDevice.
+- Segment sizes: __TEXT 4293, __TEXT_EXEC 0x3760 at 5d67000, __DATA 296, __DATA_CONST 0xa10 at 6dc1340.
+- Every library version it needs is satisfied in k17.
+
+**Imports (donor to kp1)**
+- 300 relocated pointers: 51 internal, 228 exports, 21 private (20 distinct targets).
+- No direct branch leaves the donor.
+- A dry run of the unmodified `kernel_transplant.apply` into Orion on kp1 was re-run independently and reproduced:
+  - 300 pointers rebound; `identical_UUID_dependencies` is `{}`.
+  - Destinations: __TEXT 5603680 (capacity 10020), __TEXT_EXEC 6435000 (capacity 50596), __DATA 7b4bc00, __DATA_CONST 6eb2340.
+  - `veneer_end` is 6439024, so 2244 B of veneers.
+  - 398220 other-driver branches audited.
+  - Prelink XML 3133431 of 3194880 B.
+  - `prelink_walk` 214 before and 214 after, equal apart from the rename.
+- All 20 bound targets, plus AppleARMPMU, AppleARMPlatform and AppleEmbeddedTempSensor in every segment, are byte-identical between kp1 and k17. The k17 bindings are therefore valid on the booted kernel.
+
+**Slot fit**
+- `slot_fit` finds 19 candidate slots in k17 and 16 left in kp1 (AGXG9P, AppleT8010PMGR and AppleD2365PMU are already used).
+- Phone devicetree (dt.bin, 201 nodes) has two hits, which excludes those slots:
+  - AppleH9CameraInterface matches /arm-io/isp.
+  - AppleT8010SmartIO matches /arm-io/sio/iop-sio-nub.
+- AppleOrion's three personalities (hsaid-uart, orion,bellatrix, orion,micro) are all IONameMatch, match no node, and no kext depends on Orion.
+
+**Rechain**
+- `tools/rechain_bindings.py k16-ipad6f.raw k17.raw profiles/targets/n66ap-20H392/sn2400-bindings.json` maps 20 of 20, with 0 unmapped. Output: `snwf/bind/sn2400-17.json`.
+- How each was mapped: 13 masked matches on 17 instructions, 1 on 33, 2 same-offset data, 3 by reference, 1 by pointer slot.
+- The 20-row donor → 20H392 → k17 table was re-parsed: 0 mismatches.
+
+**Identity of the 20 bindings in k17**
+
+- **AppleARMFunctionCharger (AppleARMPMU)**
+  - Metaclass ctor 5f1430c: string "AppleARMFunctionCharger", parent 7addc68, `mov w3,#0x40` (0x52800803) at 5f14324; k16f 5f143c0 is the same.
+  - getMetaClass 5f14300 returns 7b32520 (the binding for 79b0720).
+  - C2 ctor 5f142d4 calls the AppleARMFunction ctor (5a47f4c) and stores vtable 6debeb8.
+  - D2 5f142f4 is a 1-instruction tail branch to the super dtor, the same shape as donor d62368.
+- **Charger vtable 6debeb8**
+  - 46 slots, followed by a zero word, in donor (6dbf9f8), k16f (6e24bb8) and k17.
+  - Slots 14, 15, 16, 22, 26 and 31 equal the bound VAs: 5a485e8, 5a4855c, 5f143b8, 5f143cc, 5f143e4, 5f143e8.
+  - Slots 17-21, 23-25, 27-30 and 32-42 are `__cxa_pure_virtual` in all three kernels.
+- **The 8 charger helpers** are raw byte-identical, donor to k17: d62430, d62444, d6245c, d62460, d624a4, d624c8, and the dispatchers d6252c and d62548. The dispatchers are also identical in k16f.
+- **ARMPlatform helpers.** Whole-body objdump diff, donor vs k17:
+  - 5b2e4d0 → 5a48104: 46 of 46 instructions. The only differences are GOT offsets, which resolve to `gIODTPHandleKey` and `OSData::metaClass`.
+  - 5b2e608 → 5a4823c: 21 of 21, 0 differences.
+  - init 5b2e928 → 5a4855c: 35 of 35, raw identical.
+  - free 5b2e9b4 → 5a485e8: 42 of 42, adrp/GOT differences only.
+  - None of them writes a register.
+- **Symbol globals**
+  - 7addc58 is stored after `withCString("newAppleARMFunction")` at 5a48be8.
+  - 7addc60 is stored after `withCString("callAppleARMFunction")` at 5a48bfc.
+  - The donor's `callPlatformFunction` override at 5d67970-5d679a4 compares x1 against both.
+- **Shared cell 7b325a0**
+  - It holds OSSymbol "USB", stored at 5f185b0, and is zero in the raw image.
+  - Relocated pointers to it: AppleSMC 6df5f38, AppleD2365PMU 6fc17c0, AppleOrion 6eb1758.
+- **IIC metaclass word 6ccc708**
+  - It holds 7addd30, the AppleARMIICDevice gMetaClass: mod_init 5a4a7c4, ctor 5a49d64, string "AppleARMIICDevice", w3 0xa0.
+  - The donor uses it at 5d6722c-5d6723c (GOT 6dc13a0 → safeMetaCast → `str x0,[x19,#0x88]`).
+
+**Charger-chip I/O path**
+- The donor has exactly 10 provider calls through `[x,#0x88]` then vt+0x560, and no other provider vtable call:
+  - 5d672fc, 5d67518, 5d67808, 5d67884, 5d67fcc, 5d68384, 5d68410, 5d684a4, 5d69cb4, 5d69cf4.
+- Only 3 of them write (w1=2): 5d67808/5d67810 (enableEvents, 3 bytes), 5d68384/5d68390 (writeReg, 1 byte) and 5d684a4/5d684ac (dead burst helper 5d68484).
+- Slot 172 (+0x560) is byte-identical as instructions in donor (5b303c8) and k17 (5a4a06c): `ldr x8,[x0]; ldr x7,[x8,#0x568]; mov x6,#0; br x7`.
+- Slot 173 (+0x568) was read by hand, donor 5b302f4 vs k17 5a49f94. Both build the same request block (w1 at +8, x2/x3 at +0x10, x4/x5 at +0x20), make the same null checks, return the same error 0xe00002c2 and dispatch to the controller at +0xe8 or +0x578. It is semantically equivalent; the controller back end was not compared.
+
+**C++ ABI**
+- Object sizes measured: ARMFunctionCharger 0x40 (k16f and k17), ARMIICDevice 0xa0 (donor and k17), IOService 0x88 (k17 kalloc_type).
+- kalloc_type records:
+  - donor 6dc1cd0 `site.AppleSN2400Charger` '12111112122212121112111222222', 0xe8, flags 0x61.
+  - donor 6dc1d10 `site.AppleSN2400ChargerFunction` '121111111121212222', 0x90.
+  - k17 6ded738 `site.AppleARMFunctionCharger` '12111111', 0x40.
+  - k17 71b2f70 `site.IOService` '12111112122212121', 0x88.
+  - The donor signatures start with their parents' signatures.
+- `__ZTV9IOService` has 168 slots in donor and k17; slots 7, 86, 111 and 117 are getMetaClass, start, getWorkLoop and callPlatformFunction(OSSymbol). +0x2c0 is slot 86.
+- The other xnu offsets SN2400 uses all resolve correctly in k17: OSData +0xa0 / +0xd8, IOWorkLoop +0x100 runAction, IOService +0x118 getProperty(const char*) and +0x378 getWorkLoop, IOTimerEventSource +0x100 setTimeout(UInt32,UInt32).
+
+**AppleARMPMU caller offsets**
+- Every uniquely matched call site in the charger-function range (0x88-0x168) keeps its offset:
+  - 15→17: 289 of 453 matched (151 not found, 13 ambiguous).
+  - 16.7→17: 358 of 454.
+  - 16.1 port→17: 297 of 454.
+- Zero matched sites changed offset.
+
+**kalloc_type walk**
+- `kernel_transplant` keeps the slot's original __TEXT span (lines 186-191, 368-379, 392-393) but never calls `prelink_walk`.
+- `kernel_d2255_17.py` lines 159-160 show the before/after pattern the iOS 17 wrapper must repeat.
+
+**Stale `checks` block**
+- `checks` in both 20H392 and `sn2400-17.json` still holds 20B82 addresses (dispatcher 5f905bc, vtable 6e2ca38, cell 7aaff60, smc_slot 6e36a80).
+- It is passed as `private_review` (kernel_chain.py line 189) and only written to the report (kernel_transplant.py line 461). Nothing enforces it.
+
+**What the driver writes to the charger IC (I2C address 0x75 on i2c1)**
+
+writeReg 5d6831c has exactly 16 call sites. Its address is never taken (0 raw pointers, no ADR). In call order, the registers are 3, 0x11, 0x11, 0x1d, 3, 0x1d, 0x1d, 0x1d, 3, 3, 3, 9, 0x10, 0x10, 9, 0xd. The only other write is the regs 1-3 burst from enableEvents.
+
+| Reg | Value written | Where the value comes from | Reachable from |
+|---|---|---|---|
+| 0x01-0x03 (3-byte burst, 5d6781c) | `0xff 0xff 0xff` at start (5d672e4); later read-modify-write of mask bits: reg2 bit 6 (battery alert), reg2 0x40/0x60 (HDQ), reg1 0xc0 / reg1 0x14 / reg2 0x08 / reg3 0x04 (function slots 18, 20, 21) | Code constants | start, HDQm, function vtable |
+| 0x03 (single byte) | Mask bit 2 (power-limited detection): 5d676e8, 5d685a4, 5d68f30, 5d68ff8, 5d6946c | Code constants | power-limited logic, function vtable |
+| 0x09 | Input-current code = (clamp(req, 90, 2000) − 90) / 10, at most 191 (0xbf); ILIM = 90 + 10·code mA (5d696ac-5d696e0, 5d684c4). req == 0 writes 0 plus suspend (5d6974c). req 1..90 writes code 0 **without** suspend. | Caller (AppleARMPMUCharger USB ramp → slot 27, 5d696fc), CBAT calibration from devicetree, code constants 90/2000/10 | **only function slot 27** |
+| 0x10 | Normal: `[this+0xd0]` = 4 \| 3 = **0x07** (5d672a4, 5d672c8). Suspend: (0x07 & 0xfc) \| 8 = **0x0c** (5d6975c-5d69768) | Code constant 4; bits 0-1 from tigris `spread-spectrum-enable` (present in the phone devicetree) | **only slot 27** |
+| 0x0d | min(v, 2550) / 10, at most 0xff (5d69a3c-5d69a70) | Caller: AppleARMPMUCharger 5d603e8 passes the per-dock `inputCurrentLimit` (5d5ff78-5d5ffa8); code constant 2550 | **only function slot 32** |
+| 0x11 | (ch & 0xe) \| 0x10 starts an ADC conversion (5d67e64); 1 after the accumulator read (5d67ffc) | Code constants | sensor reads, 'adcV' |
+| 0x1d | chargerMode 5d68798: writes 4, polls bit 5 for up to 1 s, then writes 6 only if its argument is non-zero; writes 0 on a read error (5d68808) and on "No Master when charging" (5d6830c). On timeout it returns 0xe00002d6 and **leaves 4** (5d68830→5d68880) | Code constants; callers are the gauge's 'HDQm' (arguments 0/1/2 → setHDQInterfaceGated (0,0)/(1,0)/(0,1)), slot 33, slot 44 property setter, ChargerTimeout | gauge, function vtable |
+
+**What the driver never writes**
+- It never writes 0x0e or 0x0f. It only reads them: slot 36 reports reg 0x0e × 10 as `ChargerConfiguration`, and slot 37 reports 3000 + 10 × reg 0x0f.
+- vsetLimit (charge-voltage limit) goes to slot 35 (k15 5d60490-5d604a4, vt+0x118). Slot 35 is 5d69b50, `return 0xe00002c7` (unsupported). Slots 34 and 41 are the same stub.
+- The charge-timer paths (5d69a74 → 5d68618 → 5d686a8 → 5d68068 → chargerMode; 5d6a36c `strb [fn+0x50]`) only change reg 0x1d and a software "expired" byte. No timer register is written to the IC.
+
+**So the driver programs only input-side limits.** It writes no charge voltage, charge current, termination or safety timer. REHOST.md P2's phrase "programs charge current/voltage" is wrong for this driver.
+
+**What can run with AppleARMPMUCharger held**
+- start 5d671f0 contains no writeReg site; it does enableEvents(0xff ×3) and then a 3-byte read from reg 4.
+- Slots 27 and 32 have 0 bl/b callers and exactly 1 raw pointer each (the vtable, file offsets 0x228dba8 and 0x228dbd0).
+- So with the charger personality held, regs 0x09, 0x0d and 0x10 cannot be written.
+
+**Other values**
+- CBAT `usb-input-limit-calibration`: 0x34 B, version 3, byte-identical in the stock 15.8.8 ioreg (line 8968) and the 16.1 chrgfix ioreg (line 8403). A calibrated value is accepted only within 85-115% of the request (5d69598, 5d695b0); the 2000 mA clamp applies afterwards.
+- Boot-args read by the driver (5d68ad8-5d68c28): `sn2400-vbuslim` (default 0x48000 = 4.5 V), `sn2400-no-limits` (default 0), `sn2400-plimi`, `sn2400-plim-interval`.
+- `sn2400-plim-interval` and `sn2400-grace-period` are absent from the devicetree, so the defaults 100 and 0 apply.
+
+**iOS 17 request paths compared with 16.1 (fdiff.py, re-run)**
+- Slot-32 caller (5f8e484 / 5f1237c): 53/53, no differences.
+- Slot-28 apply (5f8e558 / 5f12450): 50/50, no differences.
+- USB ramp (5f8e7e0 / 5f126d8): 317 vs 343 instructions. Differences are register swaps, an equivalent min, and inlined deadline code; the values passed to slot 27 are computed identically.
+- 15 vs 16 is identical for the ramp and the slot-32 caller.
+- AppleARMPMUCharger vtable slots 41, 172, 174, 176 and 179 differ only by compiler/relocation changes. Slot 172's float constants (10000.0, 0.9, 0.99) are byte-equal.
+
+**Prediction with change #4 kept (no usb_500_100)**
+- A ramp target below 100 makes slot 27 be called with 0 (k15 5d607ac-5d607cc), which writes reg 0x09=0 and reg 0x10=0x0c (input suspended).
+- On 16.1 the same condition gave IOAccessoryUSBCurrentLimit 0, PMUConfiguration 0, ChargerConfiguration 0, IsCharging No (ioreg-ios16-sshrd-NT6-20261129.txt lines 4468, 8416, 8437, 8455).
+
+**Interrupt wiring**
+- tigris@75 is an AppleARMIICDevice that is registered and matched with no child driver (ioreg-p2.txt line 2378), the same class as pmu@74 (line 2175).
+- Its interrupt-parent is the D2255 (phandle 0x4d), irq 0x30.
+- Its battery alert goes to the gauge's 'bALR' function at phandle 0x3c.
+
+##### 1b. Refuted or corrected
+- "4 (or 5) I2C call sites": refuted. There are 10, of which 3 write.
+- "chargerMode writes 6 as master": corrected. It writes 6 only when its argument is non-zero, and leaves 4 on timeout.
+- "No charge-current register is written": true only if reg 0x0d is an input limit, which rests on the caller's naming alone (see open questions).
+- 20H392 TempSensor binding 5c801dc → 5f1d1dc: correct for k16f only. In k17, 5f1d1dc is `b 5f29cc4`. The k17 entry is **5f1d1e0** (`stp x28,x27,[sp,#-0x60]!`), and `sn2400-17.json` already has 5f1d1e0.
+- 0x5d67864 is an unreferenced **read** helper, not a write.
+
+##### 1c. UNVERIFIED (not measured)
+- **TempSensor factory 5f1d1e0.** It was matched on only a 17-instruction prologue, and the bodies differ (79 vs 80 instructions; 58 differing lines). Its init call is vt+0x728 in the donor, 0x730 in k16f and 0x738 in k17. Not proven:
+  - that the arguments mean the same (w2 type codes 0x3042/0x306a/0x3075, w6 2/6/8, x5 callbacks 5d678a4/5d678e4);
+  - that k17 calls those callbacks with the donor's signature.
+  - The factory registers 8 sensor keys: VQ0u, IQ0u, IQ0B, VQ0c, **TQ0j (tjunc)**, VQ0B, WQ0u, QQ0u.
+  - The PMU's `TEMP_FACTORY` already runs through the same function under P1, which is partial support.
+- **Slot 173 controller back end.** It is not statically identical. The 1-byte register-address case and the multi-byte reads (3 B from reg 4, 4 B at 5d69cc4, reg 7 into buf+7) have never run under 17.
+- **Object sizes** of IORegistryEntry, ARMFunction, ChargerMux, ARMPMUCharger and ARMPMUPowerSource, and the slot-name comparison for the other 14 xnu classes: these come from tool files only.
+- **Unmatched caller sites.** 151 of 453 AppleARMPMU caller sites are unmatched, and the filter does not identify the receiver class. The meaning of slots 17-45 as iOS 17 AppleARMPMUCharger and AppleHDQGasGaugeControl call them (units, ranges) has not been reviewed per call site.
+- **IC-side register meaning.** With no datasheet, the meaning of regs 0x0d, 0x0e, 0x0f, 0x10 and 0x1d is unknown. The IC's own (OTP) charge voltage, charge current, termination, thermal foldback and safety timer are unknown.
+- **Current charging state.** Whether the phone charges right now under iOS 17 with no tigris driver (IC on its defaults or the state iBoot left) is unknown.
+- **Interrupt and alert delivery.** Whether D2255 under iOS 17 delivers irq 0x30, and whether phandle 0x3c registers 'bALR', is unknown.
+- **pmu-debug bits.** Whether the D2255 driver treats bits 0x01, 0x10 and 0x20 as logging only (SN2400 reads the same boot-arg; bit 0x20 logs every writeReg) is unknown.
+- **iOS 17 behaviour with change #4 kept** (suspend) is a prediction, not a measurement.
+
+#### 2. Feasibility verdict and slot
+
+**Feasible, with conditions.**
+- The transplant builds cleanly into **AppleOrion**, the same slot as the hardware-proven 16.x NT5.
+- Orion is untouched in kp1, has no dependents and matches no phone node. Spare space: __TEXT 5727, __TEXT_EXEC 36420, __DATA 704, __DATA_CONST 14936.
+- All 20 bindings are proven by identity except the TempSensor factory's argument ABI.
+- The base-class ABI is unchanged.
+- The driver can write the input-limit registers (0x09, 0x0d, 0x10) only when AppleARMPMUCharger calls slots 27 and 32. That gives a clean staged bring-up.
+
+Conditions before any build is booted:
+1. A TempSensor ABI gate (step O3 below).
+2. Enforced k17 checks in place of the stale `checks` block.
+3. A wrapper that replays `prelink_walk`.
+
+Fallback slot: AppleAOPVoiceTrigger (__TEXT_EXEC spare 8776). Avoid AppleANXDPTX (NT6), AppleT8010, AppleT8010CLPC (evicted by R3a), AppleH9CameraInterface and AppleT8010SmartIO.
+
+#### 3. Steps
+
+##### 3a. Off-phone
+
+**O1. Profile.**
+- Create `profiles/targets/n66ap-21H461/sn2400-bindings.json` (proposed path) from `snwf/bind/sn2400-17.json`.
+- Assert that the TempSensor entry is `0xfffffff005f1d1e0`.
+- Replace `checks` with the k17 values:
+  - dispatchers 5f144b4 and 5f144d0;
+  - alloc 5f14324 = 0x52800803;
+  - vtable 6debeb8 with 46 slots;
+  - cell 7b325a0;
+  - AppleSMC slot 6df5f38.
+
+**O2. Wrapper.** Add `kernel_sn2400_17.py` (proposed), modelled on `apply_d2255_17`:
+- Input is the PMU-staged kernel (kp1 lineage), after the PMU stage.
+- Call `kernel_transplant.apply` with slot `com.apple.driver.AppleOrion`, `version_marker=False` and the default `preserve_text_span=True`.
+- Run `prelink_walk` before and after, and require equality (expected 214/214).
+- Require `identical_UUID_dependencies == {}`, 300 rebound pointers, and no byte changed outside the Orion allocation and __PRELINK_INFO.
+- Stop on any difference.
+
+**O3. Identity gates.** These are enforced; a failure aborts the build. All VAs are k17.
+- **G1 (charger base class):**
+  - ctor 5f1430c with string "AppleARMFunctionCharger" and w3 0x40;
+  - parent 7addc68, whose ctor names "AppleARMFunction";
+  - getMetaClass 5f14300 returns 7b32520;
+  - ctor 5f142d4 stores 6debeb8.
+- **G2 (charger vtable 6debeb8):**
+  - 46 slots, then 0;
+  - slots 14, 15, 16, 22, 26 and 31 equal the bindings;
+  - slots 17-21, 23-25, 27-30 and 32-42 are `__cxa_pure_virtual`.
+- **G3:** exact bytes of the 8 helpers and both dispatchers.
+- **G4:** 7addc58 and 7addc60 are stored after their withCString sites (5a48be8, 5a48bfc); 7b325a0 holds "USB" and AppleSMC 6df5f38 points at it.
+- **G5 (I2C device):**
+  - 6ccc708 holds 7addd30, the metaclass named "AppleARMIICDevice" with size 0xa0;
+  - vtable 6ccc728 has 174 slots;
+  - +0x560 is 5a4a06c with its 4-instruction thunk;
+  - also pin +0x568 (5a49f94) by hash.
+- **G6:** whole masked bodies of 5a48104 and 5a4823c equal the donor's.
+- **G7 (TempSensor factory):**
+  - `TEMP_FACTORY` is 5f1d1e0;
+  - the init call is vt+0x738, with x0..x7 traced to the same argument registers as the donor;
+  - also prove the callback signature by locating where k17 AppleEmbeddedTempSensor invokes the stored callback, and compare it to the donor callbacks 5d678a4 and 5d678e4.
+  - **This gate must be closed before B1.**
+- **G8 (xnu ABI in the built image):**
+  - donor GOT 6dc1448 is rebound to k17 `__ZTV9IOService` 71a1bf0;
+  - +0x2c0 is start and +0x3b8 is callPlatformFunction(OSSymbol).
+
+**O4. Build checks on the output image.**
+- Personality "Tigris" is present, IONameMatch `charger,sn2400`.
+- The Orion personalities are gone.
+- The kext is tagged `NT5-PortSource` (or an iOS 17 tag).
+- `prelink_walk` 214/214.
+- Reproduce every rebound GOT entry from the receipt.
+- Diff against kp1: changes only inside the Orion allocation and __PRELINK_INFO.
+
+**O5. Personality holds (separate builds).**
+- AppleARMPMUCharger stays held (`chrghld`, as in P1) through B1 and B2.
+- AppleHDQGasGaugeControl gets a hold variant for B1, so that B1 tests SN2400 alone.
+- Check the boot-args: no `sn2400-*` keys, and in particular never `sn2400-no-limits`.
+
+**O6. pmu-debug.** Before using bits 0x01, 0x10 and 0x20 (they make SN2400 log every writeReg), confirm in the D2255 driver's code that it treats those bits as logging only. If that cannot be proven, boot without them and rely on ioreg reads only.
+
+##### 3b. RAM-only boots
+
+Rules for every boot:
+- The phone is attended, kept awake and never put to sleep.
+- Force-reset only.
+- Exactly one variable changes per step.
+- Checks are read-only: `ioreg -l -w0`, `dmesg`, `ioreg -rc AppleSmartBattery` where it exists. No writes from the shell.
+- Stop on any of: panic, unexpected heat by touch, a log or IRQ flood, or any unexpected register write.
+
+- **B0 (baseline, no new kernel).**
+  - Boot the current P1/P2 kernel. Record the battery state and temperature by touch, and whether the phone charges with no tigris driver (USB attached, idle for 10 min).
+  - If O6 passed, a separate boot B0b adds only the pmu-debug bits and confirms that D2255 behaviour is unchanged.
+- **B1 (SN2400 alone; charger and gauge held).**
+  - Expected:
+    - tigris@75 gets an AppleSN2400Charger child;
+    - only the regs 1-3 = 0xff writes at start, plus reg 0x11 only if a sensor is read;
+    - the 8 TempSensors register with plausible tjunc, vbat and vbus.
+  - Stop on:
+    - **any write to 0x09, 0x0d, 0x10 or 0x1d**;
+    - I2C errors on 1-byte register reads;
+    - implausible sensor values;
+    - an IRQ storm on 0x30.
+- **B2 (add the gauge).**
+  - Expected:
+    - HDQm traffic: reg 0x1d 4/6/0 and the reg 2 mask toggles;
+    - the gauge registers with plausible voltage, temperature and current;
+    - 'bALR' is resolved.
+  - Stop on:
+    - swi errors, or HDQ errors/timeouts (`failed (%#x)` / 0xe00002d6, which leaves reg 0x1d=4);
+    - any write to 0x09, 0x0d or 0x10.
+- **B3 (release AppleARMPMUCharger, change #4 kept).**
+  - This happens only after B1 and B2 showed no unexpected writes.
+  - Expected: suspend (reg 0x09=0, reg 0x10=0x0c), ChargerConfiguration 0, IsCharging No.
+  - Stop on:
+    - a reg 0x09 code above 191;
+    - a reg 0x0d value above budget/10;
+    - IsCharging Yes while the USB ilim is 0;
+    - battery temperature above 40 °C;
+    - vbat above 4.35 V or above the stock maximum.
+- **B4 (revert change #4).**
+  - This happens only after B3.
+  - Expected: the ramp reaches 2000 mA (reg 0x09=0xbf), PMUConfiguration 2000, ChargerConfiguration about 1400 (stock 1400, 16.1 fix 1420).
+  - Watch for 15 minutes, with the same stop conditions as B3.
+
+#### 4. Open questions
+1. How the k17 AppleEmbeddedTempSensor init and callback ABI handles SN2400's arguments. G7 must close this before B1.
+2. What regs 0x0d, 0x0e, 0x0f, 0x10 and 0x1d mean, and what the IC's OTP charge voltage, charge current, termination, thermal and timer settings are. There is no datasheet; the 2550 cap on 0x0d is above the devicetree's 2000 usb-input-limit-max if 0x0d is not an input limit.
+3. Whether the IC is charging today under iOS 17 with no driver. B0 records this.
+4. Whether D2255 under iOS 17 delivers irq 0x30, and whether 'bALR' at phandle 0x3c registers. Without them, fault and alert events are lost.
+5. What argument units and ranges iOS 17 AppleARMPMUCharger and AppleHDQGasGaugeControl use when they call function slots 17-45. 151 call sites are unmatched; this needs review before B3.
+6. Whether the slot-173 I2C controller back end behaves the same for 1-byte register addresses and 3- or 4-byte reads.
+7. With change #4 reverted, whether the iOS 17 TriStar/accessory stack sends the same 100 → 2100 mA sequence as 16.1. TriStar's layout changed in 17.
+8. Whether anything on 17 can forward properties to slot 44 (ChargerMode, ResetChargeTimer, IgnorePowerLimited, vbusBackoffLimit), which could disable power-limited backoff.
+9. No thermal daemon is expected in the RAM-only ramdisk. While AppleARMPMUCharger is held, no software reacts to tjunc or battery temperature, so battery protection rests on the IC and the gauge alone.
