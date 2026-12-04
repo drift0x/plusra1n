@@ -1009,3 +1009,21 @@ allowed to spawn untrusted binaries`. Fix: `install_statfs_helper` signs every h
 `tools/statfs/helper-entitlements.plist`, which is part of the prebuilt key; new prebuilts (statfs d0125…, dmesg c882c…,
 bootlog 8170f…) verified on the phone from tmpfs (statfs and dmesg exit 0). Kernel log saved in
 plusra1n-research/ios17/2026-12-04-userland17/dmesg-userland17.txt.
+
+### PMU plan O1 + O2 done: profile, identity gates, `ios17-kernel --pmu` (2026-12-04, off-phone)
+- **O1** `profiles/targets/<board>-21H461/d2255-bindings.json`: the 100/100 rechain, config `callback_target`
+  0xfffffff005f14498, `removed_relocations` 943, `slide_offsets` 357855, `kext_count` 226 (measured on the re-hosted kernel),
+  `marker` null (iOS 17 has no H1 marker; kernel_pmu now treats the marker as optional). Donor = the pipeline's pinned
+  iphone7_bootstrap N66 15.8.8 raw (sha256 7648bfbf…); the research copy k15-iphone.raw differs from it only in 10 bytes far
+  from the D2255 kext (all four D2255 segments byte-identical), resolving open question 10.
+- **O2** `kernel_d2255_17.identity_gates` (build refuses otherwise): `_readRegs` 0xfffffff006b7bb18 / `_writeRegs`
+  0xfffffff006b7b890 / `modReg` 0xfffffff006b7bcf8 each proven by its own log-name string (first ADRP+ADD string), the
+  AppleDialogPMU vtable (0xfffffff006fc0650 +0x5d8 / +0x5e0, raw offsets incl. header) and the donor side of the single
+  binding naming the same string (donor 0x…692cb1c / 0x…692c898 / 0x…692ccf8); setDebugProperties at vtable +0x5f0 =
+  0x…6b7c030; TempSensor factory = native 0xfffffff005f1d1e0 (prologue pinned). Tests include a swapped read/write binding
+  and a missing modReg binding being refused.
+- Dry run of the full transplant on the current re-hosted kernel: every kernel_pmu check passes — 906 pointers, 357855 slide
+  offsets, ADRP profile 9/507/192/9, 108 veneer bytes (as on 16.7), base vtables 177/204/17 slot-checked, IOService 171
+  words, nothing outside the slot + prelink info changed.
+- `ios17-kernel --pmu` runs it after the re-host (off by default). Not built into a bundle yet: O4 (ABI contracts,
+  untraceable calls, kalloc_type, devicetree holds for TriStar/ARMPMUCharger/HDQ) is being checked first.
