@@ -541,3 +541,35 @@ those 4 bytes (file offset 0x18e7274). Read-out:
   IOUSBDeviceFamily controller registration);
 - **`USB init FAIL` as before** → no nub is ever published; the fault is upstream (the arbitrator never starts or the
   AppleUSBCableType notification never fires despite the NOP).
+
+### Next change prepared for both outcomes of diagnostic #3 (2026-12-04 overnight, off-phone)
+Workflow (3 investigators + adversarial skeptics + synthesis); both proposed sites re-checked by hand in the bytes
+(same words in k17.raw and k17-booted-fix3.raw). Next boot keeps change #2, **removes** the diagnostic #3 BRK, and adds
+only the change for the outcome seen.
+
+**Outcome A — panic at 0xfffffff0061fb274 (nubs publish; fault downstream). Change #4:**
+- `AppleNubSynopsysOTGDevice::start` (0xfffffff0065a21f0) looks up `function-usb_500_100` (string
+  0xfffffff0056466ea, checked) *before* `super::start`: `bl 0xfffffff0065b4444` at **0xfffffff0065a22d4** (word
+  `0x9400485c`, file offset 0x1c8e2d4), result stored at `[x19,#0x450]`, `cbz x0` at 0x…22dc skips the follow-up.
+- Skeptic-confirmed, not re-traced by hand: that DT function points at `/dock` (phandle 0x95, 'CHRG'); the lookup
+  waits for a function parent with timeout -1; `/dock` is registered by AppleTriStar, which first needs `/dock`'s own
+  functions on the PMU (phandle 0x4d, `pmu,d2255`). On 16.1 the transplanted AppleD2255PMU (NT1) registers it; the
+  iOS 17 kernel has no `pmu,d2255` driver → no PMU → no `/dock` → the OTG start blocks forever → no controller.
+- Change #4: a9-errata one-word `rewrite` at 0xfffffff0065a22d4, `0x9400485c` → `0xd2800000` (`mov x0, #0`,
+  `branch_targets: []`), so the lookup returns NULL and start continues (every use of +0x450 is null-checked).
+  Confirms: `USB init done` + an Apple device on the Mac. Refutes: `USB init FAIL` again → next split is a `diag_brk`
+  at the same VA (OTG start reached or not).
+- **Charger note:** this skips the driver's only charger request (the 500/100 mA current limit sent to `/dock` 'CHRG');
+  the charger stays at its power-on default. Writes no PMU/charger/battery/VBUS register.
+
+**Outcome B — `USB init FAIL` again (no nub ever published; fault upstream). Diagnostic #4:**
+- Ruled out in the bytes: the vtable+0x560 check (always 1), a lost/early cable notification (`enable()` re-runs it),
+  the publish-criteria gates (3/4/4, both masks pass). The PHY waits for the arbitrator (timeout -1 at 0x…61f848c)
+  before `registerPhy` (0x…61f84d8).
+- `diag_brk` at **0xfffffff0061fa538** (`AppleEmbeddedUSBArbitrator::registerPhy` entry, `sub sp, sp, #0x80` =
+  `0xd10203ff`, file offset 0x18e6538, checked) → `0xd422e300` (`brk #0x1718`). Panic with lr 0x…61f84e8 = called from
+  PHY start (fault inside registerPhy/updatePublishedNubs, resolvable off-phone); no panic = registerPhy never called
+  (arbitrator never matched/started, or the PHY never started).
+
+Hypotheses still open: only TriStar registers `/dock` (37 registerFunctionParent sites not all traced); the PHY starts
+under the current kernel (evidence only from the pre-R3 boot).

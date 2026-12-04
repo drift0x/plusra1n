@@ -2464,3 +2464,11 @@ Not built yet; nothing about NT7 has run on the phone.
   `diag_brk` at 0xfffffff0061fb274 in AppleEmbeddedUSBArbitrator::updatePublishedNubs, on the path that runs only when
   a devicetree nub is actually created. Panic there = nubs publish, fault downstream (OTG driver/controller); same FAIL
   = no nub ever published, fault upstream. Kernel cf7674a6 = f746db27 + 4 bytes. 431 tests pass. Needs DFU.
+- 2026-12-04 (overnight, off-phone): next steps prepared for both outcomes of iOS 17 diagnostic #3 (sites re-checked
+  in the bytes). Panic at …fb274 → change #4: one-word rewrite at 0xfffffff0065a22d4 (`bl` lookup of
+  `function-usb_500_100` → `mov x0,#0`), because AppleNubSynopsysOTGDevice::start waits forever for `/dock`, which
+  AppleTriStar registers only after the D2255 PMU — and iOS 17 has no D2255 driver (16.1 has NT1). Skips the
+  500/100 mA charger request (charger stays at default; no register writes). Same FAIL → diagnostic #4: `diag_brk` at
+  AppleEmbeddedUSBArbitrator::registerPhy entry 0xfffffff0061fa538. Touch ID: stock 15.8.8 saves via the legacy SU
+  path (cmds 6/7/28, restore 49/5) that 16.7.16 removed in both driver and libBKDM1; TOUCHID.md corrected (command
+  tables differ). Next Touch ID step is a passive syslog capture for `0x2d`/`0x55`. Details: REHOST.md, TOUCHID.md.

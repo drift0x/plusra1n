@@ -157,9 +157,8 @@ else. Two readings remain, and they are **not** separable from this log alone:
 
 Deciding between them needs the **stock 15.8.8** biometric syslog for comparison (does stock iOS 15 ever send `0x6b`,
 and in what preceding state?) — that is an on-device capture on a stock-restored phone, so it waits for the owner.
-Note the AP-side Mesa command *table* is byte-identical in both kernels (GetCatacombState → `0x6b` in both), so stock
-15.8.8 biometrickitd would send the same `0x6b`; if stock persists templates, reading (1) is wrong and the gap is a
-missing precondition (2) — the more tractable fix. Until then:
+(Corrected 2026-12-04, see below: the command-name tables are *not* identical — 16.7.16 drops the SU, DSID and
+store-token commands — so stock 15.8.8 may save through a different path and never send `0x6b`/`0x6c`.) Until then:
 - **Candidate 3 (transplant the 15.8.8 SEP-facing drivers) is necessary-but-not-sufficient on its own:** swapping only
   `AppleSEPGenericTransfer`/`AppleMesaSEPDriver` leaves iOS 16 `biometrickitd`/`libBKDM1` issuing the same `0x6b`/`0x6c`,
   so the SEP still sees the same bytes. A fix must change the **userland** save flow (biometrickitd/libBKDM1 /
@@ -172,3 +171,20 @@ missing precondition (2) — the more tractable fix. Until then:
 template because the 15.8.8 SEP rejects the iOS 16 catacomb store commands `0x6b`/`0x6c`. The next decisive step is a
 stock-15.8.8 comparison capture (on-device, owner-gated); the likely fix is an AP-userland save-flow shim, not a
 kernel-driver swap.
+
+## Static 15.8.8 comparison (2026-12-04, off-phone; workflow with adversarial skeptic)
+Confirmed in the binaries (`libBKDM1`/`BiometricSupport` 15.8.8 vs 16.7.16, `AppleMesaSEPDriver` from both kernels):
+- **Stock 15.8.8 saves through the legacy "SU" path**: Mesa cmd 6 (chip `0x56`; the byte is inferred) → cmd 7 (handled in
+  the driver) → file write → cmd 28 (chip `0x0d`) → `saveCatacombMap`; restore at load = cmd 49 (chip `0x2d`,
+  NoCatacomb) → cmd 5 (chip `0x55`).
+- **iOS 16.7.16 removed that path in both layers**: in the 16.7.16 driver cmds 6, 7, 21, 22, 23, 28, 35, 45, 52 fall to
+  the default case (`0xe00002c2`); `saveTemplateListSU:` and `saveCatacombMap` are gone from libBKDM1. The earlier note
+  that both kernels' command tables are identical was wrong.
+- The port's captured excerpt never sends `0x56`, `0x69`, `0x0d` or `0x55`; only `0x6b`/`0x6c` are rejected.
+- Not settled: the skeptic did not accept that 15.8.8 can never reach `0x6b`/`0x6c`, so reading (1) vs (2) stays open.
+  Leading hypothesis for (2): the port skips the `0x2d` (NoCatacomb) init that stock 15.8.8 sends at load.
+
+**Next step (passive, sends nothing new to the SEP):** capture the port's syslog from boot through biometrickitd start
+and grep for `command = 0x2d` / `0x55`. Only if `0x2d` is absent, and only with the owner's approval (it changes SEP
+catacomb state), send Mesa cmd 49 once and re-test the save. A proposed cmd-5 "probe" was dropped: it pushes a template
+blob into the SEP, so it is not read-only.
