@@ -1710,3 +1710,16 @@ Never use `ioreg -k` on the charger, never single-key-read `AppleRawBatteryVolta
 8. How does ilim behave during USB suspend with extra current granted (+0x108 cap, suspend current)? Not traced.
 9. Can `setChargerWakeAlarm` (3600 s) power the phone on after shutdown?
 10. Save full boot logs from S3 on, so the first `chargerFunction` lines are not lost in the truncated ring buffer.
+### P5 S1 PASSED: battery gauge readable over SSH on iOS 17 (2026-12-04, on hardware, B3 kernel, RAM-only)
+`tools/battery/plusra1n-battery.c` (gauge reads only: AppleHDQGasGaugeControlUserClient selector 8 extHDQRead16, bq27xxx read
+commands 0x06 temperature, 0x08 voltage, 0x14 average current, 0x2c state of charge, 0x0a flags; commands > 0x7e refused; the
+study sketch's HID sensor path dropped), signed with `tools/battery/battery-entitlements.plist` — platform-application,
+container-required false, com.apple.gasgauge.user-access-device and **com.apple.security.iokit-user-client-class
+[AppleHDQGasGaugeControlUserClient]** (without the last one the iOS 17 sandbox denies the open: "System Policy … deny(1)
+iokit-open-user-client", nothing reaches the hardware). Run from a RAM tmpfs (/mnt1). Samples (B3 kernel, input suspended):
+temperature 301.1 → 300.9 K (**28.0 °C**), voltage 4043 → 4027 mV, average current ≈ −347 mA (signed 16-bit; discharging),
+state of charge 91 → 89 %, flags 0x2001; one by hand, then every 2 min for 5 min. No HDQ / swi / gauge / 0xe00002d6 errors in
+the kernel log. Gives the charging test a real battery temperature and level. Files:
+plusra1n-research/ios17/2026-12-05-p5-s1/.
+Owner's equipment answers: touch checks only (no IR thermometer), Mac host only → first charging run capped at 5 min,
+gauge sample every 2 min (temperature ≥ 40 °C or voltage > 4.30 V = stop).
