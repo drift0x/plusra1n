@@ -2498,3 +2498,14 @@ dropbear); iOS 16 libtrace honours them unless `issetugid()` is true. Commpage A
 value 0, same DT). Leading hypothesis: on iOS 16 launchd's system-persona spawn taints the job; on iOS 17 that persona is
 missing (`kpersona … errno 3`), so the env applies. Artifact of iOS 16 userland on the iOS 17 kernel; the dropbear rebind
 is enough. Details: REHOST.md.
+
+### iOS 17 PMU: off-phone study — D2255 transplant is feasible (2026-12-04)
+Workflow-verified: AppleD2255PMU fits the iOS 17 AppleD2365PMU slot (__TEXT_EXEC 3232 spare, __DATA 0 spare as on NT1);
+every base class it inherits keeps slot count, slot meaning, object size and kalloc signature from 15.8.8 to 17.7.11; the
+20H392 D2255 bindings rechain 100/100 to k17, with `_writeRegs`/`_readRegs`/`modReg` proven by string xref + D2365
+vtable slot (0x5d0/0x5c8). New callback target 0xfffffff005f14498, TempSensor factory 0xfffffff005f1d1e0. Corrections
+from the checkers: the DialogPMU base dispatches shutdown (0x400 |= 1, PMU off) and platform-function paths into D2255;
+`_setLDO` entries 15-23 are bucks (cam0 clears 0x306 bit0 at init); iOS 17 has no SN2400 (tigris) charger driver, so
+the charger IC stays on hardware defaults. Plan: off-phone O1-O6 (profile, build-failing identity gates, whole-body diff
+of all 78 code pairs, close blocking open items, build P1 with TriStar/ARMPMUCharger/HDQ held back), then RAM-only
+boots P1-P4 enabling one driver each, force-reset only, no sleep. Full plan: REHOST.md.

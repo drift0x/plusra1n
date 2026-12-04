@@ -654,3 +654,250 @@ observation; the persona→P_SUGID step itself is not traced in the kernel.
 personas and does not set these variables). The dropbear `syslog`→`getpid` rebind is sufficient; no kernel change
 proposed. A decisive check would read dropbear's `p_flag` (P_SUGID 0x100) under both kernels with a tiny trust-cached
 probe binary — only worth doing if persona-less spawning starts to matter elsewhere.
+
+### PMU (D2255) under iOS 17 — off-phone study (2026-12-04)
+Workflow: 3 investigators (fit/ABI, binding rechain, hardware safety) + 2 adversarial checkers (40/49 safety claims confirmed; the 9 refuted ones were incomplete or misattributed, all folded in below) + synthesis. Working files archived in `plusra1n-research/ios17/2026-12-04-pmu-study/`.
+Scope: this study puts the iPhone 6s Plus AppleD2255PMU (15.8.8, `k15-iphone.raw`) into the AppleD2365PMU slot of the iPad7,5 17.7.11 kernel (`k17.raw`, 21H461). It was done read-only, with no phone access. Three investigators (fit-abi, rechain, hw-safety) did the work and two adversarial checkers reviewed it. Their scratch outputs are under `/private/tmp/claude-501/-Users-binyaminsoble/f6724069-16ed-46d9-97aa-f07ad3bf2a3e/scratchpad/pmuwf/{fitabi,rechain,hwsafety}/`. Short addresses such as 0x6b7b890 mean 0xfffffff006b7b890.
+
+#### 1. Findings
+
+##### 1.1 Confirmed by a checker
+
+**Why the phone has no PMU driver today**
+- Only one of the 226 kexts in k17 matches an I2C pmu node: AppleD2365PMU, which matches `pmu,d2365` on AppleARMIICDevice. AppleLMBacklight matches `pmu,d2483/d2652` only on SPMI devices.
+- The phone's `pmu@74` (`pmu,d2255`) has no child driver (ioreg17.txt lines 2206 and 2224).
+- AppleARMPMU matches `charger` (score 1000) and `charger,passthrough` (score 2000).
+
+**Kext layout in k17**
+| Kext | Location / segment sizes | Dependents |
+|---|---|---|
+| AppleD2365PMU | loads at 0xfffffff00599e2c0; __TEXT 7809, __TEXT_EXEC 38708 at 0x6b7e000, __DATA 1160, __DATA_CONST 8736 | none |
+| AppleDialogPMU | — | D2365 only |
+| AppleARMPMU | — | D2365, DialogPMU, AppleOrion |
+
+**Slot fit** (`tools/slot_fit.py k17.raw k15-iphone.raw`; D2255 size / D2365 slot size)
+| Segment | D2255 / slot | Spare |
+|---|---|---|
+| __TEXT | 7656 / 7809 | 153 |
+| __TEXT_EXEC | 35476 / 38708 | 3232 |
+| __DATA | 1160 / 1160 | 0 (same as NT1) |
+| __DATA_CONST | 8184 / 8736 | 552 |
+
+- No libraries are missing.
+- On 16.7, the address veneers took 108 bytes.
+- Do not use the NT1/NT7 chain copy as the donor for slot_fit. Its header claims __TEXT_EXEC = 38776 (the whole 16.7 slot), so slot_fit wrongly reports that it does not fit.
+
+**Base-class ABI from 15.8.8 to 17.7.11**
+| Class | Virtual slots | Object size |
+|---|---|---|
+| IOService | 168 (k17 `__ZTV9IOService` 0x71a1bf0); matches kernel_pmu's 171-word check | — |
+| AppleDialogPMU | 204 | 0x108 |
+| AppleARMFunction | 17 | 0x28 |
+| AppleARMFunctionCharger | 46 | 0x40 |
+| AppleARMRTC | 177 | 0xf0 |
+| AppleDialogPMUUserClient | 186 | 0xe0 |
+
+- In 15→17 and in 16.7→17, every slot of AppleARMFunction, AppleARMFunctionCharger, AppleARMRTC and AppleDialogPMUUserClient has the same exported name or the same masked code. AppleDialogPMU slots 14, 86 and 185/186 differ (section 1.2); the code differences checked so far are compiler output only.
+- The `__kalloc_type` layout signatures (64-byte records) are identical in 15, 16.1, 16.7 and 17. The D2255 signature (68 words = 0x220) starts with the 33-word DialogPMU signature.
+- AppleARMPMU class sizes and slot counts are unchanged: Charger 0x4a8/184, Passthrough 0x258/182, FunctionChargerMux 0x40/48.
+
+**Imports** (`transplant_imports.py k15→k17`)
+- 906 relocated pointers: 619 exports (all resolve by name in k17), 87 private, 200 internal.
+- 68 distinct private targets and 717 ADRP.
+- Private targets by owner: DialogPMU 20+2+1, ARMPlatform 15+15+2, ARMPMU 10+2, EmbeddedTempSensor 1.
+
+**PowerSource callback**
+- The 28-byte dispatcher occurs exactly once in k17, at **0xfffffff005f14498**. It is byte-identical to the donor's 0x5d62510. For reference, 16.7 has it at 0x5f14538 and 16.1 at 0x5f905a0.
+
+**Rechain** (`rechain_bindings.py`, `k16-ipad6f.raw` → `k17.raw`)
+- `k16-ipad6f.raw` is byte-identical to the 20H392 `kernel.source.raw` (SHA-256 4242a4d2…; `cmp` finds 0 differing bytes).
+- It mapped 100/100 targets (68 bindings + 47 private virtual targets), with 0 null values and a one-to-one mapping. Output: `…/pmuwf/rechain/d2255-17.json`.
+- Rule tally: 65 unique masked matches, 7 by reference, 4 pointer slots, 2 two-candidate, 3 three-candidate, 2 only-candidate-between-neighbours, 12 structure, 5 same-offset.
+- Whole-body re-check: 69 of 78 code pairs differ only in PC-relative words. The other 9 were aligned by hand and are equivalent. The checker independently reproduced about 30 of the pairs, not all 78.
+- The tool's labels claim more than they check. "same instruction bytes" compares only the first instruction. `port_sites.mask()` hides LDR/STR unsigned immediates and **all ADD/SUB immediates**. A masked match alone therefore does not prove equal field offsets or equal vtable offsets.
+
+**Safety-critical bindings (proven by identity, not just by match)**
+- `_writeRegs` 0x6bb6898 → **0x6b7b890** and `_readRegs` 0x6bb6b20 → **0x6b7bb18**:
+  - String xrefs at +0x12c (`_writeRegs` / `_readRegs`) and the format string at +0x144.
+  - k17 D2365 vtable slot 0x5c8 = 0x6b7bb18 and slot 0x5d0 = 0x6b7b890.
+  - D2255 donor slots 185 and 186 map exactly onto 17 DialogPMU slots 185 and 186, so read and write are not swapped.
+- `modReg` 0x6bb6d00 → 0x6b7bcf8. It computes (old & ~mask) | data, with `data` unmasked, the same as in k15.
+- Gated ADC readers 0x6bb71c0 / 7248 / 72d0 → 0x6b7c1b8 / c240 / c2c8. The inner method slots `#0x638 / #0x630 / #0x628` are byte-identical on both sides.
+- ARMPMU callback helpers are byte-identical: 0x5f143cc, 0x5f1442c, 0x5f14450, 0x5f14498, 0x5f14408, 0x5f143b8, 0x5f143e8.
+- ARMPlatform helpers are the same functions: function-call 0x5a48530, and the RTC helpers 0x5a59cc4, 0x5a59e64, 0x5a59ea8, 0x5a59ef8 and 0x5a59644.
+- Data targets: 15 OSSymbol globals and 4 gMetaClass objects, which are 0x7addc68 (ARMFunction), 0x7ade0b8 (ARMRTC), 0x7b32520 (ARMFunctionCharger) and 0x7c29ce0 (DialogPMU).
+- Vtables: ARMFunction 0x6ccbbb0, ARMRTC 0x6cd2ef0 and DialogPMU 0x6fc0650 (0 slot mismatches).
+- DialogPMU super-call: `[0x6fc0650 + 0x5f0]` = **0x6b7c030**, the base setDebugProperties. This is exactly what D2255's super-call through GOT 0x6f8c358 needs.
+
+**TempSensor factory**
+- The function was recompiled in 17. Its entry is **0xfffffff005f1d1e0**; 0x5f1d1dc is the tail `b` that ends the previous function.
+- The init vtable slot moved: 0x728 (15) → 0x730 (16) → 0x738 (17).
+- The argument contract is unchanged: x0-x6, the `w2>>24 == 0x54` check, and the 0xf0/0x100 allocations.
+- D2255's only call site, at 0x930e0c, ignores the return value.
+- D2255 never loads a vtable pointer at offset 0x670 or higher (the maximum is 0x660). The exceptions are the 11 untraceable sites listed in 1.3.
+
+**Phone devicetree** (decoded `dt.bin`, 201 nodes)
+- The pmu node has no `gpio-*-defaults`, no `gpio-pin-config` and no `ibat-sense-mohm`. The GPIO-defaults write at 0x9307b0 is therefore skipped (`cbz x1` at 0x9307e8).
+- PMU function consumers, with their raw arguments, are confirmed:
+  - `pmuL`: acc_pwr, acc_sw_en, acc_sleep_pwr, multi-touch, mesa ×2, cam_avdd, cam0
+  - `GPIO`: bt, stockholm, wlan, bb_on, pmu_exton, bb_ldo, codec
+  - `GPIc`, `STAT`, `adcV`, `adcI`, `ramU`
+- No `pmuR`, `chrg`, `chrf` or `pmuK` consumer points at the PMU.
+- `/charger` `set_charger` points to tigris `chrg`.
+
+**D2255 register-write paths**
+- 51 `_writeRegs` call sites and 1 `modReg` call site (0x935a34).
+- `_setLDO` (0x9337f4) accepts only index ≤ 0x1c and uses a 29-entry table at 0x59cc58e. The table is byte-identical in the 16.1 port kernel.
+  - An out-of-range voltage returns 0xe00002c2 and writes nothing.
+  - Index 5 (LDO6) allows 1200-4375 mV.
+- LDO function init (0x934e44) writes hardware at once. A caller-chosen voltage is possible only for `acc_pwr` and `acc_sw_en`.
+
+**Other confirmed facts**
+- The D2255 code in the proven 16.1 kernel is the 15.8.8 code with exactly 9 ADRP→veneer changes.
+- The 20B82 primitive bindings are correct.
+- The D2365 and D2255 vtables have the same length (they end at 0x668). Every slot that DialogPMU owns is the same in both, except 0x5e0, where D2255 overrides setDebugProperties.
+- In k17 ARMPlatform, the function-lookup path for providers that have not published yet creates a deferred object and does not block: `mov x2,#-1` at 0x5a48264, the 0x2c7 compare at 0x5a48374, and the 0x28-byte allocation at 0x5a4838c.
+- k17 has no AppleSN2400Charger kext and no `charger,sn2400` personality. tigris@75 has no driver, so `chrg`, `VBUS`, `adcV` and `HDQm` have no provider.
+- AppleARMCharger battery-data (0003-0006) is byte-identical in k15, k16-port and k17. The phone's battery-family is 3.
+- k17 TriStar looks up `acc_pwr`, `acc_pwr_en`, `acc_sw_en`, `acc_sleep_pwr` and `acc_sw_ldobm3_en`, and calls them through function vtable +0x80. On the phone that is D2255 0x934d48.
+- Change #4 (0x6065a22d4 `bl` → `mov x0,#0`, with `cbz` at 0x65a22dc) skips every use of `usb_500_100`.
+
+##### 1.2 Refuted or corrected
+
+- **DialogPMU differences.** DialogPMU slots 185 and 186 (readRegs/writeRegs) also differ beyond masking, both 16.1→17 and 15→17. The difference is in error-log loop codegen only: `sub x24,x22,#1` became `sub w8,w20,#1; sxtw x24,w8`. The I2C call `[vt+0x560]` with w1=2/1 is identical. **The 16.1 hardware proof does not carry over byte-for-byte.**
+- **AppleARMPMU Charger.** The 16.7→17 diff list also includes **slot 172**: the vtable load is hoisted, and a global field moves from 0x318 to 0x658. In 15→17, slot 179 also differs. The PowerSource and AccessoryPS class sizes and counts were not re-found (UNVERIFIED).
+- **"IOService 194 entries" is wrong.** IOService has 168 virtuals; 194 is past the terminator.
+- **The pmu devicetree node has more than the investigators listed.**
+  - It is an **interrupt controller** (`IOInterruptController0000004D`, `#interrupt-cells`=1, reg `<0x74, 0x9c4>`).
+  - It has 7 PMU-GPIO event mappings: gpio1 charger, gpio2 baseband, gpio4 dock, gpio5 stockholm, gpio7 wlan, gpio8 codec, gpio10 bluetooth.
+- **"The DialogPMU base makes no register writes" is false.** The base dispatches subclass slots 0x5f8, 0x600, 0x608, 0x618, 0x620, 0x628-0x638, 0x640, 0x648 and **0x650**. D2255 slot 0x650 is `_shutdownGated` (0x9340d8). It writes:
+  - 0x1c0 ×25 from table 0x59cc574;
+  - 0x5001, 0x5003, 0x500f and 0x5018;
+  - 21 GPIO configs (0x00-0x14, via 0x933ab4);
+  - the RTC alarm (0x508 / 0x500);
+  - then **0x400 |= 1 (PMU off)**, and then it spins.
+- **The start-write inventory was incomplete.** The boot-info function starts at 0x93273c, not 0x9327fc. It also writes 0x5008 (4 bytes, an XOR-folded digest at 0x932cf0-0x932da8) and does a read-modify-write of 0x5002 (0x932dc8-0x932e08).
+- **"The only buck/UVLO writes are the setProperties ones" is false.**
+  - `_setLDO` table entries 15-23 are the **buck block** (vreg 0x1001-0x1801, enable 0x300-0x308).
+  - The phone's `cam0_ldo` (index 0x15) clears 0x306 bit0 at function init. It is a buck, not "LDO22".
+  - The callPlatformFunction override 0x9311d8 (slot 0x3a8) writes 0x400 power-state bits (0x932038-0x932068), plus 0x1c0, 0x500 and 0x500f.
+- **The PowerSource write attribution was wrong.**
+  - The writes at 0x935df0 (0x5017) belong to RamAccessFunction (vtable 0x6f8d478, slot 0x80).
+  - The writes at 0x937114 (0x5004 / 0x5015) belong to AppleD2255PMURTC.
+  - The safety conclusion stands: the PowerSource itself makes no 0x5d0 writes.
+- **"PMU-path kexts identical to 16.1" is false.**
+  - ARMPMU renamed `RIChargeStatus` to `HNChargeStatus`.
+  - TriStar has 31 new strings, including changed kalloc_type signatures, which means its class layout changed.
+  - The similarity figures depend on how the code is normalized (UNVERIFIED).
+- **The 16.1 "charging works" baseline had a transplanted AppleSN2400Charger (NT5). iOS 17 has none.**
+
+##### 1.3 Unverified
+- The kernel_pmu config values for 21H461: `private_bindings`, `added_relocations`, `removed_relocations`, `adrp_profile`, `slide_offsets` and `kext_count` (226 is expected).
+  - In `d2255-17.json` they are still the 20H392 values (944 / 351741 / 220). `callback_target` is 0x5f14538, which is OSMetaClass constructor code in k17.
+  - All of these are `require()` equality checks (kernel_pmu.py lines 26, 29, 111, 124, 171, 211, 227), so stale values fail safe. They do not size anything.
+- Whether xnu-10063 still parses kalloc_type records with the `__TEXT.filesize/64` rounding that `preserve_text_span` handles.
+- 11 `blr`/`br` sites in D2255 with no traceable vtable offset (for example 0x92f820, 0x930628, 0x932404).
+- Whether D2255 calls the IOPMrootDomain private slots whose code changed between 15 and 17 (41, 43, 117, 135, 151).
+- The callPlatformFunction (0x9311d8) symbol names and argument conventions compared with what the iOS 17 senders pass (ARMPlatform, IOPMrootDomain, the re-hosted iPad6,11 PMGR).
+- Whether the re-hosted PMGR publishes `S2RT` (pmu `function-suspend_helper`) with the 15.8.8 calling convention.
+- The TempSensor init callees; only the init bodies were aligned.
+- What the AppleARMPMU Charger changes (slots 41, 172, 174, 176) do.
+- The TriStar `acc_pwr` voltage values.
+- Which iOS 17 drivers create the LDO and GPIO function objects in the SSH ramdisk, and when.
+- Whether `pmu-debug` has side effects beyond logging.
+- The `__kalloc_var` records.
+- The 20H392 primitive bindings checked against the 20H392 kernel.
+- The SHA-256 mismatch between the `iphone7_bootstrap` input and `k15-iphone.raw`.
+
+#### 2. Feasibility verdict
+
+**Feasible, with the same NT1 transplant method and none of the 15.8.8 code changed.** Nothing measured blocks it:
+- **ABI:** every base class D2255 inherits from has the same slot count, slot meaning, object size and kalloc signature in 15, 16.x and 17.
+- **Fit:** it fits the slot, with 3232 bytes of __TEXT_EXEC spare against the 108 bytes of veneers used on 16.7, and __DATA at 0 spare as on NT1.
+- **Bindings:** all 100 binding and private-virtual targets map. The safety-critical ones are proven by identity: string xrefs, vtable slots and byte-identical bodies.
+
+What remains is off-phone work, not a blocker:
+- The `config` block must be re-derived for 21H461.
+- The TempSensor factory must point at the native 17 entry, 0x5f1d1e0. The old body must not be copied.
+
+**A re-host of the 16.7.16 Dialog stack as a unit (the way R3 moved PMGR) is not better.**
+- 17's AppleDialogPMU, AppleARMPMU and AppleARMPlatform are ABI-identical to 16.7 for D2255's purposes.
+- Re-hosting them would replace three kexts that AppleOrion and other kexts depend on, and would add hundreds of new bindings, all to fix nothing.
+- The 16.7.16 iPad kernel contains no D2255 to re-host; its Dialog driver is D2365.
+
+**The real hardware difference from 16.1 is the charger IC (SN2400/tigris), not the PMU.**
+- iOS 17 has no tigris driver, so the charger IC keeps its hardware defaults. Nothing software-side can write it, which is the state the phone is already in today.
+- AppleARMPMUCharger and AppleTriStar will start once the PMU registers, and their 17 code is not proven equivalent to 16.1. They must stay held back for the first PMU boot.
+
+#### 3. Step plan
+
+The `function-usb_500_100` skip (change #4) stays in place for every step below.
+
+Each boot step changes exactly one variable against the previous good boot. Every boot is RAM-only: the SSH ramdisk with no NAND writes.
+
+Use **force-reset only**, never `reboot` or `halt`. `_shutdownGated` writes 0x400 |= 1, and a software reboot already failed to come back on 16.1.
+
+Never set ApplePreUVLOIndex, AppleForceVDDSOCMode or AppleForceResetEndOfCharge.
+
+#### Off-phone work (no hardware risk)
+
+1. **O1 – Profile.** Create `profiles/targets/n66ap-21H461/d2255-bindings.json` from `d2255-17.json`.
+   - Set `callback_target` = 0xfffffff005f14498.
+   - Set the TempSensor binding to 0xfffffff005f1d1e0.
+   - Re-derive `private_bindings`, `added_relocations`, `removed_relocations`, `adrp_profile`, `slide_offsets` and `kext_count` (226) from a dry run against k17. Record the counts with the reason for each.
+   - Use k15 donor sizes, not the NT1 copy's sizes.
+2. **O2 – Identity gates that fail the build.**
+   - The `_writeRegs`, `_readRegs` and `modReg` targets must contain their string xrefs (0x6b7b9bc, 0x6b7bc44, 0x6b7bdac).
+   - The D2365 vtable must have slot 0x5c8 = 0x6b7bb18 and slot 0x5d0 = 0x6b7b890.
+   - `[bound DialogPMU vtable + 0x5f0]` must equal 0x6b7c030.
+   - The gated readers must have inner slots 0x638, 0x630 and 0x628.
+   - The callback must match its 28 bytes.
+   - 0x5f1d1e0 must start with a full prologue and the `cmp #0x54` tag check.
+   - Every inherited private D2255 slot must equal the 17 DialogPMU slot.
+3. **O3 – Whole-body diff of all 78 code pairs, kept as a script.**
+   - Make it diff whole bodies, not masked prologues, and show ADD/SUB and LDR/STR immediates.
+   - Every difference must be in the allow-list: PC-relative words, the 9 hand-proved bodies, and the readRegs/writeRegs error-loop `sxtw`.
+4. **O4 – Close the open items in 1.3 that block a boot.**
+   - The xnu-10063 kalloc_type `__TEXT` span rounding.
+   - The 11 untraceable `blr` sites.
+   - D2255's use of the changed IOPMrootDomain slots.
+   - The callPlatformFunction 0x9311d8 symbol set compared with the k17 senders.
+   - The S2RT provider in the re-hosted PMGR.
+   - The D2255 slot 0x620 __DATA pointer (0x7a54488) relocated inside the transplanted __DATA.
+
+   **Stop if** any item shows an ABI mismatch.
+5. **O5 – Build kernel P1.** Base it on the current working 21H461 kernel and keep changes #1-#5. Add:
+   - the D2255 transplant;
+   - `AppleTriStar2BuiltIn` (`tristar,cbtl1610`) prevented from matching;
+   - `AppleARMPMUCharger` (`charger`) prevented from matching;
+   - `AppleHDQGasGaugeControl` prevented from matching.
+
+   Then re-run `transplant_imports` and `slot_fit` on the output, and run the kernel_pmu "changed bytes only inside allocations" check (line 225).
+
+   **Stop if** any `require()` fails.
+6. **O6 – Pre-build P2-P4.** Each variant enables exactly one of the held personalities. Keep `pmu-debug=1` as a boot-arg in all of them.
+
+#### On-phone steps (all RAM-only)
+
+| Step | One variable | Hardware risk | Read-only checks (SSH) | Stop if |
+|---|---|---|---|---|
+| P0 | none (re-boot today's kernel; boot-arg `pmu-debug=1` is inert without a PMU driver) | none | Baseline: `ioreg -l -w0`, `sysctl kern.boottime`, battery temperature by touch | Baseline differs from ioreg17.txt |
+| P1 | D2255 driver present (TriStar, ARMPMUCharger and HDQ held back) | **Medium.** First PMU register writes from 17 binding targets. Expected writes: IRQ masks 0x1c0, 0x964 \|= 0xF, scratch 0x50xx, `_setLDO` from multi-touch, ISP and mesa consumers if their drivers start, and cam0 buck 0x306 bit0 cleared | `ioreg -r -c AppleD2255PMU`: registered, PMURTC child, `IOPMUBootStage` = 48. dmesg: no `_writeRegs failed`, `modReg failed` or `cannot exit PMU test mode`. Every `_setLDO` line has index in {5, 8, 0xc, 0xe, 0x15, 0x19, 0x1c} and voltage 0. tigris@75 has no child. `kern.boottime` stays constant over 10 min. No heat. | Panic or reset; no USB within the usual window; any unexpected `_setLDO` index or non-zero voltage; any write-failure log; an IRQ storm (a dmesg flood, or interrupt counts climbing). Then force-reset and go back to P0 |
+| P2 | Enable AppleHDQGasGaugeControl | Low. It reads the gauge and writes PMU scratch through `ramU` (log_shutdown) | Battery Voltage, Temperature and CurrentCapacity are sane and stable | Implausible readings; any write outside 0x50xx scratch in the `pmu-debug` log |
+| P3 | Enable AppleTriStar2BuiltIn (cbtl1610) | **Medium.** TriStar picks the `acc_pwr` LDO6 voltage (bounded to 1200-4375 mV) and drives `acc_sw_en` (0x2602) and `acc_sleep_pwr` | Every `_setLDO` for index 5 is inside the range; `IOAccessoryUSBCurrentLimit` = 0; USB stays up | LDO6 voltage above what 16.1 used (if that is unknown, above 3300 mV), or repeated toggling; USB lost |
+| P4 | Enable AppleARMPMUCharger (charger IC still has no driver) | **Medium-High.** The charger state machine runs on changed 17 code (slots 41, 172, 174, 176). `set_charger` to tigris `chrg` has no provider | ioreg AppleARMPMUCharger: IsCharging, ExternalConnected, ChargerConfiguration, Current; AppleRawCurrentCapacity, Voltage and Temperature trend over 15 min, attended, with the phone on the cable | Temperature above 40 °C; battery voltage above the 16.1 maximum; any PMU write in the 0x300-0x308 buck range or to 0x268, 0x302 or 0x7000; unexpected resets |
+| P5 | (deferred) Revert change #4 | High | Only after a tigris (SN2400) driver is proven, which is a separate study | — |
+
+Do not let the phone sleep during P1-P4. Sleep would enter callPlatformFunction 0x9311d8, which writes 0x400. Do not test sleep until O4 has proven those platform-function names.
+
+#### 4. Open questions
+1. What are the correct 21H461 values of the six kernel_pmu config counts? They need a dry run.
+2. Does xnu-10063's kalloc_type parser still need `preserve_text_span`?
+3. Do the callPlatformFunction (0x9311d8) and `_shutdownGated` (slot 0x650 via base 0x658) contracts match the iOS 17 IOPMrootDomain, ARMPlatform and re-hosted PMGR?
+4. Is the D2255 IRQ controller wired to the right consumers under 17? Which iOS 17 nodes use interrupt-parent 0x4d, and is the charger node one of them?
+5. What do the k17 AppleARMPMU Charger slots 41, 172, 174 and 176 change, given the `RIChargeStatus` → `HNChargeStatus` rename?
+6. Which `acc_pwr` voltages does k17 TriStar request, and does its changed class layout matter?
+7. Should iOS 17 get a tigris/SN2400 driver (re-hosted from 16.x) before charging is relied on? Until then, the charger IC runs on hardware defaults with no software limit or termination.
+8. When do the iOS 17 multi-touch, ISP and mesa drivers create their LDO functions in the SSH ramdisk? That sets when the init-time rail writes happen.
+9. Should the setDebugProperties override (slot 0x5e0) be pointed at base 0x6b7c030 as an extra guard against user-triggered UVLO and buck writes? It is optional and not needed on normal paths.
+10. Why does the SHA-256 of the 20H392 `iphone7_bootstrap` input differ from `k15-iphone.raw`, and does it matter for donor provenance?
