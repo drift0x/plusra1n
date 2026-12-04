@@ -1494,3 +1494,16 @@ Pre-check workflow (investigator + adversarial verifier, files in scratchpad b3w
 **B3 stop conditions:** panic/reset; ChargerConfiguration > 1420; PMUConfiguration > 0 or IsCharging Yes while AdapterDetails
 Current is 0; log lines "failed to set input current limit", "cannot set charger mode", "failed (0xe00002d6)", I2C/HDQ error
 floods (isolated HDQ errors around a charge-timer reset are expected), IRQ flood; warmth by touch.
+
+### B3 PASSED: iOS 17's own charger driver runs on the phone; input suspended as predicted (2026-12-04, on hardware, RAM-only)
+Kernel e613bccc (PMU + SN2400, charger personality released), holds: baseband, mesa, isp, stockholm. /charger →
+**AppleARMPMUCharger registered/matched/active**. Read via `ioreg -l` only: AdapterDetails {Description "usb",
+AdapterVoltage 5000, **Current 0, PMUConfiguration 0**, Watts 0}, IOAccessoryUSBCurrentLimit 0, **ChargerConfiguration 0,
+IsCharging No**, ExternalConnected No, ExternalChargeCapable No, BatteryKey "0003-default", CapacityEstimated Yes,
+CurrentCapacity/MaxCapacity 100 (placeholder, no userland gauge reader), AtCriticalLevel No, AppleChargeRateLimitIndex 0 —
+the input-suspend outcome predicted with change #4 kept, identical to the 16.1 port without usb_500_100. No charger / gauge /
+HDQ / I2C log lines; values unchanged and boottime constant over ten one-minute checks. Files:
+plusra1n-research/ios17/2026-12-05-sn2400-b3/.
+**State of the iOS 17 power chain:** PMU (D2255 + RTC + rail sensors), Lightning (TriStar), charger chip (SN2400 + sensors),
+gauge transport (HDQ) and iOS 17's charger state machine all run on the phone's own hardware. Charging itself stays off
+until change #4 (the skipped usb_500_100 lookup) is revisited — the deferred P5, a separate high-risk step.

@@ -2547,3 +2547,7 @@ argument ABI (gate G7) before any boot. Steps B0-B3 in REHOST.md.
 ### iOS 17: SN2400 B1 passed (2026-12-04)
 The phone's SN2400 charger-chip driver runs under iOS 17 (RAM-only, gated transplant into AppleOrion): registered with its 8
 sensors; the PMU then registers its ~70 rail sensors; no errors; stable 10 min. Next: B2 (battery gauge).
+
+### iOS 17: B3 passed — whole power chain runs (2026-12-04)
+iOS 17's AppleARMPMUCharger registered on the phone with the transplanted D2255 PMU and SN2400 charger chip: usb adapter seen,
+input suspended (Current 0, IsCharging No) as predicted with change #4 kept; no errors; stable 10 min. Charging = deferred P5.
