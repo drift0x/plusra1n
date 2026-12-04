@@ -941,3 +941,13 @@ layout/init mismatch. Same command completed (5732 lines) under the 16.1 userlan
 storage touched. Next (RAM-only, one boot): bisect with `ioreg -l -p IODeviceTree`, `ioreg -l -p IOService -r -n IOResources`,
 then per-child, to name the entry; until then avoid `ioreg -l` on the userland-17 boot (class queries `ioreg -c X` worked
 under 16.1 userland).
+
+### Second boot: plain `ioreg` panics identically; panic screen now prints a backtrace (2026-12-04)
+Same bundle, RAM-only: SSH up, then `ioreg -w0` (names only, no properties) died ~75 s after boot (output cut at
+`sacm`/AppleARMSlowAdapter, buffered) with the **same** panic: pc 0xfffffff0077ad608 in IORegistryEntry::setProperty, far
+0 (slide 0x1a668000). So the trigger is a registry walk (or that moment after boot), not property serialization.
+The panic screen showed no caller, so the io_panic text renderer (resources/kernel/panic_text17.c) now walks the faulting
+frame's fp chain for CPU-exception panics (fp = format argument 34) and prints up to 10 unslid return addresses
+(`bt  0x… 0x…`), every step bounded (kernel VA, 8-byte aligned, strictly upward, within 64 KiB). Blob 4759 → 5071 bytes
+(sha256 fbf96ab2…); host test with a fake 3-frame chain. Kernel e7eeca3c = 38e3cee3 with only the renderer bytes changed
+(0xfffffff0078b6040..0xfffffff0078b73ce). Next boot: run `ioreg` once more and photograph the `bt` lines.

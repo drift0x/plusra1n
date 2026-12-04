@@ -337,6 +337,23 @@ class HostTests(unittest.TestCase):
         self.assertIn(f'Kernel data abort. at pc 0x{pc:016x}, lr 0x{lr:016x} (saved state: 0x1234)',
                       ''.join(self.read_text(fb, v, raw=True)))
 
+    def test_exception_panic_prints_the_frame_pointer_backtrace(self):
+        fb, v = self.screen()
+        slide = 0x8000000
+        rets = [0xfffffff0077ad5ec, 0xfffffff0071234a0, 0xfffffff005f10010]
+        frames = (ctypes.c_uint64 * 8)()                     # three frames up the stack: [next fp, return address]
+        base = ctypes.addressof(frames)
+        for i, ret in enumerate(rets):
+            frames[2 * i] = base + 16 * (i + 1) if i + 1 < len(rets) else 0
+            frames[2 * i + 1] = ret + slide
+        self.keep.append(frames)
+        args = [b'Kernel data abort.', 0xfffffff0077ad608 + slide, rets[0] + slide, 0x1234, b''] + [0] * 29
+        args += [base, rets[0] + slide, 0, 0, 0, 0x96000006, 0]          # fp (argument 34), lr, sp, pc, cpsr, esr, far
+        self.assertEqual(self.panic(v, EXCEPTION_FORMAT, args, slide=slide, exception_format='self'), 1)
+        lines = self.read_text(fb, v)
+        self.assertIn('bt  0xfffffff0077ad5ec 0xfffffff0071234a0', lines)
+        self.assertIn('bt  0xfffffff005f10010', lines)
+
     def test_a_fault_inside_the_renderer_falls_back_to_the_stripes(self):
         fb, v = self.screen()
         slide = 0x8000000
