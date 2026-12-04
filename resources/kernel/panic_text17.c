@@ -340,6 +340,29 @@ struct pt_panic_info {
     int exception;
 };
 
+/* Exception panics: the faulting frame's fp is format argument 34 ("...x28: %llx fp: %llx lr: ..."). Walk the
+ * frame-pointer chain on the kernel stack and print up to PT_BT_MAX unslid return addresses, two per line. Each step
+ * must stay kernel-readable, 8-byte aligned, move up the stack and stay within PT_BT_SPAN of the first frame. */
+#define PT_EXC_FP_SLOT 34u
+#define PT_BT_MAX 10
+#define PT_BT_SPAN 0x10000u
+static void pt_backtrace(struct pt_sink *s, u64 fp, uptr slide) {
+    u64 start = fp, ret[PT_BT_MAX];
+    int n = 0;
+    while (n < PT_BT_MAX) {
+        if (!PT_READABLE(fp) || (fp & 7) || fp - start > PT_BT_SPAN) break;
+        u64 next = ((const u64 *)(uptr)fp)[0], lr = ((const u64 *)(uptr)fp)[1];
+        if ((lr >> 48) != 0xffff) break;      /* a return address is printed, never read: kernel VA only */
+        ret[n++] = lr - slide;
+        if (next <= fp) break;
+        fp = next;
+    }
+    for (int i = 0; i < n; i += 2) {
+        if (i + 1 < n) pt_line(s, "bt  0x%016llx 0x%016llx\n", ret[i], ret[i + 1]);
+        else pt_line(s, "bt  0x%016llx\n", ret[i], 0);
+    }
+}
+
 static void pt_draw(const struct pt_view *view, const struct pt_panic_info *p) {
     struct pt_canvas c;
     pt_canvas_init(&c, view);
@@ -353,6 +376,8 @@ static void pt_draw(const struct pt_view *view, const struct pt_panic_info *p) {
     pt_line(&s, "slide  0x%llx  reason %u\n", p->slide, (u32)p->reason);
     if (p->exception && p->slots && p->nslots >= 3)
         pt_line(&s, "pc     0x%016llx\nlr     0x%016llx  (unslid)\n", p->slots[1] - p->slide, p->slots[2] - p->slide);
+    if (p->exception && p->slots && p->nslots > PT_EXC_FP_SLOT)
+        pt_backtrace(&s, p->slots[PT_EXC_FP_SLOT], p->slide);
     pt_emit(&s, '\n');
     s.budget = PT_OUT_MAX;
     pt_format(&s, p->fmt, p->slots, p->nslots);
