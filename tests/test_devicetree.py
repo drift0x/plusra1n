@@ -80,7 +80,11 @@ class AppendCompatibleTests(unittest.TestCase):
                 kinds = {p['kind'] for p in json.loads(path.read_text())['patches']}
                 self.assertNotIn('append-compatible', kinds, target)
         spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
-        self.assertEqual([p['entry'] for p in spec['patches']], ['arm-io,t8010', 'pmgr1,bring-up'])
+        self.assertEqual([p['entry'] for p in spec['patches'] if p['kind'] == 'append-compatible'],
+                         ['arm-io,t8010', 'pmgr1,bring-up'])
+        # Every other iOS 17 entry is a PMU P1 hold: a same-length rename that only goes with an ios17-kernel --pmu kernel.
+        holds = [p for p in spec['patches'] if p['kind'] != 'append-compatible']
+        self.assertTrue(holds and all(p['kind'] == 'replace-string-entry' and p['requires_pmu'] for p in holds))
 
     @unittest.skipUnless(PHONE_DT.is_file(), "phone's 15.8.8 DeviceTree not extracted on this Mac")
     def test_ios17_aliases_apply_to_the_real_phone_devicetree(self):

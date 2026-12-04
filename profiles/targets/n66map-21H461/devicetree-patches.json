@@ -22,6 +22,78 @@
       "safety": "RAM-only boot. Bring-up PMGR may power devices on that stock iOS keeps off; no persistent change.",
       "enabled": false,
       "disabled_because": "Superseded by the re-host plan: the phone's PMGR is to be driven by the iOS 16 ApplePMGR + AppleS8000PMGR stack (R3, REHOST.md audit Option B), not by the generic bring-up PMGR; re-host boots test one platform-driver set at a time."
+    },
+    {
+      "id": "P1-hold-tristar",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/arm-io/i2c1/tristar",
+      "property": "compatible",
+      "old": "tristar,cbtl1610",
+      "new": "tristar,hold1610",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleTriStar(BuiltIn): Lightning/dock; would choose the acc_pwr LDO6 voltage (1200-4375 mV) and drive acc_sw_en/acc_sleep_pwr. Held until P3.",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "P1-hold-hdq",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/arm-io/uart5/gas-gauge",
+      "property": "compatible",
+      "old": "gas-gauge,hdq",
+      "new": "gas-gauge,hld",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleHDQGasGaugeControl: battery gauge; writes PMU scratch (ramU log_shutdown). Held until P2.",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "P1-hold-baseband",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/baseband",
+      "property": "compatible",
+      "old": "baseband,n41",
+      "new": "baseband,h41",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleBasebandN71 would power the modem rail via PMU GPIOs (pmu_exton, bb_ldo, bb_on) and enable PMU IRQ 0x31 once the PMU registers.",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "P1-hold-mesa",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/arm-io/spi3/mesa",
+      "property": "compatible",
+      "old": "biosensor,mesa",
+      "new": "biosensor,hold",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleSandDollar (Touch ID sensor) would switch PMU rails (pmuL 0x30e/0x30c).",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "P1-hold-isp",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/arm-io/isp",
+      "property": "compatible",
+      "old": "isp,s5l8960x",
+      "new": "isp,hld8960x",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. Camera ISP would switch PMU rails (pmuL 0x208/0x215). Only the second compatible entry matches in iOS 17 (isp,s8000 has no driver).",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "P1-hold-stockholm",
+      "kind": "replace-string-entry",
+      "node": "/device-tree/arm-io/uart3/stockholm",
+      "property": "compatible",
+      "old": "nfc,primary,gpio",
+      "new": "nfc,primary,hold",
+      "requires_pmu": true,
+      "enabled": true,
+      "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleStockholmControl (NFC) would drive PMU GPIO 0xf and use STAT 0x1b4.",
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
     }
   ]
 }

@@ -70,6 +70,70 @@ def identity_gates(target, donor, bindings: dict[int, int]) -> dict:
     return {'primitives': proven, 'set_debug_properties': f'{va:#x}', 'temp_factory': f'{fn:#x}'}
 
 
+def prelink_walk(kc) -> list[str]:
+    """Replay iOS 17's kalloc_type parser walk (0xfffffff0078aa930): through __PRELINK_TEXT __text from kext header to
+    kext header by round_up(__TEXT.filesize, 64) (sizeofcmds for a codeless kext); a zero magic ends it. Returns the
+    bundle ids reached, in order."""
+    seg = next(s for s in kc.segments if s['name'] == '__PRELINK_TEXT')
+    sec = next((x for x in seg['sections'] if x['name'] == '__text'), {'addr': seg['addr'], 'size': seg['size']})
+    heads = {e.get('_PrelinkExecutableLoadAddr'): name for name, e in kc.kexts.items()}
+    cur, end, seen = sec['addr'], sec['addr'] + sec['size'], []
+    while cur < end:
+        magic = struct.unpack('<I', kc.read(cur, 4))[0]
+        if magic == 0:
+            break
+        require(magic == 0xfeedfacf, f'kalloc walk: no kext header at {cur:#x} (the kernel would panic).')
+        ncmds, sizeofcmds = struct.unpack('<II', kc.read(cur + 0x10, 8))
+        p, text = cur + 0x20, 0
+        for _ in range(ncmds):
+            cmd, size = struct.unpack('<II', kc.read(p, 8))
+            if cmd == 0x19 and kc.read(p + 8, 16).split(b'\0')[0] == b'__TEXT':
+                text = struct.unpack('<Q', kc.read(p + 0x30, 8))[0]
+            p += size
+        seen.append(heads.get(cur, f'?{cur:#x}'))
+        cur += ((text or sizeofcmds) + 63) & ~63
+    return seen
+
+
+def hold_personality(kernel: bytes, kc, bundle: str, personality: str, key: str, old: str, new: str) -> bytes:
+    """Research hold: rename one string value in one IOKit personality of the prelink XML, same length, so that
+    personality cannot match (e.g. AppleARMPMUCharger IONameMatch 'charger' -> 'chrghld'). The XML keeps its size and
+    every other prelink entry and personality decodes unchanged."""
+    import re
+    from .kc import plist
+    from .kernel_pmu import entry_range
+    require(len(old) == len(new) and old != new, 'A personality hold must keep the string length.')
+    seg = next(s for s in kc.segments if s['name'] == '__PRELINK_INFO')
+    at = kc.offset(seg['addr'])
+    xml = kernel[at:at + seg['size']].rstrip(b'\0')
+    a, z = entry_range(xml, bundle)
+    entry = xml[a:z]
+    pa = entry.index(b'<key>' + personality.encode() + b'</key>')
+    block = entry[pa:]
+    hits = [m.start() for m in re.finditer(b'<key>' + key.encode() + b'</key><string>' + re.escape(old.encode()) + b'</string>', block)]
+    require(hits, f'{bundle} {personality}: no {key} = {old}.')
+    first = pa + hits[0] + len(b'<key>' + key.encode() + b'</key><string>')
+    patched_entry = entry[:first] + new.encode() + entry[first + len(old):]
+    patched = xml[:a] + patched_entry + xml[z:]
+    before, after = plist(xml)['_PrelinkInfoDictionary'], plist(patched)['_PrelinkInfoDictionary']
+    require(len(before) == len(after), 'Prelink entry count changed.')
+    for x, y in zip(before, after):
+        if x['CFBundleIdentifier'] != bundle:
+            require(x == y, 'An unrelated prelink entry changed.')
+            continue
+        expect = json_copy(x)
+        expect['IOKitPersonalities'][personality][key] = new
+        require(y == expect, f'{bundle}: more than {personality}.{key} changed.')
+    out = bytearray(kernel)
+    out[at:at + len(patched)] = patched
+    return bytes(out)
+
+
+def json_copy(value):
+    import copy
+    return copy.deepcopy(value)
+
+
 def donor_path(project: Project) -> Path:
     board = Project(project.root, project.target.replace('21H461', '20H392'))
     path = board.work / 'kernel-inputs/iphone7_bootstrap/kernel.research.raw'
@@ -92,7 +156,18 @@ def apply_d2255_17(project: Project, kernel: bytes, work: Path) -> tuple[bytes, 
     staging = work / 'pmu-out'
     staging.mkdir(exist_ok=True)
     data, record = kernel_d2255.apply(source, donor, profile, staging)
+    before = prelink_walk(KC(source))
+    after = prelink_walk(KC(staging / 'kernelcache.raw'))
+    expected = [NAME if b == OLD else b for b in before]          # the slot keeps its place, under the donor's name
+    require(after == expected, f'kalloc walk reaches {len(after)} kexts after the transplant, {len(before)} before.')
+    record['identity_gates'] = gates
+    record['kalloc_walk_kexts'] = len(after)
+    # P1 hold (REHOST.md PMU plan): the iOS 17 charger state machine (AppleARMPMUCharger, IONameMatch 'charger') must
+    # not start with the PMU; done in the XML because the /charger node matches by name and device_type.
+    if spec.get('hold_charger', True):
+        kc = KC(staging / 'kernelcache.raw')
+        data = hold_personality(data, kc, 'com.apple.driver.AppleARMPMU', 'AppleARMCharger', 'IONameMatch', 'charger', 'chrghld')
+        record['held_personalities'] = ['com.apple.driver.AppleARMPMU AppleARMCharger (AppleARMPMUCharger) IONameMatch charger -> chrghld']
     source.unlink()
     (staging / 'kernelcache.raw').unlink()
-    record['identity_gates'] = gates
     return data, record

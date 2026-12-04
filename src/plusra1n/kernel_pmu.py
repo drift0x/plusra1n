@@ -181,6 +181,16 @@ def apply(source, donor, profile, work, cfg):
         if name == '__LINKEDIT': require(donor[name]['size'] == 0, 'Nonempty donor LINKEDIT')
         struct.pack_into('<Q', header, q + 24, va); struct.pack_into('<Q', header, q + 40, va - head)
         if name == '__TEXT_EXEC': struct.pack_into('<QQ', header, q + 32, old[name]['size'], va - head); struct.pack_into('<Q', header, q + 48, old[name]['size'])
+        if cfg.get('preserve_text_span') and name == '__TEXT':
+            # iOS 17's kalloc_type parser walks __PRELINK_TEXT by round_up(__TEXT.filesize, 64), not by the XML load
+            # addresses: the donor's shorter __TEXT size would make it stop at the slot's zero tail (kernel_transplant
+            # preserve_text_span does the same).
+            struct.pack_into('<Q', header, q + 32, old[name]['vmsize']); struct.pack_into('<Q', header, q + 48, old[name]['size'])
+        if cfg.get('preserve_text_span') and name == '__LINKEDIT':
+            original = next(z for c, z, sz in commands(k, old['__TEXT']['addr'])
+                            if c == 25 and k.data[z + 8:z + 24].split(b'\0')[0] == b'__LINKEDIT')
+            header[q:q + size] = k.data[original:original + size]
+            continue
         ns = struct.unpack_from('<I', header, q + 64)[0]
         for j in range(ns):
             z = q + 72 + j * 80; a = struct.unpack_from('<Q', header, z + 32)[0]; a = local(a)
@@ -207,6 +217,8 @@ def apply(source, donor, profile, work, cfg):
         'CFBundleVersion', 'CFBundlePackageType', 'OSBundleLibraries', 'IOKitPersonalities', '_PrelinkBundlePath', '_PrelinkExecutableSize']}
     entry.update(_PrelinkExecutableLoadAddr=head, _PrelinkExecutableSourceAddr=head,
                  _PrelinkKmodInfo=local(dk), OSBundleRequired='Root')
+    if cfg.get('preserve_text_span'):
+        entry['_PrelinkExecutableSize'] = old['__TEXT']['size']
     a, z = entry_range(k.xml, OLD); blob = k.xml[a:z]
     ids = set(re.findall(rb'\bID="([^"]+)"', blob)); refs = set(re.findall(rb'\bIDREF="([^"]+)"', k.xml[:a] + k.xml[z:]))
     require(not ids & refs, 'Removed XML definitions have external references')

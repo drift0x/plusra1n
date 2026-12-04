@@ -106,6 +106,39 @@ def append_compatible(blob: bytes, path: str, entry: str) -> bytes:
     return patched
 
 
+def replace_string_entry(blob: bytes, path: str, name: str, old: str, new: str) -> bytes:
+    """Replace one NUL-separated string entry of a node's property in place, same length (research holds: rename a
+    compatible so no driver matches it). `old` must occur exactly once in the property; the re-parse proves that only
+    that property changed."""
+    require(len(old) == len(new) and old != new and old and '\0' not in old + new, 'Entry replacement must keep the length.')
+    nodes = parse(blob)
+    node = find(nodes, path)
+    value = node['props'].get(name)
+    require(value is not None, f'{path} has no {name}.')
+    entries = value.split(b'\0')
+    require(entries.count(old.encode('ascii')) == 1, f'{path} {name}: {old!r} is not exactly one entry.')
+    require(new.encode('ascii') not in entries, f'{path} {name} already has {new!r}.')
+    replaced = b'\0'.join(new.encode('ascii') if e == old.encode('ascii') else e for e in entries)
+    cursor = node['header'] + 8
+    while True:
+        prop = blob[cursor:cursor + _NAME].split(b'\0')[0]
+        length = struct.unpack_from('<I', blob, cursor + _NAME)[0] & 0x7fffffff
+        start = cursor + _NAME + 4
+        if prop == name.encode('ascii'):
+            break
+        cursor = start + ((length + 3) & ~3)
+        require(cursor < node['props_end'], f'{name} record not found in {path}.')
+    patched = blob[:start] + replaced + blob[start + length:]
+    after = parse(patched)
+    require([n['path'] for n in after] == [n['path'] for n in nodes], 'Devicetree node order changed.')
+    for before, now in zip(nodes, after):
+        expected = dict(before['props'])
+        if before['path'] == path:
+            expected[name] = replaced
+        require(now['props'] == expected, f'Devicetree properties changed unexpectedly in {before["path"]}.')
+    return patched
+
+
 def function_value(target_phandle: int, function: bytes, argument: int = 0) -> bytes:
     """A 'function-*' property: target phandle, 4-character function code as stored, argument."""
     require(len(function) == 4, 'Function codes are 4 bytes.')
@@ -118,6 +151,9 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
         nodes = parse(blob)
         if patch['kind'] == 'append-compatible':
             blob = append_compatible(blob, patch['node'], patch['entry'])
+            continue
+        if patch['kind'] == 'replace-string-entry':
+            blob = replace_string_entry(blob, patch['node'], patch['property'], patch['old'], patch['new'])
             continue
         if patch['kind'] == 'add-function':
             value = function_value(phandle(nodes, patch['target_node']), patch['function'].encode('ascii'),

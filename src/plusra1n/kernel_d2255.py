@@ -33,7 +33,7 @@ CONFIG = {
 
 # Values a newer target build may restate in its bindings profile ("config"), each re-derived and recorded by
 # tools/rechain_bindings.py / PORTING_NOTES (20H392): the target-side callback address and the target's own counts.
-TARGET_CONFIG = {'callback_target', 'removed_relocations', 'slide_offsets', 'kext_count', 'marker'}
+TARGET_CONFIG = {'callback_target', 'removed_relocations', 'slide_offsets', 'kext_count', 'marker', 'preserve_text_span'}
 
 
 def config_for(profile):

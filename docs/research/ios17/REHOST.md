@@ -1027,3 +1027,30 @@ plusra1n-research/ios17/2026-12-04-userland17/dmesg-userland17.txt.
   words, nothing outside the slot + prelink info changed.
 - `ios17-kernel --pmu` runs it after the re-host (off by default). Not built into a bundle yet: O4 (ABI contracts,
   untraceable calls, kalloc_type, devicetree holds for TriStar/ARMPMUCharger/HDQ) is being checked first.
+
+### PMU plan O4 closed; fixes for the two build blockers; P1 holds (2026-12-04, off-phone)
+O4 workflow (contracts / loose calls + kalloc_type / devicetree, adversarial verifier; files in scratchpad o4/):
+- **OK:** callPlatformFunction (slot 0x3a8) handles newAppleARMFunction (every phone PMU consumer code — pmuL GPIO GPIc STAT
+  adcV adcI ramU — is in its set), callAppleARMFunction (forwarded to super), the Sleep/Wake/Quiesce/Active platform-action
+  keys (registered with the same priorities as D2365) and two no-op symbols; senders in AppleARMPlatform are byte-identical
+  15 vs 17. PE_halt_restart hook (k17 0x6b7b6e4): restart and panic-restart make no PMU write (no function-panic_reset);
+  **halt/power-off runs _shutdownGated → 0x400 |= 1 (PMU off)**. 0x400 is otherwise written only by Quiesce (system sleep).
+- **Blocker 1 fixed — kalloc_type walk:** kernel_pmu kept the donor's __TEXT size (0x1de8) in the kext header; iOS 17's
+  kalloc_type parser (0x78aa930) steps by round_up(__TEXT.filesize,64) and would stop after 195 of 214 kexts. New config
+  `preserve_text_span` (21H461 only; 16.x outputs unchanged): slot __TEXT size 0x1e81, original __LINKEDIT command,
+  _PrelinkExecutableSize 7809. The build replays the walk (`prelink_walk`) and requires the same 214 kexts.
+- **Blocker 2 fixed — devicetree tooling:** `replace-string-entry` kind (same length, exactly one entry, re-parse proves only
+  that property changed). Entries with `requires_pmu` apply only to a bundle whose kernel was built with `--pmu`.
+- **P1 holds** (strictly PMU-only first boot): devicetree renames tristar,cbtl1610→tristar,hold1610, gas-gauge,hdq→
+  gas-gauge,hld, baseband,n41→baseband,h41, biosensor,mesa→biosensor,hold, isp,s5l8960x→isp,hld8960x,
+  nfc,primary,gpio→nfc,primary,hold (new strings appear nowhere in the iOS 17 prelink XML; gas-gauge,bq27540 and isp,s8000
+  match nothing). Charger held kernel-side (the /charger node matches by name and device_type): AppleARMPMU personality
+  AppleARMCharger (class AppleARMPMUCharger) IONameMatch 'charger' → 'chrghld', same-length XML edit proven to change
+  nothing else (`hold_personality`). Not holdable by compatible (match by name/type): BT power GPIO 8, wlan GPIO 0xa,
+  buttons STAT — expect those PMU GPIO writes in P1.
+- **Risks carried into P1:** the hardware watchdog (AppleARMWatchdogTimer waits for the IOPMU resource; wdt has no no-pmu)
+  becomes active for the first time — a periodic reset in P1 means watchdog, not PMU; D2255 setProperties writes PMU scratch
+  0x5000-0x5020 (also the watchdog's IOPMUBootStage); PMURTC starts as the RTC. **Rules for P1-P4: force-reset only (no
+  reboot/halt — halt powers the PMU off), no sleep (Quiesce writes 0x400 and calls the re-hosted PMGR's S2RT).**
+- Full P1 dry run on the re-hosted kernel passes: gates, transplant, walk 214/214, charger hold, all six devicetree holds
+  applied to the real bundle devicetree.
