@@ -965,3 +965,26 @@ vtable +0xc8 — key string at 0xfffffff00709a3d8) ← MIG/IPC frames (0x720cbf8
 ExpansionData (`[this+0x10]`) is NULL — a client that was never `init()`ed. None of the re-hosted iOS 16 kexts
 (R1 TwisterErrorHandler, R2 S8000, R3 ApplePMGR/S8000PMGR) contains a user-client class. Next boot: idle 2 min (rules out a
 daemon), then `script -q /dev/null ioreg -w0` (pty → unbuffered) to name the entry.
+
+### Root cause of the ioreg panic: payload ioreg's uninitialised `-o` flag + an Apple CoreAnalyticsHub bug (2026-12-04)
+Fourth boot: idle 2 min without panic (no daemon trigger); `script -q /dev/null ioreg -w0` (unbuffered) last printed
+IOResources/AppleARMSFRManifest, next entry CoreAnalyticsHub; same panic + backtrace. Workflow (kernel + userland
+investigators, adversarial verifier; listings in scratchpad uswf/):
+- **Trigger (userland):** the SSH payload's `/usr/sbin/ioreg` (modified IOKitTools-89.1.1, 76208 bytes) has an `-o`
+  "Try an IOServiceOpen()" probe whose on/off flag, a stack byte at `[x29-0x3c]` in `main`, is never initialised (only the
+  `-o` case at 0x100005b88 writes it). Under the iOS 17 userland the leftover byte has bit0 set, so plain `ioreg` calls
+  `IOServiceOpen(type 0)` on each entry (gate `cbz w13` at 0x100007dac, the only `_IOServiceOpen` call 0x100007e04) and
+  prints `,reachable`/`,!reachable` — visible in every iOS 17 userland listing; absent in the 16.1-userland logs.
+- **Panic (kernel, Apple bug, untouched by our patches — 0 differing words vs pristine k17.raw in CoreAnalyticsFamily,
+  IORegistryEntry, IOUserClient, is_io_service_open_extended):** `CoreAnalyticsHub::__newUserClientGated`
+  (0xfffffff005aaa1a4) allocates and constructs a CoreAnalyticsUserClient (size 0x110), calls setupNewUserClient
+  (0xfffffff005aaa34c) and **ignores its result** (0xfffffff005aaa244), stores the client at [hub+0x110], hands it out and
+  returns 0. `CoreAnalyticsUserClient::initWithTask` (0xfffffff005aa5480) returns false *before* calling
+  IOUserClient::initWithTask when the caller lacks `com.apple.iokit.CoreAnalytics.user` (ioreg does) → IORegistryEntry::init
+  never runs → `[client+0x10]` NULL → is_io_service_open_extended's `setProperty("IOUserClientCreator")` faults. On a full
+  iOS 17 boot analyticsd (entitled) holds the hub, so later opens get "Already open" (0xe00002c5); our RAM-only boot has
+  no analyticsd.
+- Verifier caught a wrong kernel patch idea: setupNewUserClient returns **0xe00002bc on success** (failures 0x2bd/0x2c7/0x2c9
+  have bit0 set), so a hardening patch must be `tbnz w0,#0,0xfffffff005aaa2a0` (0x370002C0) at 0xfffffff005aaa248, not cbnz.
+Fix options: userland only (patch the payload ioreg gate 0x100007dac `cbz w13` 0x340004ed → `b 0x100007e48` 0x14000027,
+re-sign; or use `ioreg -a`); optional separate kernel hardening as above. Not built yet.

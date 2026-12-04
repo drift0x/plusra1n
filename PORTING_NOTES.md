@@ -2522,3 +2522,8 @@ N66AP. First iOS 17 userland on the iPhone 6s Plus. Details: REHOST.md.
 ### iOS 17 userland: `ioreg -l` panics in IORegistryEntry::setProperty (NULL ExpansionData) (2026-12-04)
 The "dmesg hang" was the phone already panicked by the preceding `ioreg -l` (pc 0xfffffff0077ad608, NULL `[this+0x10]`
 lock). An entry near IOResources is set on read without being initialised; bisect on the next boot. Details: REHOST.md.
+
+### iOS 17: ioreg panic root-caused (2026-12-04)
+Payload ioreg's uninitialised `-o` probe flag makes plain `ioreg` IOServiceOpen every entry under the iOS 17 userland;
+opening CoreAnalyticsHub without its entitlement hits an Apple bug (failed initWithTask ignored → uninitialised client →
+NULL deref in setProperty). Not our patches. Fix: patch the payload ioreg (one word) or use `ioreg -a`. Details: REHOST.md.
