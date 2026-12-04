@@ -1453,6 +1453,9 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
                                else f'{kernel_target} kernel with the iOS 17 restore ramdisk + SSH payload on {project.target}\'s bootchain')})
     check_images(images)
     publish_replacing(images, destination)
+    # The workspace holds the decoded/rebuilt ramdisk images (about 400 MB with the iOS 17 userland): drop it once the
+    # bundle is published (a failed build keeps it for inspection).
+    shutil.rmtree(work, ignore_errors=True)
     project.record(f'build-ios16-sshrd-kernel-{kernel_target}', {'folder': str(destination), 'receipt': record})
     say(f'Kernel-swap SSHRD built: {project.target} bundle with the {kernel_target} kernel (raw {kstage["raw_sha256"][:12]}). '
         f'RESEARCH, never booted: {destination}', 'success')
