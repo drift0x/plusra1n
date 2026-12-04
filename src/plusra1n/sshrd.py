@@ -1222,12 +1222,54 @@ def restamp_binary(project: Project, binary: Path, spec: dict) -> str:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def patch_words(data: bytes, patches: list) -> bytes:
+    """Replace 32-bit little-endian words at file offsets; each original word is checked, so a different binary is refused."""
+    out = bytearray(data)
+    for p in patches:
+        offset, expected, replacement = int(p['offset'], 16), int(p['expected'], 16), int(p['replacement'], 16)
+        require(offset % 4 == 0 and offset + 4 <= len(out), f"Patch offset {p['offset']} is outside the binary.")
+        actual = struct.unpack_from('<I', out, offset)[0]
+        require(actual == expected, f"Patch at {p['offset']}: found {actual:#010x}, expected {p['expected']}.")
+        struct.pack_into('<I', out, offset, replacement)
+    return bytes(out)
+
+
+def patch_binary(project: Project, binary: Path, spec: dict) -> str:
+    """Research: word-patch a ramdisk binary and re-sign it ad hoc with the SAME identifier and entitlements (nothing else
+    changes: no load-command re-stamp). Checks the file's sha256 first when pinned. Returns the new cdhash."""
+    for tool in ('ldid', 'codesign'):
+        require(shutil.which(tool) is not None, f'{tool} is needed to patch {binary.name} (research only).')
+    data = binary.read_bytes()
+    if spec.get('sha256'):
+        require(hashlib.sha256(data).hexdigest() == spec['sha256'], f"{spec['path']}: not the pinned binary.")
+    identifier = spec.get('identifier', binary.name)
+    folder = Path(tempfile.mkdtemp(prefix='patch-', dir=binary.parent))
+    try:
+        named = folder / identifier
+        named.write_bytes(patch_words(data, spec['patches']))
+        ents = folder / 'entitlements.plist'
+        extracted = subprocess.run(['ldid', '-e', binary], capture_output=True)
+        ents.write_bytes(extracted.stdout)
+        project.run(['ldid', f'-S{ents}' if extracted.stdout.strip() else '-S', named])
+        info = subprocess.run(['codesign', '-dvvv', named], capture_output=True, text=True)
+        require(f'Identifier={identifier}\n' in info.stderr, f'{identifier}: re-signed identifier changed.')
+        after = subprocess.run(['ldid', '-e', named], capture_output=True).stdout
+        require(after.strip() == extracted.stdout.strip(), f'{identifier}: entitlements changed while re-signing.')
+        patched = named.read_bytes()
+        cdhash = parse_cdhash(info.stderr)
+        binary.write_bytes(patched)       # same inode: keeps the ramdisk file's owner and mode
+        return cdhash
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def apply_ramdisk_extra(project: Project, work: Path, images: Path, ticket: bytes, spec: dict) -> list:
     """Research-only ramdisk edits for a kernel-swap bundle (profiles/targets/<t>/ramdisk-extra.json): re-stamp the
     listed binaries in place and return their new cdhashes as trust-cache entries."""
     require(spec.get('schema') == 1, 'Unexpected ramdisk-extra.json.')
     items = [r for r in spec.get('restamp', []) if r.get('enabled', True)]
-    if not items:
+    patches = [r for r in spec.get('patch', []) if r.get('enabled', True)]
+    if not items and not patches:
         return []
     dmg = work / 'ramdisk.dmg'
     project.run([project.tool('img4'), '-i', images / 'ramdisk.img4', '-o', dmg])
@@ -1242,6 +1284,14 @@ def apply_ramdisk_extra(project: Project, work: Path, images: Path, ticket: byte
             say(f"Ramdisk for this kernel test: {item['path']} re-stamped to LC_BUILD_VERSION "
                 f"{item.get('platform', 'ios')} {item['minos']}/{item['sdk']}" + (f", rebind {swaps}" if swaps else '') +
                 f" (cdhash {cdhash[:12]})", 'info')
+        for item in patches:
+            target = mount / item['path']
+            require(target.is_file(), f"Ramdisk has no {item['path']}.")
+            cdhash = patch_binary(project, target, item)
+            if item.get('trustcache'):
+                entries.append({'id': f"{item['id']} (patched)", 'cdhash': cdhash, 'hash_type': 2, 'flags': 0})
+            say(f"Ramdisk for this kernel test: {item['path']} patched ({len(item['patches'])} word(s); cdhash {cdhash[:12]}, "
+                f"{'trust-cached' if item.get('trustcache') else 'ad hoc as before'})", 'info')
     make_image(project, dmg, images / 'ramdisk.img4', ticket, 'rdsk', raw=True)
     (images / 'build.im4m').unlink(missing_ok=True)
     dmg.unlink()

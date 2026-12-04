@@ -44,3 +44,21 @@ class RebindTests(unittest.TestCase):
             rebind_import(self.macho(b'\x40_syslog\x00'), '_syslog', '_getpid')
         with self.assertRaisesRegex(PortError, 'exactly once'):
             rebind_import(self.macho(b'\x40_getpid\x00'), '_syslog', '_getpid')
+
+
+class PatchWordsTests(unittest.TestCase):
+    def test_replaces_checked_words_only(self):
+        from plusra1n.sshrd import patch_words
+        data = bytes(8) + struct.pack('<I', 0x340004ed) + bytes(4)
+        out = patch_words(data, [{'offset': '0x8', 'expected': '0x340004ed', 'replacement': '0x14000027'}])
+        self.assertEqual(out[:8] + out[12:], data[:8] + data[12:])
+        self.assertEqual(struct.unpack_from('<I', out, 8)[0], 0x14000027)
+
+    def test_refuses_another_binary_or_a_bad_offset(self):
+        from plusra1n.sshrd import patch_words
+        data = bytes(16)
+        with self.assertRaisesRegex(PortError, 'expected'):
+            patch_words(data, [{'offset': '0x8', 'expected': '0x340004ed', 'replacement': '0x14000027'}])
+        for offset in ('0x6', '0x10'):
+            with self.assertRaisesRegex(PortError, 'outside'):
+                patch_words(data, [{'offset': offset, 'expected': '0x0', 'replacement': '0x1'}])
