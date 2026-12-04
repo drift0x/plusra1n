@@ -951,3 +951,17 @@ frame's fp chain for CPU-exception panics (fp = format argument 34) and prints u
 (`bt  0x… 0x…`), every step bounded (kernel VA, 8-byte aligned, strictly upward, within 64 KiB). Blob 4759 → 5071 bytes
 (sha256 fbf96ab2…); host test with a fake 3-frame chain. Kernel e7eeca3c = 38e3cee3 with only the renderer bytes changed
 (0xfffffff0078b6040..0xfffffff0078b73ce). Next boot: run `ioreg` once more and photograph the `bt` lines.
+
+### Backtrace: the panic is `IOUserClientCreator` being set on a broken user client (2026-12-04, on hardware)
+Third boot, `ioreg -w0` 15 s after boot → same panic (so not time-based); the new `bt` lines (photo in
+plusra1n-research/ios17/2026-12-04-userland17/ioreg-panic-bt-photo.jpg), symbolised with the kernel's LC_SYMTAB:
+`IORegistryEntry::setProperty(const OSSymbol*, OSObject*)` 0x77ad608 ← `IORegistryEntry::setProperty(const char*, OSObject*)`
+0x77ad838 ← **0x782dfb4 in `is_io_service_open_extended`** (IOUserClient.cpp; not exported, identified by its body:
+after `newUserClient` succeeds it checks the client's class chain against IOUserClient's gMetaClass 0xfffffff007942770,
+calls `IOGetCurrentTask`-style creator lookup 0x77a7898, then `client->setProperty("IOUserClientCreator", string)` through
+vtable +0xc8 — key string at 0xfffffff00709a3d8) ← MIG/IPC frames (0x720cbf8, 0x71e7df8, 0x71f96c4, 0x71f9afc, 0x73320cc,
+0x733b720, 0x71c9630; their nearest exported names are not meaningful). So: during the registry walk some service is
+**opened** (IOServiceOpen) and its `newUserClient` returns an IOUserClient subclass object whose IORegistryEntry
+ExpansionData (`[this+0x10]`) is NULL — a client that was never `init()`ed. None of the re-hosted iOS 16 kexts
+(R1 TwisterErrorHandler, R2 S8000, R3 ApplePMGR/S8000PMGR) contains a user-client class. Next boot: idle 2 min (rules out a
+daemon), then `script -q /dev/null ioreg -w0` (pty → unbuffered) to name the entry.
