@@ -1138,6 +1138,30 @@ def apply_ibec_patches(data: bytes, patches: list) -> bytes:
     return bytes(out)
 
 
+def augment_trustcache(blob: bytes, extra_cdhashes) -> bytes:
+    """Add cdhash entries to a v1 image4 trust-cache payload and return the new payload.
+
+    Layout (observed on the stock iPad 16.1 RestoreTrustCache this port loads): u32 version, 16-byte uuid,
+    u32 entry-count, then count * 22-byte records of {20-byte cdhash, u8 hash_type, u8 flags}. The kernel
+    binary-searches the array, so it is kept sorted by cdhash. Idempotent: a cdhash already present is replaced,
+    not duplicated. extra_cdhashes items: {'id', 'cdhash' (40 hex = 20 bytes), 'hash_type'?=2, 'flags'?=0}."""
+    version, = struct.unpack_from('<I', blob, 0)
+    require(version == 1, f'Unexpected trust-cache version {version}; augmentation only handles v1.')
+    uuid = blob[4:20]
+    count, = struct.unpack_from('<I', blob, 20)
+    ENTRY = 22
+    require(len(blob) == 24 + count * ENTRY, 'Trust-cache size does not match its entry count (unexpected format).')
+    entries = {blob[24 + i * ENTRY: 24 + i * ENTRY + 20]: blob[24 + i * ENTRY + 20: 24 + i * ENTRY + ENTRY]
+               for i in range(count)}
+    for cd in extra_cdhashes:
+        h = bytes.fromhex(cd['cdhash'])
+        require(len(h) == 20, f"Trust-cache cdhash for {cd.get('id', '?')} must be 20 bytes (40 hex chars).")
+        entries[h] = bytes([int(cd.get('hash_type', 2)), int(cd.get('flags', 0))])
+    ordered = sorted(entries.items())
+    body = b''.join(h + tail for h, tail in ordered)
+    return struct.pack('<I', version) + uuid + struct.pack('<I', len(ordered)) + body
+
+
 def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
@@ -1171,6 +1195,24 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         if name != 'kernelcache.img4':
             shutil.copyfile(source / name, images / name)
     (images / 'kernelcache.img4').write_bytes(wrap(payload, ticket))
+    # The kernel target may need extra cdhashes in the LOADED trust cache so AMFI marks those binaries as valid
+    # platform binaries through its designed trust-cache path (iOS 17 no longer grants platform to cs_enforcement_disable
+    # no-CMS binaries, so the SSHRD shim restored_external / dropbear must be trust-cached or launchd RB_PANICs
+    # "unexpected exec of non-platform binary"). Only this research bundle's trustcache is augmented.
+    tc_file = other.target_dir / 'trustcache-extra.json'
+    if tc_file.is_file():
+        tc_spec = load_json(tc_file)
+        require(tc_spec.get('schema') == 1, 'Unexpected trustcache-extra.json.')
+        extra = [c for c in tc_spec['cdhashes'] if c.get('enabled', True)]
+        if extra:
+            base_tc = work / 'trustcache.base.bin'
+            project.run([project.tool('img4'), '-i', images / 'trustcache.img4', '-o', base_tc])
+            augmented = augment_trustcache(base_tc.read_bytes(), extra)
+            patched_tc = work / 'trustcache.aug.bin'
+            patched_tc.write_bytes(augmented)
+            make_image(project, patched_tc, images / 'trustcache.img4', ticket, 'rtsc', raw=True)
+            (images / 'build.im4m').unlink(missing_ok=True)
+            say(f"Trust cache for this kernel test: +{len(extra)} cdhash(es) ({', '.join(c.get('id', '?') for c in extra)})", 'info')
     # The kernel target may need devicetree aliases for its own drivers (iOS 17: DT17-*). Only this bundle gets them.
     swap_dt = []
     spec_file = other.target_dir / 'devicetree-patches.json'

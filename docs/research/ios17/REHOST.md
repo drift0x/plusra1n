@@ -338,3 +338,40 @@ until developer mode resolved'): 'and w9,w8,#0x4000000; cbz w9,reject'. Fix #3 (
 0xfffffff005b47068): when f81 (demoted), force CS_PLATFORM_BINARY in *cs_flags before the 'and', so the binary is
 platform and launchd's exec check passes, as iOS 16 effectively treats trust-cached ramdisk binaries. f81-gated;
 enforcing devices byte-identical. Fix #2 kept (harmless, covers truly no-CMS binaries). Not yet hardware-tested.
+
+### Trust-cache fix CLEARS the platform-binary panic (2026-12-03, on hardware)
+The launchd "unexpected exec of non-platform binary: /usr/local/bin/restored_external" panic is GONE.
+
+Root cause (platform-binary workflow + independent objdump re-verification, then confirmed on hardware): launchd reads
+the PERSISTENT p_csflags.CS_PLATFORM_BINARY (read-only proc_ro+0x1c; _proc_selfcsflags tail 0x762f308 `ldr w0,[x1,#0x1c]`),
+sourced from cs_blob+0xac bit0 (csb_platform_binary). csb_platform_binary is written in ONE place, ubc_cs_blob_add
+(0x680f5c `tbnz w8,#0x1a` -> 0x680f80 `orr w8,#0x1` -> 0x680f84), ONLY on mac_vnode_check_signature success WITH the
+returned cs_flags bit26 set. And csproc_get_platform_binary gates on CS_SIGNED (0x75facec `tbnz w0,#0x1d`) BEFORE it ever
+reads csb_platform_binary. fix#2/#3 both forced ONLY bit26 into the transient AMFI cs_flags on the no-CMS/demotion ACCEPT
+path and never set CS_SIGNED, so the blob was "platform-but-unsigned" = treated non-platform; fix#3's 0x5b72cc8 is also
+dead code for a no-CMS binary (it diverts at 0x5b71e6c before that gate). Hence the byte-identical panic on both attempts.
+
+Fix (DATA, not a kernel patch): add the no-CMS SSHRD binaries' cdhashes to the LOADED trust cache
+(restored_external sha256 e59b6a52..., dropbear ea3d358a...; both have a CodeDirectory+cdhash but no CMS blob, and were
+not in the stock iPad 16.1 RestoreTrustCache). AMFI's DESIGNED trust-cache branch (guard 0x5b71bf0 `cbz w0,0x5b71c6c`
+-> fallthrough 0x5b71bf4-0x5b71c00) then ORs CS_PLATFORM_BINARY into the real &cs_flags out-param (x28) on a run that
+also sets CS_VALID|CS_SIGNED and returns success; ubc_cs_blob_add copies bit26 to csb_platform_binary, exec writes
+p_csflags, and launchd's csops is satisfied -- exactly how every stock platform binary is marked. This branch is taken
+BEFORE the no-CMS block, so restored_external never reaches fix#2/#3 (left in place but now inert; revert for hygiene).
+
+Engine support (mirrored source<->runtime): sshrd.augment_trustcache(blob, cdhashes) edits a v1 image4 trust cache
+(u32 version, 16-byte uuid, u32 count, then count * 22-byte {cdhash[20], hash_type u8, flags u8}; kept sorted for the
+kernel's binary search), and build_kernel_swap_sshrd augments the bundle's trustcache (249 -> 251 entries, re-wrapped
+`-T rtsc -A`) when the kernel target has a trustcache-extra.json. cdhashes live in profiles/targets/<t>/trustcache-extra.json.
+
+ON HARDWARE (n66ap-20B82 kernel-swap, 21H461 kernel raw 278a3f5c, +2 TC cdhashes, kernel otherwise unchanged from the
+fix#3 boot so the TC is the only delta): launchd spawns xpcproxy (pid 3) -> SPAWNED -> service state running ->
+"Successfully spawned restored_external" -> "Starting ramdisk tool"; restored_external prints its SSHRD_Script
+(verygenericname) banner + ASCII face + "opening serial". AMFI now logs "Launch Constraint Violation (not enforcing)"
+only. The kpersona_find_by_type errno 3 / "Unable to find persona with type 6" and the NanoLaunchDaemons / LaunchAngels /
+DeveloperModeLaunchDaemons "Failed to bootstrap path ... No such file or directory" lines are harmless (absent on a ramdisk).
+
+NEXT BLOCKER: SSH still does not answer within 180 s. restored_external is up ("opening serial") but dropbear / SSH over
+USB never comes up. Investigate: whether restored_external is stuck at "opening serial", its execl of /usr/local/bin/dropbear
+is failing, or the USB/ethernet gadget for SSH is not initialised under the iOS 17 kernel. dropbear's cdhash is already in
+the TC, so a platform/codesign reject is unlikely; look at the exec/serial/USB path next.

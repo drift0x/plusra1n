@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "note": "cdhashes (sha256, 20-byte truncated) of the no-CMS SSHRD binaries that iOS 17 AMFI will not grant platform to via cs_enforcement_disable. Adding them to the loaded trust cache makes AMFI mark them CS_VALID|CS_SIGNED|CS_PLATFORM_BINARY through its designed trust-cache path, so launchd does not RB_PANIC 'unexpected exec of non-platform binary'. hash_type 2 = SHA256, flags 0 = same as the 249 stock entries.",
+  "cdhashes": [
+    { "id": "restored_external", "cdhash": "e59b6a528fb3f3d24ba0e9d0f08a8a26a5f9dede", "hash_type": 2, "flags": 0 },
+    { "id": "dropbear", "cdhash": "ea3d358ad2a0035bbf0355ff56e0b788117dbbd0", "hash_type": 2, "flags": 0 }
+  ]
+}
