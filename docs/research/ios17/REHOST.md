@@ -1795,3 +1795,14 @@ PMUConfiguration 2000 / IOAccessoryUSBCurrentLimit 2100 throughout, IsCharging Y
 - **Termination not reached in 60 min** (66 mA, FC 0); at the observed taper (≈ −2.5 mA/min near the end) the IC's own
   termination would come later. Not a fault: same as stock behaviour near full. A run to termination is optional, not required.
 - ChargerConfiguration alternated 0 / 850 (1060 at start): snapshot artefact as predicted above, not a signal.
+
+### Full system, gate 0: iOS 17 does not see the internal storage (2026-12-04, off-phone, from the B3 ioreg)
+In the B3 boot's IORegistry (`plusra1n-research/ios17/2026-12-05-sn2400-b3/ioreg-b3.txt`) `apcie@10000000` is a bare
+`AppleARMIODevice` with no driver child; the DARTs (`dart-apcie0-2`) and `nvme-mmu0` have mapper nubs but nothing above them.
+No IONVMeController, no IOMedia from the NAND, no disk0. (The IONVMe*/AppleANS* names in the dump are only personality strings.)
+iOS 17 dropped AppleS8000PCIe / AppleS8003PCIe / AppleS800xPCIe, so the A9 PCIe root complex (and with it the NVMe/ANS
+storage and the BCM4350 Wi-Fi link) has no driver. **A full iOS 17 system cannot boot until storage works**: first step is
+the PCIe re-host already mapped above (146/151 private bindings, 97 %; slots AppleT8010PCIe and others), then
+check that iOS 17's own IONVMeFamily/AppleEmbeddedNVMe attaches to the phone's ANS2 controller. That is RAM-only and
+read-only on storage (match and enumerate only, no mounts and no writes).
+
