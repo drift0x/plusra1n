@@ -196,9 +196,12 @@ def apply(source, donor, profile, work, cfg):
     pc = local(cfg['start_log_call']); w = struct.unpack('<I', branch(pc, kn['_printf']))[0] | 0x80000000
     write(pc, struct.pack('<I', w))
     # Early marker is the sole change outside slots and prelink info.
-    marker, replacement = cfg['marker']
-    require(k.data.count(marker) == 1 and len(marker) == len(replacement), 'Early marker differs')
-    marker_at = k.data.index(marker); out[marker_at:marker_at + len(marker)] = replacement
+    marker_span = []
+    if cfg.get('marker') is not None:          # iOS 17 targets have no H1 marker: then nothing outside slots/prelink changes
+        marker, replacement = cfg['marker']
+        require(k.data.count(marker) == 1 and len(marker) == len(replacement), 'Early marker differs')
+        marker_at = k.data.index(marker); out[marker_at:marker_at + len(marker)] = replacement
+        marker_span = [(marker_at, marker_at + len(marker))]
 
     entry = {key: copy.deepcopy(d.kexts[NAME][key]) for key in ['CFBundleIdentifier', 'CFBundleName', 'CFBundleExecutable',
         'CFBundleVersion', 'CFBundlePackageType', 'OSBundleLibraries', 'IOKitPersonalities', '_PrelinkBundlePath', '_PrelinkExecutableSize']}
@@ -219,7 +222,7 @@ def apply(source, donor, profile, work, cfg):
     require(len(xml) < info['size'], 'XML does not fit original allocation')
     at = k.offset(info['addr']); out[at:at + info['size']] = xml.ljust(info['size'], b'\0')
     slots = [(k.offset(old[n]['addr']), k.offset(old[n]['addr']) + old[n]['size']) for n in NAMES]
-    allowed = slots + [(at, at + info['size']), (marker_at, marker_at + len(marker))]
+    allowed = slots + [(at, at + info['size'])] + marker_span
     restored = bytearray(out)
     for a, z in allowed: restored[a:z] = k.data[a:z]
     require(restored == k.data and len(out) == len(k.data), 'Changed original bytes outside explicit allocations')
