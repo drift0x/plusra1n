@@ -1082,3 +1082,13 @@ Kernel 55e70708 + userland-17 bundle with the six devicetree holds. SSH answered
 - Stability: boottime constant and SSH answering every minute for 10 minutes. Files:
   plusra1n-research/ios17/2026-12-05-pmu-p1/ (dmesg-1.txt, ioreg-p1.txt, watch.txt).
 Next per plan: P2 = re-enable the battery gauge (disable P1-hold-hdq), one variable.
+
+### P2: battery gauge cannot start — it waits on the SN2400 charger chip (2026-12-04, on hardware, RAM-only)
+Same kernel 55e70708, devicetree holds minus P1-hold-hdq. Results: AppleHDQGasGaugeControl is instantiated on
+gas-gauge (uart5) but stays `!registered`, the gas-gauge nub `busy 1`. The node's `function-battery_swi_request` =
+<phandle 0x53, 'HDQm'> and phandle 0x53 is **tigris@75 (charger,sn2400)**, which has no iOS 17 driver (no
+AppleSN2400Charger in k17; on 16.1 that was transplant NT5). `function-battery_swi` = GPIO via phandle 0x1e. So the gauge waits
+forever; no battery readings, no gauge writes. PMU unaffected (AppleD2255PMU registered, no register failures), RTC real
+time, boottime stable over 3 min. Files: plusra1n-research/ios17/2026-12-05-pmu-p2/.
+Consequence: battery data (P2) and the charger state machine (P4) both need an iOS 17 SN2400 (tigris) charger driver
+first — the NT5 equivalent, safety-critical (it programs charge current/voltage). P3 (TriStar) does not depend on tigris.
