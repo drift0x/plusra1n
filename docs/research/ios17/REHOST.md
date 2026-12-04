@@ -988,3 +988,12 @@ investigators, adversarial verifier; listings in scratchpad uswf/):
   have bit0 set), so a hardening patch must be `tbnz w0,#0,0xfffffff005aaa2a0` (0x370002C0) at 0xfffffff005aaa248, not cbnz.
 Fix options: userland only (patch the payload ioreg gate 0x100007dac `cbz w13` 0x340004ed → `b 0x100007e48` 0x14000027,
 re-sign; or use `ioreg -a`); optional separate kernel hardening as above. Not built yet.
+
+### Fix built: payload ioreg probe disabled (ramdisk-extra `patch`) (2026-12-04)
+New `ramdisk-extra.json` list `patch` (`sshrd.patch_words` / `patch_binary`): word patches at file offsets, each original
+word checked and the file's sha256 pinned, re-signed ad hoc with the **same identifier and entitlements** (ldid -e → -S), no
+load-command change, trust-cached only when asked. Entry: `usr/sbin/ioreg` (sha256 7476fdab…) at 0x7dac `cbz w13,
+0x100007e48` 0x340004ed → `b 0x100007e48` 0x14000027 (verified with objdump; only that word changes outside the signature;
+entitlements platform-application + container-required=false kept; new cdhash 3f4a0811…, not trust-cached as before).
+Bundle rebuilt with kernel e7eeca3c (unchanged). Expected on the next boot: `ioreg -w0` and `ioreg -l` complete with no
+`,reachable`/`,!reachable`, no panic.
