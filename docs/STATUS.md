@@ -81,8 +81,9 @@ grew out of is paused in-tree.
   N66AP; xnu-10063). Needed: the no-pmu NOP, skipping the OTG
   `/dock` lookup (iOS 17 has no D2255 PMU driver; charger stays at its default limit), and silencing dropbear's syslog
   (iOS 16 logging mirrors it into the socket on this kernel). TriStar and the charger driver stay unregistered without a
-  PMU driver. PMU plan (2026-12-04, off-phone, verified): transplant the phone's D2255 driver into the iOS 17 D2365
-  slot as NT1 did for 16.1 — fits, ABI unchanged, bindings map 100/100; nothing built or booted yet.
+  PMU driver — **now fixed in research:** the phone's D2255 PMU driver runs under iOS 17 (P1 passed 2026-12-04: PMU +
+  RTC registered, real date, no register failures, stable). Battery gauge, Lightning port and charger driver come next
+  (P2-P4), one at a time.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

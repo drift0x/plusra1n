@@ -1066,3 +1066,19 @@ kernel log has the start line `NT1 D2255 provider=… I2C=…` and no `_writeReg
 tigris has no driver; TriStar, gauge, charger, baseband, mesa, ISP, NFC unmatched; `kern.boottime` constant over 10 min
 (watchdog now active); phone not warm. **Stop:** panic, reset, lost USB, write-failure lines, warmth → force-reset to DFU.
 **Rules:** force-reset only (no reboot/halt), no sleep, phone attended.
+
+### P1 PASSED: the phone's D2255 PMU driver runs under iOS 17 (2026-12-04, on hardware, RAM-only)
+Kernel 55e70708 + userland-17 bundle with the six devicetree holds. SSH answered first try. Read-only results:
+- ioreg: `pmu@74` → **AppleD2255PMU registered/matched/active**, child **AppleD2255PMURTC registered**; properties
+  IOPMUBootStage 48, IOPMUPrimary 1, InterruptControllerName IOInterruptController0000004D, IOPMUBootFaultInfo
+  ("wdog","btn_rst") (the PMU's record of our force-resets), IOPMUBootErrorStage 47, IOPMUBootBatteryHealthMetric 386,
+  platform-action keys Sleep/Wake 400, Quiesce 98000.
+- **RTC works:** `kern.boottime` and `date` now read real time (Fri Dec 4 2026, matching the Mac's UTC) instead of 1970.
+- Holds held: tigris, tristar, gas-gauge, charger, baseband (AppleBasebandN71 no longer instantiated), mesa, isp — no
+  driver attached. AppleARMWatchdogTimer registered but "watchdog disabled by boot-arg" (wdt=-1), so no watchdog risk.
+- Kernel log: `pmu fault log: wdog btn_rst`; **no `_writeRegs`/`_readRegs`/`modReg` failures**; the other 10 error lines are
+  the usual ramdisk noise (pptp, AppleImage4 magazine, launch constraints not enforced, port 62078 without lockdownd).
+  (The NT1 start line had already left the 177-line buffer.)
+- Stability: boottime constant and SSH answering every minute for 10 minutes. Files:
+  plusra1n-research/ios17/2026-12-05-pmu-p1/ (dmesg-1.txt, ioreg-p1.txt, watch.txt).
+Next per plan: P2 = re-enable the battery gauge (disable P1-hold-hdq), one variable.
