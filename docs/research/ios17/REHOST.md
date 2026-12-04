@@ -518,3 +518,9 @@ trust cache). Expected if right: the shim prints `USB init done`, the Mac sees a
 16.1 boot runs in; it writes no PMU/charger/battery registers (no D2255/SN2400 driver in this kernel). Not booted yet.
 Fallback if still `USB init FAIL`: the same bundle plus the USB drivers' `-debug` boot-args to see whether the
 arbitrator runs at all.
+
+### Change #2 booted (2026-12-04, on hardware): still no USB device
+Kernel raw f746db27 (booted 278a3f5c + the AppleEmbeddedUSB no-pmu NOP only), same bundle otherwise. A Mac-side USB
+watcher (ioreg every 4 s) saw DFU (0x1227), then Recovery (0x1281) while the chain loaded, then **no Apple device for
+the remaining ~3 min**; SSH silent for 180 s. So the NOP alone does not make the device port enumerate (or the boot
+stopped earlier — screen not yet read). Next: read the screen (`USB init done` vs `FAIL`, or a panic).

@@ -2457,3 +2457,6 @@ Not built yet; nothing about NT7 has run on the phone.
   device driver, no controller. Change #2: a9-errata `nop_cbz` at that site (new checked kind; both boards), kernel
   raw f746db27 = booted 278a3f5c + those 4 bytes only; bundle rebuilt. Tests: errata shape pin updated; the re-host
   pin test restores the new site like the other later errata (pins unchanged). Not booted yet — needs DFU.
+- 2026-12-04 (iOS 17, on hardware): **change #2 booted, no USB device.** USB watcher: DFU → Recovery during the chain,
+  then nothing for ~3 min; SSH silent. The no-pmu NOP alone does not bring the A9 device port onto the bus (pending
+  the screen read).
