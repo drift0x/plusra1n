@@ -87,6 +87,10 @@ def _check_dependents(stage: dict, ranges: dict, evicted: list) -> None:
                 f'{sid} non-instruction word {va}: bad address or bytes.')
         require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} non-instruction word {va}: no "why".')
     require(isinstance(stage.get('fold_adrp_add', False), bool), f'{sid}: fold_adrp_add must be a boolean.')
+    for va, row in (stage.get('slot_overrides') or {}).items():
+        require(bool(HEX.fullmatch(va)) and bool(HEX.fullmatch(str(row.get('target', '')))),
+                f'{sid} slot override {va}: bad donor slot or target.')
+        require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} slot override {va}: no "why".')
     defines = stage.get('defines_once', [])
     require(isinstance(defines, list) and all(isinstance(c, str) and c for c in defines),
             f'{sid}: defines_once must list class names.')
@@ -405,7 +409,7 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         rebind = {int(va, 16): (int(row['old'], 16), int(row['donor'], 16)) for va, row in (stage.get('rebind') or {}).items()}
         missing = sorted(lib for lib in d.kexts[name].get('OSBundleLibraries', {}) if lib not in k.kexts)
         require(not missing, f'{sid}: {name} needs {", ".join(missing)}, which the kernel does not have (yet).')
-        bindings = {}
+        bindings, from_stage = {}, set()
         for key, row in stage['bindings'].items():
             va = int(key, 16)
             if 'target' in row:
@@ -416,6 +420,7 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
                 hits = [n for n, s in ds.items() if s['addr'] <= va < s['addr'] + s['size']]
                 require(len(hits) == 1, f"{sid}: {key} is not inside {owner}.")
                 bindings[va] = dst[hits[0]] + va - ds[hits[0]]['addr']
+                from_stage.add(va)
         needed = private_targets(d, k, name)
         unresolved = sorted(set(needed) - set(bindings))
         require(not unresolved, f"{sid}: {len(unresolved)} private target(s) of {name} have no binding: "
@@ -424,6 +429,8 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         require(not unused, f"{sid}: binding(s) {', '.join(f'{v:#x}' for v in unused[:8])} are not used by {name}; "
                             f'{PROFILE} is stale.')
         for va, target in bindings.items():
+            if va in from_stage:      # into an earlier stage's donor, which may live in an evicted kext's allocation (PC2)
+                continue
             hit = [n for n, ranges in evicted.items() if any(a <= target < b for a, b in ranges.values())]
             require(not hit, f'{sid}: binding {va:#x} -> {target:#x} lands in the evicted {hit and hit[0]}.')
         out = work / sid
@@ -435,6 +442,11 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
                                               for va, row in stage['non_instruction_words'].items()}
         if stage.get('fold_adrp_add'):
             extra['fold_adrp_add'] = True
+        if stage.get('slot_overrides'):
+            # An inherited vtable slot whose parent method moved in iOS 17 (the donor's word points at the iOS 16
+            # parent's method, a target the bindings cannot name because it is an export of another build).
+            extra['slot_overrides'] = {int(va, 16): {'kind': 'target', 'target': int(row['target'], 16)}
+                                       for va, row in stage['slot_overrides'].items()}
         current, edits = apply(source, donor, out, old, name, None, version_marker=False,
                                private_bindings=bindings, registration_only=not keep, **extra)
         source.unlink()

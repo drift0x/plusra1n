@@ -384,7 +384,8 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
             if struct.unpack_from('<I',header,z+48)[0]:struct.pack_into('<I',header,z+48,va-head)
     write(head,header)
     entry={n:copy.deepcopy(d.kexts[NAME][n]) for n in ['CFBundleIdentifier','CFBundleName','CFBundleExecutable',
-        'CFBundleVersion','CFBundlePackageType','OSBundleLibraries','IOKitPersonalities','_PrelinkBundlePath','_PrelinkExecutableSize']}
+        'CFBundleVersion','CFBundlePackageType','OSBundleLibraries','IOKitPersonalities','_PrelinkBundlePath','_PrelinkExecutableSize']
+        if n in d.kexts[NAME]}   # a library-only donor (16.x AppleEmbeddedPCIE) has no IOKitPersonalities
     if full_donor_metadata:
         entry=copy.deepcopy(d.kexts[NAME])
     entry.update(_PrelinkExecutableLoadAddr=head,_PrelinkExecutableSourceAddr=head,

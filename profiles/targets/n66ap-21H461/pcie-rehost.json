@@ -1,0 +1,2059 @@
+{
+ "schema": 1,
+ "donor": {
+  "raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2"
+ },
+ "stages": [
+  {
+   "id": "PC1",
+   "keep_personalities": true,
+   "same_bundle": true,
+   "fold_adrp_add": true,
+   "donor": "com.apple.driver.AppleEmbeddedPCIE",
+   "slot": "com.apple.driver.AppleEmbeddedPCIE",
+   "evict": {
+    "com.apple.driver.AppleT8010PCIe": {
+     "why": "A10 PCIe (apcie,t8010), built against the iOS 17 AppleEmbeddedPCIE layout (0x210/251 slots); its pointers into AppleEmbeddedPCIE would land in the iOS 16 code. Personalities dropped so it can never load; PC2 then reuses its allocation for AppleS800xPCIe.",
+     "segments": {
+      "__TEXT": [
+       "0xfffffff005961880",
+       "0xfffffff005963296"
+      ],
+      "__TEXT_EXEC": [
+       "0xfffffff006a46000",
+       "0xfffffff006a4f7f4"
+      ],
+      "__DATA": [
+       "0xfffffff007c002c0",
+       "0xfffffff007c004b0"
+      ],
+      "__DATA_CONST": [
+       "0xfffffff006f83c40",
+       "0xfffffff006f86e38"
+      ]
+     },
+     "stale_pointers": 170
+    }
+   },
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff0056ced80",
+     "0xfffffff0056d4aa0"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff006676000",
+     "0xfffffff00668eff4"
+    ],
+    "__DATA": [
+     "0xfffffff007bde680",
+     "0xfffffff007bdebe8"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006f19400",
+     "0xfffffff006f1c890"
+    ]
+   },
+   "non_instruction_words": {},
+   "rebind": {
+    "0xfffffff006f1c9b8": {
+     "kext": "com.apple.driver.AppleBasebandN71",
+     "old": "0xfffffff0066761f8",
+     "donor": "0xfffffff005ecd1f8",
+     "why": "AppleBasebandN71 imports it (no counterpart kext in the donor kernel; hand seed); AppleEmbeddedPCIE code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff006f576e0": {
+     "kext": "com.apple.driver.AppleOLYHAL",
+     "old": "0xfffffff0066761f8",
+     "donor": "0xfffffff005ecd1f8",
+     "why": "AppleOLYHAL imports it; its donor counterpart 0xfffffff006f53928 (same kext, 4 neighbouring import slots map by name) holds 0xfffffff005ecd1f8; AppleEmbeddedPCIE code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff006f93828": {
+     "kext": "com.apple.iokit.IONVMeFamily",
+     "old": "0xfffffff0066761f8",
+     "donor": "0xfffffff005ecd1f8",
+     "why": "IONVMeFamily imports it; its donor counterpart 0xfffffff006f6d8e8 (same kext, 5 neighbouring import slots map by name) holds 0xfffffff005ecd1f8; AppleEmbeddedPCIE code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    }
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7100": {
+     "target": "0xfffffff005a48104",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7238": {
+     "target": "0xfffffff005a4823c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b728c": {
+     "target": "0xfffffff005a48290",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059b7558": {
+     "target": "0xfffffff005a4855c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bfa4f8": {
+     "target": "0xfffffff005bb55c0",
+     "why": "IODARTFamily code: first 9 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eaad44": {
+     "target": "0xfffffff006543d40",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff005eaad84": {
+     "target": "0xfffffff006543d80",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaae00": {
+     "target": "0xfffffff006543dfc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaaeec": {
+     "target": "0xfffffff006543ee8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eab26c": {
+     "target": "0xfffffff006544268",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eab470": {
+     "target": "0xfffffff006544478",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eabee0": {
+     "target": "0xfffffff006544ee8",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf04": {
+     "target": "0xfffffff006544f0c",
+     "why": "IOPCIFamily code: first 17 instructions with the 32 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf30": {
+     "target": "0xfffffff006544f38",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac2f8": {
+     "target": "0xfffffff006545300",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eac5e0": {
+     "target": "0xfffffff0065455e8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac774": {
+     "target": "0xfffffff00654577c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eac77c": {
+     "target": "0xfffffff006545784",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eacd50": {
+     "target": "0xfffffff006545d54",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005ead1ec": {
+     "target": "0xfffffff00654620c",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005eaeae0": {
+     "target": "0xfffffff006547c50",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaec04": {
+     "target": "0xfffffff006547d74",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaec5c": {
+     "target": "0xfffffff006547dcc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0dc": {
+     "target": "0xfffffff00654824c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0e4": {
+     "target": "0xfffffff006548254",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0fc": {
+     "target": "0xfffffff00654826c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eaf250": {
+     "target": "0xfffffff0065484c4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0898": {
+     "target": "0xfffffff006549b5c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb08f4": {
+     "target": "0xfffffff006549bb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0910": {
+     "target": "0xfffffff006549bd4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0960": {
+     "target": "0xfffffff006549c24",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb097c": {
+     "target": "0xfffffff006549c40",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb0cc8": {
+     "target": "0xfffffff006549f8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e78": {
+     "target": "0xfffffff00654a13c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e84": {
+     "target": "0xfffffff00654a148",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e8c": {
+     "target": "0xfffffff00654a150",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb125c": {
+     "target": "0xfffffff00654a520",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1320": {
+     "target": "0xfffffff00654a5e4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1440": {
+     "target": "0xfffffff00654a704",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15a8": {
+     "target": "0xfffffff00654a86c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15b8": {
+     "target": "0xfffffff00654a87c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb168c": {
+     "target": "0xfffffff00654a950",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb16f0": {
+     "target": "0xfffffff00654a9b4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1744": {
+     "target": "0xfffffff00654aa08",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18a8": {
+     "target": "0xfffffff00654ab6c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18b4": {
+     "target": "0xfffffff00654ab78",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c0": {
+     "target": "0xfffffff00654ab84",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c8": {
+     "target": "0xfffffff00654ab8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18d0": {
+     "target": "0xfffffff00654ab94",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18dc": {
+     "target": "0xfffffff00654aba0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18e8": {
+     "target": "0xfffffff00654abac",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18f4": {
+     "target": "0xfffffff00654abb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1938": {
+     "target": "0xfffffff00654abfc",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1978": {
+     "target": "0xfffffff00654ac3c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1b48": {
+     "target": "0xfffffff00654ae0c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1b4c": {
+     "target": "0xfffffff00654ae10",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb1b54": {
+     "target": "0xfffffff00654ae18",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb1e9c": {
+     "target": "0xfffffff00654b160",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005eb3468": {
+     "target": "0xfffffff00654c7d8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb3b64": {
+     "target": "0xfffffff00654ced8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb3d28": {
+     "target": "0xfffffff00654d09c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb3d2c": {
+     "target": "0xfffffff00654d0a0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb3fd4": {
+     "target": "0xfffffff00654d5fc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb40c0": {
+     "target": "0xfffffff00654d6ec",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42a0": {
+     "target": "0xfffffff00654d8cc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42a4": {
+     "target": "0xfffffff00654d8d0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42a8": {
+     "target": "0xfffffff00654d8d4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42ac": {
+     "target": "0xfffffff00654d8d8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42b8": {
+     "target": "0xfffffff00654d8e4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb42c4": {
+     "target": "0xfffffff00654d8f0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb42d0": {
+     "target": "0xfffffff00654d8fc",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb42e4": {
+     "target": "0xfffffff00654d910",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb42f8": {
+     "target": "0xfffffff00654d924",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb430c": {
+     "target": "0xfffffff00654d938",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4320": {
+     "target": "0xfffffff00654d94c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4334": {
+     "target": "0xfffffff00654d960",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4348": {
+     "target": "0xfffffff00654d974",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb4358": {
+     "target": "0xfffffff00654d984",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb46a0": {
+     "target": "0xfffffff00654dcc8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb4738": {
+     "target": "0xfffffff00654dd60",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4740": {
+     "target": "0xfffffff00654dd68",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb47c4": {
+     "target": "0xfffffff00654ddec",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb47d0": {
+     "target": "0xfffffff00654ddf8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb47dc": {
+     "target": "0xfffffff00654de04",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb4ce4": {
+     "target": "0xfffffff00654e30c",
+     "why": "IOPCIFamily __TEXT_EXEC: imported by AppleEmbeddedPCIE in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005eb5790": {
+     "target": "0xfffffff00654ee04",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb57fc": {
+     "target": "0xfffffff00654ee70",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb5e44": {
+     "target": "0xfffffff00654f47c",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e6c": {
+     "target": "0xfffffff00654f4a4",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e94": {
+     "target": "0xfffffff00654f4cc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb6128": {
+     "target": "0xfffffff00654f760",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb6164": {
+     "target": "0xfffffff00654f79c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb706c": {
+     "target": "0xfffffff006550694",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005eb707c": {
+     "target": "0xfffffff0065506a4",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005ebaa14": {
+     "target": "0xfffffff00655405c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005ec7bf4": {
+     "target": "0xfffffff006561348",
+     "why": "IOPCIFamily code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff005ec7c34": {
+     "target": "0xfffffff006561388",
+     "why": "IOPCIFamily code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff005ec7eb8": {
+     "target": "0xfffffff00656160c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005ec8088": {
+     "target": "0xfffffff0065617dc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005ec8130": {
+     "target": "0xfffffff006561884",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005ec82ec": {
+     "target": "0xfffffff006561a40",
+     "why": "IOPCIFamily code: 1 of 2 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005ec93e4": {
+     "target": "0xfffffff006562b4c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005ec93f0": {
+     "target": "0xfffffff006562b58",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff006ce9f18": {
+     "target": "0xfffffff006cce4a8",
+     "why": "AppleARMPlatform __DATA_CONST: imported by AppleAE2Audio in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006e15170": {
+     "target": "0xfffffff006edea70",
+     "why": "IOPCIFamily __DATA_CONST: vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'IOPCIHostBridge' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff006e160f8": {
+     "target": "0xfffffff006edf9f8",
+     "why": "IOPCIFamily __DATA_CONST: vtable: the first 3 own-kext method slots map one-to-one by masked code match"
+    },
+    "0xfffffff006e16a28": {
+     "target": "0xfffffff006ee0348",
+     "why": "IOPCIFamily __DATA_CONST: pointer to the OSMetaClass of 'IOPCIDevice': the object it holds is the one that class's constructor builds with that name in both kernels"
+    },
+    "0xfffffff006e18158": {
+     "target": "0xfffffff006ee1a78",
+     "why": "IOPCIFamily __DATA_CONST: vtable: the first 3 own-kext method slots map one-to-one by masked code match; class 'IOPCIMessagedInterruptController' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a05c58": {
+     "target": "0xfffffff007addc58",
+     "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a60078": {
+     "target": "0xfffffff007b4ebb8",
+     "why": "IOPCIFamily __DATA: 1 of 2 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a600b0": {
+     "target": "0xfffffff007b4ebf0",
+     "why": "IOPCIFamily __DATA: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a600b8": {
+     "target": "0xfffffff007b4ebf8",
+     "why": "IOPCIFamily __DATA: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a600c8": {
+     "target": "0xfffffff007b4ec08",
+     "why": "IOPCIFamily __DATA: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a600d0": {
+     "target": "0xfffffff007b4ec10",
+     "why": "IOPCIFamily __DATA: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a600f0": {
+     "target": "0xfffffff007b4ec30",
+     "why": "IOPCIFamily __DATA: 1 of 2 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a60128": {
+     "target": "0xfffffff007b4ec68",
+     "why": "IOPCIFamily __DATA: 6 of 6 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'IOPCIHostBridge' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a60178": {
+     "target": "0xfffffff007b4ecb8",
+     "why": "IOPCIFamily __DATA: 6 of 8 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a60240": {
+     "target": "0xfffffff007b4ed80",
+     "why": "IOPCIFamily __DATA: 1 of 6 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'IOPCIMessagedInterruptController' (its constructor passes that name in both kernels)"
+    }
+   },
+   "rebind_seeds": {
+    "0xfffffff006f1c9b8": "0xfffffff005ecd1f8"
+   },
+   "rebind_seeds_note": "AppleBasebandN71 is not in the iPad donor kernel; its one AppleEmbeddedPCIE import is the port-control lookup at +0x1f8 (k17 0x66761f8), the same function IONVMeFamily and OLYHAL import (donor 0xfffffff005ecd1f8).",
+   "slot_overrides": {
+    "0xfffffff006e1bb70": {
+     "target": "0xfffffff00654d290",
+     "why": "ApplePCIEHostBridge vtable slot 160 (IOService::powerStateDidChangeTo) inherits its parent's method; iOS 17's IOPCI2PCIBridge now overrides it (0x654d290, IOPCIFamily), so the inherited slot must follow the iOS 17 parent, not XNU's IOService base."
+    }
+   }
+  },
+  {
+   "id": "PC2",
+   "keep_personalities": true,
+   "donor": "com.apple.driver.AppleS800xPCIe",
+   "slot": "com.apple.driver.AppleT8010PCIe",
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff005961880",
+     "0xfffffff005963296"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff006a46000",
+     "0xfffffff006a4f7f4"
+    ],
+    "__DATA": [
+     "0xfffffff007c002c0",
+     "0xfffffff007c004b0"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006f83c40",
+     "0xfffffff006f86e38"
+    ]
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7100": {
+     "target": "0xfffffff005a48104",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7238": {
+     "target": "0xfffffff005a4823c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eaae00": {
+     "target": "0xfffffff006543dfc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eabee0": {
+     "target": "0xfffffff006544ee8",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf04": {
+     "target": "0xfffffff006544f0c",
+     "why": "IOPCIFamily code: first 17 instructions with the 32 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf30": {
+     "target": "0xfffffff006544f38",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac2f8": {
+     "target": "0xfffffff006545300",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eac5e0": {
+     "target": "0xfffffff0065455e8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac774": {
+     "target": "0xfffffff00654577c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eacd50": {
+     "target": "0xfffffff006545d54",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005ead1ec": {
+     "target": "0xfffffff00654620c",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005eaeae0": {
+     "target": "0xfffffff006547c50",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaec5c": {
+     "target": "0xfffffff006547dcc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0dc": {
+     "target": "0xfffffff00654824c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0e4": {
+     "target": "0xfffffff006548254",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0fc": {
+     "target": "0xfffffff00654826c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eaf250": {
+     "target": "0xfffffff0065484c4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0898": {
+     "target": "0xfffffff006549b5c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb08f4": {
+     "target": "0xfffffff006549bb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0910": {
+     "target": "0xfffffff006549bd4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0960": {
+     "target": "0xfffffff006549c24",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb097c": {
+     "target": "0xfffffff006549c40",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb0cc8": {
+     "target": "0xfffffff006549f8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e78": {
+     "target": "0xfffffff00654a13c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e84": {
+     "target": "0xfffffff00654a148",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e8c": {
+     "target": "0xfffffff00654a150",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb125c": {
+     "target": "0xfffffff00654a520",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1320": {
+     "target": "0xfffffff00654a5e4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1440": {
+     "target": "0xfffffff00654a704",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15a8": {
+     "target": "0xfffffff00654a86c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15b8": {
+     "target": "0xfffffff00654a87c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb16f0": {
+     "target": "0xfffffff00654a9b4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18a8": {
+     "target": "0xfffffff00654ab6c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18b4": {
+     "target": "0xfffffff00654ab78",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c0": {
+     "target": "0xfffffff00654ab84",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c8": {
+     "target": "0xfffffff00654ab8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18d0": {
+     "target": "0xfffffff00654ab94",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18dc": {
+     "target": "0xfffffff00654aba0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18e8": {
+     "target": "0xfffffff00654abac",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18f4": {
+     "target": "0xfffffff00654abb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1b4c": {
+     "target": "0xfffffff00654ae10",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4738": {
+     "target": "0xfffffff00654dd60",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb47c4": {
+     "target": "0xfffffff00654ddec",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb47d0": {
+     "target": "0xfffffff00654ddf8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb4ce4": {
+     "target": "0xfffffff00654e30c",
+     "why": "IOPCIFamily __TEXT_EXEC: imported by AppleEmbeddedPCIE in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005eb57fc": {
+     "target": "0xfffffff00654ee70",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb5e44": {
+     "target": "0xfffffff00654f47c",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e6c": {
+     "target": "0xfffffff00654f4a4",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e94": {
+     "target": "0xfffffff00654f4cc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb6128": {
+     "target": "0xfffffff00654f760",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005ed0270": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x3270, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed02bc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x32bc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2590": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5590, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2604": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5604, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2848": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5848, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2894": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5894, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2aa4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5aa4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed33fc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x63fc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed340c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x640c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed388c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x688c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4034": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7034, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed406c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x706c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed40a4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x70a4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4270": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7270, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed442c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x742c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed443c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x743c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed44c8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x74c8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed456c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x756c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4f1c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7f1c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4f74": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7f74, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5028": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8028, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5070": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8070, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5538": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8538, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed554c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x854c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5564": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8564, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed557c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x857c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed589c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x889c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5974": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8974, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5b04": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8b04, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5c5c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8c5c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5dec": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8dec, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5f44": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8f44, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed60d4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x90d4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed62dc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x92dc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6380": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9380, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6424": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9424, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed64c8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x94c8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed656c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x956c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed69c0": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x99c0, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6a0c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9a0c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6b3c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9b3c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6bb4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9bb4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005eda744": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xd744, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005eda924": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xd924, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edadbc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xddbc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edae54": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xde54, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edaf84": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xdf84, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb37c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe37c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb410": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe410, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb4c4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe4c4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb4e0": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe4e0, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb818": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe818, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edba0c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xea0c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edd490": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x10490, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede4d4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x114d4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede50c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1150c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede748": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11748, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede80c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1180c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede888": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11888, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edebc8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11bc8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ededa8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11da8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf004": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12004, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf08c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1208c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf0ac": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x120ac, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf0dc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x120dc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf124": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12124, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf13c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1213c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf154": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12154, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf168": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12168, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf180": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12180, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf194": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12194, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee017c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1317c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0324": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13324, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee08d8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x138d8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0a60": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13a60, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0a7c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13a7c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0c90": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13c90, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1118": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14118, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee130c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1430c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee133c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1433c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee137c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1437c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee138c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1438c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1854": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14854, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1864": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14864, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1874": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14874, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1884": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14884, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee18fc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x148fc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee190c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1490c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1f14": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14f14, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee202c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1502c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff006ce7620": {
+     "target": "0xfffffff006ccbbb0",
+     "why": "AppleARMPlatform __DATA_CONST: 10 of 10 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006ce9f18": {
+     "target": "0xfffffff006cce4a8",
+     "why": "AppleARMPlatform __DATA_CONST: imported by AppleAE2Audio in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006e1a3d0": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __DATA_CONST+0x1450, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff007a05c58": {
+     "target": "0xfffffff007addc58",
+     "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007a60718": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __DATA+0x498, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff007a60740": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __DATA+0x4c0, which stage PC1 transplants; resolved from its placement"
+    }
+   }
+  },
+  {
+   "id": "PC3",
+   "keep_personalities": true,
+   "donor": "com.apple.driver.AppleS8000PCIe",
+   "slot": "com.apple.driver.AppleT8010PDMAudio",
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff0059cfb00",
+     "0xfffffff0059d13d0"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff006c75000",
+     "0xfffffff006c7bf18"
+    ],
+    "__DATA": [
+     "0xfffffff007c30480",
+     "0xfffffff007c30648"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006ff1300",
+     "0xfffffff006ff4438"
+    ]
+   },
+   "bindings": {
+    "0xfffffff005eaae00": {
+     "target": "0xfffffff006543dfc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eabee0": {
+     "target": "0xfffffff006544ee8",
+     "why": "IOPCIFamily code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf04": {
+     "target": "0xfffffff006544f0c",
+     "why": "IOPCIFamily code: first 17 instructions with the 32 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eabf30": {
+     "target": "0xfffffff006544f38",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac2f8": {
+     "target": "0xfffffff006545300",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eac5e0": {
+     "target": "0xfffffff0065455e8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eac774": {
+     "target": "0xfffffff00654577c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eacd50": {
+     "target": "0xfffffff006545d54",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005ead1ec": {
+     "target": "0xfffffff00654620c",
+     "why": "IOPCIFamily code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005eaeae0": {
+     "target": "0xfffffff006547c50",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaec5c": {
+     "target": "0xfffffff006547dcc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0dc": {
+     "target": "0xfffffff00654824c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0e4": {
+     "target": "0xfffffff006548254",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eaf0fc": {
+     "target": "0xfffffff00654826c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eaf250": {
+     "target": "0xfffffff0065484c4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0898": {
+     "target": "0xfffffff006549b5c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb08f4": {
+     "target": "0xfffffff006549bb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0910": {
+     "target": "0xfffffff006549bd4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0960": {
+     "target": "0xfffffff006549c24",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb097c": {
+     "target": "0xfffffff006549c40",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb0cc8": {
+     "target": "0xfffffff006549f8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e78": {
+     "target": "0xfffffff00654a13c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e84": {
+     "target": "0xfffffff00654a148",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb0e8c": {
+     "target": "0xfffffff00654a150",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb125c": {
+     "target": "0xfffffff00654a520",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1320": {
+     "target": "0xfffffff00654a5e4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1440": {
+     "target": "0xfffffff00654a704",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15a8": {
+     "target": "0xfffffff00654a86c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb15b8": {
+     "target": "0xfffffff00654a87c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb16f0": {
+     "target": "0xfffffff00654a9b4",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18a8": {
+     "target": "0xfffffff00654ab6c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18b4": {
+     "target": "0xfffffff00654ab78",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c0": {
+     "target": "0xfffffff00654ab84",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb18c8": {
+     "target": "0xfffffff00654ab8c",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18d0": {
+     "target": "0xfffffff00654ab94",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18dc": {
+     "target": "0xfffffff00654aba0",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18e8": {
+     "target": "0xfffffff00654abac",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb18f4": {
+     "target": "0xfffffff00654abb8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb1b4c": {
+     "target": "0xfffffff00654ae10",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb4738": {
+     "target": "0xfffffff00654dd60",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005eb47c4": {
+     "target": "0xfffffff00654ddec",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb47d0": {
+     "target": "0xfffffff00654ddf8",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb4ce4": {
+     "target": "0xfffffff00654e30c",
+     "why": "IOPCIFamily __TEXT_EXEC: imported by AppleEmbeddedPCIE in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005eb57fc": {
+     "target": "0xfffffff00654ee70",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb5e44": {
+     "target": "0xfffffff00654f47c",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e6c": {
+     "target": "0xfffffff00654f4a4",
+     "why": "IOPCIFamily code: same vtable slot: 11 neighbouring methods map uniquely by masked code and pin a slot holding it"
+    },
+    "0xfffffff005eb5e94": {
+     "target": "0xfffffff00654f4cc",
+     "why": "IOPCIFamily code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005eb6128": {
+     "target": "0xfffffff00654f760",
+     "why": "IOPCIFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005ed2590": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5590, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2604": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5604, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2848": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5848, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2894": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5894, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed2aa4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x5aa4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed33fc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x63fc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed340c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x640c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed388c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x688c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4034": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7034, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed406c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x706c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4270": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7270, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed442c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x742c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed443c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x743c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed44c8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x74c8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed456c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x756c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4f1c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7f1c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed4f74": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x7f74, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5028": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8028, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5070": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8070, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5538": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8538, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed554c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x854c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5564": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8564, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed557c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x857c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed589c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x889c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5974": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8974, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5b04": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8b04, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5c5c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8c5c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5dec": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8dec, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed5f44": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x8f44, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed60d4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x90d4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed62dc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x92dc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6380": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9380, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6424": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9424, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed64c8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x94c8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed656c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x956c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ed6b3c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x9b3c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005eda744": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xd744, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005eda924": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xd924, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb410": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe410, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb4c4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe4c4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb4e0": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe4e0, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edb818": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xe818, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edba0c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0xea0c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edd490": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x10490, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede4d4": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x114d4, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede50c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1150c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ede748": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11748, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ededa8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x11da8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf004": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12004, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf08c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1208c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf0ac": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x120ac, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf0dc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x120dc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf124": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12124, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf13c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1213c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf154": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12154, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf168": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12168, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf180": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12180, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005edf194": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x12194, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee017c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1317c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0324": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13324, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee08d8": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x138d8, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0a60": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13a60, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee0c90": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x13c90, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee130c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1430c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee133c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1433c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee137c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1437c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee138c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1438c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1854": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14854, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1864": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14864, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1874": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14874, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee1884": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x14884, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee18fc": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x148fc, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee190c": {
+     "stage": "PC1",
+     "why": "inside AppleEmbeddedPCIE __TEXT_EXEC+0x1490c, which stage PC1 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee507c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x7c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee50c8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xc8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee51f8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1f8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5220": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x220, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5248": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x248, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee527c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x27c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee52bc": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2bc, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee55f0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x5f0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee56d0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x6d0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee573c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x73c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5798": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x798, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee584c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x84c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5900": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x900, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee59b4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x9b4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5a68": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xa68, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5b7c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xb7c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5c30": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xc30, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5d38": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xd38, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5e3c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xe3c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5e84": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xe84, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5ecc": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xecc, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee5f18": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0xf18, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee60dc": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x10dc, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee615c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x115c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee62e0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x12e0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee65c8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x15c8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee66bc": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x16bc, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee66f0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x16f0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6724": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1724, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6760": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1760, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee679c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x179c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee67d0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x17d0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6808": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1808, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6d78": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1d78, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6dfc": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1dfc, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6e3c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1e3c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6ea4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1ea4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6eec": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1eec, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6f58": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1f58, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee6f88": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x1f88, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7024": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2024, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7040": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2040, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee71b8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x21b8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee71d4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x21d4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee71f0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x21f0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee720c": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x220c, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7228": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2228, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7240": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2240, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee72c8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x22c8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7764": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2764, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee77ac": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x27ac, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee77c4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x27c4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7838": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2838, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee78a0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x28a0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7924": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2924, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7958": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2958, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7a60": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2a60, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7aec": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2aec, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7b78": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2b78, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7bc0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2bc0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7bf4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2bf4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7c28": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2c28, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7c70": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2c70, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7ce0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2ce0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7d38": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2d38, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7d74": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2d74, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee7de4": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x2de4, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee80e0": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x30e0, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee8490": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x3490, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee8608": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x3608, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff005ee8730": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __TEXT_EXEC+0x3730, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff006e1c668": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __DATA_CONST+0x328, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff006e1cf70": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __DATA_CONST+0xc30, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff007a608d8": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __DATA+0xd8, which stage PC2 transplants; resolved from its placement"
+    },
+    "0xfffffff007a60900": {
+     "stage": "PC2",
+     "why": "inside AppleS800xPCIe __DATA+0x100, which stage PC2 transplants; resolved from its placement"
+    }
+   }
+  }
+ ],
+ "purpose": "REHOST.md 'Storage (PCIe + NVMe) under iOS 17': the phone's PCIe stack (16.7.16 AppleEmbeddedPCIE + AppleS800xPCIe + AppleS8000PCIe) so the NVMe storage link exists under iOS 17. Derived by tools/derive_rehost_bindings.py against the P5 charging kernel 743602c2 (every kext touched is byte-identical to pristine 21H461). Applied only with ios17-kernel --pcie, after the SN2400 stage.",
+ "checks": {
+  "kext_sha256": {
+   "com.apple.driver.AppleARMPlatform": "6b61fe40bba7d08c90103335e11112e15b22969bf9ba9d9981190fbc7da7eead",
+   "com.apple.driver.AppleBasebandN71": "f40b549770625f876cb09afe07830e362ca35d0a7d68f449fc47e26e3a7ad2f9",
+   "com.apple.driver.AppleBasebandPCI": "799513179703307487c2c9ae559e765e56cdd0c6914aa2ac4439845075c56811",
+   "com.apple.driver.AppleOLYHAL": "f0c162cfd7244c2c34d43d34f9f0d0abc7d09372ae1ed1dfde557baa6e1ff577",
+   "com.apple.driver.IODARTFamily": "4e1a954d32812c041cf58c12f3d152373ae37a2691377eda234daa393d21b6d6",
+   "com.apple.iokit.IONVMeFamily": "ae38eb091ecae8017de99ab4c686d892ee5771965e67d2fc2ee63797f41a727d",
+   "com.apple.iokit.IOPCIFamily": "45c9f840a5bda75a4af178d53471a3d45a9db58e6c881eb9ffbcf52718b5f88d"
+  },
+  "parent_slots": [
+   {
+    "class": "IOPCI2PCIBridge",
+    "vtable": "0xfffffff006edfa08",
+    "slot": 160,
+    "target": "0xfffffff00654d290"
+   }
+  ],
+  "unique_class_names": {
+   "com.apple.driver.AppleEmbeddedPCIE": {
+    "AppleEmbeddedPCIE": [],
+    "ApplePCIEHostBridge": [],
+    "ApplePCIEMSIController": [],
+    "AppleEmbeddedPCIEPort": []
+   },
+   "com.apple.driver.AppleS800xPCIe": {
+    "AppleS800xPCIe": [],
+    "AppleNVMeMMU": [
+     "com.apple.iokit.IONVMeFamily"
+    ]
+   },
+   "com.apple.driver.AppleS8000PCIe": {
+    "AppleS8000PCIe": []
+   }
+  },
+  "unique_class_names_note": "Listed extra kexts only look the class up by name (IONVMeFamily names AppleNVMeMMU in its __TEXT on 16.7.16 too, next to AppleNVMeBuffer.cpp); any other kext naming the class fails the build."
+ }
+}
