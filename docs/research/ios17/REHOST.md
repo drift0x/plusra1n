@@ -1458,3 +1458,13 @@ Kernel 4021bd6f (PMU + SN2400), gauge/baseband/mesa/isp/stockholm and the charge
   SN2400 and all 78 sensors still registered after >10 min; boottime constant over 10 one-minute checks. No input-limit path
   can run (AppleARMPMUCharger held). Files: plusra1n-research/ios17/2026-12-05-sn2400-b1/.
 Next per plan: B2 = release the gauge (drop P1-hold-hdq again), one variable.
+
+### B2 PASSED (structurally): battery gauge transport up under iOS 17 (2026-12-04, on hardware, RAM-only)
+Same kernel 4021bd6f, gauge hold released. gas-gauge (uart5) → **AppleHDQGasGaugeControl registered/matched/active**
+(IOFunctionParent0000003C, user client AppleHDQGasGaugeControlUserClient, HID plug-in) — its HDQm provider AppleSN2400Charger is
+present, so it no longer waits. No HDQ/gauge/charger errors or timeouts in the kernel log; gauge, SN2400 and PMU registered at
+every one of five one-minute checks; boottime constant. Note: this kext is only the HDQ transport; battery voltage /
+temperature / charge are published by AppleARMPMUCharger (still held), so no battery numbers yet — they are the first read-out
+of B3. Files: plusra1n-research/ios17/2026-12-05-sn2400-b2/.
+Next per plan: B3 = release AppleARMPMUCharger (personality hold off), change #4 kept → predicted input suspend (reg 0x09=0,
+reg 0x10=0x0c), ChargerConfiguration 0, IsCharging No, as the 16.1 port showed without usb_500_100.
