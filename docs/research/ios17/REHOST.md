@@ -1735,3 +1735,23 @@ sample every 2 min; owner touch check every minute. Expected: chargerFunction il
 2100, AdapterDetails Current 2100 / PMUConfiguration ≤ 2000, IsCharging Yes, gauge current turns positive. **Cap 5 min**, then
 unplug at the phone. Stop at once on: warmth, gauge temperature ≥ 40 °C or a rise > 1 °C/min, gauge voltage > 4.30 V, values
 above stock limits, IsCharging with Current 0, an ilim sequence other than 0/100/2100, error floods, panic/reset, SSH lost.
+
+### P5 S3 PASSED: the phone charges under iOS 17 (2026-12-04, on hardware, RAM-only, 5-minute cap)
+Kernel 743602c2 (B3 + Apple's usb_500_100 lookup restored), Mac host, owner's touch checks every minute. SSH came up
+normally (the restored lookup did not block). Kernel log: `IOAccessoryUSBConnectShim: chargerFunction: ilim=0mA` → 100 (×3) →
+2100 (×2) mA, type 0 — the same sequence as 16.1 and stock 15.8.8. AppleARMPMUCharger: AdapterDetails {"usb host", 5000 mV,
+**Current 2100, Watts 10, PMUConfiguration 2000**}, IOAccessoryUSBCurrentLimit 2100, **IsCharging Yes**, ExternalConnected Yes —
+identical to the 16.1 chrgfix port. Gauge (plusra1n-battery, every 2 min) during charging:
+
+| time | temperature | voltage | avg current | SoC |
+|---|---|---|---|---|
+| +1 min | 28.7 °C (301.8 K) | 4182 mV | +491 mA | 87 % |
+| +3 min | 28.4 °C | 4229 mV | +531 mA | 88 % |
+| +5 min | 28.2 °C | 4240 mV | +496 mA | 89 % |
+
+Owner: "not cold … definitely not hot and not even warm … just room temp" throughout. No resets (boottime constant), no charger /
+HDQ / I2C errors. Unplugged at the phone at the 5-minute cap. Battery current ≈ 0.5 A at 87-89 % with a 2000 mA input limit is
+consistent with the constant-voltage taper near full (UNVERIFIED without the IC datasheet).
+Open: ChargerConfiguration (reg 0x0e × 10, a raw register read) read 1400 for the first ~2.5 min, then 0 while IsCharging stayed
+Yes and the gauge kept showing +0.5 A; the plan treats it as not a stop signal; meaning to be checked before longer runs.
+Files: plusra1n-research/ios17/2026-12-05-p5-s3/.
