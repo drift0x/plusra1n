@@ -625,3 +625,32 @@ every iOS 16 daemon whose stderr matters); next to investigate from the SSH shel
 Root cause of the stderr mirroring (iOS 16 libsystem_trace on the iOS 17 kernel) is still open; dropbear no longer logs.
 Next options (one at a time, owner's choice): find the mirroring trigger; port a PMU driver for the phone's D2255 (would
 bring up TriStar/charger/battery — PMU code, extra care); or move to booting more of the iOS 17 system.
+
+### Why iOS 16 logging mirrors to stderr on the iOS 17 kernel (2026-12-04, off-phone + read-only on the booted phone)
+**Confirmed (bytes):**
+- The SSHRD ramdisk's `com.apple.restored_external.plist` sets `ACTIVITY_LOG_STDERR=1`, `OS_ACTIVITY_DT_MODE=1`,
+  `OS_ACTIVITY_MODE=info`, `OS_LOG_FAULT_REPORTS=always` (stdout/stderr → /dev/console). restored_external → micro_inetd
+  → `dropbear -i` inherit them. Mirroring is therefore *designed into the ramdisk*; the question is only why it stays
+  off under iOS 16.
+- Ramdisk `/usr/lib/system/libsystem_trace.dylib` `_os_trace_init_slow` (0x76d4): returns early if commpage word
+  `0xfffffc104` (ATM diagnostic config) has bit 8 (ATM_TRACE_DISABLE); reads `sysctl(KERN_PROC_PID, getpid())` and if
+  `p_flag & P_TRACED` only raises the level (mode |= 3); then **if `issetugid()` is non-zero it skips the environment
+  entirely**, else `ACTIVITY_LOG_STDERR`/`CFLOG_FORCE_STDERR` → byte 0x2421e and `OS_ACTIVITY_DT_MODE` → byte 0x2421f.
+  `_os_log_impl_flatten_and_send` (0x49e4..0x4a14) mirrors to stderr only when one of those bytes is set. No other code
+  writes them.
+- Ruled out: the commpage word. Both kernels' `atm_init` (16.1 SSHRD kernel 0xfffffff00723b15c, iOS 17
+  0xfffffff00728ba4c) take `atm_diagnostic_config` from boot-args, then a `kern.atm_diagnostic_config` default, else 0;
+  both write it to commpage **+0x104** (16: 0xfffffff007629370, 17: 0xfffffff00766435c). Same boot-args (no ATM arg),
+  byte-identical devicetree (sha256 a14200d7…, no `atm` property) → value 0 under both.
+- On the phone (iOS 17): `ACTIVITY_LOG_STDERR=1 OS_ACTIVITY_DT_MODE=1 dropbear -i </dev/null` from the SSH shell exits
+  rc=1 with **no** mirrored line, i.e. the env is ignored for processes under the login shell (dropbear's session child
+  changes uid/gid → set-id tainted → `issetugid()` true).
+**Leading hypothesis (not yet proven):** under the iOS 16 kernel, launchd spawns restored_external into the system
+persona; adopting it changes credentials, so the job (and micro_inetd → dropbear) is set-id tainted and libtrace ignores
+the env. Under iOS 17 the iOS 16 launchd logs `kpersona_find_by_type() failed … errno 3` / `Unable to find persona with
+type 6`, spawns without a persona, the processes stay untainted, and the env turns mirroring on. Consistent with every
+observation; the persona→P_SUGID step itself is not traced in the kernel.
+**Relevance:** an artifact of running the iOS 16 ramdisk userland on the iOS 17 kernel (real iOS 17 userland creates its
+personas and does not set these variables). The dropbear `syslog`→`getpid` rebind is sufficient; no kernel change
+proposed. A decisive check would read dropbear's `p_flag` (P_SUGID 0x100) under both kernels with a tiny trust-cached
+probe binary — only worth doing if persona-less spawning starts to matter elsewhere.

@@ -2491,3 +2491,10 @@ stderr under the iOS 17 kernel and stderr is the socket. Change #5: dropbear's l
 RAM-only boot of the re-hosted 17.7.11 kernel answered `PLUSRA1N_SSH_OK` (`Darwin 23.6.0 xnu-10063.142.1.703.8~1
 RELEASE_ARM64_T8010 iPhone8,2`). Read-only check: USB arbitrator/OTG/mux and SEP manager registered; AppleTriStarBuiltIn and
 AppleARMPMUCharger stuck `!registered` (no D2255 PMU driver on iOS 17), charger node busy. Details: REHOST.md.
+
+### iOS 17: why logs mirror to stderr (2026-12-04)
+The ramdisk's restored_external plist sets ACTIVITY_LOG_STDERR=1 / OS_ACTIVITY_DT_MODE=1 (inherited by micro_inetd →
+dropbear); iOS 16 libtrace honours them unless `issetugid()` is true. Commpage ATM config ruled out (both kernels: +0x104,
+value 0, same DT). Leading hypothesis: on iOS 16 launchd's system-persona spawn taints the job; on iOS 17 that persona is
+missing (`kpersona … errno 3`), so the env applies. Artifact of iOS 16 userland on the iOS 17 kernel; the dropbear rebind
+is enough. Details: REHOST.md.
