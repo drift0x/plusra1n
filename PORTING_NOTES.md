@@ -2472,3 +2472,10 @@ Not built yet; nothing about NT7 has run on the phone.
   AppleEmbeddedUSBArbitrator::registerPhy entry 0xfffffff0061fa538. Touch ID: stock 15.8.8 saves via the legacy SU
   path (cmds 6/7/28, restore 49/5) that 16.7.16 removed in both driver and libBKDM1; TOUCHID.md corrected (command
   tables differ). Next Touch ID step is a passive syslog capture for `0x2d`/`0x55`. Details: REHOST.md, TOUCHID.md.
+
+### iOS 17 diagnostic #3 → Outcome A; change #4 built (2026-12-04)
+Diagnostic #3 boot (RAM-only): held panic at the BRK, pc 0xfffffff0061fb274 (esr 0xf2001717). The arbitrator publishes
+the usb-device nub, so change #2 works and the USB stall is downstream. Change #4 (diagnostic #3 removed, change #2 kept):
+`AppleNubSynopsysOTGDevice::start` `function-usb_500_100` lookup → `mov x0, #0` at 0xfffffff0065a22d4 (the `/dock`
+lookup waits forever because iOS 17 has no D2255 PMU driver to bring up AppleTriStar). Kernel raw 5e6a02db, 8 bytes
+from the booted cf7674a6. Charger stays at its default limit; no power register writes. Awaiting boot. Details: REHOST.md.

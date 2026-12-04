@@ -210,14 +210,6 @@
    "replacement": "0xd503201f",
    "kind": "nop_cbz",
    "reason": "AppleEmbeddedUSBArbitrator::start: provider->getProperty(\"no-pmu\") -> OSDynamicCast(OSData); cbz x0 skips the block that pins the cable type ([this+0x1c0] = USBHost) and calls publishResource(AppleUSBCableType). The phone DT's usb-complex has no no-pmu, so on iOS 17 AppleUSBCableType is never published, the arbitrator never publishes the usb-device nub, AppleNubSynopsysOTGDevice never starts and no IOUSBDeviceController registers (shim: USB init FAIL; Mac: no Apple USB device, hardware 2026-12-04). The working 16.x SSHRD kernel NOPs the same instruction (kernel_base.watchdog_usb, base D / NB1, 'Retain the historical no-PMU watchdog/USB path'). Port of the USB half of NB1 only; no watchdog sites, no boot-args, no DT edit."
-  },
-  {
-   "va": "0xfffffff0061fb274",
-   "expected": "0xaa0003fc",
-   "replacement": "0xd422e2e0",
-   "kind": "diag_brk",
-   "diagnostic": true,
-   "reason": "TEMPORARY DIAGNOSTIC (remove after one boot). AppleEmbeddedUSBArbitrator::updatePublishedNubs (0xfffffff0061fb0f8): mov x28, x0 right after the nub for a devicetree child is created (+0x568, cbz x0 -> skip) and before it is attached and registered (+0x360/+0x2b0). BRK #0x1717 here: a panic at this pc proves the AppleUSBCableType notification fired and nubs are published (fault is downstream: OTG device driver / IOUSBDeviceController); 'USB init FAIL' as before proves no nub is ever published (fault upstream). RAM-only research boot; the panic holds on screen."
   }
  ],
  "rewrite": [
@@ -567,6 +559,17 @@
     "0xfffffff006d0b000"
    ],
    "why": "Cave reached only from the AMFI final platform gate when f81 (demoted). w8 = *cs_flags (loaded at 0xfffffff005b72cc4). adrp x10,0x..6d0b000; ldrb w10,[x10,#0xf81]; cbz w10,Lorig (not demoted -> original 'and'); orr w8,w8,#0x4000000 (force CS_PLATFORM_BINARY); str w8,[x28]; Lorig: and w9,w8,#0x4000000; b 0xfffffff005b72ccc. Dead zero padding in AMFI __TEXT_EXEC, no inbound branches. x28 = *cs_flags."
+  },
+  {
+   "va": "0xfffffff0065a22d4",
+   "expected": [
+    "0x9400485c"
+   ],
+   "replacement": [
+    "0xd2800000"
+   ],
+   "branch_targets": [],
+   "why": "AppleNubSynopsysOTGDevice::start (0xfffffff0065a21f0) looks up its devicetree function 'function-usb_500_100' (string 0xfffffff0056466ea) before super::start: bl 0xfffffff0065b4444 here, result stored at [x19,#0x450], cbz x0 at +8 skips the follow-up. The function points at /dock ('CHRG'), which only AppleTriStar registers, and AppleTriStar needs the D2255 PMU driver that iOS 17 lacks, so the lookup (timeout -1) never returns: diagnostic #3 (hardware 2026-12-04) proved the arbitrator publishes the usb-device nub, yet no IOUSBDeviceController registers. mov x0, #0 makes the lookup return NULL; every use of +0x450 is null-checked. Charger: skips only the driver's 500/100 mA current-limit request to /dock; the charger stays at its power-on default. No PMU, charger, battery or VBUS register is written."
   }
  ]
 }

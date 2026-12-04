@@ -573,3 +573,18 @@ only the change for the outcome seen.
 
 Hypotheses still open: only TriStar registers `/dock` (37 registerFunctionParent sites not all traced); the PHY starts
 under the current kernel (evidence only from the pre-R3 boot).
+
+### Diagnostic #3 result: Outcome A — the nub is published; change #4 built (2026-12-04)
+Owner's photo: held panic `Break 0x1717 instruction exception from kernel`, pc `0xfffffff0061fb274`, lr
+`0xfffffff0061fb270` (unslid; slide 0x1e254000), esr `0xf2001717`. So `AppleUSBCableType` fires and
+`updatePublishedNubs` creates the usb-device nub: change #2 did its job, and the stall is **downstream** of the arbitrator.
+Mac side matched: no Apple USB device after boot, SSH timeout at 180 s.
+
+**Change #4 (one variable):** diagnostic #3 removed; a9-errata one-word `rewrite` at `0xfffffff0065a22d4`
+(`AppleNubSynopsysOTGDevice::start`, `bl` to the `function-usb_500_100` lookup, `0x9400485c` → `mov x0, #0`
+`0xd2800000`, `branch_targets: []`). Kernel raw `5e6a02db` = booted diagnostic kernel `cf7674a6` with exactly 8 bytes
+changed: 0x18e7274 back to `0xaa0003fc`, 0x1c8e2d4 → `0xd2800000` (checked with `cmp`). Change #2 kept. Bundle rebuilt
+(same re-stamped dropbear, +3 trust-cache entries). 431/431 tests.
+Charger: skips only the 500/100 mA current-limit request to `/dock`; no PMU/charger/battery/VBUS register is written.
+Read-out: `USB init done` + an Apple device on the Mac (ideally SSH) confirms; `USB init FAIL` again → `diag_brk` at
+0xfffffff0065a22d4 to see whether OTG start is reached at all; a new panic → read its pc off-phone.
