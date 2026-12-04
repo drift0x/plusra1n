@@ -2559,5 +2559,5 @@ charged from the Mac for the 5-minute test: ilim 0→100→2100 mA as on 16.1, I
 
 ### iOS 17: 60-minute attended charging run passed (P5, 2026-12-04)
 One hour from the Mac on the S3 kernel: clean constant-voltage taper at ≈ 4.28 V (gauge 4266 → 4280 mV), current 414 → 66 mA,
-SoC 92 → 99 %, battery 27.2 → 28.5 °C peak, no monitor limit tripped, no resets, input limits stock (2100/2000 mA). The IC had not
+SoC 92 → 99 %, battery 27.2 → 28.5 °C peak (owner: felt fine the whole time), no monitor limit tripped, no resets, input limits stock (2100/2000 mA). The IC had not
 yet terminated at 60 min (66 mA, FC 0). Charging under iOS 17 is considered sorted; next is the full-system plan.
