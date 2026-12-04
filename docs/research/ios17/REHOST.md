@@ -916,3 +916,13 @@ Owner's call: continue the iOS 17 boot before the PMU. New research path, one co
   lack theirs; Apple's own binaries ship with optional links); launchd plists root-owned, payload owners as in the
   working 16.1 SSHRD; the iOS 17 restored_external plist (same env as 16's) is in place.
 Expected read-out: SSH answers with `sw_vers` 17.7.11, or a held panic / stall photo to read.
+
+### iOS 17.7.11 userland boots on the iPhone 6s Plus (2026-12-04, on hardware)
+RAM-only boot of the userland-17 bundle (kernel 38e3cee3 + iPad 17.7.11 restore ramdisk + SSH payload): SSH answered on
+the first try. Over SSH: `sw_vers` **iPhone OS 17.7.11 (21H461)**, `kern.osproductversion 17.7.11`, xnu-10063.142.1,
+`hw.model N66AP`, 2 GB, 10 tasks / 152 threads, root = ramdisk HFS read-only. So the iOS 17 launchd, dyld and libSystem
+run on the re-hosted kernel with the four iOS 16 MIG shims removed, and the SSH payload (with the dropbear syslog
+rebind) works on them. ioreg saved in `plusra1n-research/ios17/2026-12-04-userland17/` (`plusra1n-dmesg` streams and
+does not exit on its own; read it with a timeout).
+Next directions: an iOS 17 system (rootfs) boot needs storage writes (owner approval); the PMU plan above; persona /
+logging behaviour can now be re-checked on iOS 17's own launchd.

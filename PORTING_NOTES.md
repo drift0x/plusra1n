@@ -2514,3 +2514,7 @@ boots P1-P4 enabling one driver each, force-reset only, no sleep. Full plan: REH
 `ios17-kernel --userland 17` (kernel 38e3cee3: the SSH-working kernel minus the 4 iOS 16 MIG shims) + kernel-swap bundle
 with the iPad 17.7.11 restore ramdisk/trust cache and the SSH payload (`userland17.json`, `fetch_userland17`). Preflight
 clean. Awaiting a RAM-only boot. Details: REHOST.md.
+
+### iOS 17.7.11 userland runs on the phone (2026-12-04)
+RAM-only: re-hosted 17.7.11 kernel + iPad 17.7.11 restore ramdisk + SSH payload → SSH OK, `sw_vers` 17.7.11 (21H461),
+N66AP. First iOS 17 userland on the iPhone 6s Plus. Details: REHOST.md.
