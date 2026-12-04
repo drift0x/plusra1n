@@ -2518,3 +2518,7 @@ clean. Awaiting a RAM-only boot. Details: REHOST.md.
 ### iOS 17.7.11 userland runs on the phone (2026-12-04)
 RAM-only: re-hosted 17.7.11 kernel + iPad 17.7.11 restore ramdisk + SSH payload → SSH OK, `sw_vers` 17.7.11 (21H461),
 N66AP. First iOS 17 userland on the iPhone 6s Plus. Details: REHOST.md.
+
+### iOS 17 userland: `ioreg -l` panics in IORegistryEntry::setProperty (NULL ExpansionData) (2026-12-04)
+The "dmesg hang" was the phone already panicked by the preceding `ioreg -l` (pc 0xfffffff0077ad608, NULL `[this+0x10]`
+lock). An entry near IOResources is set on read without being initialised; bisect on the next boot. Details: REHOST.md.

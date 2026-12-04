@@ -926,3 +926,18 @@ rebind) works on them. ioreg saved in `plusra1n-research/ios17/2026-12-04-userla
 does not exit on its own; read it with a timeout).
 Next directions: an iOS 17 system (rootfs) boot needs storage writes (owner approval); the PMU plan above; persona /
 logging behaviour can now be re-checked on iOS 17's own launchd.
+
+### `ioreg -l` panics the kernel under the iOS 17 userland ("dmesg hang" explained) (2026-12-04)
+After the userland-17 boot, `ioreg -l -w0` over SSH stopped mid-output (`Connection to localhost closed by remote host`,
+cut inside IODeviceTree `product`, before `filesystems` / IOResources' children); the following `plusra1n-dmesg` call
+"hung" only because the phone was already down (iproxy accepts locally, ssh then waits for a banner forever — ConnectTimeout
+does not cover that; use ServerAliveInterval). plusra1n-dmesg itself is a one-shot `proc_kmsgbuf()` read and is not at fault.
+Held panic (photo in plusra1n-research/ios17/2026-12-04-userland17/): `Kernel data abort`, unslid pc 0xfffffff0077ad608,
+esr 0x96000006, far 0, slide 0xda4000. pc is in `IORegistryEntry::setProperty(const OSSymbol *, OSObject *)`
+(0xfffffff0077ad5b8, kernel LC_SYMTAB): after the value's class check (getMetaClass loop against 0xfffffff007940490) it loads
+`[this+0x10]` (the entry's ExpansionData / registry lock) = NULL and dereferences it. So some registry entry whose
+properties are set while being read has no ExpansionData — never `init()`ed, or a re-hosted iOS 16 class (R1-R3) with a
+layout/init mismatch. Same command completed (5732 lines) under the 16.1 userland. Read-only on the phone otherwise; no
+storage touched. Next (RAM-only, one boot): bisect with `ioreg -l -p IODeviceTree`, `ioreg -l -p IOService -r -n IOResources`,
+then per-child, to name the entry; until then avoid `ioreg -l` on the userland-17 boot (class queries `ioreg -c X` worked
+under 16.1 userland).
