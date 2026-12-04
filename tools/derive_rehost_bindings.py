@@ -467,7 +467,19 @@ def derive_dependents(d, k, stage, kexts, known):
     for word, (who, target) in sorted(pointers.items()):
         if who in evict:
             continue
-        hit = counterpart_word(d, k, who, word, stage['donor'], known)
+        seed = (stage.get('rebind_seeds') or {}).get(f'{word:#x}')
+        if seed is not None:
+            # A dependent the donor kernel lacks (no counterpart word to compare): the hand seed is accepted only with
+            # the same independent code/data evidence as a binding.
+            why = evidence(d, k, kexts, int(seed, 16), target)
+            if why is None:
+                problems.append(f'{word:#x} ({who}): rebind seed {seed} -> {target:#x} has no evidence')
+                continue
+            short = who.rsplit('.', 1)[-1]
+            rebind[f'{word:#x}'] = {'kext': who, 'old': f'{target:#x}', 'donor': seed,
+                                    'why': f'{short} imports it (no counterpart kext in the donor kernel; hand seed); {why}'}
+            continue
+        hit = counterpart_word(d, k, who, word, stage['donor'], known) if who in d.kexts else None
         if hit is None:
             problems.append(f'{word:#x} ({who}): no unique counterpart word in the donor kernel')
             continue
