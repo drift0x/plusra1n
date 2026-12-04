@@ -31,9 +31,10 @@
       "old": "tristar,cbtl1610",
       "new": "tristar,hold1610",
       "requires_pmu": true,
-      "enabled": true,
+      "enabled": false,
       "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleTriStar(BuiltIn): Lightning/dock; would choose the acc_pwr LDO6 voltage (1200-4375 mV) and drive acc_sw_en/acc_sleep_pwr. Held until P3.",
-      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+      "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step.",
+      "disabled_because": "PMU step P3 (2026-12-04): AppleTriStar2BuiltIn (Lightning) is the one variable re-enabled now; gauge stays enabled (P2: it waits on the SN2400 and does nothing)."
     },
     {
       "id": "P1-hold-hdq",
