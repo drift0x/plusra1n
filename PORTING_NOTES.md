@@ -2551,3 +2551,8 @@ sensors; the PMU then registers its ~70 rail sensors; no errors; stable 10 min. 
 ### iOS 17: B3 passed — whole power chain runs (2026-12-04)
 iOS 17's AppleARMPMUCharger registered on the phone with the transplanted D2255 PMU and SN2400 charger chip: usb adapter seen,
 input suspended (Current 0, IsCharging No) as predicted with change #4 kept; no errors; stable 10 min. Charging = deferred P5.
+
+### iOS 17: the phone charges (P5 S3, 2026-12-04)
+With Apple's usb_500_100 lookup restored on top of the transplanted D2255 PMU + SN2400 and iOS 17's own charger driver, the phone
+charged from the Mac for the 5-minute test: ilim 0→100→2100 mA as on 16.1, IsCharging Yes, gauge +0.5 A, 87→89 %, battery
+28 °C flat, phone at room temperature. Next: explain ChargerConfiguration 1400→0, then 30/60-minute runs.

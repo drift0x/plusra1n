@@ -83,8 +83,8 @@ grew out of is paused in-tree.
   (iOS 16 logging mirrors it into the socket on this kernel). TriStar and the charger driver stay unregistered without a
   PMU driver — **now fixed in research:** the phone's D2255 PMU driver runs under iOS 17 (P1 passed 2026-12-04: PMU +
   RTC registered, real date, no register failures, stable), and so do the Lightning port (TriStar), the SN2400
-  charger-chip driver, the battery-gauge transport and iOS 17's own charger driver (B3, 2026-12-04). Charging stays off
-  (input suspended) until the USB current-limit workaround (change #4) is revisited.
+  charger-chip driver, the battery-gauge transport and iOS 17's own charger driver (B3), and **the phone charges under
+  iOS 17** (P5, 2026-12-04: 5-minute test from the Mac, +0.5 A, battery flat at 28 °C). Longer charging runs next.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
