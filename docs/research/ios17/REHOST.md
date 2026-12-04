@@ -1468,3 +1468,29 @@ temperature / charge are published by AppleARMPMUCharger (still held), so no bat
 of B3. Files: plusra1n-research/ios17/2026-12-05-sn2400-b2/.
 Next per plan: B3 = release AppleARMPMUCharger (personality hold off), change #4 kept → predicted input suspend (reg 0x09=0,
 reg 0x10=0x0c), ChargerConfiguration 0, IsCharging No, as the 16.1 port showed without usb_500_100.
+
+### B3 pre-check (verified) and build: releasing iOS 17's AppleARMPMUCharger (2026-12-04)
+Pre-check workflow (investigator + adversarial verifier, files in scratchpad b3wf/). **Verdict: GO with conditions.**
+- At start: per dock it binds `function-set_charger` → SN2400 'chrg' (else panic "handleStartGated() failed"), calls
+  attachCharger (boot-args, CBAT, reg2 alert-mask unmask) and the event-mask slots (regs 1-3). Each setCharger pass: IORTC
+  setChargerWakeAlarm (charger-sleep-interval 3600 in the DT: now+3600 s only with a USB charger attached and a non-zero
+  charge limit), slot 32 = charge limit → **reg 0x0d ≤ 0xc0** (DT charge-limits[0] = 1924 mA; AppleChargeRateLimitIndex can
+  only pick 1347/962/577; written every pass, even while suspended), slot 28 stores the input limit (≤ 2000), then the USB
+  ramp: request −1 → no slot-27 call; target < 100 → slot 27(0) → **reg 0x09 = 0, reg 0x10 = 0x0c (input suspend)**;
+  otherwise the stock ramp from 100 mA, input code ≤ 0xbf (2000 mA). Slot 33 (reg 0x1d charge-timer reset; ~8 s HDQ
+  ownership switch, may cause transient gauge read errors). Slots 34/35 (vset) unsupported: **no charge voltage,
+  termination or safety-timer programming**. Backoff only lowers the limit. No halt/shutdown calls (flags only).
+- Verifier correction: "not charging" is not guaranteed. Besides usb_500_100 (change #4), the input limit can come from the
+  per-dock accessory current object or a dock power-mode path (100 mA, then the stock ramp); `force-usb-power` would set a
+  floor (absent). Behaviour is then the stock ramp, equal to the 16.1 chrgfix port that charged on this phone — acceptable,
+  but watch it.
+- Identical to 16.1: AppleARMPMU strings 399/399, ramp/slot-32/slot-28 computations, battery-data 0003-default, limits.
+- Read-only observation: `ioreg -l -w0` (serialize only, no hardware access). Do NOT single-key-read AppleRawBatteryVoltage /
+  AppleRawDrainVoltages (they start ADC conversions) and never set ChargeLimits, AppleChargeRateLimitIndex, ChargingOverride,
+  InflowInhibit. Voltage/Temperature/Amperage stay absent without a userland gauge reader.
+- Boot-args checked live: no force-usb-power, *-charge-voltage, charger-*, penalty-box-*, battery-shutdown-voltage, sn2400-*.
+**B3 build:** d2255-bindings `hold_charger: false` → kernel **e613bccc** = B2 kernel with exactly 5 bytes changed
+(IONameMatch `chrghld` → `charger` in the prelink XML). Holds left: baseband, mesa, isp, stockholm.
+**B3 stop conditions:** panic/reset; ChargerConfiguration > 1420; PMUConfiguration > 0 or IsCharging Yes while AdapterDetails
+Current is 0; log lines "failed to set input current limit", "cannot set charger mode", "failed (0xe00002d6)", I2C/HDQ error
+floods (isolated HDQ errors around a charge-timer reset are expected), IRQ flood; warmth by touch.
