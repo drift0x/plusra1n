@@ -2443,3 +2443,10 @@ Not built yet; nothing about NT7 has run on the phone.
   sshrd.py (research kernel-swap bundles only), receipt field `ramdisk_restamped`, tests/test_ramdisk_extra.py; 431
   tests pass. Next: read the phone screen (`USB init done` vs `USB init FAIL` / `Unable to get USB device controller`
   / `Didn't find AppleUSBDeviceMux`), then the A9 USB device port under the iOS 17 kernel.
+- 2026-12-04 (iOS 17, owner's screen photo of the same boot): the shim printed **`USB init FAIL`** with no
+  "Unable to get USB device controller" and no "Didn't find AppleUSBDeviceMux". Disassembly of restored_external and the
+  ramdisk's iOS 16 IOKit: `IOUSBDeviceDescriptionCreateWithType` first polls for a registered `IOUSBDeviceController`
+  and returns NULL silently if none appears, so most likely **no USB device controller is registered** under the iOS 17
+  kernel (fits the Mac seeing no Apple USB device). Same driver personalities and property names in both kernels
+  (`AppleNubSynopsysOTGDevice` on `usb-device,t7000`), so it's a start/dependency failure of the A9 USB device port on
+  the re-hosted kernel, not a renamed interface. Details: docs/research/ios17/REHOST.md.

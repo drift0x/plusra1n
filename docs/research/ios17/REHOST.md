@@ -462,3 +462,32 @@ succeeded or failed (`USB init done` / `USB init FAIL` is the line just before i
 `Unable to get USB device controller` if no controller exists; and it prints `Didn't find AppleUSBDeviceMux, trying
 again` while waiting for the mux. The next datum needed is which of those lines the phone's screen shows, then why the
 A9 USB device port (AppleSynopsysOTGDevice + USB PHY under the re-hosted iOS 16 PMGR) does not go on the bus.
+
+### Screen read: `USB init FAIL` — no USB device controller under the iOS 17 kernel (2026-12-04)
+Owner's photo of the same boot (rotated/cropped on the Mac): the last lines are launchd spawning restored_external
+(`Successfully spawned restored_external`, `uncorking exec source upfront`, `created`), the shim's own
+`Starting ramdisk tool` / `Compiled Sep 22 2022 18:56:50`, then **`USB init FAIL`**, the ASCII face,
+`SSHRD_Script by Nathan (verygenericname)` and `Running server`. There is **no** `Unable to get USB device controller`
+and **no** `Didn't find AppleUSBDeviceMux, trying again`.
+
+What that pins down (restored_external + the ramdisk's own iOS 16 IOKit.framework, disassembled):
+- `USB init FAIL` = `init_usb` returned non-zero. With neither retry message printed, only two silent exits remain:
+  (a) `IOUSBDeviceDescriptionCreateWithType(…, "standardMuxOnly")` returned NULL, or (b) the mux was found but
+  `IORegistryEntrySetCFProperties(mux, {DebugLevel: 7})` failed.
+- IOKit's `IOUSBDeviceDescriptionCreateWithType` first calls `IOUSBDeviceControllerCreate`, which only polls
+  `IOServiceGetMatchingService(IOServiceMatching("IOUSBDeviceController"))` (usleep loop, no user client), and returns
+  NULL silently if none appears; only then does it read `/System/Library/AppleUSBDevice/USBDeviceConfiguration.plist`
+  and the controller's `DefaultDeviceDescription` / `ConfigurationType` properties. That NULL is (a), and it happens
+  *before* the shim's own "Unable to get USB device controller" loop, which is why that line never appears.
+- Together with the Mac seeing no Apple USB device: most likely **no `IOUSBDeviceController` is ever registered**, so no
+  description is set and the port never goes on the bus. (b) cannot be fully excluded statically, but it would leave a
+  configured controller, which does not fit the empty bus.
+- Not a renamed interface: the iOS 16 and booted iOS 17 kernels have the same counts of `IOUSBDeviceController`,
+  `DefaultDeviceDescription`, `ConfigurationType`, `AppleUSBDeviceMux`, and identical personalities —
+  `AppleNubSynopsysOTGDevice` on `usb-device,t7000`, `AppleS5L8960XUSBPhy` / `AppleS5L8960XUSBArbitrator` on
+  `otgphyctrl,s5l8960x` / `usb-complex,s5l8960x`, `AppleUSBDeviceMux` on `IOUSBDeviceInterface`.
+
+So the blocker is the A9 USB device port under the re-hosted kernel: `AppleNubSynopsysOTGDevice` matches as on iOS 16
+but does not end up publishing an `IOUSBDeviceController` (start failure, or a dependency — PHY/arbitrator, PMGR clock or
+power domain served by the re-hosted iOS 16 PMGR, interrupt, DART — that never arrives). Next: off-phone, what that
+driver's start needs on iOS 17 vs iOS 16 and which piece the A9 boot does not provide.
