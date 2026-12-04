@@ -77,7 +77,8 @@ grew out of is paused in-tree.
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
 - iOS 17 experiment (re-hosted iPad 6 17.7.11 kernel `21H461` on the same phone, RAM-only kernel-swap SSHRD):
-  **SSH over USB works** (2026-12-04; `Darwin 23.6.0`, xnu-10063, iPhone8,2). Needed: the no-pmu NOP, skipping the OTG
+  **SSH over USB works and iOS 17.7.11's own userland runs** (2026-12-04, RAM-only: `sw_vers` 17.7.11 21H461 on
+  N66AP; xnu-10063). Needed: the no-pmu NOP, skipping the OTG
   `/dock` lookup (iOS 17 has no D2255 PMU driver; charger stays at its default limit), and silencing dropbear's syslog
   (iOS 16 logging mirrors it into the socket on this kernel). TriStar and the charger driver stay unregistered without a
   PMU driver. PMU plan (2026-12-04, off-phone, verified): transplant the phone's D2255 driver into the iOS 17 D2365
