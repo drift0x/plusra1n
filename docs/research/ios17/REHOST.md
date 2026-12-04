@@ -1835,3 +1835,28 @@ booted charging kernel 743602c2… (every kext touched here is byte-identical be
   IODTNVRAM and panic-log behaviour; namespace types; `manual-enable` keeping ports 1–2 down; literal hold strings; extra
   launchd jobs in the restore ramdisk.
 
+### Storage O1-O5 done; E1 kernel built (2026-12-04, off-phone, not booted)
+`ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400 --charging --pcie e1` → raw **6d3a52ce…**, im4p
+114e5559… (the P5 charging kernel 743602c2 + the three PCIe stages + holds H1/H2; dry run on the decoded P5 kernel gave the same raw).
+- **Profile** `profiles/targets/n66ap-21H461/pcie-rehost.json` (rehost.json schema; `tools/derive_rehost_bindings.py` with seeds =
+  pcie-private-17 ∪ aep16-17, 56/56 overlap agree): PC1 AppleEmbeddedPCIE(16.7.16) → own slot, 122 bindings, `fold_adrp_add`,
+  3 rebinds (IONVMeFamily 0x6f93828, OLYHAL 0x6f576e0, BasebandN71 0x6f1c9b8: all the port-control lookup 0x66761f8 ↔ donor
+  0x5ecd1f8; BasebandN71 is not in the iPad donor, so its word is a hand seed accepted only with the same masked-code evidence),
+  AppleT8010PCIe evicted (170 stale pointers); PC2 AppleS800xPCIe → T8010PCIe, 150 bindings; PC3 AppleS8000PCIe → T8010PDMAudio,
+  196 bindings. ApplePCIEHostBridge vtable slot 160 (donor word 0x6e1bb70) → iOS 17 IOPCI2PCIBridge::powerStateDidChangeTo
+  0x654d290 (new `slot_overrides` in kernel_rehost).
+- **Gates** (kernel_pcie_17): sha256 of __TEXT_EXEC+__DATA_CONST of the 7 kexts the bindings/rebinds reach (ARMPlatform,
+  BasebandN71, BasebandPCI, OLYHAL, IODARTFamily, IONVMeFamily, IOPCIFamily) must equal the derivation kernel's; IOPCI2PCIBridge
+  slot 160 must still be 0x654d290. **Checks:** kalloc walk 214 = before (renamed slots only); each IONameMatch
+  (`apcie,s8000`, `apcie-bridge`, `nvme-mmu,s8000`) matched by exactly one driver; the 7 PCIe class names appear only in their
+  new kext (IONVMeFamily also names AppleNVMeMMU as a lookup, as on 16.7.16); every changed byte is in the three slots, the
+  prelink XML or the 3 rebind words (0 other words).
+- **Holds (e1):** H1 AppleEmbeddedNVMeController IOPCIMatch `0x2002106b` → `0xdead106b`; H2 AppleBasebandPCI IONameMatch
+  `baseband-pcie` → `baseband-hold`. No NVMe driver can attach, so E1 cannot reach NAND (nor write a panic log there).
+- Engine changes: kernel_transplant accepts a library-only donor (AEP16 has no IOKitPersonalities); kernel_rehost lets a stage
+  bind into an earlier stage's donor that lives in an evicted kext's allocation (PC3 → PC2). The TSMC target does not get this
+  profile (it needs AppleS8003PCIe).
+- **E1 boot (RAM-only, attended, one variable = the PCIe stack):** expected `apcie@10000000` → AppleS8000PCIe; pci-bridge0 →
+  ApplePCIEHostBridge → s3e@0 IOPCIDevice `pci106b,2002` with **no driver**; nvme-mmu0 → AppleNVMeMMU; ApplePCIEMSIController;
+  power chain and charging unchanged. Stop: panic, SError, DART/MSI/AER storm, link loop, no s3e after 60 s, any NVMe/IOMedia, heat.
+

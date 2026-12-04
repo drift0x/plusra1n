@@ -85,7 +85,8 @@ grew out of is paused in-tree.
   RTC registered, real date, no register failures, stable), and so do the Lightning port (TriStar), the SN2400
   charger-chip driver, the battery-gauge transport and iOS 17's own charger driver (B3), and **the phone charges under
   iOS 17** (P5, 2026-12-04: attended 60-minute run from the Mac, clean taper at ≈ 4.28 V, 92 → 99 %, battery
-  peak 28.5 °C, no limit tripped). Next: the full iOS 17 system.
+  peak 28.5 °C, no limit tripped). Full system: iOS 17 cannot see the internal storage (no A9 PCIe driver); the
+  phone's PCIe stack is re-hosted in a built, not yet booted kernel with NVMe held (E1, 2026-12-04).
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
