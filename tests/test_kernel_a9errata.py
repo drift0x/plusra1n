@@ -18,7 +18,7 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(PROFILE['applies_to_both_boards'])
         self.assertEqual(len(PROFILE['remove']['words']), 22)
         self.assertEqual([s['expected'] for s in PROFILE['nop']], ['0xd5181040'])   # msr CPACR_EL1, x0 only
-        self.assertEqual([(p['va'], p['expected'], p['replacement']) for p in PROFILE['patch']],
+        self.assertEqual([(p['va'], p['expected'], p['replacement']) for p in PROFILE['patch'] if not p.get('diagnostic')],
                          [('0xfffffff007337fb8', '0xf9423c29', '0xf9416c29'),       # memSizeActual +0x478 -> +0x2d8
                           ('0xfffffff0075eac7c', '0xb9447108', '0xb942d108'),       # bootFlags +0x470 -> +0x2d0
                           ('0xfffffff00732470c', '0xaa0d018c', '0xd280000c'),       # APRR check results -> 0

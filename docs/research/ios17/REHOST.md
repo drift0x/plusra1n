@@ -524,3 +524,20 @@ Kernel raw f746db27 (booted 278a3f5c + the AppleEmbeddedUSB no-pmu NOP only), sa
 watcher (ioreg every 4 s) saw DFU (0x1227), then Recovery (0x1281) while the chain loaded, then **no Apple device for
 the remaining ~3 min**; SSH silent for 180 s. So the NOP alone does not make the device port enumerate (or the boot
 stopped earlier — screen not yet read). Next: read the screen (`USB init done` vs `FAIL`, or a panic).
+
+### Change #2 screen: still `USB init FAIL`; diagnostic #3 = a BRK on the nub-publish path (2026-12-04)
+Owner's photo: identical end of boot — restored_external spawned, `USB init FAIL`, face, `Running server`; no panic.
+So the no-pmu NOP alone does not produce an `IOUSBDeviceController`. Driver `-debug` boot-args would not help: those
+messages print during IOKit matching and scroll off long before the shim's output; framebuffer marks are overwritten
+by the console for the same reason. A panic holds, so the diagnostic is a trap:
+
+**Diagnostic #3 (temporary, remove after one boot):** a9-errata `diag_brk` (new kind, allowed only on sites marked
+`diagnostic`) at `0xfffffff0061fb274` in `AppleEmbeddedUSBArbitrator::updatePublishedNubs` (0xfffffff0061fb0f8):
+`mov x28, x0` (0xaa0003fc) → `brk #0x1717` (0xd422e2e0). That instruction runs only after a devicetree child's nub has
+been created (`+0x568`, `cbz x0` skips otherwise) and before it is attached and registered (`+0x360` / `+0x2b0`), i.e.
+only when the cable-type notification fired with a non-zero mask. Kernel raw cf7674a6 = change-#2 kernel f746db27 +
+those 4 bytes (file offset 0x18e7274). Read-out:
+- **panic at pc …fb274** → the arbitrator publishes nubs; the fault is downstream (AppleNubSynopsysOTGDevice start /
+  IOUSBDeviceFamily controller registration);
+- **`USB init FAIL` as before** → no nub is ever published; the fault is upstream (the arbitrator never starts or the
+  AppleUSBCableType notification never fires despite the NOP).

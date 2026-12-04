@@ -2460,3 +2460,7 @@ Not built yet; nothing about NT7 has run on the phone.
 - 2026-12-04 (iOS 17, on hardware): **change #2 booted, no USB device.** USB watcher: DFU → Recovery during the chain,
   then nothing for ~3 min; SSH silent. The no-pmu NOP alone does not bring the A9 device port onto the bus (pending
   the screen read).
+- 2026-12-04 (iOS 17): change #2 screen = `USB init FAIL` again, no panic. Built **diagnostic #3** (temporary): a
+  `diag_brk` at 0xfffffff0061fb274 in AppleEmbeddedUSBArbitrator::updatePublishedNubs, on the path that runs only when
+  a devicetree nub is actually created. Panic there = nubs publish, fault downstream (OTG driver/controller); same FAIL
+  = no nub ever published, fault upstream. Kernel cf7674a6 = f746db27 + 4 bytes. 431 tests pass. Needs DFU.

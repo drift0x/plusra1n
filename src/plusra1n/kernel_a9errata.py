@@ -106,6 +106,8 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
         elif kind == 'nop_cbz':          # CBZ/CBNZ (forward, not a self-loop) -> NOP: the guarded block always runs
             ok = (expected & 0x7e000000 == 0x34000000 and (expected >> 5) & 0x7ffff not in (0,) and
                   not (expected >> 23) & 1 and replacement == NOP)
+        elif kind == 'diag_brk':         # research diagnostic only: any instruction -> BRK #imm (a panic proves the site ran)
+            ok = site.get('diagnostic') is True and replacement & 0xffe0001f == 0xd4200000
         elif kind == 'cbz_to_b':         # CBZ/CBNZ -> unconditional B to a short forward target named in the profile
             target = int(site.get('target', '0'), 16)
             ok = (expected & 0x7e000000 == 0x34000000 and replacement & 0xfc000000 == 0x14000000

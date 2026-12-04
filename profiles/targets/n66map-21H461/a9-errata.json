@@ -210,6 +210,14 @@
    "replacement": "0xd503201f",
    "kind": "nop_cbz",
    "reason": "AppleEmbeddedUSBArbitrator::start: provider->getProperty(\"no-pmu\") -> OSDynamicCast(OSData); cbz x0 skips the block that pins the cable type ([this+0x1c0] = USBHost) and calls publishResource(AppleUSBCableType). The phone DT's usb-complex has no no-pmu, so on iOS 17 AppleUSBCableType is never published, the arbitrator never publishes the usb-device nub, AppleNubSynopsysOTGDevice never starts and no IOUSBDeviceController registers (shim: USB init FAIL; Mac: no Apple USB device, hardware 2026-12-04). The working 16.x SSHRD kernel NOPs the same instruction (kernel_base.watchdog_usb, base D / NB1, 'Retain the historical no-PMU watchdog/USB path'). Port of the USB half of NB1 only; no watchdog sites, no boot-args, no DT edit."
+  },
+  {
+   "va": "0xfffffff0061fb274",
+   "expected": "0xaa0003fc",
+   "replacement": "0xd422e2e0",
+   "kind": "diag_brk",
+   "diagnostic": true,
+   "reason": "TEMPORARY DIAGNOSTIC (remove after one boot). AppleEmbeddedUSBArbitrator::updatePublishedNubs (0xfffffff0061fb0f8): mov x28, x0 right after the nub for a devicetree child is created (+0x568, cbz x0 -> skip) and before it is attached and registered (+0x360/+0x2b0). BRK #0x1717 here: a panic at this pc proves the AppleUSBCableType notification fired and nubs are published (fault is downstream: OTG device driver / IOUSBDeviceController); 'USB init FAIL' as before proves no nub is ever published (fault upstream). RAM-only research boot; the panic holds on screen."
   }
  ],
  "rewrite": [
