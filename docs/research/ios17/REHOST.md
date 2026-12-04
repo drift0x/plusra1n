@@ -1915,3 +1915,30 @@ E2 (kernel raw 4bb5833e, `--pcie e2`, logs `2026-12-05-pcie-e2/`):
   +1 is iBoot's own per-boot NVRAM write, not the iOS 17 kernel.
 Next: APFS read-only (E3: release H4 only, still no mount), then the iOS 17 system-install plan (storage writes; owner approval).
 
+### Full iOS 17 system: gap survey and E3 (APFS) study (2026-12-04, off-phone, verified)
+Workflow (4 investigators, 4 adversarial verifiers, synthesis); `plusra1n-research/ios17/2026-12-05-gaps/summary.md` and
+`{apfs,gpu,sep,install}/`.
+**E3 (APFS container attach, no mount):** releasing H4 alone would let apfs 2236.140.6 attach read-write: on a container written by
+16.x tooling that runs `nx_destroy_incompletely_restored_volumes` (0x679a71c), superblock/checkpoint writes, spaceman upgrade and
+TRIM. Proposed **H6**: the hibernate-unlock predicate 0x66e34c0 `a9bd57f6 a9014ff4` → `mov w0,#1; ret`, which makes nx_mount mark the
+container read-only (nx+0x12b at 0x679c8d8) for all three loaders and nx_rw_update return EROFS. **Not run yet:** functions on the
+attach path (0x67a5104, 0x679fc7c, 0x67a861c, 0x67bb674, 0x67b2c40, 0x66c6934, container start from 0x66cd074) are untraced, and the
+16.x container state (clean-unmount flag, incomplete-restore marks) must be read first. A 16.x before/after cannot prove E3 wrote
+nothing at the APFS level (16.x itself checkpoints every boot).
+**Gaps to a full system, by severity:**
+1. **GPU — blocked / very large.** k17 has only AGXG9P (A10, RTKit firmware); the A9 needs AGXG5P (non-RTKit), 490 private bindings,
+   309 into IOGPUFamily which changed 65.60.1 → 93.40.4; no free slot (AGXG9P hosts AppleS8000); userland would need AGXMetalA9 from
+   16.7.16 under iOS 17 Metal. A GUI on iOS 17 is low-feasibility.
+2. Display — large (AppleH8ADBE0 → AppleMobileDispH9P slot, 223 bindings; IOMobileGraphicsFamily same version, different binary;
+   panel/display-PMU transplants; best case a framebuffer).
+3. SEP / Data Protection — large, uncertain (iOS 17 SEP manager/keystore protocol changes vs the 15.8.8 sepOS; fallback: no SEP).
+4. Storage/install — large: ~7.9 GiB (≈9.9 with margin) vs ≈6 GiB free (derived, unmeasured); cryptexes cannot be personalized, so
+   an unsealed unpacked system volume; proposed new role-r volume `Xystem17` only (no writes to Data/xART/Preboot/NVRAM/GPT),
+   `rd=disk1s9`. Caveat: a 16.x `install rootfs` deletes volumes at index ≥ 8.
+5-9. Trust cache merge (medium), touch N1SPI (medium), CPU1/CLPC (medium), Wi-Fi only as a DriverKit dext (medium), audio/haptics/
+   camera/NFC/baseband (not needed to boot).
+**Verdict:** an iOS 17 system on storage with console + SSH is plausible (medium-large); an iOS 17 home screen is low-feasibility
+because of the GPU. Recommended order: trace the E3 functions → read the 16.x container state → E3 → measure free space → build the
+install pieces off-phone → E4 (mount Xystem17 read-only, chroot launchd smoke test) → create/fill Xystem17 (approval) → console boot
+→ SEP → display → GPU research last.
+
