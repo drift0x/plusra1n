@@ -1723,3 +1723,15 @@ the kernel log. Gives the charging test a real battery temperature and level. Fi
 plusra1n-research/ios17/2026-12-05-p5-s1/.
 Owner's equipment answers: touch checks only (no IR thermometer), Mac host only → first charging run capped at 5 min,
 gauge sample every 2 min (temperature ≥ 40 °C or voltage > 4.30 V = stop).
+
+### P5 S3 built: the charging kernel (2026-12-04, not booted)
+`ios17-kernel … --pmu --sn2400 --charging` (new: `apply_a9_errata(drop=('charging',))` leaves out the rewrite tagged
+`dropped_by: charging` — change #4 only; refused unless --pmu, --sn2400 and hold_charger false) → kernel **743602c2** =
+B3 kernel e613bccc with exactly 4 bytes changed: file offset 0x1c8e2d4 back to Apple's `bl` 0x9400485c (usb_500_100 lookup).
+Same bundle otherwise (holds: baseband, mesa, isp, stockholm). Test asserts the drop changes only that word.
+**S3 procedure (owner: touch only, Mac only):** boot attended; confirm SSH within 2 min (else unplug + force-reset: the lookup
+blocked); copy plusra1n-battery to /mnt1; every 30 s `ioreg -l` charger keys + boottime + dmesg `chargerFunction` lines; gauge
+sample every 2 min; owner touch check every minute. Expected: chargerFunction ilim 0 → 100 → 2100 mA, IOAccessoryUSBCurrentLimit
+2100, AdapterDetails Current 2100 / PMUConfiguration ≤ 2000, IsCharging Yes, gauge current turns positive. **Cap 5 min**, then
+unplug at the phone. Stop at once on: warmth, gauge temperature ≥ 40 °C or a rise > 1 °C/min, gauge voltage > 4.30 V, values
+above stock limits, IsCharging with Current 0, an ilim sequence other than 0/100/2100, error floods, panic/reset, SSH lost.

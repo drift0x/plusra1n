@@ -105,6 +105,7 @@ def parser():
     ios17.add_argument('--userland', choices=['16', '17'], default='16', help='Ramdisk userland the kernel will run: 16 (the 16.1 SSHRD; applies the iOS 16 MIG ABI shims) or 17 (the iPad 17.7.11 restore ramdisk; no shims). The kernel-swap bundle follows this choice')
     ios17.add_argument('--pmu', action='store_true', help='Research, SAFETY-CRITICAL: transplant the phone\'s D2255 PMU driver into the D2365 slot (d2255-bindings.json, identity-gated); see the PMU plan in docs/research/ios17/REHOST.md')
     ios17.add_argument('--sn2400', action='store_true', help='Research, SAFETY-CRITICAL: also transplant the phone\'s SN2400 (tigris) charger-chip driver into the AppleOrion slot (needs --pmu; sn2400-bindings.json, identity-gated)')
+    ios17.add_argument('--charging', action='store_true', help='Research, SAFETY-CRITICAL (P5): restore Apple\'s function-usb_500_100 lookup (drop change #4) so USB current reaches the charger; needs --pmu --sn2400 and the charger released')
     ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
     ios17.add_argument('--rehost-donor', type=Path, default=None, help='Path to the decoded iPad6,11 16.7.16 kernel (kernelcache.release.ipad6f, raw sha256 4242a4d2...), if the 20H392 target has not decoded it; any other file is refused')
     ios17.add_argument('--fb-colour', '--fb-color', dest='fb_colour', default='0xffffffff', help='Marker colour as a 32-bit hex value (default white 0xffffffff)')
@@ -274,7 +275,7 @@ def main(argv=None):
         elif args.command == 'ios17-kernel':
             from .kernel_ios17 import build_ios17_kernel
             build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer, fb_ladder=args.fb_ladder,
-                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400)
+                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging)
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)

@@ -108,6 +108,17 @@ class RealKernelTests(unittest.TestCase):
                 if r['expected'][n] != r['replacement'][n]}
         self.assertEqual(diff, shim)
 
+    def test_charging_drops_only_change_4(self):
+        tagged = [r['va'] for r in PROFILE['rewrite'] if r.get('dropped_by') == 'charging']
+        self.assertEqual(tagged, ['0xfffffff0065a22d4'])
+        base = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine, userland='17')
+        charging = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine, userland='17', drop=('charging',))
+        a, b = base.pop('patched'), charging.pop('patched')
+        diff = [i for i in range(0, len(a), 4) if a[i:i + 4] != b[i:i + 4]]
+        self.assertEqual(diff, [self.kc.offset(0xfffffff0065a22d4)])
+        self.assertEqual(self.word(b, 0xfffffff0065a22d4), 0x9400485c)       # Apple's bl to the usb_500_100 lookup
+        self.assertEqual(self.word(a, 0xfffffff0065a22d4), 0xd2800000)       # change #4: mov x0, #0
+
     def test_after_the_a10_cpu_pass(self):
         rec = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
         out = rec.pop('patched')

@@ -573,7 +573,9 @@
     "0xd2800000"
    ],
    "branch_targets": [],
-   "why": "AppleNubSynopsysOTGDevice::start (0xfffffff0065a21f0) looks up its devicetree function 'function-usb_500_100' (string 0xfffffff0056466ea) before super::start: bl 0xfffffff0065b4444 here, result stored at [x19,#0x450], cbz x0 at +8 skips the follow-up. The function points at /dock ('CHRG'), which only AppleTriStar registers, and AppleTriStar needs the D2255 PMU driver that iOS 17 lacks, so the lookup (timeout -1) never returns: diagnostic #3 (hardware 2026-12-04) proved the arbitrator publishes the usb-device nub, yet no IOUSBDeviceController registers. mov x0, #0 makes the lookup return NULL; every use of +0x450 is null-checked. Charger: skips only the driver's 500/100 mA current-limit request to /dock; the charger stays at its power-on default. No PMU, charger, battery or VBUS register is written."
+   "why": "AppleNubSynopsysOTGDevice::start (0xfffffff0065a21f0) looks up its devicetree function 'function-usb_500_100' (string 0xfffffff0056466ea) before super::start: bl 0xfffffff0065b4444 here, result stored at [x19,#0x450], cbz x0 at +8 skips the follow-up. The function points at /dock ('CHRG'), which only AppleTriStar registers, and AppleTriStar needs the D2255 PMU driver that iOS 17 lacks, so the lookup (timeout -1) never returns: diagnostic #3 (hardware 2026-12-04) proved the arbitrator publishes the usb-device nub, yet no IOUSBDeviceController registers. mov x0, #0 makes the lookup return NULL; every use of +0x450 is null-checked. Charger: skips only the driver's 500/100 mA current-limit request to /dock; the charger stays at its power-on default. No PMU, charger, battery or VBUS register is written.",
+   "dropped_by": "charging",
+   "dropped_by_note": "P5 (REHOST.md): `ios17-kernel --charging` (requires --pmu --sn2400 and the charger personality released) leaves this rewrite out, restoring Apple's function-usb_500_100 lookup: TriStar now registers IOFunctionParent00000095 (/dock), so the lookup returns and the USB stack's 0/100/500/2100 mA allowance reaches the charger. Without TriStar it would wait forever (USB init FAIL)."
   }
  ]
 }
