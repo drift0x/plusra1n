@@ -2486,3 +2486,8 @@ then fails after NEWKEYS (MAC incorrect, every algorithm). Captured with session
 plaintext `… dropbear[pid:tid] Password auth succeeded …` lines are interleaved — iOS 16 libsystem_trace mirrors syslog to
 stderr under the iOS 17 kernel and stderr is the socket. Change #5: dropbear's lazy `_syslog` import rebound to
 `_getpid` (ramdisk-extra `rebind`, new `rebind_import`, tests). Kernel unchanged. Awaiting boot. Details: REHOST.md.
+
+### iOS 17: SSH over USB works (change #5) (2026-12-04)
+RAM-only boot of the re-hosted 17.7.11 kernel answered `PLUSRA1N_SSH_OK` (`Darwin 23.6.0 xnu-10063.142.1.703.8~1
+RELEASE_ARM64_T8010 iPhone8,2`). Read-only check: USB arbitrator/OTG/mux and SEP manager registered; AppleTriStarBuiltIn and
+AppleARMPMUCharger stuck `!registered` (no D2255 PMU driver on iOS 17), charger node busy. Details: REHOST.md.

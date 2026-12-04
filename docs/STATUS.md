@@ -76,11 +76,11 @@ grew out of is paused in-tree.
   [research/CELLULAR.md](research/CELLULAR.md).
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
-- iOS 17 experiment (re-hosted iPad 6 17.7.11 kernel `21H461` on the same phone, RAM-only kernel-swap SSHRD): boots
-  to the ramdisk shim and **USB device mode works** (2026-12-04: no-pmu NOP + skipping the OTG `/dock` lookup, which
-  waits on a PMU driver iOS 17 lacks; charger stays at its default limit). SSH reaches dropbear and password auth
-  succeeds, but iOS 16 logging mirrors dropbear's syslog lines into the socket; change #5 (dropbear `syslog` →
-  `getpid`) is built and awaiting a boot. See [research/ios17/REHOST.md](research/ios17/REHOST.md).
+- iOS 17 experiment (re-hosted iPad 6 17.7.11 kernel `21H461` on the same phone, RAM-only kernel-swap SSHRD):
+  **SSH over USB works** (2026-12-04; `Darwin 23.6.0`, xnu-10063, iPhone8,2). Needed: the no-pmu NOP, skipping the OTG
+  `/dock` lookup (iOS 17 has no D2255 PMU driver; charger stays at its default limit), and silencing dropbear's syslog
+  (iOS 16 logging mirrors it into the socket on this kernel). TriStar and the charger driver stay unregistered without a
+  PMU driver. See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - Jailbreak + Sileo (Extras lists it; not available yet).

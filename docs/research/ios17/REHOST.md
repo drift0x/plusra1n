@@ -610,3 +610,18 @@ lazy-bound `_syslog` import → `_getpid` (same length, already imported; `dyld_
 `libSystem/_getpid`). dropbear then logs nothing. Re-signed cdhash `cdab2605…` in the trust cache. 433/433 tests.
 Confirms: SSH answers (`PLUSRA1N_SSH_OK`). Open: why iOS 16 libtrace mirrors to stderr on the iOS 17 kernel (affects
 every iOS 16 daemon whose stderr matters); next to investigate from the SSH shell.
+
+### Change #5 booted: SSH over USB works on the iOS 17 kernel (2026-12-04)
+`boot ios16-sshrd --kernel-from n66ap-21H461` (RAM-only): `SSH over USB works on the ported kernel: PLUSRA1N_SSH_OK`,
+`Darwin localhost 23.6.0 … xnu-10063.142.1.703.8~1/RELEASE_ARM64_T8010 iPhone8,2`. Read-only snapshot over SSH:
+- `hw.model N66AP`, `hw.ncpu 1` (cpus=1), `hw.memsize 2085601280`, 16 KiB pages, userland `sw_vers` 16.1 20B82;
+  boot-args `rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v cpus=1 wfi=0 wdt=-1`; root =
+  ramdisk HFS read-only.
+- ioreg (5732 lines, fetched to the Mac): `AppleS5L8960XUSBArbitrator`, `AppleNubSynopsysOTGDevice`, `IOUSBDeviceInterface`,
+  `AppleUSBDeviceMux`, `AppleSEPManager`, `AppleSEPARTService` registered. **`AppleTriStarBuiltIn` and
+  `AppleARMPMUCharger` are present but `!registered`**, and the `charger` IOPlatformDevice is `!matched, busy 1` (121 s)
+  — exactly the missing-PMU-driver chain change #4 works around. No battery/power-source service, no Wi-Fi, no
+  multitouch, no framebuffer driver class (expected for a ramdisk without those drivers' dependencies; not yet analysed).
+Root cause of the stderr mirroring (iOS 16 libsystem_trace on the iOS 17 kernel) is still open; dropbear no longer logs.
+Next options (one at a time, owner's choice): find the mirroring trigger; port a PMU driver for the phone's D2255 (would
+bring up TriStar/charger/battery — PMU code, extra care); or move to booting more of the iOS 17 system.
