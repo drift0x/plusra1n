@@ -15,7 +15,11 @@ SAFETY (storage): PCIe bring-up touches only SoC PCIe/PHY registers, GPIOs, powe
 write NAND is in IONVMeFamily and above. Holds (equal-length personality renames, kernel_d2255_17.hold_personality):
 - E1: H1 AppleEmbeddedNVMeController IOPCIMatch 0x2002106b -> 0xdead106b (no NVMe driver, nothing above PCIe starts)
       H2 AppleBasebandPCI IONameMatch baseband-pcie -> baseband-hold (iOS 17 would match the phone's modem port).
-A built kernel is not a tested one: follow the E1 checklist in REHOST.md.
+- E2 (REHOST.md "O7"): H1 released so the NVMe controller attaches read-only; H2; H3 AppleEffaceableBlockDevice-NVMe
+      provider renamed; H4a-d APFS container classes renamed (IOClass, the IOMedia provider is an IDREF); code holds in
+      IONVMeFamily: H5a no NVRAM controller registration, H5b NVRAM sync returns success without writing, H5c raw namespace
+      devices never registered (no user client). Boot-args unchanged (no polled kernel core to NAND).
+A built kernel is not a tested one: follow the E1/E2 checklists in REHOST.md.
 """
 import hashlib
 import shutil
@@ -29,8 +33,42 @@ PROFILE = 'pcie-rehost.json'
 HOLDS = {
     'H1': ('com.apple.iokit.IONVMeFamily', 'AppleEmbeddedNVMeController', 'IOPCIMatch', '0x2002106b', '0xdead106b'),
     'H2': ('com.apple.driver.AppleBasebandPCI', 'AppleBasebandPCI', 'IONameMatch', 'baseband-pcie', 'baseband-hold'),
+    'H3': ('com.apple.driver.AppleEffaceableBlockDevice', 'AppleEffaceableBlockDevice-NVMe', 'IOProviderClass',
+           'IONVMeEffaceableDevice', 'IONVMeEffaceableDevicX'),
+    # IOProviderClass IOMedia is an IDREF in the prelink XML (hold_personality refuses it); the IOClass values are literal.
+    'H4a': ('com.apple.filesystems.apfs', 'AppleAPFSContainerSchemeWholeDisk', 'IOClass', 'AppleAPFSContainerScheme',
+            'AppleAPFSContainerSchemX'),
+    'H4b': ('com.apple.filesystems.apfs', 'AppleAPFSContainerScheme', 'IOClass', 'AppleAPFSContainerScheme',
+            'AppleAPFSContainerSchemX'),
+    'H4c': ('com.apple.filesystems.apfs', 'AppleAPFSRecovery', 'IOClass', 'AppleAPFSContainerScheme',
+            'AppleAPFSContainerSchemX'),
+    'H4d': ('com.apple.filesystems.apfs', 'AppleAPFSContainer', 'IOClass', 'AppleAPFSContainer', 'AppleAPFSContaineX'),
 }
-VARIANTS = {'e1': ('H1', 'H2')}
+# IONVMeFamily 17 code holds (REHOST.md "O7"; plusra1n-research/ios17/2026-12-05-o7/e2-plan.md): {VA: (old words, new words, why)}.
+CODE_HOLDS = {
+    'H5a': (0xfffffff006a9b920, (0xd63f0100,), (0xd503201f,),
+            'NOP the BLR to registerService of the NVMe NVRAM controller (preceded by mov w1,#2): IODTNVRAM never gets a '
+            'NAND backend and stays RAM-only, as in E1'),
+    'H5b': (0xfffffff006a9bdf8, (0xd10103ff, 0xa90157f6), (0x52800000, 0xd65f03c0),
+            'AppleEmbeddedNVMeNVRAM::sync entry (after the previous function\'s RET) -> mov w0,#0; ret: the only NVRAM caller '
+            'of the NVMe WRITE builder 0x6ab9c58 returns success without writing'),
+    'H5c': (0xfffffff006aa361c, (0xd63f0100,), (0xd503201f,),
+            'NOP the BLR to registerService in AppleNVMeNamespaceDevice::start (mov w1,#2 before it): no user client can '
+            'open a raw namespace (NS_07) and write it'),
+}
+VARIANTS = {'e1': ('H1', 'H2'), 'e2': ('H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', 'H5a', 'H5b', 'H5c')}
+
+
+def apply_code_hold(data: bytes, kc, hid: str) -> bytes:
+    va, old, new, _ = CODE_HOLDS[hid]
+    seg = next(s for s in kc.ksegments('com.apple.iokit.IONVMeFamily') if s['name'] == '__TEXT_EXEC')
+    require(seg['addr'] <= va and va + 4 * len(old) <= seg['addr'] + seg['size'], f'{hid}: not in IONVMeFamily code.')
+    off = kc.offset(va)
+    have = struct.unpack_from(f'<{len(old)}I', data, off)
+    require(have == old, f'{hid}: {va:#x} holds {[hex(w) for w in have]}, expected {[hex(w) for w in old]}; refusing.')
+    out = bytearray(data)
+    struct.pack_into(f'<{len(new)}I', out, off, *new)
+    return bytes(out)
 RENAMED = {'com.apple.driver.AppleT8010PCIe': 'com.apple.driver.AppleS800xPCIe',
            'com.apple.driver.AppleT8010PDMAudio': 'com.apple.driver.AppleS8000PCIe'}
 
@@ -106,6 +144,12 @@ def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e
     require(after == expected, f'kalloc walk reaches {len(after)} kexts after the PCIe stages, {len(before)} before.')
     record.update(receipt=receipt, kalloc_walk_kexts=len(after), unique_classes=check_unique_classes(after_kc, spec), holds=[])
     for hid in VARIANTS[variant]:
+        if hid in CODE_HOLDS:
+            data = apply_code_hold(data, after_kc, hid)
+            va, old, new, _ = CODE_HOLDS[hid]
+            record['holds'].append(f'{hid} IONVMeFamily code {va:#x}: {" ".join(f"{w:08x}" for w in old)} -> '
+                                   f'{" ".join(f"{w:08x}" for w in new)}')
+            continue
         bundle, personality, key, old, new = HOLDS[hid]
         data = hold_personality(data, after_kc, bundle, personality, key, old, new)
         record['holds'].append(f'{hid} {bundle} {personality} {key} {old} -> {new}')

@@ -1874,3 +1874,27 @@ Kernel raw 6d3a52ce (bundle `ios16-sshrd-kernel-n66ap-21H461`), boot 17:09, SSH 
 - Next: O6 (16.x baseline of `nvram -p` + storage ioreg, phone), O7 (off-phone: IONVMe 17 namespaces, NVRAM, panic log → H5),
   then E2 (release the NVMe controller with Effaceable and APFS held) with the owner's acceptance.
 
+### O7: what can write NAND once the NVMe controller attaches, and the E2 holds (2026-12-04, off-phone, verified)
+Workflow (3 investigators, 3 adversarial verifiers, synthesis); plan `plusra1n-research/ios17/2026-12-05-o7/e2-plan.md`.
+**Finding: H1-H4 alone are not safe.** E1 showed `boot-args` Write=1 (NVRAM likely dirty); once AppleEmbeddedNVMeNVRAM registers
+as IODTNVRAM's controller, a reboot or any NVRAM sync writes the NVRAM image to NAND. Holds for E2 (`--pcie e2`):
+- H1 released (AppleEmbeddedNVMeController attaches); H2 kept; **H3** AppleEffaceableBlockDevice-NVMe IOProviderClass
+  `IONVMeEffaceableDevice` → `IONVMeEffaceableDevicX`; **H4a-d** apfs AppleAPFSContainerScheme(WholeDisk/Recovery) and
+  AppleAPFSContainer IOClass renamed (`…SchemX`, `AppleAPFSContaineX`): the planned IOProviderClass `IOMedia` rename is
+  impossible (IDREF in the prelink XML).
+- Code holds in IONVMeFamily (old words checked, else the build refuses): **H5a** 0x6a9b920 `blr x8` → nop (no registerService of
+  the NVRAM controller, so IODTNVRAM stays RAM-only); **H5b** AppleEmbeddedNVMeNVRAM::sync 0x6a9bdf8 → `mov w0,#0; ret` (the only
+  NVRAM caller of the NVMe WRITE builder 0x6ab9c58); **H5c** 0x6aa361c `blr x8` → nop (AppleNVMeNamespaceDevice not registered,
+  no user client can write NS_07).
+- Left alone on purpose: the s3e `namespaces` DT table (types come from the drive's Identify data; dropping an entry shifts the
+  size checks and panics "Invalid size for NSID"), boot-args (unchanged; 0x20000 set / 0x400 clear keep the polled kernel core off
+  NAND). Controller init is Identify + a READ of the NVRAM shadow; format/FW commit/namespace creation/EAN only from userland or
+  a type-13 namespace; the controller's panic action only resets the PCIe port.
+- E2 expected: AppleEmbeddedNVMeController active, NS_01 → IOBlockStorageDriver → ~16 GB media → GPT partitions, no APFS objects;
+  NS_02 8 MiB media; NS_06 raw media (Effaceable held); no IONVRAM resource. Stop on any panic, NSID/creation errors, NVMe
+  timeouts or firmware refusal, NANDStatus Error, any format/EAN/FW line, any APFS object, heat. Force-reset only; no
+  dd/mount/fsck/asr/nvram from the shell. O6 baseline (16.x `nvram -p` + storage ioreg) before, comparison after.
+- Residual (not closable by a kernel patch): SSD firmware background writes (as on every boot), iBoot copying a panic buffer on
+  the next boot, a ramdisk daemon opening /dev/disk*. UNVERIFIED list in the plan (14 items, e.g. the drive's namespace types,
+  that GPT/IOBlockStorageDriver probing only reads).
+
