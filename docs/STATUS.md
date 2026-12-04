@@ -77,10 +77,10 @@ grew out of is paused in-tree.
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
 - iOS 17 experiment (re-hosted iPad 6 17.7.11 kernel `21H461` on the same phone, RAM-only kernel-swap SSHRD): boots
-  to the ramdisk shim, but no USB device (so no SSH). Located: the USB arbitrator needed the no-pmu NOP (change #2,
-  verified: the nub is now published); the OTG device start then waits on the charger `/dock` function, which needs a
-  PMU driver iOS 17 lacks. Change #4 (skip that lookup) is built and awaiting a boot. See
-  [research/ios17/REHOST.md](research/ios17/REHOST.md).
+  to the ramdisk shim and **USB device mode works** (2026-12-04: no-pmu NOP + skipping the OTG `/dock` lookup, which
+  waits on a PMU driver iOS 17 lacks; charger stays at its default limit). SSH reaches dropbear and password auth
+  succeeds, but iOS 16 logging mirrors dropbear's syslog lines into the socket; change #5 (dropbear `syslog` →
+  `getpid`) is built and awaiting a boot. See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 - Jailbreak + Sileo (Extras lists it; not available yet).

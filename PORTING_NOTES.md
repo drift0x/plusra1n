@@ -2479,3 +2479,10 @@ the usb-device nub, so change #2 works and the USB stall is downstream. Change #
 `AppleNubSynopsysOTGDevice::start` `function-usb_500_100` lookup → `mov x0, #0` at 0xfffffff0065a22d4 (the `/dock`
 lookup waits forever because iOS 17 has no D2255 PMU driver to bring up AppleTriStar). Kernel raw 5e6a02db, 8 bytes
 from the booted cf7674a6. Charger stays at its default limit; no power register writes. Awaiting boot. Details: REHOST.md.
+
+### iOS 17 change #4 works: USB device mode up; SSH blocked by leaked log lines; change #5 built (2026-12-04)
+Change #4 boot: the Mac sees `iPhone` (SSHRD serial) and usbmux reaches dropbear — first USB on the iOS 17 kernel. SSH
+then fails after NEWKEYS (MAC incorrect, every algorithm). Captured with session keys: dropbear's packets are correct;
+plaintext `… dropbear[pid:tid] Password auth succeeded …` lines are interleaved — iOS 16 libsystem_trace mirrors syslog to
+stderr under the iOS 17 kernel and stderr is the socket. Change #5: dropbear's lazy `_syslog` import rebound to
+`_getpid` (ramdisk-extra `rebind`, new `rebind_import`, tests). Kernel unchanged. Awaiting boot. Details: REHOST.md.

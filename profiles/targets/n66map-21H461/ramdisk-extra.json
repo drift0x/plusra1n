@@ -1,7 +1,21 @@
 {
   "schema": 1,
-  "note": "Research ramdisk edits for the iOS 17 kernel-swap SSHRD only. iOS 17 kills main binaries that still carry the legacy LC_VERSION_MIN_IPHONEOS load command (no platform); the SSHRD dropbear is one, so SSH over USB never answers. Each entry is re-stamped with vtool to LC_BUILD_VERSION (same as restored_external, which runs), re-signed ad hoc keeping its identifier, and its new cdhash is added to the loaded trust cache. docs/research/ios17/REHOST.md.",
+  "note": "Research ramdisk edits for the iOS 17 kernel-swap SSHRD only. iOS 17 kills main binaries that still carry the legacy LC_VERSION_MIN_IPHONEOS load command (no platform); the SSHRD dropbear is one, so SSH over USB never answers. Each entry is re-stamped with vtool to LC_BUILD_VERSION (same as restored_external, which runs), re-signed ad hoc keeping its identifier, and its new cdhash is added to the loaded trust cache. docs/research/ios17/REHOST.md. A 'rebind' list swaps a lazily bound import for another same-length import the binary already uses (dropbear: syslog -> getpid, see rebind_why).",
   "restamp": [
-    { "id": "dropbear", "path": "usr/local/bin/dropbear", "identifier": "dropbear", "platform": "ios", "minos": "12.0", "sdk": "16.0" }
+    {
+      "id": "dropbear",
+      "path": "usr/local/bin/dropbear",
+      "identifier": "dropbear",
+      "platform": "ios",
+      "minos": "12.0",
+      "sdk": "16.0",
+      "rebind": [
+        {
+          "from": "_syslog",
+          "to": "_getpid"
+        }
+      ],
+      "rebind_why": "Under the iOS 17 kernel the ramdisk's iOS 16 libsystem_trace mirrors every os_log/syslog line to stderr ('1970-01-01 00:11:04.331565+0000 dropbear[288:1066] Child connection from ...'). micro_inetd hands dropbear the TCP socket as stdin/stdout/stderr, so dropbear's own syslog lines land inside the SSH stream: the first before the banner (tolerated), 'Password auth succeeded' right after the first encrypted packet -> 'message authentication code incorrect' (hardware 2026-12-04: that packet decrypts and MACs correctly with the session keys; the next bytes are plaintext). Lazy-bound syslog -> getpid (already imported): dropbear logs nothing; getpid ignores the arguments."
+    }
   ]
 }

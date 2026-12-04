@@ -1170,6 +1170,29 @@ def parse_cdhash(codesign_output: str) -> str:
     return found[0]
 
 
+def rebind_import(data: bytes, old: str, new: str) -> bytes:
+    """Point a thin arm64 Mach-O's lazy-bound import `old` at `new`, another import of the same length that the binary
+    already binds (research: a same-length symbol-name swap inside LC_DYLD_INFO lazy-bind opcodes, nothing else)."""
+    require(len(old) == len(new) and old != new, f'rebind {old} -> {new}: names must differ and have the same length.')
+    magic, _, _, _, ncmds = struct.unpack_from('<IiiII', data, 0)
+    require(magic == 0xfeedfacf, 'rebind: not a thin 64-bit Mach-O.')
+    offset, dyld = 32, None
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from('<II', data, offset)
+        if cmd in (0x22, 0x80000022):                      # LC_DYLD_INFO(_ONLY)
+            dyld = struct.unpack_from('<10I', data, offset + 8)
+        offset += size
+    require(dyld is not None, 'rebind: no LC_DYLD_INFO (chained fixups are not supported).')
+    bind = data[dyld[2]:dyld[2] + dyld[3]]
+    lazy_off, lazy_size = dyld[6], dyld[7]
+    lazy = data[lazy_off:lazy_off + lazy_size]
+    needle, other = old.encode() + b'\0', new.encode() + b'\0'
+    require(lazy.count(needle) == 1, f'rebind: {old} is not lazily bound exactly once.')
+    require(other in lazy or other in bind, f'rebind: {new} is not already an import.')
+    at = lazy_off + lazy.index(needle)
+    return data[:at] + other + data[at + len(other):]
+
+
 def restamp_binary(project: Project, binary: Path, spec: dict) -> str:
     """Give a legacy LC_VERSION_MIN_IPHONEOS Mach-O a modern LC_BUILD_VERSION (vtool), re-sign it ad hoc keeping its
     identifier (ldid names it after the file), and return its new cdhash. Research, macOS + Xcode + ldid only."""
@@ -1184,6 +1207,8 @@ def restamp_binary(project: Project, binary: Path, spec: dict) -> str:
         project.run(['xcrun', 'vtool', '-set-build-version', spec.get('platform', 'ios'), spec['minos'], spec['sdk'],
                      '-replace', '-output', stamped, named])
         stamped.replace(named)
+        for swap in spec.get('rebind', []):
+            named.write_bytes(rebind_import(named.read_bytes(), swap['from'], swap['to']))
         project.run(['ldid', '-S', named])
         info = subprocess.run(['codesign', '-dvvv', named], capture_output=True, text=True)
         require(f'Identifier={identifier}\n' in info.stderr, f'{identifier}: re-signed identifier changed.')
@@ -1212,8 +1237,10 @@ def apply_ramdisk_extra(project: Project, work: Path, images: Path, ticket: byte
             require(target.is_file(), f"Ramdisk has no {item['path']}.")
             cdhash = restamp_binary(project, target, item)
             entries.append({'id': f"{item['id']} (re-stamped)", 'cdhash': cdhash, 'hash_type': 2, 'flags': 0})
+            swaps = ', '.join(f"{r['from']} -> {r['to']}" for r in item.get('rebind', []))
             say(f"Ramdisk for this kernel test: {item['path']} re-stamped to LC_BUILD_VERSION "
-                f"{item.get('platform', 'ios')} {item['minos']}/{item['sdk']} (cdhash {cdhash[:12]})", 'info')
+                f"{item.get('platform', 'ios')} {item['minos']}/{item['sdk']}" + (f", rebind {swaps}" if swaps else '') +
+                f" (cdhash {cdhash[:12]})", 'info')
     make_image(project, dmg, images / 'ramdisk.img4', ticket, 'rdsk', raw=True)
     (images / 'build.im4m').unlink(missing_ok=True)
     dmg.unlink()

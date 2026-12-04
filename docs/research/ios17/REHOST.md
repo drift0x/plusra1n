@@ -588,3 +588,25 @@ changed: 0x18e7274 back to `0xaa0003fc`, 0x1c8e2d4 → `0xd2800000` (checked wit
 Charger: skips only the 500/100 mA current-limit request to `/dock`; no PMU/charger/battery/VBUS register is written.
 Read-out: `USB init done` + an Apple device on the Mac (ideally SSH) confirms; `USB init FAIL` again → `diag_brk` at
 0xfffffff0065a22d4 to see whether OTG start is reached at all; a new panic → read its pc off-phone.
+
+### Change #4 booted: USB works on iOS 17; SSH breaks on leaked log lines; change #5 built (2026-12-04)
+**Change #4 confirmed.** Kernel 5e6a02db (RAM-only): the Mac sees a USB device `iPhone`, serial `SSHRD_Script Sep 22
+2022 18:56:50`; `idevice_id` lists it; a TCP connection through usbmux reaches `dropbear_2016.74-JMods`. First
+working USB device mode on the re-hosted iOS 17 kernel. (Charger left at its default limit, as planned.)
+
+**New failure, located off-phone with the phone still up (no reboot, read-only connections):** OpenSSH 10.3 fails right
+after `SSH2_MSG_NEWKEYS` with `Bad packet length …` / `message authentication code incorrect`, for every KEX (curve25519,
+ecdh-nistp256, dh-group14-sha1), cipher (aes128/256-ctr, aes256-cbc) and MAC (hmac-sha2-256, hmac-sha1) tried. A paramiko
+capture with the session keys recorded shows dropbear's first encrypted packet is **correct** (SERVICE_ACCEPT
+`ssh-userauth`, MAC OK at seq 3) and the bytes after it are **plaintext**:
+`1970-01-01 00:12:36.329003+0000 dropbear[330:1150] Password auth succeeded for 'root' from 127.0.0.1:49726`. Every
+connection also starts with `… dropbear[288:1066] Child connection from 127.0.0.1:49650` before the banner. That is the
+libsystem_trace stderr-mirror format: under the iOS 17 kernel the ramdisk's iOS 16 logging library copies syslog/os_log
+lines to stderr, and micro_inetd gives dropbear the socket as stderr. (Same ramdisk on the 16.1 kernel: no mirroring,
+SSH works.) So crypto, usbmux and password auth all work; only the log leak breaks the stream.
+
+**Change #5 (one variable, ramdisk only, kernel unchanged 5e6a02db):** `ramdisk-extra.json` `rebind` on dropbear: its
+lazy-bound `_syslog` import → `_getpid` (same length, already imported; `dyld_info -fixups`: slot 0x1000303A8 now
+`libSystem/_getpid`). dropbear then logs nothing. Re-signed cdhash `cdab2605…` in the trust cache. 433/433 tests.
+Confirms: SSH answers (`PLUSRA1N_SSH_OK`). Open: why iOS 16 libtrace mirrors to stderr on the iOS 17 kernel (affects
+every iOS 16 daemon whose stderr matters); next to investigate from the SSH shell.

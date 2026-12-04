@@ -1,7 +1,8 @@
+import struct
 import unittest
 
 from plusra1n.core import PortError
-from plusra1n.sshrd import parse_cdhash
+from plusra1n.sshrd import parse_cdhash, rebind_import
 
 
 class ParseCdhashTest(unittest.TestCase):
@@ -17,3 +18,29 @@ class ParseCdhashTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RebindTests(unittest.TestCase):
+    @staticmethod
+    def macho(lazy: bytes, bind: bytes = b'') -> bytes:
+        header = struct.pack('<IiiIIIII', 0xfeedfacf, 0x0100000c, 0, 2, 1, 48, 0, 0)
+        base = len(header) + 48
+        dyld = struct.pack('<II10I', 0x80000022, 48, 0, 0, base, len(bind), 0, 0, base + len(bind), len(lazy), 0, 0)
+        return header + dyld + bind + lazy
+
+    def test_swaps_only_the_lazy_bind_name(self):
+        lazy = b'\x72\x00\x11\x40_getpid\x00\x90\x72\x08\x11\x40_syslog\x00\x90'
+        data = self.macho(lazy) + b'_syslog\x00'          # a symbol-table copy stays as it is
+        out = rebind_import(data, '_syslog', '_getpid')
+        self.assertEqual(len(out), len(data))
+        self.assertEqual(out.count(b'_getpid\x00'), 2)
+        self.assertTrue(out.endswith(b'_syslog\x00'))
+
+    def test_refuses_unsafe_swaps(self):
+        lazy = b'\x40_getpid\x00\x40_syslog\x00'
+        with self.assertRaisesRegex(PortError, 'same length'):
+            rebind_import(self.macho(lazy), '_syslog', '_exit')
+        with self.assertRaisesRegex(PortError, 'not already an import'):
+            rebind_import(self.macho(b'\x40_syslog\x00'), '_syslog', '_getpid')
+        with self.assertRaisesRegex(PortError, 'exactly once'):
+            rebind_import(self.macho(b'\x40_getpid\x00'), '_syslog', '_getpid')
