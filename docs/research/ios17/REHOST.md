@@ -1775,3 +1775,23 @@ Owner chose one attended 60-minute run instead of 30 + 60. Pre-check workflow (i
   > 100 mA on 2 reads; 2 failed/implausible gauge reads or lost SSH; boottime change; PMUConfiguration > 2000 or adapter Current /
   IOAccessoryUSBCurrentLimit > 2100; IsCharging with adapter Current 0; 60 min. Normal end: FC set, ≤ 50 mA, IsCharging No.
   Not stop signals: ChargerConfiguration, CurrentCapacity, recharge after FC. Owner touch check every ~5 min.
+### P5 60-minute run PASSED: clean CV taper, no limit tripped (2026-12-04, on hardware, RAM-only, from the Mac)
+Kernel 743602c2 (S3 charging kernel), boot 15:22, monitor log `plusra1n-research/ios17/2026-12-05-p5-60min/monitor.log`.
+Ended on the 60-minute cap (`DONE: time`); 0 STOP lines, 0 failed reads, boottime unchanged, adapter Current 2100 /
+PMUConfiguration 2000 / IOAccessoryUSBCurrentLimit 2100 throughout, IsCharging Yes, FullyCharged No.
+
+| min | T (°C) | V (mV) | I (mA) | SoC |
+|---|---|---|---|---|
+| 0 | 27.2 | 4266 | +414 | 92 % |
+| 7 | 27.8 | 4271 | +298 | 94 % |
+| 15 | 28.2 | 4273 | +227 | 96 % |
+| 31 | 28.2 | 4277 | +137 | 98 % |
+| 47 | 28.5 | 4279 | +89 | 99 % |
+| 60 | 28.4 | 4280 | +66 | 99 % |
+
+- **CV setpoint ≈ 4.28 V** (IC-autonomous; gauge voltage creeping 4266 → 4280 as current falls), below the 4.30 V stop and the
+  pack's 4342 mV maximum. Current tapered monotonically 414 → 66 mA; the >300 mA-at-≥4270 mV rule never armed for long.
+- **Thermal:** +1.3 K over the hour, peak 28.5 °C.
+- **Termination not reached in 60 min** (66 mA, FC 0); at the observed taper (≈ −2.5 mA/min near the end) the IC's own
+  termination would come later. Not a fault: same as stock behaviour near full. A run to termination is optional, not required.
+- ChargerConfiguration alternated 0 / 850 (1060 at start): snapshot artefact as predicted above, not a signal.

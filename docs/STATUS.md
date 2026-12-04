@@ -84,7 +84,8 @@ grew out of is paused in-tree.
   PMU driver — **now fixed in research:** the phone's D2255 PMU driver runs under iOS 17 (P1 passed 2026-12-04: PMU +
   RTC registered, real date, no register failures, stable), and so do the Lightning port (TriStar), the SN2400
   charger-chip driver, the battery-gauge transport and iOS 17's own charger driver (B3), and **the phone charges under
-  iOS 17** (P5, 2026-12-04: 5-minute test from the Mac, +0.5 A, battery flat at 28 °C). Longer charging runs next.
+  iOS 17** (P5, 2026-12-04: attended 60-minute run from the Mac, clean taper at ≈ 4.28 V, 92 → 99 %, battery
+  peak 28.5 °C, no limit tripped). Next: the full iOS 17 system.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

@@ -2556,3 +2556,8 @@ input suspended (Current 0, IsCharging No) as predicted with change #4 kept; no 
 With Apple's usb_500_100 lookup restored on top of the transplanted D2255 PMU + SN2400 and iOS 17's own charger driver, the phone
 charged from the Mac for the 5-minute test: ilim 0→100→2100 mA as on 16.1, IsCharging Yes, gauge +0.5 A, 87→89 %, battery
 28 °C flat, phone at room temperature. Next: explain ChargerConfiguration 1400→0, then 30/60-minute runs.
+
+### iOS 17: 60-minute attended charging run passed (P5, 2026-12-04)
+One hour from the Mac on the S3 kernel: clean constant-voltage taper at ≈ 4.28 V (gauge 4266 → 4280 mV), current 414 → 66 mA,
+SoC 92 → 99 %, battery 27.2 → 28.5 °C peak, no monitor limit tripped, no resets, input limits stock (2100/2000 mA). The IC had not
+yet terminated at 60 min (66 mA, FC 0). Charging under iOS 17 is considered sorted; next is the full-system plan.
