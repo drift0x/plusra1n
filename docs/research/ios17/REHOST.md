@@ -1507,3 +1507,206 @@ plusra1n-research/ios17/2026-12-05-sn2400-b3/.
 **State of the iOS 17 power chain:** PMU (D2255 + RTC + rail sensors), Lightning (TriStar), charger chip (SN2400 + sensors),
 gauge transport (HDQ) and iOS 17's charger state machine all run on the phone's own hardware. Charging itself stays off
 until change #4 (the skipped usb_500_100 lookup) is revisited — the deferred P5, a separate high-risk step.
+
+### P5: charging under iOS 17 — off-phone study
+
+Read-only study (2026-12-04 to 2026-12-05). No phone was used, nothing in the repo was edited and git was not used. Temp files are in `scratchpad/p5wf/{revert4,mon}/`. "UNVERIFIED" marks anything that was not measured or traced.
+
+#### 1. Findings
+
+**Verified**
+
+- **Change #4 is one word.** The patch is at VA `0xfffffff0065a22d4` (file offset `0x1c8e2d4`). Pristine `k17.raw` has `5c480094`, which is `bl 0xfffffff0065b4444`. The same errata entry sits at line 568 of both `profiles/targets/n66ap-21H461/a9-errata.json` and `n66map-21H461/a9-errata.json` (expected `0x9400485c`, replacement `0xd2800000`).
+- **The 16.1 "chrgfix" was the exact inverse of change #4.** NB4 `keep_chrg_lookup` restored the real lookup (`PORTING_NOTES.md` 1273-1318, `kernel_base.py` 218-229).
+  - The patched word is `bl` at 16.1 VA `0xfffffff0064442d4` (file offset 28017364). The VA `0x…64442c8` in the notes is the `adrp` that starts the sequence, not the patched word.
+  - Without the fix (NT6), the phone did not charge. With it, the phone charged.
+- **The function parent already exists on iOS 17.** In `ioreg-b3.txt`:
+  - line 4033: `Port-Lightning@101 <class AppleTriStarBuiltIn, registered, matched, active, busy 0 (607 ms)>`
+  - line 4083: `"IOFunctionParent00000095" = <>`, a TriStar property
+  - line 2086: usb-device `function-usb_500_100 = <950000004752484300000000>` (phandle 0x95, `'CHRG'`)
+  - line 4143: `IOAccessoryUSBConnectShim` is registered, matched and active
+  - The 16.1 NT6 log (without the fix, line 4506), the chrgfix log (4502) and stock 15.8.8 (5006) carry the same property. It therefore does not depend on the OTG lookup.
+- **The lookup has no timeout.**
+  - Stub `0x…65b4444` → GOT `0x…6eec538` → `0xfffffff005a4823c`. That function calls `mov x2,#-1` at `0x…5a48264`, then `bl 0x…5a48298`.
+  - `0x…5a48298` reads the property (length ≥ 8 required) and formats `'IOFunctionParent%08X'` (`0x…537266f`).
+  - It then waits on a property match through `0x…5a7e390` with timeout −1.
+  - This code is shared by every `function-*` lookup, so the −1 cannot be changed in place.
+  - In 16.1 the same code is `0x…5a52224`, with `mov x2,#-1` at `0x…5a5224c`.
+- **After the match, nothing else waits.**
+  - The platform calls the parent's `callPlatformFunction` (sym `0x…7addc58`, waitForFunction = 0). On `0xe00002c7` it builds a generic function object (vptr `0x…6ccbbc0`, call slot 0x80 = `0x…5a48530`).
+  - That object calls `parent->callPlatformFunction(0x…7addc60, false, data, …)`.
+- **The `'CHRG'` call route** is TriStar → (`0x…5ef23d8`) → IOAccessoryManager → shim:
+  - TriStar's callPlatformFunction (`0x…6152a64`) handles only `'DMON'` and its own fourccs, then falls through to `0x…5ef23d8`.
+  - `0x…5ef23d8` handles only `'pdnd'`, then falls through to IOAccessoryManager (`0x…5e7da4c`).
+  - IOAccessoryManager checks `'CHRG'` (`0x43485247`) at `0x…5e7dbc4`, then looks up `IOAccessoryUSBConnectShim` at `0x…5e7dd18` without waiting.
+  - It calls shim vtable+0x3a8 = `0x…5ed2fe8`, which checks `'CHRG'` at `0x…5ed30a0` and goes to `chargerFunction` (`0x…5ed311c`, log `"chargerFunction: ilim=%dmA type=%x"`).
+- **With change #4, every current-limit update is dropped.**
+  - The OTG `setCurrentLimit` override is `0x…65a3058` (vtable `0x…6eec720` + 0x5f0, vptr store at `0x…65a2048`). It returns `0xe00002e2` when `[x0,#0x450]` is 0.
+  - Otherwise it stores the charger type at +0x458 and enters the thread call at +0x460. The thread call is allocated in `start` at `0x…65a22e0..f8`.
+  - The thread function `0x…65a279c` computes `ilim = getCurrentLimit(type)` (`0x…621d674`), calls `super::setCurrentLimit` (`0x…621d4c4`, which only logs), then calls `function->call(&ilim,&type,NULL)`.
+  - The 16.1 code is the same instruction for instruction, at offsets 0x420/0x428/0x430.
+- **getCurrentLimit** (jump table `0x…621d848`):
+  - Types 0 and 5: extra(+0x100) + bus(+0x104), or extra + 500 when both are non-zero. The result is capped by +0x108 when that is > 0.
+  - Types 2-4: 500.
+  - Type 1: min(+0x108, +0xfc).
+- **Where bus and extra current come from:**
+  - 100 mA: at `0x…621d888`, `…d8cc`, `…da94`, and `…f834` (only when there is no configuration).
+  - (2 or 8) × bMaxPower: in gotoDeviceState (`…dc40-dc54`).
+  - 500 mA: at `…fc24` and `0x…6221e3c`.
+  - Extra and suspend current: from the host's Apple vendor request (`0x…6222f00/f08`, `"kVendorRequestCurrentLimit received, extra current %d mA, suspend current %d mA"`).
+  - Each site calls slot 0x5f0 with `w1=0`.
+- **What the 16.1 chrgfix boot did:**
+  - Shim log in `msgbuf-boot-16.1-chrgfix-20261130.txt`: `ilim=0mA` (line 107, 51.652 s), then `100mA` (lines 130, 142, 148), then `2100mA` (lines 150 and 158, about 11 ms after `setupDeviceSetAddress` at 52.0478 s). Stock 15.8.8 shows the same sequence.
+  - chrgfix ioreg: `IOAccessoryUSBCurrentLimit 2100` and Base 2100 (lines 4464/4471), AdapterDetails `{"usb host", 0xE0004000, Current 2100, Watts 10, PMUConfiguration 2000}` (line 8412), `ChargerConfiguration 1420` (8433), and IsCharging, ExternalConnected and ExternalChargeCapable all `Yes`.
+  - The stock 15.8.8 SSH ramdisk shows the same, with ChargerConfiguration 1400.
+- **B3 (iOS 17) now:**
+  - `IOAccessoryUSBCurrentLimit 0` (line 4043).
+  - AdapterDetails `{"usb", 0xE0024000, Current 0, PMUConfiguration 0}`.
+  - `ExternalChargeCapable No`, `ExternalConnected No`, `IsCharging No`.
+  - These values were steady over 10 polls in `watch.txt`.
+  - No `chargerFunction` lines appear in dmesg-1/2. Caveat: the ring buffer only starts at 61.89 s.
+- **Input limit on a Mac:** 2000 mA, not 500.
+  - Devicetree `/charger usb-input-limit-max` = `0x7d0`, and PMUConfiguration was 2000.
+  - SN2400 sets reg 0x09 = (clamp(req, 90, 2000) − 90)/10, so at most `0xbf`.
+- **Charge limit:**
+  - Devicetree `charge-limits` = 1924/1347/962/577 mA. Slot 32 writes reg 0x0d = min(v, 2550)/10, so 1924 mA gives `0xc0` (donor `0x5d69a3c-a70`). This happens on every setCharger pass (k17 `0x5f11dac`).
+  - With a null charge table, getChargeLimit returns −1 (`0x5f1118c`), which is then clamped to charge-limits[0] (`0x5f10f28-f38`).
+  - If the charge-limits array were ever null, the −1 would reach slot 32 as 2550 mA (reg 0x0d = `0xff`).
+  - Correction to REHOST: the register table row says "inputCurrentLimit" for slot 32, but it is chargeLimit (log at `0x5f11f8c`).
+- **The driver never sets charge voltage, charge current, termination or a timer.**
+  - The donor has 16 writeReg sites, covering regs {3, 9, 0xd, 0x10, 0x11, 0x1d}.
+  - Slot 35 (vset) returns `0xe00002c7`.
+  - Charge voltage, charge current, termination and thermal foldback are IC defaults (OTP) and have not been measured.
+- **No software protects against heat in this ramdisk.**
+  - `Temperature` [+0x374] is written only by gatedSetProperties (`0x5f0d260`) or by the poll path gated on `pmu-measured` (`0x5f12e58`, flag [+0x2e5] set at `0x5f0af3c`). The devicetree has no `pmu-measured`.
+  - The penalty box is off: [+0x3c4] = 0 at `0x5f0b328`, and there is no `penalty-box-enable` in the devicetree or the boot-args.
+  - The charge table [+0x380] is null (no devicetree `charge-currents`).
+  - So protection rests on the battery pack's protection circuit and gauge, the SN2400's own OTP behaviour, and the person watching.
+- **Sensors exist but are not exposed as values.**
+  - ioreg has no Voltage, Temperature or Amperage keys, in B3 or in 16.1.
+  - B3 does register these HID services: `PMU tdev1-4` (lines 2924-2984), `Charger tjunc` (3903), `Charger ibat` (3863), `Charger vbat` (3923) and `Charger vbus` (3823).
+  - The battery temperature itself is only available from the bq27540 gauge.
+- **Battery percentage is an in-kernel estimate, not a fixed 100.** `[+0x310]` is written at `0x5f133e4`, `0x5f0cb60` and `0x5f13084`, and `CapacityEstimated Yes` / `BootVoltage 65535` are set. It is not a stop signal, and neither is `FullyCharged`.
+- **Gauge user client** (table `0x…6f839a8`, 20 selectors):
+  - Only selector 8, `extHDQRead16` (`0x6a446ec`), is a pure register read. Its HDQ traffic is reads only.
+  - But it takes the HDQ lock, which writes SN2400 reg 0x1d (4, poll, 6, then `0` "No Master when charging") and toggles mask registers 1-3 (`0x5d6826c`). Reg 0x1d is also the charge-timer/mode register, and an HDQ timeout leaves it at 4.
+  - The kernel only masks the command with `&0xffff` (`0x6a447b8`), so the helper must enforce cmd ≤ 0x7e itself.
+  - Entitlements: the gauge client needs `com.apple.gasgauge.user-access-device` (check at `0x6a43b60`); HID needs `com.apple.hid.system.user-access-service`.
+- **HID copyEvent on the Charger sensors** has the same contract as 15.8.8 (REHOST G7, verified). Each read writes reg 0x11 to start an ADC conversion (donor `0x5d67e64`, `0x5d67ffc`). It has never been called under 17.
+
+**Refuted**
+- "Heat can only be checked by touch." The HID temperature and current sensors exist (see above), and an IR thermometer is another option.
+- "CurrentCapacity is a fixed placeholder." It is a kernel estimate that moves (see above).
+- "The HID callback signature is UNVERIFIED." The G7 study verified it.
+
+**Unverifiable or untraced**
+- `ChargerConfiguration` = reg 0x0e × 10. On 16.1 it went 1420 → 0 after about 2 min while IsCharging stayed Yes. From the logs, this cannot be told apart from termination near 98-100 %, thermal foldback, or a signal that means nothing.
+- That iOS 17 actually goes through the instantiate path and ends in `0xe00002c7`, which gives the generic function. The superclass chain to IOService was not fully walked.
+- Which TriStar call sets `IOFunctionParent00000095`.
+- Whether a non-Apple host stays at 500 mA.
+- The OTP behaviour of the charger IC.
+- Delivery of the bALR interrupt (irq 0x30).
+- Whether `setChargerWakeAlarm` (3600 s) can power the phone on.
+
+#### 2. Kernel change and gates
+
+**Change P5-K1.** Revert change #4 exactly. Restore `0x9400485c` at `0xfffffff0065a22d4`, which means dropping the errata entry or making it conditional. Make the same change in **both** `n66ap-21H461` and `n66map-21H461` so the recipes stay byte-identical.
+
+**Gates (build time, all must pass):**
+1. Apply the revert only when the profile also enables the D2255 PMU, TriStar, SN2400 and AppleARMPMUCharger bindings (the B3 set). Any profile without TriStar keeps change #4, so its USB keeps working.
+2. Read the built word back at file offset `0x1c8e2d4` and require `5c480094`. Every other errata or binding word must be identical to the B3 build (diff the kernels: exactly one 4-byte difference).
+3. Boot-args identical to B3. No `sn2400-*`, `force-usb-power`, `penalty-box-*` or `*-charge-voltage` arguments, and never `sn2400-no-limits`.
+
+**Why not something safer in the kernel now:**
+- A bounded-wait cave (about 10 instructions: OSSymbol, `bl 0x…5a48298` with a finite x2, release) or an ilim cap (+0x108, or a clamp inside the thread call) would make the first step smaller.
+- Neither has been built or checked against the a9-errata `rewrite` format.
+- The plain revert fails safe in both directions:
+  - If the lookup blocks, the result is the old "USB init FAIL": no SSH, input stays suspended.
+  - If the lookup returns NULL, behaviour is identical to change #4.
+- So the first step is capped by the **host** instead (step S2). A kernel ilim cap stays an open item if no 500 mA host is available.
+
+**New failure modes:**
+- If TriStar, /dock or the PMU fails on some boot, OTG `start` waits forever and USB/SSH never comes up.
+- The callback allocated at `0x65a22e0-fc` can return NULL, which goes to start failure at `0x65a252c`.
+- In both cases: unplug, force reset, back to DFU. No logs survive.
+
+#### 3. Monitoring
+
+**M0 (no hardware access beyond B3).** Run from the Mac, logging to a Mac file so a panic loses nothing. Every **30 s**, over SSH:
+- `ioreg -l -w0`, filtered on the Mac to:
+  - AppleARMPMUCharger: IsCharging, ExternalConnected, ExternalChargeCapable, AdapterDetails/AppleRawAdapterDetails (Current, PMUConfiguration, Watts), ChargerConfiguration, AppleChargeRateLimitIndex
+  - AppleARMPMUAccessoryPS: `Power Source Behavior`
+  - Port-Lightning: `IOAccessoryUSBCurrentLimit`
+- `sysctl kern.boottime`
+- `plusra1n-dmesg`, grepped for `chargerFunction`, `failed to set input current limit`, `cannot set charger mode`, `0xe00002d6`, `swi line`, HDQ `UART error`/`BREAK`, I2C errors and irq 0x30.
+
+Never use `ioreg -k` on the charger, never single-key-read `AppleRawBatteryVoltage` or `AppleRawDrainVoltages` (they start ADC conversions), and never set any AppleARMPMUCharger property. This is the M0 safety rule; the stop list is in section 4. The "no hardware access" claim for `-l` holds in practice (10 B3 polls) but was not traced (UNVERIFIED).
+
+**M1 (physical).** An IR thermometer on the back over the battery and on the Lightning connector, plus a touch check every 2 min.
+
+**M2 (optional gauge helper).** Sketch only: `scratchpad/p5wf/mon/plusra1n-battery.c`. It compiles for arm64 iOS and has not been run.
+- It opens AppleHDQGasGaugeControlUserClient and calls **selector 8 only**, with this fixed command list: 0x06 temperature (0.1 K), 0x08 mV, 0x14 average current (signed mA), 0x2c state of charge, 0x0a flags. The bq27xxx register map is assumed (UNVERIFIED). The helper refuses any command > 0x7e.
+- It needs its own entitlements plist: platform-application, container-required false, `com.apple.gasgauge.user-access-device`. Do not edit `tools/statfs/helper-entitlements.plist`. Link with `-framework IOKit -framework CoreFoundation` and copy it to the `/mnt9` tmpfs.
+- Hardware access per sample: HDQ reads, plus SN2400 reg 0x1d writes (HDQ ownership handover) and mask register 1-3 toggles.
+- Rate limit: no more often than every 120 s while charging. It is not used in the first charging run.
+- HID copyEvent (`-s`: Charger tjunc/ibat/vbat/vbus, PMU tdev1-4) writes reg 0x11 on each read and has never been called under 17. It is **not used** in P5.
+
+#### 4. RAM-only boot steps (one variable each)
+
+**Rules for every step:**
+- The phone is attended for the whole run, on a non-flammable surface, and kept awake (no sleep).
+- Recovery is by force reset only.
+- Read-only checks only.
+- Unplug the Lightning cable at the phone end. This stops charging, and it also drops SSH.
+
+**Stop list for every step.** Unplug at once on any of these:
+- (a) Panic or reset, or `kern.boottime` changes.
+- (b) Back or connector above 40 °C by IR, a rise of more than 1 °C per minute, or warmer than normal charging by touch.
+- (c) Swelling, smell, hissing or display lift.
+- (d) PMUConfiguration > 2000, IOAccessoryUSBCurrentLimit > 2100, or AdapterDetails Current > 2100.
+- (e) IsCharging Yes or PMUConfiguration > 0 while AdapterDetails Current is 0.
+- (f) A `chargerFunction` ilim sequence other than 0 → 100 → 2100 (Mac) or 0 → 100/500 (non-Apple host).
+- (g) Any charger, HDQ or I2C error flood, or irq 0x30 flood.
+- (h) SSH lost while plugged in.
+- (i) The time cap for the step is reached.
+- (j) If the helper is in use: gauge temperature ≥ 40 °C, gauge voltage > 4.30 V (the cell limit is UNVERIFIED; this is a conservative value), or |average current| > 1924 mA.
+
+**Never use as stop or go signals:** ChargerConfiguration, CurrentCapacity, FullyCharged.
+
+**Steps:**
+- **S0. Pre-step, no kernel change.** Record the M0 baseline on the B3 kernel and the Mac. This is the existing B3 state.
+- **S1. Variable: the M2 helper, on the B3 kernel.** Input is suspended here.
+  - Run it once by hand. Check that dmesg shows no `cannot acquire/release the swi line`, no `failed (0xe00002d6)`, no HDQ `UART error`/`BREAK` and no panic.
+  - Then run it every 120 s for 5 min.
+  - Go: values are plausible (temperature around 20-35 °C, voltage 3.4-4.35 V, current ≤ 0 or about 0) and there are no errors.
+  - Stop: any error from the list → drop M2 for P5 and rely on M0 + M1.
+  - This step also gives the **real starting battery level**.
+- **S2. Variable: host, on the B3 kernel.** Only if a non-Apple USB-2 port or hub is available.
+  - Boot B3 on it and confirm SSH and M0 work. Expected values are unchanged (Current 0).
+  - Go: SSH is stable for 5 min.
+- **S3. Variable: kernel (P5-K1).** On the S2 host if available, otherwise on the Mac.
+  - Precondition: the starting level is known to be high (≥ 80 % by gauge from S1). If it is lower, a high-current phase hotter than anything seen on the port is expected, so set the time cap to 5 min and watch the temperature continuously.
+  - Expected: dmesg shows `chargerFunction: ilim=0mA`, then 100 mA, then (Mac) 2100 mA. IOAccessoryUSBCurrentLimit 100 or 500 (non-Apple host) or 2100 (Mac). AdapterDetails Current matches, and PMUConfiguration ≤ 2000. IsCharging Yes.
+  - M0 every 30 s, M1 every 2 min, no M2.
+  - **Time cap: 10 min** (5 min if the starting level is low).
+  - If USB never comes up within 2 min of boot: unplug, force reset. This is a lookup block; record it, do not retry blindly.
+  - Stop: the stop list.
+- **S4. Variable: host → Mac.** Only if S3 ran on a 500 mA host and passed.
+  - Same kernel, 15 min cap (the 16.1 precedent). M2 every 120 s if S1 passed.
+- **S5. Variable: duration.**
+  - Runs of 30 min, then 60 min, each only after the previous one stayed below 38 °C with no stop events.
+  - Record the gauge current tapering as the battery nears full.
+  - Then unplug and check that IsCharging and the gauge current return to discharge.
+
+#### 5. Open questions
+
+1. Does iOS 17 really end in `0xe00002c7` and build the generic `'CHRG'` function? If not, the lookup returns NULL: safe, but still no charging. 16.1 uses the identical path and it worked.
+2. Is a non-Apple host available that does not grant Apple extra current, and does it stay at 500 mA under 17 (UNVERIFIED)? If not, build a kernel ilim cap (+0x108 or a clamp in the thread call) before S3? That would need a check of the rewrite-cave format.
+3. What is the SN2400's OTP behaviour: charge voltage, charge current, termination, thermal foldback, safety timer? What are regs 0x0e and 0x0f? What is `charger-curve = 0x3f`? There is no datasheet for any of these.
+4. Does the gauge temperature exist only through HDQ (side effect: reg 0x1d)? Is there a read of PMU tdev, or of the gauge, without register writes? Which tdev thermistor, if any, sits on the battery?
+5. Does the D2255 deliver bALR (irq 0x30) under 17, and what does the gauge do on an alert?
+6. Is there a kernel charge timeout (chargeTimeoutUpcount / reg 0x1d), and how long is it?
+7. B3 shows ExternalConnected No and family `0xE0024000`, while 16.1 showed `0xE0004000`. Does the iOS 17 power-source path report what the IC is actually doing?
+8. How does ilim behave during USB suspend with extra current granted (+0x108 cap, suspend current)? Not traced.
+9. Can `setChargerWakeAlarm` (3600 s) power the phone on after shutdown?
+10. Save full boot logs from S3 on, so the first `chargerFunction` lines are not lost in the truncated ring buffer.
