@@ -2412,3 +2412,24 @@ Not built yet; nothing about NT7 has run on the phone.
   90% (core) / 97% (PCIe) of the A9 drivers' private bindings in iOS 17 (FEASIBILITY §4's "0% by name" superseded);
   slot plan: S8000 -> AGXG9P, S8000PMGR -> T8010PMGR, TwisterErrorHandler -> HurricaneErrorHandler. App: Research target
   "iOS 17.7.11 Kernel test". Docs: docs/research/ios17/{A10_CPU,PLATFORM_INIT,REHOST}.md. Never booted.
+- 2026-12-04 (iOS 17 SSH blocker, diagnosed off-phone, NO phone touched): why SSH never answers in 180 s after
+  restored_external starts. Pulled the research ramdisk (`ramdisk.img4` from the `ios16-sshrd` bundle), mounted it
+  read-only, disassembled restored_external and compared load commands. (1) The Mac error is 1550 lines of
+  `kex_exchange_identification: read: Connection reset by peer` — a **zero-byte RST at kex**, the same signature seen
+  transiently (2-3 probes) at the start of every good 16.x boot. Zero bytes before the SSH ident = a child forked then
+  died **before writing anything** = a startup signal kill, same family as the launchd SIGILL / xpcproxy SIGTRAP already
+  fixed. (2) restored_external = the SSHRD micro_inetd launcher; it reached "Running server" and calls
+  `micro_inetd 22 /usr/local/bin/dropbear -i`: listen on device TCP 22, accept, fork, dup2 socket to 0/1/2, execv
+  dropbear. The parent only reaps in SIGCHLD and logs nothing, so a dying dropbear is **silent** (that's why no console
+  line). (3) execv is not failing (a failure would `perror("execl")` to the socket and ssh would see it), so dropbear
+  starts and dies before output. (4) Decisive split: every binary that RAN under the iOS 17 kernel (launchd,
+  diskimagesiod, syslogd, PurpleReverseProxy, restored_external) has a modern `LC_BUILD_VERSION`/platform 2; dropbear —
+  the first legacy binary the chain execs — has `LC_VERSION_MIN_IPHONEOS 9.0` and NO platform (dbclient/ssh/wget same,
+  7.0). restored_external is the control: an SSHRD tool exec'd by launchd that runs, because it is modern-stamped.
+  Hypothesis: the iOS 17 exec/Mach-O load path kills a main binary with no `LC_BUILD_VERSION` platform; iOS 16 accepted
+  `LC_VERSION_MIN_IPHONEOS`. (5) The engine's `build_kernel_swap_sshrd` copies `ramdisk.img4` verbatim, so dropbear
+  stays legacy. **Proposed change #1 (DATA, RAM-only):** re-stamp dropbear to `LC_BUILD_VERSION ios 12.0 16.0` (==
+  restored_external), re-sign ad-hoc keeping the `dropbear` identifier, add the new cdhash to the loaded trust cache;
+  engine support to mirror `trustcache-extra.json` as a per-target `ramdisk-extra.json` applied only to the kernel-swap
+  bundle. Verified off-phone the vtool+ldid flow yields a valid signed arm64 Mach-O with a new cdhash. Needs the phone
+  in DFU to test → waiting for the user's go. Full write-up: docs/research/ios17/REHOST.md.

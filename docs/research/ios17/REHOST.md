@@ -375,3 +375,67 @@ NEXT BLOCKER: SSH still does not answer within 180 s. restored_external is up ("
 USB never comes up. Investigate: whether restored_external is stuck at "opening serial", its execl of /usr/local/bin/dropbear
 is failing, or the USB/ethernet gadget for SSH is not initialised under the iOS 17 kernel. dropbear's cdhash is already in
 the TC, so a platform/codesign reject is unlikely; look at the exec/serial/USB path next.
+
+### SSH blocker diagnosed off-phone: dropbear is a legacy-platform binary the iOS 17 kernel kills (2026-12-04)
+Off-phone triage of why SSH never answers in 180 s, with no new phone boot. Findings:
+
+1. **The Mac-side symptom is a startup crash, not a config error.** Every one of the ~1550 probe lines in the
+   last boot's engine log is `kex_exchange_identification: read: Connection reset by peer`. That exact error — a bare
+   RST with **zero bytes** received before the SSH identification string — also appears on *good* 16.x boots, but only
+   for the first 2-3 probes (3 s apart) before SSH comes up. Here it is the steady state. A bare zero-byte RST at kex
+   means the TCP connection reached the device and a child was forked, but the child died **before writing anything**.
+
+2. **restored_external is the SSHRD micro_inetd launcher and it reached "Running server".** Disassembly
+   (`otool -tV`): `main` disables `IOWatchDogTimer`, brings up the USB device gadget
+   (`IOUSBDeviceControllerCreate` retry loop, `IORegistryEntrySetCFProperties` on `AppleUSBDeviceMux` =
+   `standardMuxOnly`), prints `USB init done`, checks `kern.bootargs` for `TrollStore` (absent on our boot), prints the
+   ASCII banner + `SSHRD_Script by Nathan (verygenericname)` + `Running server`, then calls
+   `micro_inetd(argc=4, argv=["micro_inetd","22","/usr/local/bin/dropbear","-i"])`. micro_inetd listens on device
+   TCP 22, `accept()`s, `fork()`s, in the child `dup2`s the socket onto fd 0/1/2 and `execv`s dropbear `-i` (inetd
+   mode). The parent closes the socket and loops back to `accept`; it only reaps children in its SIGCHLD handler and
+   **logs nothing about a child's exit**. So every dropbear that dies is silent — which is exactly why this blocker
+   produced no console line and looked like "SSH just doesn't come up".
+
+3. **If execv failed, we would see it.** On execv failure the child runs `perror("execl")` to fd 2 = the socket, so
+   `ssh` would receive an `execl: ...` line (a protocol-mismatch/garbage-banner error), not a zero-byte RST. We get a
+   zero-byte RST, so **execv succeeds and dropbear starts**, then dies before any output (dyld errors would also print
+   to fd 2 = the socket). That is a signal kill during image/dyld/libSystem bring-up — the same family as the launchd
+   SIGILL (EL0 FP) and xpcproxy SIGTRAP (MIG) already fixed on this kernel.
+
+4. **The decisive split — load-command platform.** Every binary that *ran* under the re-hosted iOS 17 kernel carries a
+   modern `LC_BUILD_VERSION` with an explicit platform; dropbear (the first binary the chain execs that does **not**)
+   dies:
+
+   | Binary | Ran under iOS 17 kernel? | Load command |
+   | --- | --- | --- |
+   | launchd, diskimagesiod, syslogd, PurpleReverseProxy | yes | `LC_BUILD_VERSION` platform 2 (iOS) minos 16.1 |
+   | restored_external | yes (printed its banner) | `LC_BUILD_VERSION` platform 2 minos 12.0 sdk 16.0 |
+   | **dropbear** | **dies silently** | `LC_VERSION_MIN_IPHONEOS` 9.0, **no platform** |
+   | dbclient / ssh / wget | untried (reached only after dropbear) | `LC_VERSION_MIN_IPHONEOS` 7.0, no platform |
+
+   restored_external is the control: it is an SSHRD tool exec'd by launchd, yet it runs — because it was built with a
+   modern `LC_BUILD_VERSION`/platform. dropbear/dbclient/ssh/wget are the old precompiled verygenericname SSHRD
+   binaries that still use the legacy `LC_VERSION_MIN_IPHONEOS` with no platform load command. Nothing that ran under
+   the iOS 17 kernel refutes the split; dropbear is the first legacy-platform binary the chain reaches, and it is the
+   one that dies. Hypothesis: the iOS 17 kernel's exec / Mach-O load path rejects or mis-initialises a main executable
+   that has no `LC_BUILD_VERSION` platform (iOS 16 accepted `LC_VERSION_MIN_IPHONEOS`), killing it before dyld runs.
+   This is why the kernel-swap boots the same stock 16.x ramdisk yet SSH works on the 16.x kernel and not the 17 one.
+
+5. **The engine never touches the ramdisk.** `build_kernel_swap_sshrd` copies `ramdisk.img4` from the `ios16-sshrd`
+   bundle verbatim and only rewraps kernelcache / trustcache / devicetree / iBEC, so dropbear stays the legacy-platform
+   binary inside the research ramdisk.
+
+**Proposed change #1 (one variable; DATA, not a kernel patch; RAM-only on device).** Re-stamp the SSHRD dropbear's
+Mach-O load command to a modern `LC_BUILD_VERSION platform=iOS minos=12.0 sdk=16.0` (identical to restored_external,
+which runs), re-sign ad-hoc preserving the `dropbear` identifier, and update the loaded trust cache with the new cdhash
+so AMFI still grants it platform. Only the research kernel-swap ramdisk is modified; the normal 16.x boots are
+untouched. Verified off-phone that the flow produces a valid, signed arm64 Mach-O:
+`vtool -set-build-version ios 12.0 16.0 -replace` then `ldid -S` → `LC_BUILD_VERSION platform 2 minos 12.0 sdk 16.0`,
+new cdhash. Engine support will mirror the existing `trustcache-extra.json` pattern with a per-target
+`ramdisk-extra.json` (list of binaries to re-stamp + re-sign) applied only to the kernel-swap bundle, with the new
+cdhash fed into `trustcache-extra.json` automatically. If SSH answers after this, the hypothesis is confirmed; if not,
+it is cleanly eliminated and the next suspect is a startup MIG/syscall mismatch (e.g. the flagged task-family MIG 4822
+`mach_vm_deferred_reclamation_buffer_init` 0x40->0x38 layout change).
+
+**Not yet done / needs the user:** this is a RAM-only boot of the research kernel-swap bundle, but it still needs the
+phone in DFU. Awaiting the user's go before any phone step.
