@@ -1421,3 +1421,28 @@ Rules for every boot:
 7. With change #4 reverted, whether the iOS 17 TriStar/accessory stack sends the same 100 → 2100 mA sequence as 16.1. TriStar's layout changed in 17.
 8. Whether anything on 17 can forward properties to slot 44 (ChargerMode, ResetChargeTimer, IgnorePowerLimited, vbusBackoffLimit), which could disable power-limited backoff.
 9. No thermal daemon is expected in the RAM-only ramdisk. While AppleARMPMUCharger is held, no software reacts to tjunc or battery temperature, so battery protection rests on the IC and the gauge alone.
+
+### SN2400 O1-O5 done; B1 built (2026-12-04, off-phone)
+- **O1** `profiles/targets/<board>-21H461/sn2400-bindings.json`: the 20/20 rechain; `checks` restated with 21H461 values
+  (informational; enforcement is in code).
+- **O2/O3** `kernel_sn2400_17.apply_sn2400_17` (after the PMU stage; `ios17-kernel --sn2400`, requires `--pmu`): slot engine
+  into AppleOrion with `version_marker=False`; enforced gates — G1 AppleARMFunctionCharger metaclass (name, size 0x40,
+  getMetaClass, ctor installs vtable 0x…6debeb8); G2 its 46-slot vtable (bound slots 14/15/16/22/26/31, 23 pure virtuals);
+  G3 eight helpers/dispatchers byte-identical to the donor; G4 newAppleARMFunction/callAppleARMFunction symbol cells and the
+  shared "USB" cell (AppleSMC 0x…6df5f38); G5 AppleARMIICDevice metaclass word, name, and the +0x560 I2C transfer thunk
+  identical to the donor's; G6 the two AppleARMPlatform lookup helpers equal up to ADRP/GOT offsets, with BLs followed through
+  their stubs to the same exported names; **G7** TempSensor factory (sha256 of 0x140 bytes 7030c078…, Temp/Power sensor
+  vtables: init at +0x738, +0x740 = 0, copyEvent at +0x648) — G7 study (verified): same argument and callback contract as
+  15.8.8, the init slot moved only because IOHIDFamily grew by two slots, no kernel-side polling, no in-kernel thermal action;
+  G8 the donor's IOService-vtable import lands on iOS 17's `__ZTV9IOService`. Also required: 300 rebound pointers, no
+  unbound private dependency, single Tigris personality `charger,sn2400`, kalloc walk 214/214, no byte outside the Orion
+  slot + prelink info. Tests cover a mis-bound helper (G3), swapped lookup helpers (G6) and an unbound I2C metaclass (G5).
+- **B1 build:** kernel **4021bd6f** = P1 kernel 55e70708 + SN2400, changes only in the Orion slot (__TEXT 8340,
+  __TEXT_EXEC 44532, __DATA_CONST 15009, __DATA 33 bytes) and __PRELINK_INFO; bundle holds: gauge (P1-hold-hdq re-enabled:
+  with an HDQm provider present it would start), baseband, mesa, isp, stockholm, and the charger personality (PMU stage).
+  TriStar stays enabled (P3 passed). No pmu-debug / sn2400-* boot-args.
+- **B1 checks:** tigris@75 gets AppleSN2400Charger (registered); its 8 sensors (VQ0u IQ0u IQ0B VQ0c TQ0j VQ0B WQ0u QQ0u,
+  group "Charger") appear as AppleARMPMUTempSensor/PowerSensor; no I2C errors / failed lines in the kernel log; PMU still clean;
+  boottime constant 10 min; phone cool. Expected writes: only interrupt masks (regs 1-3 = 0xff) at start. **Stop:** panic,
+  reset, I2C error flood, any sign of input-limit activity (AppleARMPMUCharger is held, so regs 0x09/0x0d/0x10 cannot be
+  written), warmth.

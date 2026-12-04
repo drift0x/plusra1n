@@ -125,3 +125,45 @@ class WalkAndHoldTests(unittest.TestCase):
                              'charger,passthrough')
         with self.assertRaisesRegex(PortError, 'keep the string length'):
             hold_personality(self.kc.data, self.kc, 'com.apple.driver.AppleARMPMU', 'AppleARMCharger', 'IONameMatch', 'charger', 'x')
+
+
+SN_PROFILE = ROOT / 'profiles/targets/n66ap-21H461/sn2400-bindings.json'
+
+
+class SN2400ProfileTests(unittest.TestCase):
+    def test_bindings_and_both_boards(self):
+        spec = json.loads(SN_PROFILE.read_text())
+        self.assertEqual(len(spec['bindings']), 20)
+        self.assertEqual(spec['bindings']['0xfffffff005c801dc'], '0xfffffff005f1d1e0')     # native TempSensor factory
+        self.assertEqual(spec['checks']['vtable'], ['0xfffffff006dbf9f8', '0xfffffff006debeb8', 46])
+        self.assertEqual(json.loads((ROOT / 'profiles/targets/n66map-21H461/sn2400-bindings.json').read_text()), spec)
+
+
+@unittest.skipUnless(K17.is_file() and DONOR.is_file(), 'iOS 17 kernel or the N66 15.8.8 donor not present on this Mac')
+class SN2400GateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from plusra1n.kc import KC
+        from plusra1n.kernel_chestnut import symbols
+        cls.k, cls.d = KC(K17), KC(DONOR)
+        cls.kn, cls.ka = symbols(cls.k)
+        _, cls.da = symbols(cls.d)
+        cls.b = {int(a, 16): int(v, 16) for a, v in json.loads(SN_PROFILE.read_text())['bindings'].items()}
+
+    def gates(self, bindings):
+        from plusra1n.kernel_sn2400_17 import identity_gates
+        return identity_gates(self.k, self.d, bindings, self.kn['___cxa_pure_virtual'], self.ka, self.da)
+
+    def test_gates_pass_on_the_real_kernels(self):
+        self.assertEqual(self.gates(self.b)['charger_vtable_slots'], 46)
+
+    def test_a_wrong_helper_or_platform_binding_is_refused(self):
+        bad = dict(self.b); bad[0xfffffff005d624a4] = 0xfffffff005f14450          # helper bound to its neighbour
+        with self.assertRaisesRegex(PortError, 'G3'):
+            self.gates(bad)
+        bad = dict(self.b); bad[0xfffffff005b2e4d0] = 0xfffffff005a4823c          # swap the two lookup helpers
+        with self.assertRaisesRegex(PortError, 'G6'):
+            self.gates(bad)
+        bad = dict(self.b); del bad[0xfffffff006d1bb00]                            # I2C metaclass unbound
+        with self.assertRaisesRegex(PortError, 'G5'):
+            self.gates(bad)

@@ -1,0 +1,134 @@
+{
+ "schema": 1,
+ "scope": "N66 15.8.8 -> A9 iPad 16.1 SN2400 private bindings for NT5; addresses only. Derived and proven by tools/derive_sn2400_bindings.py. Target side carried to the new build by tools/rechain_bindings.py. Target side carried to the new build by tools/rechain_bindings.py.",
+ "bindings": {
+  "0xfffffff005b2e4d0": "0xfffffff005a48104",
+  "0xfffffff005b2e608": "0xfffffff005a4823c",
+  "0xfffffff005b2e928": "0xfffffff005a4855c",
+  "0xfffffff005b2e9b4": "0xfffffff005a485e8",
+  "0xfffffff005c801dc": "0xfffffff005f1d1e0",
+  "0xfffffff005d62348": "0xfffffff005f142d4",
+  "0xfffffff005d62368": "0xfffffff005f142f4",
+  "0xfffffff005d62430": "0xfffffff005f143b8",
+  "0xfffffff005d62444": "0xfffffff005f143cc",
+  "0xfffffff005d6245c": "0xfffffff005f143e4",
+  "0xfffffff005d62460": "0xfffffff005f143e8",
+  "0xfffffff005d624a4": "0xfffffff005f1442c",
+  "0xfffffff005d624c8": "0xfffffff005f14450",
+  "0xfffffff005d6252c": "0xfffffff005f144b4",
+  "0xfffffff005d62548": "0xfffffff005f144d0",
+  "0xfffffff006d1bb00": "0xfffffff006ccc708",
+  "0xfffffff0079a6c00": "0xfffffff007addc58",
+  "0xfffffff0079a6c08": "0xfffffff007addc60",
+  "0xfffffff0079b0720": "0xfffffff007b32520",
+  "0xfffffff0079b07a0": "0xfffffff007b325a0"
+ },
+ "checks": {
+  "dispatcher_0": [
+   "0xfffffff005d6252c",
+   "0xfffffff005f144b4"
+  ],
+  "dispatcher_1": [
+   "0xfffffff005d62548",
+   "0xfffffff005f144d0"
+  ],
+  "alloc": [
+   "0xfffffff005d62398",
+   "0xfffffff005f14324"
+  ],
+  "vtable": [
+   "0xfffffff006dbf9f8",
+   "0xfffffff006debeb8",
+   46
+  ],
+  "cell": [
+   "0xfffffff0079b07a0",
+   "0xfffffff007b325a0"
+  ],
+  "smc_slot": "0xfffffff006df5f38"
+ },
+ "rechain": {
+  "0xfffffff0059b7100": {
+   "new": "0xfffffff005a48104",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff0059b7238": {
+   "new": "0xfffffff005a4823c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff0059b7558": {
+   "new": "0xfffffff005a4855c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff0059b75e4": {
+   "new": "0xfffffff005a485e8",
+   "how": "code via pointer slots mapped by structure, agreeing with a masked candidate"
+  },
+  "0xfffffff005f14370": {
+   "new": "0xfffffff005f142d4",
+   "how": "code: unique masked match, 33 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f14390": {
+   "new": "0xfffffff005f142f4",
+   "how": "code: unique masked match, 17 instructions (same shape, different immediates)"
+  },
+  "0xfffffff005f14458": {
+   "new": "0xfffffff005f143b8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f1446c": {
+   "new": "0xfffffff005f143cc",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f14484": {
+   "new": "0xfffffff005f143e4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f14488": {
+   "new": "0xfffffff005f143e8",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f144cc": {
+   "new": "0xfffffff005f1442c",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f144f0": {
+   "new": "0xfffffff005f14450",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f14554": {
+   "new": "0xfffffff005f144b4",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f14570": {
+   "new": "0xfffffff005f144d0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff005f1d1dc": {
+   "new": "0xfffffff005f1d1e0",
+   "how": "code: unique masked match, 17 instructions (same instruction bytes)"
+  },
+  "0xfffffff006ce8178": {
+   "new": "0xfffffff006ccc708",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (1 in the old build)"
+  },
+  "0xfffffff007a05c58": {
+   "new": "0xfffffff007addc58",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (8 in the old build)"
+  },
+  "0xfffffff007a05c60": {
+   "new": "0xfffffff007addc60",
+   "how": "by reference: re-found references in com.apple.driver.AppleARMPlatform agree (6 in the old build)"
+  },
+  "0xfffffff007a611e0": {
+   "new": "0xfffffff007b32520",
+   "how": "data: same offset in com.apple.driver.AppleARMPMU __DATA (equal size)"
+  },
+  "0xfffffff007a61260": {
+   "new": "0xfffffff007b325a0",
+   "how": "data: same offset in com.apple.driver.AppleARMPMU __DATA (equal size)"
+  }
+ },
+ "rechain_unmapped": [],
+ "checks_note": "21H461 values (SN2400 study 2026-12-04, verified). Informational in the transplant report; the enforced checks are kernel_sn2400_17.identity_gates (G1-G6) and the G8 IOService-vtable import check."
+}

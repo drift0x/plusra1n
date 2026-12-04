@@ -141,7 +141,7 @@ def monitor16(project: Project) -> bytes:
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
-                       rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False) -> dict:
+                       rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -193,6 +193,12 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             require(rehost, 'The D2255 PMU stage is profiled on the re-hosted kernel; drop --no-rehost.')
             from .kernel_d2255_17 import apply_d2255_17
             patched, pmu_record = apply_d2255_17(project, patched, work)
+        # Research (SN2400 plan, REHOST.md): the phone's tigris charger-chip driver into the AppleOrion slot, after the PMU.
+        sn2400_record = None
+        if sn2400:
+            require(pmu, 'The SN2400 stage needs the D2255 PMU stage (--pmu): tigris interrupts and the charger hold come from it.')
+            from .kernel_sn2400_17 import apply_sn2400_17
+            patched, sn2400_record = apply_sn2400_17(project, patched, work)
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder
@@ -226,7 +232,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record,
                 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
