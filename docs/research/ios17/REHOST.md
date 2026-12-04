@@ -1791,7 +1791,7 @@ PMUConfiguration 2000 / IOAccessoryUSBCurrentLimit 2100 throughout, IsCharging Y
 
 - **CV setpoint ≈ 4.28 V** (IC-autonomous; gauge voltage creeping 4266 → 4280 as current falls), below the 4.30 V stop and the
   pack's 4342 mV maximum. Current tapered monotonically 414 → 66 mA; the >300 mA-at-≥4270 mV rule never armed for long.
-- **Thermal:** +1.3 K over the hour, peak 28.5 °C.
+- **Thermal:** +1.3 K over the hour, peak 28.5 °C. Owner touch checks (~5 min): felt fine the whole time.
 - **Termination not reached in 60 min** (66 mA, FC 0); at the observed taper (≈ −2.5 mA/min near the end) the IC's own
   termination would come later. Not a fault: same as stock behaviour near full. A run to termination is optional, not required.
 - ChargerConfiguration alternated 0 / 850 (1060 at start): snapshot artefact as predicted above, not a signal.
