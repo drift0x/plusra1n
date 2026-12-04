@@ -2532,3 +2532,7 @@ NULL deref in setProperty). Not our patches. Fix: patch the payload ioreg (one w
 Patched payload ioreg: `ioreg -l` completes, no panic. Our helpers were SIGKILLed by iOS 17's Sandbox ("only launchd is
 allowed to spawn untrusted binaries"); they are now signed with platform-application + container-required=false (new
 prebuilts, verified on the phone). The bootlog helper for the installed 16.7.16 system gets the same entitlements.
+
+### iOS 17 PMU P1 passed (2026-12-04)
+The phone's D2255 PMU driver runs on the re-hosted iOS 17 kernel (RAM-only): AppleD2255PMU + PMURTC registered, boot stage 48,
+no register read/write failures, RTC gives the real date, all held drivers stayed off, stable 10 min. Next: P2 (battery gauge).
