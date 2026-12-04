@@ -135,7 +135,7 @@ class EngineOptInTests(unittest.TestCase):
 
     def test_only_the_rehost_opts_out(self):
         users = sorted(p.name for p in (ROOT / 'src/plusra1n').glob('*.py') if 'version_marker' in p.read_text())
-        self.assertEqual(users, ['kernel_rehost.py', 'kernel_transplant.py'])
+        self.assertEqual(users, ['kernel_rehost.py', 'kernel_sn2400_17.py', 'kernel_transplant.py'])   # stock iOS 17 kernel: no chain marker
         self.assertIn('version_marker=False', (ROOT / 'src/plusra1n/kernel_rehost.py').read_text())
 
 
