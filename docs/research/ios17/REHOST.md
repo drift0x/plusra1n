@@ -1806,3 +1806,32 @@ the PCIe re-host already mapped above (146/151 private bindings, 97 %; slots App
 check that iOS 17's own IONVMeFamily/AppleEmbeddedNVMe attaches to the phone's ANS2 controller. That is RAM-only and
 read-only on storage (match and enumerate only, no mounts and no writes).
 
+### Storage (PCIe + NVMe) under iOS 17 — off-phone study (2026-12-04)
+Read-only; full plan `plusra1n-research/ios17/2026-12-05-pcie-study/pcie-plan.md`. Kernels: k16f 4242a4d2…, k17 5c0822a7…,
+booted charging kernel 743602c2… (every kext touched here is byte-identical between k17 and it).
+- **Needed:** AppleS8000PCIe + AppleS800xPCIe (provides AppleNVMeMMU). The phone's DT has only `apcie,s8000` / `nvme-mmu,s8000`;
+  S8003 is TSMC-only. No other storage kext is missing (A9 NVMe is a PCIe endpoint; no ANS2/RTBuddy piece).
+- **Parent layout changed:** iOS 17 AppleEmbeddedPCIE 0x208 → 0x210 bytes (vtable 250 → 251), AppleEmbeddedPCIEPort 0xb80 → 0xb98
+  (263 → 264). The S800x/S8000 code would mis-index both. Plan: transplant 16.7.16's own AppleEmbeddedPCIE as a same-bundle
+  replace (as R3a for ApplePMGR), so the whole PCIe stack is the one the phone ran on 16.x.
+- **Slots:** PC1 AppleEmbeddedPCIE(16) → AppleEmbeddedPCIE (3 rebound words to the identical +0x1f8 port-control lookup; evicts
+  AppleT8010PCIe; needs `fold_adrp_add`, 267 veneers = 3204/4560 spare bytes); PC2 S800xPCIe → AppleT8010PCIe; PC3 S8000PCIe →
+  AppleT8010PDMAudio. No clash with R1–R3b, D2365PMU, Orion.
+- **Bindings:** the 5 unmapped PCIe targets are all inside AppleEmbeddedPCIE, so they become internal; the new external set
+  (123: IOPCIFamily, ARMPlatform, IODART) is 122/122 rechained (`aep16-17.json`) + 56/56 agreement with `pcie-private-17.json`.
+- **ABI:** parent sizes, vtable lengths and kalloc_type signatures equal for IOService/IOPCI*/AppleARMFunction/IOMapper; one
+  inherited-slot mismatch: ApplePCIEHostBridge slot 160 (`powerStateDidChangeTo`, iOS 17 IOPCI2PCIBridge override 0x654d290) →
+  needs a `slot_overrides` entry. iOS 17's AppleEmbeddedNVMeController (IOPCIMatch 0x2002106b) binds the phone's s3e as on 16.x.
+  Aliasing apcie to `apcie,t8010` rejected (A10 PHY sequences on A9 silicon).
+- **NAND writers** are all in IONVMe and above (NVRAM, panic log, Effaceable, format/FW update, APFS). Holds: H1 NVMe IOPCIMatch
+  → 0xdead106b; H2 AppleBasebandPCI `baseband-pcie` → `baseband-hold` (iOS 17 matches the phone's node); H3 Effaceable provider;
+  H4 apfs IOProviderClass IOMedia → IOMediX; H5 NVRAM/panic-log namespaces (open).
+- **Steps:** O1 profile, O2 `kernel_pcie_17` (PC1–PC3 with walk/confinement/slot-pointer checks), O3 identity gates, O4 build
+  checks, O5 holds, O6 baseline storage ioreg + `nvram -p` on 16.x, O7 IONVMe 17 NVRAM/panic-log study → H5.
+  Boots: **E1** (H1+H2, NAND-write-free: no NVMe driver) expects s3e@0 `pci106b,2002` IOPCIDevice with no driver and AppleNVMeMMU;
+  E2 (H2+H3+H4, after O7 + owner OK) expects the SSD media + GPT, no APFS; E3 releases APFS only.
+- UNVERIFIED: 16.7.16 AppleEmbeddedPCIE on iOS 17 IOPCIFamily beyond structure (8 changed vtable bodies, config-shadow layout);
+  IODART call args; rechain is structural only; `fold_adrp_add` capacity; IONVMe 17 vs the phone's S3E firmware/NAND format;
+  IODTNVRAM and panic-log behaviour; namespace types; `manual-enable` keeping ports 1–2 down; literal hold strings; extra
+  launchd jobs in the restore ramdisk.
+
