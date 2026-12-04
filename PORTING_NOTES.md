@@ -2527,3 +2527,8 @@ lock). An entry near IOResources is set on read without being initialised; bisec
 Payload ioreg's uninitialised `-o` probe flag makes plain `ioreg` IOServiceOpen every entry under the iOS 17 userland;
 opening CoreAnalyticsHub without its entitlement hits an Apple bug (failed initWithTask ignored → uninitialised client →
 NULL deref in setProperty). Not our patches. Fix: patch the payload ioreg (one word) or use `ioreg -a`. Details: REHOST.md.
+
+### iOS 17: ioreg fix confirmed; ramdisk helpers signed with entitlements (2026-12-04)
+Patched payload ioreg: `ioreg -l` completes, no panic. Our helpers were SIGKILLed by iOS 17's Sandbox ("only launchd is
+allowed to spawn untrusted binaries"); they are now signed with platform-application + container-required=false (new
+prebuilts, verified on the phone). The bootlog helper for the installed 16.7.16 system gets the same entitlements.

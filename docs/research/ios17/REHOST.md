@@ -997,3 +997,15 @@ load-command change, trust-cached only when asked. Entry: `usr/sbin/ioreg` (sha2
 entitlements platform-application + container-required=false kept; new cdhash 3f4a0811…, not trust-cached as before).
 Bundle rebuilt with kernel e7eeca3c (unchanged). Expected on the next boot: `ioreg -w0` and `ioreg -l` complete with no
 `,reachable`/`,!reachable`, no panic.
+
+### ioreg fix confirmed; the helpers were being killed by the iOS 17 Sandbox (2026-12-04, on hardware)
+Fifth userland-17 boot (bundle with the patched payload ioreg): `ioreg -w0` (308 lines) and `ioreg -l -w0` (5739 lines)
+both exit 0, no `reachable` tags, phone stays up (`sw_vers` 17.7.11 afterwards). **ioreg panic fixed.**
+Separately, `plusra1n-dmesg` and `plusra1n-statfs` (our ramdisk helpers, ad-hoc signed with no entitlements) are SIGKILLed at
+exec under the iOS 17 userland. A copy re-signed with the payload tools' two entitlements (platform-application,
+com.apple.private.security.container-required=false), run from a RAM tmpfs (`mount_tmpfs /mnt1`), works and prints the
+kernel log, which names the cause 63 times: `Sandbox: hook..execve() killing <unsigned>[pid=…, uid=0]: only launchd is
+allowed to spawn untrusted binaries`. Fix: `install_statfs_helper` signs every helper (statfs, dmesg, bootlog) with
+`tools/statfs/helper-entitlements.plist`, which is part of the prebuilt key; new prebuilts (statfs d0125…, dmesg c882c…,
+bootlog 8170f…) verified on the phone from tmpfs (statfs and dmesg exit 0). Kernel log saved in
+plusra1n-research/ios17/2026-12-04-userland17/dmesg-userland17.txt.
