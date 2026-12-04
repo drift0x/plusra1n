@@ -48,6 +48,20 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(len(old), len(new))
         self.assertEqual(HOLDS['H1'][3:], ('0x2002106b', '0xdead106b'))
 
+    def test_e2_releases_nvme_but_holds_every_nand_writer(self):
+        from plusra1n.kernel_pcie_17 import CODE_HOLDS, HOLDS, VARIANTS
+        e2 = VARIANTS['e2']
+        self.assertNotIn('H1', e2)
+        self.assertEqual(set(e2), {'H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', 'H5a', 'H5b', 'H5c'})
+        for hid in e2:
+            if hid in CODE_HOLDS:
+                va, old, new, why = CODE_HOLDS[hid]
+                self.assertEqual(len(old), len(new))
+                self.assertGreater(len(why), 20)
+            else:
+                self.assertEqual(len(HOLDS[hid][3]), len(HOLDS[hid][4]), hid)
+        self.assertEqual(CODE_HOLDS['H5b'][2], (0x52800000, 0xd65f03c0))      # mov w0,#0; ret
+
     def test_build_requires_the_charging_kernel(self):
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
         self.assertIn("require(sn2400 and charging, '--pcie is profiled on the P5 charging kernel", src)
@@ -75,6 +89,17 @@ class BuildTests(unittest.TestCase):
         bad['checks']['parent_slots'][0]['target'] = '0xfffffff0077e21e4'
         with self.assertRaisesRegex(PortError, 'slot 160'):
             gates(self.kc, bad)
+
+    def test_code_holds_match_the_p5_ionvme_bytes(self):
+        import struct
+        from plusra1n.kernel_pcie_17 import CODE_HOLDS, apply_code_hold
+        data = KC_P5.read_bytes()
+        for hid, (va, old, new, _) in CODE_HOLDS.items():
+            self.assertEqual(struct.unpack_from(f'<{len(old)}I', data, self.kc.offset(va)), old, hid)
+            out = apply_code_hold(data, self.kc, hid)
+            self.assertEqual(struct.unpack_from(f'<{len(new)}I', out, self.kc.offset(va)), new, hid)
+            with self.assertRaisesRegex(PortError, 'refusing'):
+                apply_code_hold(out, self.kc, hid)
 
     def test_ios17_twins_still_name_the_classes_before_the_stages(self):
         from plusra1n.kernel_pcie_17 import check_unique_classes
