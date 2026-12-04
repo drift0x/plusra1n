@@ -1054,3 +1054,15 @@ O4 workflow (contracts / loose calls + kalloc_type / devicetree, adversarial ver
   reboot/halt — halt powers the PMU off), no sleep (Quiesce writes 0x400 and calls the re-hosted PMGR's S2RT).**
 - Full P1 dry run on the re-hosted kernel passes: gates, transplant, walk 214/214, charger hold, all six devicetree holds
   applied to the real bundle devicetree.
+
+### P1 built: first iOS 17 kernel with the D2255 PMU driver (2026-12-04, not booted)
+`ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu` → kernel raw **55e70708** = e7eeca3c (last booted) with
+changes ONLY inside the D2365 slot segments (__TEXT 5769, __TEXT_EXEC 35902, __DATA_CONST 3697, __DATA 49 bytes) and
+__PRELINK_INFO; 0 bytes elsewhere. Gates passed, kalloc walk 214/214, 906 pointers, 357855 slide offsets, 108 veneer bytes,
+charger personality held. Bundle: same bootchain/SEP/iBEC patches, iOS 17 userland, devicetree holds P1-hold-tristar/hdq/
+baseband/mesa/isp/stockholm, helpers signed with entitlements.
+**P1 checks (read-only over SSH):** `ioreg -c AppleD2255PMU` registered on i2c0/pmu with a PMURTC child; IOPMUBootStage 48;
+kernel log has the start line `NT1 D2255 provider=… I2C=…` and no `_writeRegs failed` / `_readRegs failed` / `modReg failed`;
+tigris has no driver; TriStar, gauge, charger, baseband, mesa, ISP, NFC unmatched; `kern.boottime` constant over 10 min
+(watchdog now active); phone not warm. **Stop:** panic, reset, lost USB, write-failure lines, warmth → force-reset to DFU.
+**Rules:** force-reset only (no reboot/halt), no sleep, phone attended.
