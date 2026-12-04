@@ -8,6 +8,7 @@ import hashlib
 import os
 import platform
 import plistlib
+import re
 import shutil
 import struct
 import socket
@@ -1162,6 +1163,63 @@ def augment_trustcache(blob: bytes, extra_cdhashes) -> bytes:
     return struct.pack('<I', version) + uuid + struct.pack('<I', len(ordered)) + body
 
 
+def parse_cdhash(codesign_output: str) -> str:
+    """The `CDHash=` line of `codesign -dvvv` (40 hex chars: the 20-byte cdhash the trust cache holds)."""
+    found = re.findall(r'^CDHash=([0-9a-f]{40})$', codesign_output, re.M)
+    require(len(found) == 1, 'codesign did not report exactly one CDHash.')
+    return found[0]
+
+
+def restamp_binary(project: Project, binary: Path, spec: dict) -> str:
+    """Give a legacy LC_VERSION_MIN_IPHONEOS Mach-O a modern LC_BUILD_VERSION (vtool), re-sign it ad hoc keeping its
+    identifier (ldid names it after the file), and return its new cdhash. Research, macOS + Xcode + ldid only."""
+    for tool in ('xcrun', 'ldid', 'codesign'):
+        require(shutil.which(tool) is not None, f'{tool} is needed to re-stamp {binary.name} (research only).')
+    identifier = spec.get('identifier', binary.name)
+    folder = Path(tempfile.mkdtemp(prefix='restamp-', dir=binary.parent))
+    try:
+        named = folder / identifier
+        stamped = folder / f'{identifier}.stamped'
+        shutil.copyfile(binary, named)
+        project.run(['xcrun', 'vtool', '-set-build-version', spec.get('platform', 'ios'), spec['minos'], spec['sdk'],
+                     '-replace', '-output', stamped, named])
+        stamped.replace(named)
+        project.run(['ldid', '-S', named])
+        info = subprocess.run(['codesign', '-dvvv', named], capture_output=True, text=True)
+        require(f'Identifier={identifier}\n' in info.stderr, f'{identifier}: re-signed identifier changed.')
+        lc = subprocess.run(['otool', '-l', named], capture_output=True, text=True).stdout
+        require('LC_VERSION_MIN_IPHONEOS' not in lc and 'LC_BUILD_VERSION' in lc, f'{identifier}: re-stamp failed.')
+        cdhash = parse_cdhash(info.stderr)
+        binary.write_bytes(named.read_bytes())   # same inode: keeps the ramdisk file's root owner and mode
+        return cdhash
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def apply_ramdisk_extra(project: Project, work: Path, images: Path, ticket: bytes, spec: dict) -> list:
+    """Research-only ramdisk edits for a kernel-swap bundle (profiles/targets/<t>/ramdisk-extra.json): re-stamp the
+    listed binaries in place and return their new cdhashes as trust-cache entries."""
+    require(spec.get('schema') == 1, 'Unexpected ramdisk-extra.json.')
+    items = [r for r in spec.get('restamp', []) if r.get('enabled', True)]
+    if not items:
+        return []
+    dmg = work / 'ramdisk.dmg'
+    project.run([project.tool('img4'), '-i', images / 'ramdisk.img4', '-o', dmg])
+    entries = []
+    with attached(project, dmg, work / 'mount-ramdisk') as mount:
+        for item in items:
+            target = mount / item['path']
+            require(target.is_file(), f"Ramdisk has no {item['path']}.")
+            cdhash = restamp_binary(project, target, item)
+            entries.append({'id': f"{item['id']} (re-stamped)", 'cdhash': cdhash, 'hash_type': 2, 'flags': 0})
+            say(f"Ramdisk for this kernel test: {item['path']} re-stamped to LC_BUILD_VERSION "
+                f"{item.get('platform', 'ios')} {item['minos']}/{item['sdk']} (cdhash {cdhash[:12]})", 'info')
+    make_image(project, dmg, images / 'ramdisk.img4', ticket, 'rdsk', raw=True)
+    (images / 'build.im4m').unlink(missing_ok=True)
+    dmg.unlink()
+    return entries
+
+
 def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
@@ -1199,11 +1257,17 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     # platform binaries through its designed trust-cache path (iOS 17 no longer grants platform to cs_enforcement_disable
     # no-CMS binaries, so the SSHRD shim restored_external / dropbear must be trust-cached or launchd RB_PANICs
     # "unexpected exec of non-platform binary"). Only this research bundle's trustcache is augmented.
+    # iOS 17 kills a main binary that still carries the legacy LC_VERSION_MIN_IPHONEOS (the SSHRD dropbear): the
+    # research ramdisk may re-stamp such binaries; their new cdhashes join the trust cache below.
+    restamped = []
+    rd_file = other.target_dir / 'ramdisk-extra.json'
+    if rd_file.is_file():
+        restamped = apply_ramdisk_extra(project, work, images, ticket, load_json(rd_file))
     tc_file = other.target_dir / 'trustcache-extra.json'
-    if tc_file.is_file():
-        tc_spec = load_json(tc_file)
+    if tc_file.is_file() or restamped:
+        tc_spec = load_json(tc_file) if tc_file.is_file() else {'schema': 1, 'cdhashes': []}
         require(tc_spec.get('schema') == 1, 'Unexpected trustcache-extra.json.')
-        extra = [c for c in tc_spec['cdhashes'] if c.get('enabled', True)]
+        extra = [c for c in tc_spec['cdhashes'] if c.get('enabled', True)] + restamped
         if extra:
             base_tc = work / 'trustcache.base.bin'
             project.run([project.tool('img4'), '-i', images / 'trustcache.img4', '-o', base_tc])
@@ -1254,6 +1318,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     record = receipt(project, images, 'ios16-sshrd', ticket, identity,
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
                       'devicetree_patches': [p['id'] for p in swap_dt], 'ibec_patches': [p['id'] for p in swap_ibec],
+                      'ramdisk_restamped': [{'id': r['id'], 'cdhash': r['cdhash']} for r in restamped],
                       'base_bundle': str(source), 'research_unverified': True,
                       'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
     check_images(images)

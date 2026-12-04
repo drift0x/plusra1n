@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "note": "Research ramdisk edits for the iOS 17 kernel-swap SSHRD only. iOS 17 kills main binaries that still carry the legacy LC_VERSION_MIN_IPHONEOS load command (no platform); the SSHRD dropbear is one, so SSH over USB never answers. Each entry is re-stamped with vtool to LC_BUILD_VERSION (same as restored_external, which runs), re-signed ad hoc keeping its identifier, and its new cdhash is added to the loaded trust cache. docs/research/ios17/REHOST.md.",
+  "restamp": [
+    { "id": "dropbear", "path": "usr/local/bin/dropbear", "identifier": "dropbear", "platform": "ios", "minos": "12.0", "sdk": "16.0" }
+  ]
+}

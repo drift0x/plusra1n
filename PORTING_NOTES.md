@@ -2433,3 +2433,13 @@ Not built yet; nothing about NT7 has run on the phone.
   engine support to mirror `trustcache-extra.json` as a per-target `ramdisk-extra.json` applied only to the kernel-swap
   bundle. Verified off-phone the vtool+ldid flow yields a valid signed arm64 Mach-O with a new cdhash. Needs the phone
   in DFU to test → waiting for the user's go. Full write-up: docs/research/ios17/REHOST.md.
+- 2026-12-04 (iOS 17, on hardware): **change #1 tested, no effect; real finding: the phone is not on USB at all.** Built
+  the kernel-swap SSHRD with dropbear re-stamped (`ramdisk-extra.json` → vtool `LC_BUILD_VERSION ios 12.0/16.0`, ldid
+  re-sign keeping `Identifier=dropbear`, new cdhash `8f02cd61…` auto-added to the trust cache; kernel raw 278a3f5c
+  unchanged), booted RAM-only from DFU: SSH still silent for 180 s. While it ran, `ioreg -p IOUSB` on the Mac showed no
+  Apple device (no vendor 0x05ac) and `irecovery` found nothing. **Correction:** the zero-byte `Connection reset by
+  peer` is iproxy's no-device signature, so the earlier "dropbear forks and dies" reading was wrong; the blocker is that
+  the phone never enumerates as a USB device. Engine: `apply_ramdisk_extra`/`restamp_binary`/`parse_cdhash` in
+  sshrd.py (research kernel-swap bundles only), receipt field `ramdisk_restamped`, tests/test_ramdisk_extra.py; 431
+  tests pass. Next: read the phone screen (`USB init done` vs `USB init FAIL` / `Unable to get USB device controller`
+  / `Didn't find AppleUSBDeviceMux`), then the A9 USB device port under the iOS 17 kernel.

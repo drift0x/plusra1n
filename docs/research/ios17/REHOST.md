@@ -439,3 +439,26 @@ it is cleanly eliminated and the next suspect is a startup MIG/syscall mismatch 
 
 **Not yet done / needs the user:** this is a RAM-only boot of the research kernel-swap bundle, but it still needs the
 phone in DFU. Awaiting the user's go before any phone step.
+
+### Test of change #1 (2026-12-04, on hardware): no change — and the phone is not on USB at all
+Booted the kernel-swap SSHRD (kernel raw 278a3f5c unchanged from the previous boot; the only delta is dropbear
+re-stamped to `LC_BUILD_VERSION ios 12.0/16.0`, re-signed `Identifier=dropbear`, cdhash `8f02cd61…` added to the
+loaded trust cache: 252 entries). Result: SSH did not answer in 180 s, same `Connection reset by peer` probes.
+
+**New measurement (Mac side, read-only, while the phone was still running that boot):** `ioreg -p IOUSB` shows **no
+Apple device at all** (no `idVendor = 1452` anywhere; only an unrelated mouse), and `irecovery -q` finds nothing. The
+phone never enumerates as a USB device under the iOS 17 kernel.
+
+**Correction to the diagnosis above.** Points 1 and 3 were wrong: a zero-byte `Connection reset by peer` is what
+`iproxy` produces when **no device is attached** (it accepts locally, fails to reach usbmux, and resets). It is the same
+line every good 16.x boot logs before the phone appears, so it never showed that a child was forked or that dropbear
+died. The dropbear load-command difference (point 4) is real, but nothing so far shows it matters: the chain fails
+before any TCP connection reaches the phone. The re-stamp is kept in the research bundle (harmless, research-only; it
+removes a later suspect) but is **unproven**.
+
+**Where the blocker really is:** between restored_external creating the USB device controller and the phone appearing
+on the Mac's USB bus. Off-phone facts that still stand: restored_external prints the ASCII face whether USB init
+succeeded or failed (`USB init done` / `USB init FAIL` is the line just before it); it loops forever printing
+`Unable to get USB device controller` if no controller exists; and it prints `Didn't find AppleUSBDeviceMux, trying
+again` while waiting for the mux. The next datum needed is which of those lines the phone's screen shows, then why the
+A9 USB device port (AppleSynopsysOTGDevice + USB PHY under the re-hosted iOS 16 PMGR) does not go on the bus.
