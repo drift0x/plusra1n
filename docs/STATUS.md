@@ -56,12 +56,18 @@ grew out of is paused in-tree.
 
 ## Still open
 
-- **iOS 16.7.16 (`n66ap-20H392`)**: full hardware validation of Touch ID,
-  Wi-Fi, camera, and TrollStore; the TSMC (`n66map-20H392`) target exists but has not been run on a TSMC phone.
+- **iOS 16.7.16 (`n66ap-20H392`)**: remaining hardware validation — camera and TrollStore (untested on this build), and
+  on-network Wi-Fi use (the Wi-Fi **firmware loads**: `AppleBCMWLANCore FirmwareLoaded = Yes` in the 2026-12-02 smoke
+  test, so only associating to a network is unconfirmed). Touch ID is covered by its own item below. The TSMC
+  (`n66map-20H392`) target exists but has not been run on a TSMC phone.
   `WL3` (the 16.1 Wi-Fi dext allowlist edit) is **not needed** on 16.7.16: the image check it works around is skipped
   by `ioimageloader.debug.csr-access=1`, and 16.7.16 already loads Wi-Fi firmware without it.
-- Touch ID: enrolls and matches, but the owner reports it stops recognizing after one or two unlocks. Three
-  hypotheses and a 2-minute on-device test to tell them apart: [research/TOUCHID.md](research/TOUCHID.md).
+- Touch ID: enrolls and matches, but the template never **persists or updates** — root-caused. The phone's 15.8.8 SEP
+  rejects iOS 16's catacomb template-store commands `0x6b`/`0x6c` (reply `0xff` → `transact -> 22`) while accepting
+  every other command; so each post-match template update fails, which loses the print after a reboot **and** stops
+  recognition after one or two unlocks (one bug, both symptoms). Next step is a stock-15.8.8 comparison capture
+  (on-device, owner-gated); the likely fix is an AP-userland save-flow shim, not a kernel-driver swap. Full analysis:
+  [research/TOUCHID.md](research/TOUCHID.md).
 - Bluetooth: the firmware **is** present (built into the iPad's `BlueTool` as the 6s Plus "Pinotnoir" BCM4350C5
   images). The one failure we logged predates the Wi-Fi fix: BlueTool couldn't read the Wi-Fi vendor, so it couldn't
   choose Murata vs USI. Re-check on device; see [research/BLUETOOTH.md](research/BLUETOOTH.md).

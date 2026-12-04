@@ -120,3 +120,55 @@ Still open — candidates for why the 15.8.8 SEP answers 0xff only to the store 
 
 Artifacts (outside the repo): both kernels' disassembly of AppleSEPGenericTransfer/AppleMesaSEPDriver, libBKDM1 and
 BiometricSupport from both shared caches, and the syslog excerpts, in ~/Developer/plusra1n-research/touchid/.
+
+## Candidate 1 refuted; both symptoms unified (2026-12-04, off-phone from the captured syslog)
+Re-read the already-captured enrollment syslog (`~/Developer/plusra1n-research/touchid/enroll-syslog-excerpt.txt`),
+tabulating every `AppleSEPGenericTransfer::sendRawMessage` (AP→SEP) against its `sepMessageHandler` reply (SEP→AP) by
+`request` byte and `command`:
+
+- **Every** command the port sends uses `request = 0xfc` (a few multi-part transfers use `0xfd`/`0xfe`). The SEP
+  accepts ~40 distinct commands this way — `0x1` (GetCmdProtocolVersion), `0x6`, `0x7`, `0x15`–`0x5f`, `0x6a`, … —
+  replying with `request = 0xfc`.
+- The **only** commands the SEP rejects (`request = 0xff`) are **`0x6b`** (GetCatacombState, Mesa cmd 60) and
+  **`0x6c`** (PrepareSaveCatacomb, Mesa cmd 61) — the template-store group. Their immediate neighbour `0x6a` is
+  accepted.
+
+Consequences:
+- **Candidate 1 (GT message-header / request encoding) is refuted.** Accepted and rejected commands carry the *same*
+  `request = 0xfc`; the discriminator is the command number alone, not how the message is packed. A GT/userland
+  reformat shim cannot help.
+- **Candidate 2 (global protocol-version precondition) is unlikely.** Command `0x1` (GetCmdProtocolVersion) is accepted
+  and the session is otherwise healthy; the rejection is specific to the catacomb store group, not a handshake the
+  whole session failed.
+- **One root cause, both symptoms.** "Fingerprint gone after a restart" and the owner's original "stops recognizing
+  after one or two unlocks" are the **same** bug. After every successful match iOS 16 runs a template update whose save
+  path issues `0x6b`/`0x6c`; the SEP answers `0xff` → `transact -> 22` (kIOReturnBadArgument) →
+  `saveTemplateListAfterTemplateUpdate` fails. The template is never committed (lost on reboot) and the failed update
+  invalidates the in-RAM template after one or two matches (stops recognising without a reboot). So the 2-minute
+  on-device triage above is effectively already answered: it is H-TID2, root-caused — not H-TID1 (the sensor scans
+  fine: all non-store commands succeed) and not H-TID3 (no passcode/attempt-limit involved).
+
+### What this means for the fix (candidate 3 reassessed)
+The phone's 15.8.8 sepOS `sbio` app refuses chip commands `0x6b`/`0x6c` in this port's flow while accepting everything
+else. Two readings remain, and they are **not** separable from this log alone:
+1. the 15.8.8 `sbio` does not implement the catacomb state/save group at all (iOS 16 added it), or
+2. it implements them but refuses them because a command-group-specific precondition the iOS 16 flow does not set
+   (e.g. a per-user catacomb "open"/handle established by a command stock 15.8.8 sends first).
+
+Deciding between them needs the **stock 15.8.8** biometric syslog for comparison (does stock iOS 15 ever send `0x6b`,
+and in what preceding state?) — that is an on-device capture on a stock-restored phone, so it waits for the owner.
+Note the AP-side Mesa command *table* is byte-identical in both kernels (GetCatacombState → `0x6b` in both), so stock
+15.8.8 biometrickitd would send the same `0x6b`; if stock persists templates, reading (1) is wrong and the gap is a
+missing precondition (2) — the more tractable fix. Until then:
+- **Candidate 3 (transplant the 15.8.8 SEP-facing drivers) is necessary-but-not-sufficient on its own:** swapping only
+  `AppleSEPGenericTransfer`/`AppleMesaSEPDriver` leaves iOS 16 `biometrickitd`/`libBKDM1` issuing the same `0x6b`/`0x6c`,
+  so the SEP still sees the same bytes. A fix must change the **userland** save flow (biometrickitd/libBKDM1 /
+  BiometricSupport) to whatever stock 15.8.8 does, or transplant that userland too.
+- Driver-slot fit still holds if a transplant is tried later: `AppleMesaSEPDriver` 15.8.8 `__text` `0x1cf8c` ≤ the
+  16.7.16 slot `0x1d3ac`; `AppleSEPGenericTransfer` 15.8.8 `0x3918` vs 16.7.16 `0x38e0` (15.8.8 is 0x38 bytes larger —
+  would not drop into the 16 slot in place; a transplant needs relocation, not an in-place overwrite).
+
+**Bottom line:** Touch ID enrols and matches (the sensor and SEP matching work); it cannot *persist or update* the
+template because the 15.8.8 SEP rejects the iOS 16 catacomb store commands `0x6b`/`0x6c`. The next decisive step is a
+stock-15.8.8 comparison capture (on-device, owner-gated); the likely fix is an AP-userland save-flow shim, not a
+kernel-driver swap.
