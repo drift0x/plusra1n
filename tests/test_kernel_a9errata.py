@@ -91,6 +91,23 @@ class RealKernelTests(unittest.TestCase):
         for site in PROFILE['nop']:
             self.assertEqual(self.word(out, int(site['va'], 16)), NOP)
 
+    def test_userland17_leaves_the_ios16_mig_shims_out(self):
+        mig = [r for r in PROFILE['rewrite'] if r.get('userland') == 'ios16']
+        self.assertEqual(sorted(r['va'] for r in mig), ['0xfffffff00710e1d0', '0xfffffff00728cd08',
+                                                        '0xfffffff00728cdc0', '0xfffffff00728ce94'])
+        rec16 = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
+        rec17 = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine, userland='17')
+        self.assertEqual((rec16['rewrites'], rec17['rewrites']), (len(PROFILE['rewrite']), len(PROFILE['rewrite']) - 4))
+        out16, out17 = rec16.pop('patched'), rec17.pop('patched')
+        for r in mig:            # iOS 17 userland: the original words stay; iOS 16 userland: the shim is applied
+            va = int(r['va'], 16)
+            self.assertEqual([self.word(out17, va + 4 * n) for n in range(len(r['expected']))], [int(w, 16) for w in r['expected']])
+            self.assertEqual([self.word(out16, va + 4 * n) for n in range(len(r['replacement']))], [int(w, 16) for w in r['replacement']])
+        diff = {i for i in range(0, len(out16), 4) if out16[i:i + 4] != out17[i:i + 4]}
+        shim = {self.kc.offset(int(r['va'], 16)) + 4 * n for r in mig for n in range(len(r['expected']))
+                if r['expected'][n] != r['replacement'][n]}
+        self.assertEqual(diff, shim)
+
     def test_after_the_a10_cpu_pass(self):
         rec = apply_a9_errata(self.kernel, self.kc, PROFILE, original=self.pristine)
         out = rec.pop('patched')

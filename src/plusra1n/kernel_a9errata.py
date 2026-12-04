@@ -47,9 +47,11 @@ from .kernel_fbmark import _b, find_cave, pc_relative
 NOP = 0xd503201f
 
 
-def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None = None) -> dict:
+def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None = None, userland: str = '16') -> dict:
     """Return the patched kernel and a record of what moved where. The A10 block is verified against `original`
-    (the pristine kernel) when given: other passes (kernel_a10cpu) may already have neutralised words inside it."""
+    (the pristine kernel) when given: other passes (kernel_a10cpu) may already have neutralised words inside it.
+    `userland` picks the ramdisk userland the kernel will run: a rewrite tagged `"userland": "ios16"` (the iOS 16 MIG
+    ABI shims) is applied only for '16'; untagged sites always apply."""
     require(profile.get('schema') == 1, 'Unexpected a9-errata schema.')
     out = bytearray(kernel)
     word = lambda va: struct.unpack_from('<I', out, kc.offset(va))[0]
@@ -117,7 +119,8 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
         require(ok, f'A9 patch site {va:#x}: {kind!r} does not allow {expected:#010x} -> {replacement:#010x}.')
         struct.pack_into('<I', out, kc.offset(va), replacement)
 
-    rewrites = profile.get('rewrite', [])
+    require(userland in ('16', '17'), f'Unknown userland {userland!r}.')
+    rewrites = [r for r in profile.get('rewrite', []) if r.get('userland', f'ios{userland}') == f'ios{userland}']
     for site in rewrites:
         va = int(site['va'], 16)
         old_words = [int(w, 16) for w in site['expected']]
@@ -161,5 +164,5 @@ def apply_a9_errata(kernel: bytes, kc, profile: dict, *, original: bytes | None 
         struct.pack_into('<I', out, kc.offset(remove_va + 4 * n), NOP)
     struct.pack_into('<I', out, kc.offset(hook_va), _b(cave_va - hook_va))
     return {'patched': bytes(out), 'removed_a10_words': len(old), 'a9_block_words': len(block), 'nops': len(nops),
-            'patches': len(patches), 'rewrites': len(rewrites),
+            'patches': len(patches), 'rewrites': len(rewrites), 'userland': userland,
             'cave_va': f'{cave_va:#x}', 'hook_va': f'{hook_va:#x}'}

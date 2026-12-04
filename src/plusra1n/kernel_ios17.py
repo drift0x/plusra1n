@@ -141,7 +141,7 @@ def monitor16(project: Project) -> bytes:
 
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
-                       rehost: bool = True, rehost_donor: Path | None = None) -> dict:
+                       rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16') -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -172,7 +172,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         sites = len(profile['sites'])
         # The A9's boot-CPU errata instead of the A10's (before the markers, so they take the next free cave).
         from .kernel_a9errata import apply_a9_errata
-        errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data)
+        errata = apply_a9_errata(patched, kc, load_json(project.profile_path('a9-errata.json')), original=data, userland=userland)
         patched = errata.pop('patched')
         # Re-host the A9 SoC drivers (rehost.json, R1/R2/R3a/R3b): rewrites only the slot kexts' segments, the prelink
         # XML and (R3a) AMFI's three ApplePMGR import words, so the CPU/CTRR/errata words above and the marker caves
@@ -239,7 +239,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     shutil.rmtree(work, ignore_errors=True)
     final = destination / 'kernelcache.im4p'
     record = {'im4p': str(final), 'im4p_sha256': hashlib.sha256(payload).hexdigest(),
-              'raw_sha256': hashlib.sha256(expected).hexdigest(), **info}
+              'raw_sha256': hashlib.sha256(expected).hexdigest(), **info, 'userland': userland}
     project.record('kernel', record)
     say(f"iOS {project.profile['target']['version']} kernel ready ({fmt}, trailer {trailer}, {sites} CTRR sites, A9 errata block, "
         f"{cpu_sites} A10-only CPU instructions neutralised): {final}", 'success')

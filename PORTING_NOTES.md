@@ -2509,3 +2509,8 @@ from the checkers: the DialogPMU base dispatches shutdown (0x400 |= 1, PMU off) 
 the charger IC stays on hardware defaults. Plan: off-phone O1-O6 (profile, build-failing identity gates, whole-body diff
 of all 78 code pairs, close blocking open items, build P1 with TriStar/ARMPMUCharger/HDQ held back), then RAM-only
 boots P1-P4 enabling one driver each, force-reset only, no sleep. Full plan: REHOST.md.
+
+### iOS 17 userland bundle built (2026-12-04)
+`ios17-kernel --userland 17` (kernel 38e3cee3: the SSH-working kernel minus the 4 iOS 16 MIG shims) + kernel-swap bundle
+with the iPad 17.7.11 restore ramdisk/trust cache and the SSH payload (`userland17.json`, `fetch_userland17`). Preflight
+clean. Awaiting a RAM-only boot. Details: REHOST.md.

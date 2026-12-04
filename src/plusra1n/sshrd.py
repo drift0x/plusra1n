@@ -45,10 +45,11 @@ def ssh_archive(project: Project) -> Path:
     return asset(project, 'ssh.tar.gz')
 
 
-def build_ramdisk(project: Project, role: str, work: Path, output: Path, ticket: bytes):
+def build_ramdisk(project: Project, role: str, work: Path, output: Path, ticket: bytes, *, source_im4p: Path | None = None):
     source = work / "source-ramdisk.dmg"
     writable = work / "ssh-ramdisk.dmg"
-    project.run([project.tool("img4"), "-i", resource(project, role, "RestoreRamDisk"), "-o", source])
+    image = source_im4p if source_im4p is not None else resource(project, role, "RestoreRamDisk")
+    project.run([project.tool("img4"), "-i", image, "-o", source])
     with attached(project, source, work / "mount-source", readonly=True) as mount:
         # -copyuid root makes macOS ask for an administrator password (SecurityAgent dialog).
         # Root ownership is required: launchd plists and setuid tools on the ramdisk must be root-owned.
@@ -1247,6 +1248,37 @@ def apply_ramdisk_extra(project: Project, work: Path, images: Path, ticket: byte
     return entries
 
 
+def fetch_userland17(project: Project) -> dict:
+    """The pinned iOS 17 restore ramdisk and trust cache IM4Ps (userland17.json) for an iOS 17 kernel target, fetched from
+    Apple's IPSW by partial download (pzb) and checked by size and sha256; cached under work/userland-inputs."""
+    spec = load_json(project.profile_path('userland17.json'))
+    require(spec.get('schema') == 1, 'Unexpected userland17.json.')
+    source = next((row for row in project.sources if row.get('role') == 'ipad_target'), None)
+    require(source is not None and source.get('url'), f'{project.target} has no pinned iOS 17 IPSW source.')
+    folder = project.work / 'userland-inputs'
+    folder.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for key in ('ramdisk', 'trustcache'):
+        item = spec[key]
+        path = folder / Path(item['member']).name
+        if not (path.is_file() and digest_file(path, ('sha256',))['sha256'] == item['sha256']):
+            staging = Path(tempfile.mkdtemp(prefix='.userland-', dir=folder))
+            try:
+                say(f"Downloading only {item['member']} ({max(1, item['size'] // 1024**2)} MB) from Apple's IPSW...", 'info')
+                project.run([project.tool('pzb'), '-g', item['member'], '-o', 'member.download', source['url']],
+                            cwd=staging, timeout=1800)
+                downloaded = staging / 'member.download'
+                require(downloaded.is_file() and downloaded.stat().st_size == item['size'],
+                        f"{item['member']}: wrong size; check the internet connection and try again.")
+                require(digest_file(downloaded, ('sha256',))['sha256'] == item['sha256'],
+                        f"{item['member']}: does not match its pinned checksum; refusing to use it.")
+                downloaded.replace(path)
+            finally:
+                shutil.rmtree(staging, ignore_errors=True)
+        out[key] = path
+    return out
+
+
 def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
@@ -1280,6 +1312,18 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         if name != 'kernelcache.img4':
             shutil.copyfile(source / name, images / name)
     (images / 'kernelcache.img4').write_bytes(wrap(payload, ticket))
+    # The kernel decides the userland (ios17-kernel --userland): an iOS 17 kernel built without the iOS 16 MIG shims
+    # gets the iPad 17.7.11 restore ramdisk + trust cache with the same SSH payload, instead of the 16.1 ones.
+    userland = kstage.get('userland', '16')
+    require(userland in ('16', '17'), f'{kernel_target} kernel records an unknown userland {userland!r}.')
+    if userland == '17':
+        inputs = fetch_userland17(other)
+        build_ramdisk(project, 'ipad_target', work, images / 'ramdisk.img4', ticket, source_im4p=inputs['ramdisk'])
+        tc_raw = work / 'trustcache17.bin'
+        project.run([project.tool('img4'), '-i', inputs['trustcache'], '-o', tc_raw])
+        make_image(project, tc_raw, images / 'trustcache.img4', ticket, 'rtsc', raw=True)
+        (images / 'build.im4m').unlink(missing_ok=True)
+        say('Userland for this kernel test: iPad 17.7.11 restore ramdisk + trust cache, with the SSH payload', 'info')
     # The kernel target may need extra cdhashes in the LOADED trust cache so AMFI marks those binaries as valid
     # platform binaries through its designed trust-cache path (iOS 17 no longer grants platform to cs_enforcement_disable
     # no-CMS binaries, so the SSHRD shim restored_external / dropbear must be trust-cached or launchd RB_PANICs
@@ -1344,10 +1388,12 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     raw.unlink()
     record = receipt(project, images, 'ios16-sshrd', ticket, identity,
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
+                      'userland': userland,
                       'devicetree_patches': [p['id'] for p in swap_dt], 'ibec_patches': [p['id'] for p in swap_ibec],
                       'ramdisk_restamped': [{'id': r['id'], 'cdhash': r['cdhash']} for r in restamped],
                       'base_bundle': str(source), 'research_unverified': True,
-                      'note': f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel'})
+                      'note': (f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel' if userland == '16'
+                               else f'{kernel_target} kernel with the iOS 17 restore ramdisk + SSH payload on {project.target}\'s bootchain')})
     check_images(images)
     publish_replacing(images, destination)
     project.record(f'build-ios16-sshrd-kernel-{kernel_target}', {'folder': str(destination), 'receipt': record})
