@@ -1,0 +1,325 @@
+{
+  "schema": 1,
+  "donor": {
+    "raw_sha256": "d41bdecb25fe2cf95fd59df26dfcff7987504ec51fc0624946bebb4354512659",
+    "path_hint": "n66ap-20H392 work/kernel-inputs/iphone8_donor/kernel.research.raw (iPhone 8 iOS 16.7.x, decoded)",
+    "AppleARMPlatform_uuid": "b66083b8689e3d3eb117bbbea5b69d6b"
+  },
+  "purpose": "Display D1 (REHOST.md \"Display route decided: (c)\", route2/decision.md D0 panel/display-PMU stages): the phone's display PMU (AppleChestnutDisplayPMU) and panel driver (ApplePinotLCD) from the iPhone 8 16.7.x kernel, re-hosted on the GPU+shims chain kernel. Pinot's personality and the touch personality are held by kernel_display_17 (equal-length IONameMatch renames), so nothing can call Chestnut's only write site. Bindings: tools/derive_rehost_bindings.py against the stage input with the seeds below (route2/e-panel/seeds-ip8.json).",
+  "input_raw_sha256": "32ff35b28d006b4e5a8f74133362a9b4461cfe257d2df92313b77f0e6045b003",
+  "stages": [
+    {
+      "id": "DP1",
+      "enabled": true,
+      "donor_raw_sha256": "d41bdecb25fe2cf95fd59df26dfcff7987504ec51fc0624946bebb4354512659",
+      "keep_personalities": true,
+      "donor": "com.apple.driver.AppleChestnutDisplayPMU",
+      "slot": "com.apple.driver.AppleAOPVoiceTrigger",
+      "slot_note": "decision.md: not AppleCS42L83Audio (its __DATA is exactly Chestnut's 0x150, 0 spare); AppleAOPVoiceTrigger (no dependents, its personality needs AppleSPUAppInterface/aop-voicetrigger, not used by the 21H461 chain): __DATA 0x150 of 0x231, __DATA_CONST 0xed8 of 0x10d0 (route2/e-panel/slot_fit.json)",
+      "purpose": "Chestnut display PMU (TI, i2c0 0x27, phandle 0x4e): handleStart reads register 0x05 once (0x61218cc); register 0x05 is written only from setLDO (0x6121b3c), which only LDOEnable::callFunction (the lcd_ldo / power_ana platform function) reaches",
+      "slot_segments": {
+        "__TEXT": [
+          "0xfffffff005492f00",
+          "0xfffffff005496b15"
+        ],
+        "__TEXT_EXEC": [
+          "0xfffffff005e39000",
+          "0xfffffff005e3e9a8"
+        ],
+        "__DATA": [
+          "0xfffffff007b2f280",
+          "0xfffffff007b2f4b1"
+        ],
+        "__DATA_CONST": [
+          "0xfffffff006db50c0",
+          "0xfffffff006db6190"
+        ]
+      },
+      "bindings": {
+        "0xfffffff0055e6f48": {
+          "target": "0xfffffff005a47f4c",
+          "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+        },
+        "0xfffffff0055e6f88": {
+          "target": "0xfffffff005a47f8c",
+          "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+        },
+        "0xfffffff0055e7100": {
+          "target": "0xfffffff005a48104",
+          "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+        },
+        "0xfffffff0055e75e4": {
+          "target": "0xfffffff005a485e8",
+          "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+        },
+        "0xfffffff006c77620": {
+          "target": "0xfffffff006ccbbb0",
+          "why": "AppleARMPlatform __DATA_CONST: 10 of 10 code references re-found by masked match (12+1+12) all address it"
+        },
+        "0xfffffff006c78178": {
+          "target": "0xfffffff006ccc708",
+          "why": "AppleARMPlatform __DATA_CONST: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+        },
+        "0xfffffff007a09c58": {
+          "target": "0xfffffff007addc58",
+          "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+        },
+        "0xfffffff007a09c68": {
+          "target": "0xfffffff007addc68",
+          "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+        }
+      },
+      "defines_once": [
+        "AppleDisplayPMU",
+        "AppleDisplayPMUFunctionLDOEnable",
+        "AppleChestnutDisplayPMU"
+      ]
+    },
+    {
+      "id": "DP2",
+      "enabled": true,
+      "donor_raw_sha256": "d41bdecb25fe2cf95fd59df26dfcff7987504ec51fc0624946bebb4354512659",
+      "keep_personalities": true,
+      "donor": "com.apple.driver.ApplePinotLCD",
+      "slot": "com.apple.driver.AppleCS46L10Audio",
+      "slot_note": "AppleCS46L10Audio (no dependents; audio-control,cs46l10 is not on the phone): __DATA 0x100 of 0x1d0",
+      "purpose": "Pinot LCD (lcd,pinot under mipi-dsim): personality kept in the profile but HELD by kernel_display_17 (IONameMatch lcd,pinot -> lcdp-hold) until B6. Its _lcdEnable powers the panel through Chestnut LDO1 (lcd_ldo), DCS 0x11/0x29 and reset GPIO 0x4c; power-off DCS 0x28/0x10, reset=1, LDO1 off; a redundant enable panics with the debugger on (0x6bb2cdc)",
+      "slot_segments": {
+        "__TEXT": [
+          "0xfffffff00599b0c0",
+          "0xfffffff00599c624"
+        ],
+        "__TEXT_EXEC": [
+          "0xfffffff006b6d000",
+          "0xfffffff006b74124"
+        ],
+        "__DATA": [
+          "0xfffffff007c297c0",
+          "0xfffffff007c29990"
+        ],
+        "__DATA_CONST": [
+          "0xfffffff006fba5c0",
+          "0xfffffff006fbe990"
+        ]
+      },
+      "bindings": {
+        "0xfffffff0055e7100": {
+          "target": "0xfffffff005a48104",
+          "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+        },
+        "0xfffffff0055e7238": {
+          "target": "0xfffffff005a4823c",
+          "why": "AppleARMPlatform code: first 17 instructions match (masked), unique in the kext"
+        },
+        "0xfffffff006c83cc8": {
+          "target": "0xfffffff006cd89a8",
+          "why": "AppleARMPlatform __DATA_CONST: the 16 bytes before a vtable (vptr = this + 0x20): the first 3 own-kext method slots map one-to-one by masked code match"
+        },
+        "0xfffffff007a09c58": {
+          "target": "0xfffffff007addc58",
+          "why": "AppleARMPlatform __DATA: 7 of 8 code references re-found by masked match (12+1+12) all address it"
+        },
+        "0xfffffff007a09c60": {
+          "target": "0xfffffff007addc60",
+          "why": "AppleARMPlatform __DATA: 6 of 6 code references re-found by masked match (12+1+12) all address it"
+        }
+      },
+      "defines_once": [
+        "ApplePinotLCD"
+      ]
+    }
+  ],
+  "checks": {
+    "kext_sha256": {
+      "com.apple.driver.AppleARMPlatform": "6b61fe40bba7d08c90103335e11112e15b22969bf9ba9d9981190fbc7da7eead",
+      "com.apple.driver.AppleAOPVoiceTrigger": "ee5112ea0ca8f90c099f1e128cfb54f37b893749802916e4a190f998c121560a",
+      "com.apple.driver.AppleCS46L10Audio": "92186a2b9991e1eedde5143ece27eaeaea6a96c4ea37c09db2da99623a7af40e",
+      "com.apple.driver.AppleMobileDispH9P": "434301d14a8b6bffd9ba1895324befc983b398c16d8a6e35177bf22b9f291087",
+      "com.apple.driver.AppleSPU": "46e96e3b8c982ebeab8c394211e9083647458beffbcd88f6be3decb84f72675d",
+      "com.apple.driver.AppleSynopsysMIPIDSI": "94f5a771063ae98112cc9d3b145243d708474f41d58712f4206c4efdf370542f"
+    },
+    "kext_sha256_note": "__TEXT_EXEC + __DATA_CONST (kernel_pcie_17.kext_digest) on the stage input (the GPU+shims chain kernel 32ff35b2): AppleARMPlatform, the only kext the 13 bindings point into (= the stock k17 and gpu-rehost.json value); the two slots; AppleSynopsysMIPIDSI (Pinot drives the DSI controller through the nub's vt+0x540..0x588 forwarders, ABI compared in route2/e-panel s8_dsim.out); AppleMobileDispH9P (ADBE: D1 must not change it) and AppleSPU (the touch hold).",
+    "unchanged_kexts": [
+      "com.apple.driver.AppleARMPlatform",
+      "com.apple.driver.AppleMobileDispH9P",
+      "com.apple.driver.AppleSPU",
+      "com.apple.driver.AppleSynopsysMIPIDSI"
+    ],
+    "unchanged_entries": [
+      "com.apple.driver.AppleMobileDispH9P",
+      "com.apple.driver.AppleSynopsysMIPIDSI"
+    ],
+    "vtable_slots": [
+      {
+        "class": "AppleARMIICDevice",
+        "vptr": "0xfffffff006ccc728",
+        "offset": "0x560",
+        "target": "0xfffffff005a4a06c",
+        "why": "Chestnut's register read/write: IIC transfer (tail-calls vt+0x568 with x6=0; w1=1 read, w1=2 write, route2/hwsafety-verify/iic_type.py)"
+      },
+      {
+        "class": "AppleARMMIPIDSIDevice",
+        "vptr": "0xfffffff006cd89c8",
+        "offset": "0x560",
+        "target": "0xfffffff005a66dbc",
+        "why": "Pinot's DSI nub forwarder (own slots 0x548..0x578 forward to [nub+0x88] vt+0x540..0x588, identical bytes in ip8 and k17)"
+      }
+    ],
+    "donor_text_exec_sha256": {
+      "com.apple.driver.AppleChestnutDisplayPMU": "01880559f2efcce01d35791a3475dee459eafad63687293039c5624da73a4786",
+      "com.apple.driver.ApplePinotLCD": "00bb630700b34f6e82b2616b15a6cd263c537c4a4205435599734de44ce5f31e"
+    },
+    "donor_chestnut_text_exec": "0xfffffff006121000",
+    "donor_chestnut_data_const": "0xfffffff006ea1000",
+    "chestnut_iic_sites": {
+      "0xfffffff0061218b4": {
+        "call": "0xfffffff0061218cc",
+        "w1": 1,
+        "why": "handleStart: read register 0x05, 1 byte (the only access at match)"
+      },
+      "0xfffffff0061219e8": {
+        "call": "0xfffffff006121a00",
+        "w1": 1,
+        "why": "setLDO: read register 0x05 before the read-modify-write"
+      },
+      "0xfffffff006121b24": {
+        "call": "0xfffffff006121b3c",
+        "w1": 2,
+        "why": "setLDO: WRITE register 0x05 (skipped when unchanged, 0x6121aec); the only display-PMU write"
+      }
+    },
+    "chestnut_setldo": {
+      "entry": "0xfffffff006121990",
+      "vtable_word": "0xfffffff006ea1d80",
+      "load": "0xfffffff0061214cc",
+      "call": "0xfffffff0061214dc",
+      "why": "AppleChestnutDisplayPMU vtable (vptr 0xfffffff006ea1838) +0x548 = setLDO; loaded only in AppleDisplayPMUFunctionLDOEnable::callFunction ('dpLE' platform function)"
+    },
+    "chestnut_ldo_bound": {
+      "va": "0xfffffff0061219ac",
+      "words": [
+        "71000c3f",
+        "54000089"
+      ],
+      "why": "setLDO: cmp w1,#3 ; b.ls (LDO 0..3, else kIOReturnBadArgument)"
+    },
+    "chestnut_high_vtable_loads": {
+      "0x540": 1,
+      "0x548": 1,
+      "0x560": 3
+    },
+    "chestnut_high_vtable_loads_note": "Every LDR Xt,[Xn,#imm>=0x400] in Chestnut: +0x540 handleStart (once, from start), +0x548 setLDO (once, LDOEnable::callFunction), +0x560 the IIC nub transfer (the 3 sites above). No other IIC-nub method (e.g. +0x568) and no other subclass slot is called; IOService ends at 0x538 in both kernels.",
+    "unique_class_names": {
+      "com.apple.driver.AppleChestnutDisplayPMU": {
+        "AppleDisplayPMU": [],
+        "AppleDisplayPMUFunctionLDOEnable": [],
+        "AppleChestnutDisplayPMU": []
+      },
+      "com.apple.driver.ApplePinotLCD": {
+        "ApplePinotLCD": []
+      }
+    },
+    "absent_class_names": [
+      "AppleAOPVoiceTriggerController",
+      "AppleCS46L10Audio"
+    ],
+    "name_match": {
+      "display-pmu,chestnut": [
+        [
+          "com.apple.driver.AppleChestnutDisplayPMU",
+          "AppleChestnutDisplayPMU"
+        ]
+      ],
+      "lcd,pinot": [],
+      "lcdp-hold": [
+        [
+          "com.apple.driver.ApplePinotLCD",
+          "ApplePinotLCD"
+        ]
+      ],
+      "multi-touch": [],
+      "mtouch-hold": [
+        [
+          "com.apple.driver.AppleSPU",
+          "AppleSPUControl"
+        ]
+      ],
+      "adbe0,s8000": [],
+      "disp0,t8010": [
+        [
+          "com.apple.driver.AppleMobileDispH9P",
+          "AppleADBE0-8970X"
+        ]
+      ],
+      "backlight": [],
+      "bklt-hold": [
+        [
+          "com.apple.driver.AppleARMPlatform",
+          "AppleARMBacklight"
+        ]
+      ],
+      "aop-voicetrigger": [],
+      "audio-control,cs46l10": []
+    },
+    "name_match_note": "Chestnut alone matches the phone's display PMU; nothing matches lcd,pinot, multi-touch, adbe0,s8000 (the phone's disp0) or backlight; H9P keeps its stock t8010 names; the held names are matched only by their held personalities.",
+    "power_consumers": {
+      "function-lcd_ldo": [
+        "com.apple.driver.AppleDPDisplay",
+        "com.apple.driver.AppleM68Buttons",
+        "com.apple.driver.ApplePinotLCD"
+      ],
+      "function-power_ana": [
+        "com.apple.driver.AppleMultitouchSPI"
+      ]
+    },
+    "power_consumers_note": "Kexts that can ask the devicetree for a function reaching Chestnut's LDOs (lcd LDO1, multi-touch LDO2): ApplePinotLCD (held); AppleDPDisplay (eDP: lcd,edp / parade,DP8x5 on IODPEmbeddedDevice, lpdp-* nodes; none on the phone); AppleM68Buttons (running today; it watches for an IOService named displayport,* with function-lcd_ldo and would switch that LDO off, so the devicetree check pins that no node has a displayport* name: devicetree m68buttons_watch); AppleMultitouchSPI (library, no personality, nothing names it; its only dependent AppleTopCaseHIDEventDriver matches BT/USB HID interfaces).",
+    "personality_free": [
+      "com.apple.driver.AppleMultitouchSPI"
+    ],
+    "devicetree": {
+      "compatible": "display-pmu,chestnut",
+      "path": "/device-tree/arm-io/i2c0/display-pmu",
+      "reg": "0x27",
+      "phandle": "0x4e",
+      "consumers": {
+        "/device-tree/arm-io/mipi-dsim/lcd:function-lcd_ldo": "4e000000454c706401030000",
+        "/device-tree/arm-io/spi2/multi-touch:function-power_ana": "4e000000454c706402030000"
+      },
+      "m68buttons_watch": {
+        "name_prefix": "displayport",
+        "why": "AppleM68Buttons (running today on 'buttons') registers a matching notification for IOService name 'displayport,*' with IOPropertyExistsMatch function-lcd_ldo (k17 __TEXT 0x59ad0f8..); its handler looks the function up (AppleARMFunction lookup 0x5a4823c) and later calls it with 0 = LDO off, a register 0x05 write if the bit is on. Safe only while no node has a displayport* name/compatible/device_type (the lcd nub is 'lcd' / 'lcd,pinot')."
+      },
+      "note": "kernel_display_17.check_devicetree on the phone's devicetree (sha256 a14200d7c3f4...: the n66ap kernel-swap devicetree.base.dtb). The kernel builder never sees the devicetree, so this is not a build gate; tests run it when the file is on this Mac. device-id is 0 in the image (iBoot fills 0xf375, seen live in pipe/i17.txt), so it is not pinned."
+    }
+  },
+  "seeds": {
+    "mapped": {
+      "0xfffffff0055e6f48": "0xfffffff005a47f4c",
+      "0xfffffff0055e6f88": "0xfffffff005a47f8c",
+      "0xfffffff0055e7100": "0xfffffff005a48104",
+      "0xfffffff0055e75e4": "0xfffffff005a485e8",
+      "0xfffffff006c77620": "0xfffffff006ccbbb0",
+      "0xfffffff006c78178": "0xfffffff006ccc708",
+      "0xfffffff007a09c58": "0xfffffff007addc58",
+      "0xfffffff007a09c68": "0xfffffff007addc68",
+      "0xfffffff0055e7238": "0xfffffff005a4823c",
+      "0xfffffff006c83cc8": "0xfffffff006cd89a8",
+      "0xfffffff007a09c60": "0xfffffff007addc60"
+    },
+    "provenance": {
+      "0xfffffff0055e6f48": "core-private-17 (k16 key 0xfffffff0059b6f48, slid per segment)",
+      "0xfffffff0055e6f88": "core-private-17 (k16 key 0xfffffff0059b6f88, slid per segment)",
+      "0xfffffff0055e7100": "core-private-17 (k16 key 0xfffffff0059b7100, slid per segment)",
+      "0xfffffff0055e75e4": "core-private-17 (k16 key 0xfffffff0059b75e4, slid per segment)",
+      "0xfffffff006c77620": "core-private-17 (k16 key 0xfffffff006ce7620, slid per segment)",
+      "0xfffffff006c78178": "sn2400-bindings.json key 0xfffffff006d1bb00 (k15 VA of the same AppleARMIICDevice metaClass word) -> 0xfffffff006ccc708; k16 key 0xfffffff006ce8178",
+      "0xfffffff007a09c58": "core-private-17 (k16 key 0xfffffff007a05c58, slid per segment)",
+      "0xfffffff007a09c68": "core-private-17 (k16 key 0xfffffff007a05c68, slid per segment)",
+      "0xfffffff0055e7238": "core-private-17 (k16 key 0xfffffff0059b7238, slid per segment)",
+      "0xfffffff006c83cc8": "NEW: plan.md 0x6cf3cc8->0x6cd89a8 (k16 key 0xfffffff006cf3cc8), proven in s3_mipi.out",
+      "0xfffffff007a09c60": "core-private-17 (k16 key 0xfffffff007a05c60, slid per segment)"
+    },
+    "method": "core-private-17/sn2400/new seeds keyed by k16-ipad6f VA, moved to iPhone 8 VA by per-segment slides (TEXT_EXEC -0x3d0000, DATA_CONST -0x70000, DATA +0x4000 from k16 to ip8)",
+    "note": "route2/e-panel/seeds-ip8.json: core-private-17 / sn2400 seeds keyed by k16-ipad6f VA, moved to iPhone 8 VAs by per-segment slides, plus the new AppleARMMIPIDSIDevice vtable word; each binding is accepted only with the evidence derive_rehost_bindings.py recomputes (13 bindings, 0 unresolved, identical to the e-panel draft)."
+  }
+}

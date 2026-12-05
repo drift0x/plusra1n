@@ -35,6 +35,10 @@ PROFILE = 'rehost.json'
 # mapped from. A research copy once named k16.raw was the iPhone 15.8.8 kernel; anything but this file is refused.
 DONOR_SHA256 = '4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2'
 DONOR_CACHE = Path('kernel-inputs/rehost_donor/kernel.raw')
+# A stage may pin another donor than the iPad one (per-stage donor_raw_sha256), only when the caller passes it in
+# `donors` (kernel_display_17: the iPhone 8 16.7.x kernel, decoded, for AppleChestnutDisplayPMU and ApplePinotLCD; its
+# AppleARMPlatform UUID b66083b8 equals the iPad donor's). rehost.json and the PCIe/GPU profiles stay iPad-only.
+IPHONE8_DONOR_SHA256 = 'd41bdecb25fe2cf95fd59df26dfcff7987504ec51fc0624946bebb4354512659'
 # The 20H392 board target already decodes this kernel for its own chain (role ipad_target, kernel.source.raw).
 SIBLING_SOURCE = Path('kernel-inputs/ipad_target/kernel.source.raw')
 # REHOST.md audit: core-private-17 maps these five ApplePMGR targets wrongly (writeReg32 0x...a30424 went to writeReg64
@@ -104,19 +108,23 @@ def _check_dependents(stage: dict, ranges: dict, evicted: list) -> None:
                 f'{sid} idle {name}: name_match must list the IONameMatch words it may carry.')
 
 
-def validate_profile(profile: dict) -> list[dict]:
-    """Static checks of rehost.json; returns its stages."""
+def validate_profile(profile: dict, donors: tuple[str, ...] = (DONOR_SHA256,)) -> list[dict]:
+    """Static checks of rehost.json; returns its stages. `donors`: the donor kernels (raw sha256) the profile and each
+    stage may pin; by default only the iPad6,11 16.7.16 kernel."""
     require(profile.get('schema') == 1, f'Unexpected {PROFILE} schema.')
-    require(profile.get('donor', {}).get('raw_sha256') == DONOR_SHA256,
-            f'{PROFILE} must pin the iPad6,11 16.7.16 donor kernel ({DONOR_SHA256[:16]}...).')
+    require(profile.get('donor', {}).get('raw_sha256') in donors,
+            f'{PROFILE} must pin the iPad6,11 16.7.16 donor kernel ({DONOR_SHA256[:16]}...).' if donors == (DONOR_SHA256,)
+            else 'The profile donor is not one of the allowed donor kernels.')
     stages, seen, slots, evicted = profile.get('stages') or [], [], [], []
     require(stages, f'{PROFILE} has no stages.')
-    by_donor_va = {}
+    by_donor_va, pins = {}, {}
     for stage in stages:
         sid = stage.get('id')
         require(isinstance(sid, str) and sid not in seen, f'Bad or duplicate re-host stage id {sid!r}.')
         require(isinstance(stage.get('enabled'), bool), f'{sid}: "enabled" must be true or false.')
-        require(stage.get('donor_raw_sha256') == DONOR_SHA256, f'{sid}: the donor pin is not the 16.7.16 iPad kernel.')
+        pin = stage.get('donor_raw_sha256')
+        require(pin in donors, f'{sid}: the donor pin is not the 16.7.16 iPad kernel.' if donors == (DONOR_SHA256,)
+                else f'{sid}: the donor pin is not one of the allowed donor kernels.')
         require(isinstance(stage.get('keep_personalities', True), bool), f'{sid}: keep_personalities must be a boolean.')
         for key in ('donor', 'slot'):
             require(isinstance(stage.get(key), str) and stage[key].startswith('com.apple.'), f'{sid}: bad {key}.')
@@ -130,14 +138,18 @@ def validate_profile(profile: dict) -> list[dict]:
             require(('target' in row) != ('stage' in row), f'{sid} {donor_va}: give exactly one of target/stage.')
             if 'stage' in row:
                 require(row['stage'] in seen, f'{sid} {donor_va}: stage {row["stage"]!r} is not an earlier stage.')
+                # a donor VA means nothing in another donor's segments
+                require(pins[row['stage']] == pin, f'{sid} {donor_va}: stage {row["stage"]!r} used another donor kernel.')
                 continue
             target = int(row['target'], 16)
-            require(va not in KNOWN_CORRECTIONS or KNOWN_CORRECTIONS[va] == target,
+            # the corrections are iPad donor addresses: they say nothing about another donor's
+            require(pin != DONOR_SHA256 or va not in KNOWN_CORRECTIONS or KNOWN_CORRECTIONS[va] == target,
                     f'{sid} {donor_va}: known-wrong ApplePMGR binding; use the audited correction (REHOST.md).')
             require(target not in targets, f'{sid}: {donor_va} and {targets.get(target)} bind to the same target {target:#x}.')
             targets[target] = donor_va
-            require(by_donor_va.setdefault(va, target) == target, f'{donor_va}: stages disagree on its target.')
+            require(by_donor_va.setdefault((pin, va), target) == target, f'{donor_va}: stages disagree on its target.')
         seen.append(sid)
+        pins[sid] = pin
     regions = [(sid, 'slot', ranges) for sid, ranges in slots]
     regions += [(sid, f'kext {name}', ranges) for sid, name, ranges in evicted]
     for sid, what, ranges in regions:
@@ -400,15 +412,22 @@ def check_result(kc, stages: list[dict], ran: list[str], evicted: set[str]) -> d
     return report
 
 
-def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabled_only: bool = True) -> tuple[bytes, dict]:
-    """Run the enabled stages in order on `kernel` (thin or fat Mach-O bytes); returns (bytes, receipt)."""
+def apply_stages(kernel: bytes, donor: Path | dict[str, Path], profile: dict, work: Path, *,
+                 enabled_only: bool = True) -> tuple[bytes, dict]:
+    """Run the enabled stages in order on `kernel` (thin or fat Mach-O bytes); returns (bytes, receipt).
+
+    `donor`: the iPad 16.7.16 donor file, or {raw sha256: file} of every donor the stages may pin (each stage then takes
+    the donor its donor_raw_sha256 names; every file is checked against its sha256)."""
     from .kc import KC
     from .kernel_transplant import apply
-    stages = validate_profile(profile)
-    require(digest_file(donor, ('sha256',))['sha256'] == DONOR_SHA256, f'{donor} is not the pinned re-host donor.')
-    d = KC(donor)
-    placed, receipt = {}, {'donor_raw_sha256': DONOR_SHA256, 'input_raw_sha256': hashlib.sha256(kernel).hexdigest(),
-                           'stages': []}
+    files = dict(donor) if isinstance(donor, dict) else {DONOR_SHA256: donor}
+    stages = validate_profile(profile, tuple(files))
+    for pin, path in files.items():
+        require(digest_file(path, ('sha256',))['sha256'] == pin, f'{path} is not the pinned re-host donor.')
+    kcs = {}
+    placed, receipt = {}, {'donor_raw_sha256': DONOR_SHA256 if not isinstance(donor, dict)
+                           else profile['donor']['raw_sha256'],
+                           'input_raw_sha256': hashlib.sha256(kernel).hexdigest(), 'stages': []}
     current, ran, final = kernel, [], None
     evicted = evicted_ranges(stages) if enabled_only else {
         name: segment_ranges(row['segments'], name) for s in stages for name, row in (s.get('evict') or {}).items()}
@@ -420,6 +439,9 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         source = work / f'{sid}.in.raw'
         source.write_bytes(current)
         k = KC(source)
+        pin = stage['donor_raw_sha256']
+        donor_file = files[pin]
+        d = kcs[pin] = kcs.get(pin) or KC(donor_file)
         name, old = stage['donor'], stage['slot']
         same = stage.get('same_bundle', False)
         require(name in d.kexts, f'{sid}: {name} is not in the donor kernel.')
@@ -440,7 +462,8 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
                 bindings[va] = int(row['target'], 16)
             else:
                 require(row['stage'] in placed, f"{sid}: binding {key} needs stage {row['stage']}, which did not run.")
-                owner, ds, dst = placed[row['stage']]
+                owner, ds, dst, used = placed[row['stage']]
+                require(used == pin, f"{sid}: binding {key} names stage {row['stage']}, which used another donor.")
                 hits = [n for n, s in ds.items() if s['addr'] <= va < s['addr'] + s['size']]
                 require(len(hits) == 1, f"{sid}: {key} is not inside {owner}.")
                 bindings[va] = dst[hits[0]] + va - ds[hits[0]]['addr']
@@ -475,7 +498,7 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
             # parent's method, a target the bindings cannot name because it is an export of another build).
             extra['slot_overrides'] = {int(va, 16): {'kind': 'target', 'target': int(row['target'], 16)}
                                        for va, row in stage['slot_overrides'].items()}
-        current, edits = apply(source, donor, out, old, name, None, version_marker=False,
+        current, edits = apply(source, donor_file, out, old, name, None, version_marker=False,
                                private_bindings=bindings, registration_only=not keep, **extra)
         source.unlink()
         after = KC(out / 'kernelcache.raw')
@@ -486,10 +509,12 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
         else:
             require(name in after.kexts and old not in after.kexts, f'{sid}: the transplant did not replace {old}.')
         placed[sid] = (name, {s['name']: s for s in d.ksegments(name) if s['name'] in SEGMENTS},
-                       {n: int(v['addr'], 16) for n, v in edits['destination'].items()})
+                       {n: int(v['addr'], 16) for n, v in edits['destination'].items()}, pin)
         row = {'id': sid, 'enabled': True, 'donor': name, 'slot': old, 'keep_personalities': keep,
                'private_bindings': len(bindings), 'rebound_pointers': edits['rebound_pointer_count'],
                'destination': edits['destination'], 'veneer_end': edits['veneer_end']}
+        if isinstance(donor, dict):
+            row['donor_raw_sha256'] = pin
         if same:
             stale = edits['stale_evicted_pointers']
             for victim in evict:

@@ -9,7 +9,8 @@ transplant engine sees them (kernel_rehost.private_targets), then:
     place in the same kext of the iOS 17 kernel, and that place is the seed;
   - OSMetaClass instance: both kernels construct it (x0) with the same class-name string (x1);
   - data referenced from code: every referencing instruction re-found by masked match (12 before/after) loads the seed;
-  - vtable (or its 16-byte header): its first method pointers map one-to-one by the code rule, none disagrees.
+  - vtable (or the 16 bytes before it, vptr = word + 0x20): its first method pointers map one-to-one by the code
+    rule, none disagrees.
   A seed with no evidence, or no seed, is left out and listed as unresolved (the build then refuses the stage).
 A stage with "order_evidence": true (opt-in; gpu-rehost.json) gets a third pass for what is still unproven: the donor's
 own call sites of the seed (through its __stubs/__got), re-found by masked match in its iOS 17 twin (the slot of a
@@ -250,7 +251,7 @@ def vtable_rule(old: Kext, new: Kext, v, t, old_kc, new_kc):
                 break
             good += 1
         if good >= 3:
-            what = 'vtable' if skip == 0 else 'the 16-byte header of a vtable'
+            what = 'vtable' if skip == 0 else 'the 16 bytes before a vtable (vptr = this + 0x20)'
             return f'{what}: the first {good} own-kext method slots map one-to-one by masked code match'
     return None
 
@@ -297,7 +298,7 @@ def evidence(d, k, kexts, v, t):
         return f'{short} {seg}: {meta}'
     why = reference_rule(old, new, v, t) or vtable_rule(old, new, v, t, d, k)
     hint = metaclass_hint(old, new, v, t)
-    if why and why.startswith(('vtable', 'the 16-byte header')):
+    if why and why.startswith(('vtable', 'the 16 bytes before a vtable')):
         start = 0 if why.startswith('vtable') else 16  # the word 16 bytes before a vtable points to its metaclass
         mo, mn = (struct.unpack('<Q', kc.read(a + start - 16, 8))[0] for kc, a in ((d, v), (k, t)))
         hint = metaclass_hint(old, new, mo, mn).replace('OSMetaClass of', 'class')

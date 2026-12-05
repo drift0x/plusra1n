@@ -2163,6 +2163,40 @@ Five investigations, a decision and two adversarial reviews (feasibility, hardwa
      OSBundleLibraries), so H9P must list the carrier; the engine has no partial-class carrier mode yet, and its "evict" would
      forbid dependents. DPBDriverV1 (7) and DitherDriverH6 (4) also call IOMobileGraphicsFamily. Slot-66 mask difference: harmless.
 
+### Display D1: Chestnut + Pinot re-hosted, Pinot/touch held (2026-12-05, off-phone, not booted)
+Names: the code's d0/d1a/d1 are not decision.md's. decision.md's "D0" is this Chestnut/Pinot stage (ladder B1/B2) and it
+has no name for the backlight hold; here d0 = the backlight hold (B0'), `d1a` = decision.md B1, `d1` = decision.md B2.
+
+`--display d1a` / `--display d1` (kernel_display_17.py, profile display-rehost.json, needs `--gpu --gpu-shims`) = D0 + re-host
+stages from the iPhone 8 16.7.x kernel (raw d41bdecb..., new per-stage donor pin in kernel_rehost: `validate_profile(..., donors)`,
+`apply_stages(..., {sha: path})`, and a cross-stage binding must name a stage with the same donor; rehost/PCIe/GPU profiles stay
+iPad-only): DP1 AppleChestnutDisplayPMU into AppleAOPVoiceTrigger (not CS42L83: 0 bytes __DATA spare), DP2 ApplePinotLCD into
+AppleCS46L10Audio. 13 bindings (8 + 5, all AppleARMPlatform), re-derived by tools/derive_rehost_bindings.py on 32ff35b2: identical
+to the e-panel draft (0x6c83cc8 is the AppleARMMIPIDSIDevice metaclass block, the 16 bytes before the vtable: vptr 0x6cd89c8).
+- `d1a` (B1, one variable: Chestnut) = D0 + DP1 + TOUCH hold; DP2 does not run, AppleCS46L10Audio stays. Raw 554270e9c1a6.
+- `d1` (B2, one variable on top of B1: Pinot present but held) = D0 + DP1 + DP2 + PINOT and TOUCH holds. Raw a986d9c415b3.
+Both equal the D0 baseline b2b1b2741519 except inside their slots and the prelink XML (tested).
+
+Holds: PINOT `lcd,pinot` → `lcdp-hold` (d1); TOUCH AppleSPUControl item `multi-touch` → `mtouch-hold` (vacuous today, see review;
+in both, as the safety hold of Chestnut's LDO2 consumer); ADBE = H9P untouched (code, data and prelink entry gated equal).
+Gates: kext sha of AppleARMPlatform, both slots, AppleSynopsysMIPIDSI, H9P, AppleSPU; donor __TEXT_EXEC sha of Chestnut/Pinot;
+Chestnut's LDR Xt,[Xn,#imm>=0x400] are exactly +0x540 ×1, +0x548 ×1, +0x560 ×3; the 3 IIC vt+0x560 loads (0x61218b4/19e8/1b24 →
+blr 0x61218cc w1=1, 0x6121a00 w1=1, 0x6121b3c w1=2) and one vt+0x548 (setLDO) load (0x61214cc → 0x61214dc), cmp w1,#3 ; b.ls at
+0x61219ac, setLDO 0x6121990 named only by vtable word 0x6ea1d80 and no B/BL, all again on the transplanted copy (write site
+0x5e39b3c, setLDO vtable word 0x6db5e40); k17 IIC +0x560 = 0x5a4a06c, MIPI +0x560 = 0x5a66dbc; unique class names; kalloc walk
+214; name matches (only Chestnut on display-pmu,chestnut; nothing on lcd,pinot, multi-touch, adbe0,s8000, backlight); kexts naming
+function-lcd_ldo / function-power_ana pinned.
+
+Devicetree (check_devicetree, test only: the builder has no devicetree): one display-pmu,chestnut at i2c0 reg 0x27, phandle 0x4e,
+named only by lcd function-lcd_ldo (LDO1) and multi-touch function-power_ana (LDO2); and no node with a `displayport*` name,
+compatible or device_type. Why the last one: AppleM68Buttons (running today) registers a notification for IOService name
+`displayport,*` + IOPropertyExistsMatch `function-lcd_ldo`; its handler looks the function up and later calls it with 0 (LDO off,
+a register 0x05 write). It is safe here only because no node has such a name (the lcd nub is `lcd` / `lcd,pinot`), not because of
+the buttons node's properties (an earlier note said so; wrong).
+
+B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
+GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
+
 ### Display B0': backlight hold passes (2026-12-05, RAM-only)
 Kernel b2b1b2741519 (GPU + shims + `--display d0`), booted RAM-only. ioreg (`2026-12-05-display-b0/ioreg.txt`):
 AppleARMBacklight instance count 0; the `backlight` nub is now matched, busy 0 (48 ms), with no child (it was busy 1, 27 s,

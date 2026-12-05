@@ -21,7 +21,8 @@ TARGETS = ROOT / 'profiles' / 'targets'
 # Files the TSMC target never carries (all their patches are disabled; see n66map-20B82).
 SKIP = {'devicetree-patches.json', 'ibec-patches.json',  # ibec: offsets are for the n66ap iBEC build
         'pcie-rehost.json',  # Samsung A9 PCIe (AppleS8000PCIe); the TSMC board needs AppleS8003PCIe, not derived yet
-        'gpu-rehost.json'}   # GPU stack, derived against the Samsung PCIe kernel (needs --pcie)
+        'gpu-rehost.json',   # GPU stack, derived against the Samsung PCIe kernel (needs --pcie)
+        'display-rehost.json'}  # display PMU + panel, derived against the Samsung GPU kernel (needs --gpu)
 
 # Stock files whose name AND bytes differ between the boards (from the phone's 15.8.8 IPSW, both boards).
 STOCK = [
