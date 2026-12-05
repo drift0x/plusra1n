@@ -106,7 +106,8 @@ def parser():
     ios17.add_argument('--pmu', action='store_true', help='Research, SAFETY-CRITICAL: transplant the phone\'s D2255 PMU driver into the D2365 slot (d2255-bindings.json, identity-gated); see the PMU plan in docs/research/ios17/REHOST.md')
     ios17.add_argument('--sn2400', action='store_true', help='Research, SAFETY-CRITICAL: also transplant the phone\'s SN2400 (tigris) charger-chip driver into the AppleOrion slot (needs --pmu; sn2400-bindings.json, identity-gated)')
     ios17.add_argument('--pcie', choices=['e1', 'e2'], help='Research (storage): also re-host the phone\'s PCIe stack (16.7.16 AppleEmbeddedPCIE + AppleS800xPCIe + AppleS8000PCIe, pcie-rehost.json) with holds: e1 = NVMe controller and baseband PCI held (no NAND access); e2 = NVMe controller released read-only (baseband, Effaceable, APFS and NVRAM/raw-namespace writes held); needs --pmu --sn2400 --charging')
-    ios17.add_argument('--gpu', action='store_true', help='Research (GPU): also re-host the phone\'s 16.7.16 GPU kernel stack (IOGPUFamily 65.60.1 in place of 93.40.4, AGXG5P into AGXG9P, AGXFirmwareKextG5P into AGXFirmwareKextG9PRTBuddy; gpu-rehost.json, identity-gated); kernel only, no user-client shims; needs --pcie')
+    ios17.add_argument('--gpu', action='store_true', help='Research (GPU): also re-host the phone\'s 16.7.16 GPU kernel stack (IOGPUFamily 65.60.1 in place of 93.40.4, AGXG5P into AGXG9P, AGXFirmwareKextG5P into AGXFirmwareKextG9PRTBuddy; gpu-rehost.json, identity-gated); kernel only unless --gpu-shims; needs --pcie')
+    ios17.add_argument('--gpu-shims', action='store_true', help='Research (GPU, userland Metal): with --gpu, also add the IOGPUFamily 65 user-client shims IOGPU.framework 93 needs (4 external traps on vtable slot 185, the selector-20 thunk, kernel commands 11-14 skipped instead of faulting the queue); kernel_gpu_shims_17.py, pinned; unverified on hardware')
     ios17.add_argument('--charging', action='store_true', help='Research, SAFETY-CRITICAL (P5): restore Apple\'s function-usb_500_100 lookup (drop change #4) so USB current reaches the charger; needs --pmu --sn2400 and the charger released')
     ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
     ios17.add_argument('--rehost-donor', type=Path, default=None, help='Path to the decoded iPad6,11 16.7.16 kernel (kernelcache.release.ipad6f, raw sha256 4242a4d2...), if the 20H392 target has not decoded it; any other file is refused')
@@ -277,7 +278,7 @@ def main(argv=None):
         elif args.command == 'ios17-kernel':
             from .kernel_ios17 import build_ios17_kernel
             build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer, fb_ladder=args.fb_ladder,
-                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging, pcie=args.pcie, gpu=args.gpu)
+                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging, pcie=args.pcie, gpu=args.gpu, gpu_shims=args.gpu_shims)
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)

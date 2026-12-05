@@ -13,9 +13,10 @@ kexts the stages replace or evict, are byte-for-byte the code the profile was de
 the AGXG9P allocation refuses it); after it, the kalloc walk must reach the same kexts (two renamed), the GPU class
 names exist only in their new kexts, the A10 GPU classes are gone, and gpu,s8000 is matched by AGXG5P_C0 alone.
 
-Kernel only: no IOGPUFamily user-client shims (selector 20, the 4 traps of IOGPU.framework 93) and no kernel-command
-shims. The first boot only checks that AGXAcceleratorG5P_C0 matches, the firmware loads and the GPU powers up.
-A built kernel is not a tested one. RESEARCH, unverified on hardware.
+By default kernel only (the stack that passed on hardware: AGXAcceleratorG5P_C0 matched, firmware loaded, GPU powered).
+With shims=True (ios17-kernel ... --gpu --gpu-shims) kernel_gpu_shims_17 then adds the user-client and kernel-command
+shims IOGPU.framework 93 needs (4 external traps on vtable slot 185, the selector-20 thunk, kernel commands 11-14
+skipped instead of faulting the queue). A built kernel is not a tested one. RESEARCH; the shims are unverified on hardware.
 """
 import shutil
 import tempfile
@@ -59,7 +60,7 @@ def check_result(kc, spec: dict) -> dict:
             'absent_classes': len(spec['checks']['absent_class_names']), 'name_match': matches}
 
 
-def apply_gpu_17(project: Project, kernel: bytes, work: Path) -> tuple[bytes, dict]:
+def apply_gpu_17(project: Project, kernel: bytes, work: Path, shims: bool = False) -> tuple[bytes, dict]:
     from .kc import KC
     from .kernel_d2255_17 import prelink_walk
     from .kernel_rehost import apply_stages, donor_path
@@ -81,6 +82,13 @@ def apply_gpu_17(project: Project, kernel: bytes, work: Path) -> tuple[bytes, di
         expected = [RENAMED.get(b, b) for b in before]
         require(after == expected, f'kalloc walk reaches {len(after)} kexts after the GPU stages, {len(before)} before.')
         record.update(receipt=receipt, kalloc_walk_kexts=len(after), **check_result(after_kc, spec))
+        if shims:
+            from .kernel_gpu_shims_17 import apply_shims, check_applied
+            patched = bytearray(data)
+            record['shims'] = apply_shims(patched, after_kc, receipt['stages'][0])
+            data = bytes(patched)
+            staged.write_bytes(data)
+            record['shims']['changed_bytes'] = check_applied(after_kc.data, KC(staged))
     finally:
         source.unlink(missing_ok=True)
         staged.unlink(missing_ok=True)
