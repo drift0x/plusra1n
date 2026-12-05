@@ -1977,3 +1977,18 @@ Analyst + independent re-derivation; table `plusra1n-research/ios17/2026-12-05-g
 - Not blocked at the user-client level. Next: step B (AGXMetalA9's 462 imports vs the iOS 17 Metal/IOGPU frameworks; which traps and
   kernel commands IOGPU.framework 93 actually uses).
 
+### GPU step B: AGXMetalA9 (16.7.16) on iOS 17 userland — SHIMMABLE (2026-12-04, off-phone, verified)
+`plusra1n-research/ios17/2026-12-05-gpu/step-b/` (imports16, dsc17, resolve, verify). Sources: the local 16.7.16 system cryptex and
+the 17.7.11 SystemOS cryptex member 044-75414 streamed by HTTP range (sha256 a1c8b623…), cache ae9c9792….
+- AGXMetalA9 imports 462 → 461 present in 17; missing `_copyAndNullifyRefsInDescriptor` (Metal) is **called** (6 sites via 16 cache
+  branch islands, ray-tracing paths only), so the shim dylib must implement it, not weak-bind it. All 90 classrefs, 26 ivars, 46
+  external superclasses present; 9 superclasses grew (+8 / +64 B) and 14 ivar offsets moved +8: absorbed by the non-fragile ObjC
+  runtime. 158 overrides checked: 0 signature mismatches. Removed selectors (`getPipelineScript`, `pipelineScript`/`setPipelineScript:`,
+  substream `…Descriptor:`, LateEval `waitUntilSignaledValue:timeoutMS:`) → category shims.
+- 16 compilers cannot load on 17 (59/39 missing LLVM-7-era libLLVM symbols), but **the 17 AGXCompilerCore still has a full G5
+  backend** (g5p-b0, `AGCTargetImpl<AGX::G5::Classes>`, `AGCLLVMG5TargetLowerer`): use it as is.
+- IOGPU.framework 93 uses **all 4 kernel traps** (trap 0 on every single command-buffer submit) and selector 20 for every MTLEvent:
+  both kernel shims are mandatory; kernel commands 11-14 only for SPI callers → make them safe no-ops in kernel 65.
+- Remaining unknown: the 16 driver ↔ 17 compiler contract (Apple never shipped the pair); decided by an on-phone Metal test, a
+  translation layer or a private 16 compiler only if that test fails (owner: build backups only when needed).
+
