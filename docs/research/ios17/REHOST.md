@@ -2047,3 +2047,28 @@ past G1's veneers), sha256-pinned blob re-assembled from source with clang and d
 - Unverified: everything on hardware; skipped 11-13 shared-event commands may leave SPI waiters blocked; the selector-20
   scalar is not stored.
 
+### GPU userland test staged; System Policy forbids mounts on /System (2026-12-04)
+Kernel with `--gpu-shims` built (raw 32ff35b2). On the booted GPU kernel (RAM-only): `mount_tmpfs -o union` on /usr/lib and a plain
+tmpfs on /System/Library/Extensions are refused: "System Policy: mount_tmpfs deny(1) file-mount /System/Library/Extensions". The 107 MB
+of test files (16.7.16 AGXMetalA9 standalone + 13 iOS 17 libraries + shim + metaltest) were staged into a tmpfs at /mnt1 instead; a
+first run failed with "Library not loaded: …/Metal.framework/Metal" because dyld ignores DYLD_* paths for this platform binary.
+Fixes (Mac-side, re-signed, trust-cache entries updated): metaltest gets `get-task-allow`; Metal's single hard-coded driver folder
+`/System/Library/Extensions` → `/mnt1/SystemLibraryExtensi` (same length); AGXMetalA9's AggregateDictionary load made weak (no binds
+into it, not on the ramdisk). Review fixes: the shim (flat bind of `_copyAndNullifyRefsInDescriptor`) is weak-linked by metaltest.
+Pending: bundle rebuild (needs the owner's admin password), then `gputest.sh` (research folder) on a RAM-only boot.
+
+### Display under iOS 17 — off-phone study (2026-12-04, verified)
+`plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
+backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).
+- Pipe: (a) AppleH8ADBE0 on iOS 17 IOMobileGraphicsFamily ruled out (IOMobileFramebufferLegacy 0x1660 → 0x18a0). (c) preferred if it
+  holds: keep IOMobileGraphicsFamily 17 + AppleMobileDispH9P 17 (already has AppleMobileADBE0/AppleCLCD/AppleDisplayPipe) and graft
+  only the four 16-only leaf classes (ADBE0H8Driver, AAPDriverH8, DPBDriverV1, DitherDriverH6; parents same layout) + an `adbe0,s8000`
+  personality, so iOS 17's own IOMobileFramebuffer userland works unchanged. (b) fallback: IOMobileGraphicsFamily 16 same-bundle +
+  AppleH8ADBE0 into the H9P slot (52/116 bindings unmapped, user-client ABI break).
+- Panel/display PMU from the iPhone 8 16.7.x donor (AppleARMPlatform UUID equal to the 16.7.16 iPad's): Chestnut → AppleCS42L83Audio
+  slot, Pinot → AppleCS46L10Audio slot, 11 bindings (10 known). Gates on Chestnut's register access (only reg 5; one write when an LDO
+  is requested); Pinot and touch held until the pipe works.
+- First visible test: a CPU colour-bar program through IOMobileFramebuffer + IOSurface (never Apple's restored_external: it carries
+  obliteration/ASR/NVMe writes). Boots: B1 Chestnut (read-only), B2 ADBE, B3 colour bars, B4 Pinot, B5 touch.
+- Next off-phone: decide (c) vs (b) (how H9P selects block drivers, the leaf classes' private deps, s8000 vs t8010 CLCD offsets).
+
