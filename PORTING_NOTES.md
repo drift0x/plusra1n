@@ -2597,3 +2597,8 @@ on the GPU, and makes buffers and textures. The first copy (blit) job did not fi
 ### iOS 17 GPU: blit with the in-process compiler crashes instead of hanging (2026-12-05, RAM-only)
 Same boot, Metal.monolithic: the GPU setup steps pass again; the blit step now crashes (SIGSEGV) instead of stalling, which
 points at the shader compiler path. metaltest is being given a stack-trace reporter for the next boot. Details: REHOST.md.
+
+### iOS 17: first real GPU work on the A9 — blit passes (2026-12-05, RAM-only)
+With the in-process shader compiler, a blit command buffer (buffer copies through GPU memory, a fill and a texture copy) ran on
+the A9 GPU under iOS 17 and every byte came back correct (0.47 ms GPU time). The stock path waits for the compiler service,
+which is not running. Compiling a shader from source still needs libGPUCompilerImplLazy.dylib. Details: REHOST.md.
