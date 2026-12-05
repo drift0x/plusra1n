@@ -67,28 +67,36 @@
    "enabled": true,
    "keep_personalities": true,
    "donor": "com.apple.driver.AppleS8000",
-   "slot": "com.apple.AGXG9P",
+   "slot": "com.apple.driver.AppleAOPAudio",
    "twin": "com.apple.driver.AppleT8010",
    "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
    "purpose": "The A9 arm-io platform driver (AppleS8000IO on arm-io,s8000) with its memory-cache controller (mcc,s8000), platform error handler (error-handler,s8000) and performance controller. Expected: arm-io children attach; AMFI's 'No PMGR?' panic remains until R3 (the PMGR stack).",
-   "slot_note": "AGXG9P: the A10 GPU driver (gpu,t8010), absent hardware on the phone, no dependents, every segment fits.",
+   "slot_note": "AppleAOPAudio: AOP-firmware audio clients (AppleSPU app interface aop-audio and its AOPAudio device nodes); no kext lists it as a library, no pointer word, ADRP or branch outside it reaches it, and none of its 20 personalities can match on the phone (IONameMatch/IOPropertyMatch words such as aop-audio, audio-mca0/1, aop-audio-control are on no devicetree node; it never appears in the 16.x or 17 ioregs). Every segment fits (TEXT 0x3848<=0xcd45, TEXT_EXEC 0xb2f4<=0x266e8, DATA 0x840<=0x999, DATA_CONST 0x3588<=0xc7a0); __TEXT and __DATA land off their page offsets, so their ADRPs use veneers (0x1b3f4 spare). Moved from AGXG9P (GPU plan) so that allocation is free for AGXG5P.",
+   "idle": {
+    "com.apple.AGXG9P": {
+     "name_match": [
+      "gpu,t8010"
+     ],
+     "why": "R2's old slot, left in place for the GPU plan (AGXG5P goes there later): the A10 GPU driver, loadable but idle. Its two personalities (AGXG9P_A0/B0) match only gpu,t8010; the phone's gpu node is gpu,s8000 (name sgx). Stock iOS 17 boots had it present the same way."
+    }
+   },
    "keep_personalities_note": "false = registration only (no IOKitPersonalities): the code is present but nothing matches, to bisect a boot.",
    "slot_segments": {
     "__TEXT": [
-     "0xfffffff0054e8280",
-     "0xfffffff0054f54c6"
+     "0xfffffff0059b7700",
+     "0xfffffff0059c4445"
     ],
     "__TEXT_EXEC": [
-     "0xfffffff005fec000",
-     "0xfffffff006053834"
+     "0xfffffff006c17000",
+     "0xfffffff006c3d6e8"
     ],
     "__DATA": [
-     "0xfffffff007b34dc0",
-     "0xfffffff007b37478"
+     "0xfffffff007c2c5c0",
+     "0xfffffff007c2cf59"
     ],
     "__DATA_CONST": [
-     "0xfffffff006e16480",
-     "0xfffffff006e26108"
+     "0xfffffff006fd5ec0",
+     "0xfffffff006fe2660"
     ]
    },
    "bindings": {

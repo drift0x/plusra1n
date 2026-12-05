@@ -14,7 +14,7 @@ class ProfileTests(unittest.TestCase):
     def test_config_and_both_boards(self):
         spec = json.loads(PROFILE.read_text())
         self.assertEqual(spec['config'], {'callback_target': '0xfffffff005f14498', 'removed_relocations': 943,
-                                          'slide_offsets': 357855, 'kext_count': 226, 'marker': None,
+                                          'slide_offsets': 357695, 'kext_count': 226, 'marker': None,
                                           'preserve_text_span': True})
         self.assertEqual((len(spec['bindings']), len(spec['private_virtual_targets'])), (68, 47))
         self.assertEqual(spec['bindings']['0xfffffff005d62510'], '0xfffffff005f14498')       # PowerSource callback

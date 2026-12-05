@@ -1,0 +1,1737 @@
+{
+ "schema": 1,
+ "donor": {
+  "raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2"
+ },
+ "purpose": "REHOST.md 'GPU under iOS 17' option (b): the phone's 16.7.16 GPU kernel stack (IOGPUFamily 65.60.1 + AGXG5P 227.6.5 + AGXFirmwareKextG5P) so gpu,s8000 gets its own driver. Derived by tools/derive_rehost_bindings.py against the PCIe e2 output of the current chain (R2 in AppleAOPAudio, AGXG9P idle). Applied only with ios17-kernel --gpu, after the PCIe stage. Kernel only: no user-client or kernel-command shims (first boot checks only that AGXAcceleratorG5P_C0 matches, the firmware loads and the GPU powers).",
+ "input_raw_sha256": "fe1538243b0f748972747208db239689a76d7816e837a7988b5f9b80db7a95f5",
+ "stages": [
+  {
+   "id": "G1",
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "keep_personalities": true,
+   "same_bundle": true,
+   "fold_adrp_add": true,
+   "fold_adrp_ldst": true,
+   "order_evidence": true,
+   "donor": "com.apple.iokit.IOGPUFamily",
+   "slot": "com.apple.iokit.IOGPUFamily",
+   "evict": {
+    "com.apple.AGXG9P": {
+     "why": "A10 GPU driver (gpu,t8010), built against IOGPUFamily 93.40.4; its 613 pointers into IOGPUFamily would land in the 65.60.1 code. Personalities dropped so it can never load; G2 then reuses its allocation for AGXG5P.",
+     "segments": {
+      "__TEXT": [
+       "0xfffffff0054e8280",
+       "0xfffffff0054f54c6"
+      ],
+      "__TEXT_EXEC": [
+       "0xfffffff005fec000",
+       "0xfffffff006053834"
+      ],
+      "__DATA": [
+       "0xfffffff007b34dc0",
+       "0xfffffff007b37478"
+      ],
+      "__DATA_CONST": [
+       "0xfffffff006e16480",
+       "0xfffffff006e26108"
+      ]
+     },
+     "stale_pointers": 613
+    }
+   },
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff0054e09c0",
+     "0xfffffff0054e8264"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff005fc5000",
+     "0xfffffff005feb524"
+    ],
+    "__DATA": [
+     "0xfffffff007b34240",
+     "0xfffffff007b34d81"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006e0e600",
+     "0xfffffff006e16470"
+    ]
+   },
+   "non_instruction_words": {},
+   "rebind": {},
+   "bindings": {
+    "0xfffffff005ac4274": {
+     "target": "0xfffffff005b711a0",
+     "why": "AppleMobileFileIntegrity code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bcbc84": {
+     "target": "0xfffffff005b87c88",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bcbd80": {
+     "target": "0xfffffff005b87c90",
+     "why": "IOSurface code: 4 of 7 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bcc228": {
+     "target": "0xfffffff005b88400",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bcc300": {
+     "target": "0xfffffff005b8855c",
+     "why": "IOSurface code: first 9 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bcc308": {
+     "target": "0xfffffff005b88564",
+     "why": "IOSurface code: first 9 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bd3738": {
+     "target": "0xfffffff005b8de28",
+     "why": "IOSurface code: first 9 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bd4140": {
+     "target": "0xfffffff005b8e2fc",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 5 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd5724": {
+     "target": "0xfffffff005b8fad0",
+     "why": "IOSurface code: 2 of 4 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bd57e4": {
+     "target": "0xfffffff005b8fbac",
+     "why": "IOSurface code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bd57ec": {
+     "target": "0xfffffff005b8fbb4",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 5 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd57f4": {
+     "target": "0xfffffff005b8fbbc",
+     "why": "IOSurface code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bd57fc": {
+     "target": "0xfffffff005b8fbc4",
+     "why": "IOSurface code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bd582c": {
+     "target": "0xfffffff005b8fbf4",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 6 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd586c": {
+     "target": "0xfffffff005b8fc34",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 7 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd5934": {
+     "target": "0xfffffff005b8fd10",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 7 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd8a10": {
+     "target": "0xfffffff005b9300c",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdadb4": {
+     "target": "0xfffffff005b9586c",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 6 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bdb8a8": {
+     "target": "0xfffffff005b95d60",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 7 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bdba64": {
+     "target": "0xfffffff005b95f28",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bdba84": {
+     "target": "0xfffffff005b95f6c",
+     "why": "IOSurface __TEXT_EXEC: imported by IOGPUFamily in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bddcc8": {
+     "target": "0xfffffff005b9842c",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bdde18": {
+     "target": "0xfffffff005b9857c",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde24": {
+     "target": "0xfffffff005b98588",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde48": {
+     "target": "0xfffffff005b985ac",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde60": {
+     "target": "0xfffffff005b985c4",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde78": {
+     "target": "0xfffffff005b985dc",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde84": {
+     "target": "0xfffffff005b985e8",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bdde90": {
+     "target": "0xfffffff005b985f4",
+     "why": "IOSurface code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005be0e04": {
+     "target": "0xfffffff005b9b72c",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be1068": {
+     "target": "0xfffffff005b9b994",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005be1524": {
+     "target": "0xfffffff005b9bef8",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be1560": {
+     "target": "0xfffffff005b9bf34",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be1798": {
+     "target": "0xfffffff005b9c178",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be2ef0": {
+     "target": "0xfffffff005b9dc48",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be33b8": {
+     "target": "0xfffffff005b9e1f8",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be33c0": {
+     "target": "0xfffffff005b9e200",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005be3410": {
+     "target": "0xfffffff005b9e250",
+     "why": "IOSurface __TEXT_EXEC: 1 of 2 IOGPUFamily call sites re-found by masked match in its iOS 17 twin all reach a GOT slot holding it; only masked 9-instruction match between the proven neighbours 0xfffffff005be33c0->0xfffffff005b9e200 and 0xfffffff005be9480->0xfffffff005ba43f0"
+    },
+    "0xfffffff005be9480": {
+     "target": "0xfffffff005ba43f0",
+     "why": "IOSurface code: 2 of 6 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005bed884": {
+     "target": "0xfffffff005ba883c",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff006d22eb0": {
+     "target": "0xfffffff006d0ca58",
+     "why": "AppleMobileFileIntegrity __DATA_CONST: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006d70108": {
+     "target": "0xfffffff006d10928",
+     "why": "IOSurface __DATA_CONST: pointer to the OSMetaClass of 'IOSurfaceSharedEventReference': the object it holds is the one that class's constructor builds with that name in both kernels"
+    },
+    "0xfffffff006d707b0": {
+     "target": "0xfffffff006d10ff0",
+     "why": "IOSurface __DATA_CONST: 1 of 1 code references re-found by masked match (12+1+12) all address it"
+    },
+    "0xfffffff006d70818": {
+     "target": "0xfffffff006d11058",
+     "why": "IOSurface __DATA_CONST: imported by IOGPUFamily in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006d71278": {
+     "target": "0xfffffff006d11c18",
+     "why": "IOSurface __DATA_CONST: pointer to the OSMetaClass of 'IOSurfaceRoot': the object it holds is the one that class's constructor builds with that name in both kernels"
+    }
+   },
+   "defines_once": [
+    "IOGPU",
+    "IOGPUDevice"
+   ]
+  },
+  {
+   "id": "G2",
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "keep_personalities": true,
+   "order_evidence": true,
+   "donor": "com.apple.AGXG5P",
+   "slot": "com.apple.AGXG9P",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff0054e8280",
+     "0xfffffff0054f54c6"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff005fec000",
+     "0xfffffff006053834"
+    ],
+    "__DATA": [
+     "0xfffffff007b34dc0",
+     "0xfffffff007b37478"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006e16480",
+     "0xfffffff006e26108"
+    ]
+   },
+   "bindings": {
+    "0xfffffff0059b6f48": {
+     "target": "0xfffffff005a47f4c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b6f88": {
+     "target": "0xfffffff005a47f8c",
+     "why": "AppleARMPlatform code: first 17 instructions with the 32 before it match (masked), unique in the kext"
+    },
+    "0xfffffff0059b7558": {
+     "target": "0xfffffff005a4855c",
+     "why": "AppleARMPlatform code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff0059b75e4": {
+     "target": "0xfffffff005a485e8",
+     "why": "AppleARMPlatform code: first 17 instructions with the 12 before it match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005a15638": {
+     "target": "0xfffffff005aaa62c",
+     "why": "CoreAnalyticsFamily code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bcd0e4": {
+     "target": "0xfffffff005b894a0",
+     "why": "IOSurface code: first 17 instructions with the 12 before it match (masked), unique in the kext"
+    },
+    "0xfffffff005bd5da8": {
+     "target": "0xfffffff005b901fc",
+     "why": "IOSurface __TEXT_EXEC: imported by AppleD5500 in both kernels; 4 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff005bd8a94": {
+     "target": "0xfffffff005b93090",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bd9050": {
+     "target": "0xfffffff005b936dc",
+     "why": "IOSurface code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff005bd93fc": {
+     "target": "0xfffffff005b93a8c",
+     "why": "IOSurface code: first 17 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bdba48": {
+     "target": "0xfffffff005b95f08",
+     "why": "IOSurface code: first 5 instructions match (masked), unique in the kext"
+    },
+    "0xfffffff005bdbad4": {
+     "target": "0xfffffff005b95fb0",
+     "why": "IOSurface code: 1 of 1 direct callers re-found by masked match (12+1+12) all branch to it"
+    },
+    "0xfffffff005c76520": {
+     "target": "0xfffffff005c46440",
+     "why": "Libm code: first 17 instructions match (masked, same bytes), unique in the kext"
+    },
+    "0xfffffff006c54144": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x144, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c54190": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x190, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5460c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x60c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c54624": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x624, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5463c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x63c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5464c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x64c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c549b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x9b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c54a14": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xa14, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c54a50": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xa50, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c54ac0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xac0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55110": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1110, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55118": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1118, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c552c0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12c0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55878": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1878, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55b40": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1b40, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55b60": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1b60, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55bd8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1bd8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55c48": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c48, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55cac": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cac, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55cb4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cb4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55cc8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cc8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55ce0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1ce0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55cf4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cf4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55d10": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d10, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55d24": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d24, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55da8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1da8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55f24": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1f24, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c55f64": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1f64, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c56170": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x2170, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c561d4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x21d4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57bd8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3bd8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57d98": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3d98, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57e08": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3e08, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57e6c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3e6c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57f3c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3f3c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c57fac": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x3fac, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58320": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4320, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58340": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4340, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c583b8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x43b8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58424": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4424, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58428": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4428, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c584ac": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x44ac, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c584b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x44b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58564": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4564, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58748": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4748, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c587bc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x47bc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58858": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4858, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58a28": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4a28, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58a34": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4a34, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58c7c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4c7c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58e00": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4e00, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58e84": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4e84, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58ea8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4ea8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58f1c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4f1c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c58f90": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x4f90, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59108": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5108, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59148": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5148, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59864": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5864, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5994c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x594c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59a88": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5a88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59a9c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5a9c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c59c34": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x5c34, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a11c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x611c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a1d0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x61d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a43c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x643c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a460": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6460, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a4b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x64b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a62c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x662c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a718": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6718, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a94c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x694c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5a98c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x698c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aa30": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6a30, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aa6c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6a6c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aa78": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6a78, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aa80": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6a80, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aa88": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6a88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aab0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6ab0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5aae0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6ae0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ab2c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6b2c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ab38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6b38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ab84": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x6b84, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5b6a4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x76a4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5b754": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x7754, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5b794": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x7794, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ba30": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x7a30, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ba38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x7a38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5bc2c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x7c2c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5cdfc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x8dfc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ddd8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x9dd8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ddf8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x9df8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5dfbc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x9fbc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5dff8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x9ff8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5e718": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xa718, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5f7bc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xb7bc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5f928": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xb928, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5f9ec": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xb9ec, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5fb40": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbb40, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5fca8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbca8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5fd94": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbd94, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5fefc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbefc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ff0c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbf0c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ff3c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbf3c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c5ff50": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xbf50, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6010c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xc10c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c602ec": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xc2ec, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c603d4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xc3d4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c603d8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xc3d8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6341c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf41c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6343c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf43c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c634b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf4b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c63670": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf670, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c63708": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf708, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c63830": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xf830, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c63ae4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xfae4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c63af0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0xfaf0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c64198": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x10198, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c64520": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x10520, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6462c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1062c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c64f5c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x10f5c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c64f9c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x10f9c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c65dcc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x11dcc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66170": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12170, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c661d4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x121d4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66200": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12200, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66218": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12218, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66290": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12290, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66350": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12350, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66660": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12660, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c66ef0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x12ef0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c672a0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x132a0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c674c0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x134c0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67714": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13714, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67b4c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13b4c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67ccc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13ccc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67d24": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13d24, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67ea8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13ea8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c67f38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x13f38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c682d0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x142d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6834c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1434c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c68370": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x14370, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c68688": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x14688, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69494": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15494, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c694d4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x154d4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69658": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15658, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69828": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15828, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c698ec": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x158ec, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69d54": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15d54, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69d5c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15d5c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c69d74": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x15d74, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6a104": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x16104, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6a20c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1620c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6a218": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x16218, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6a3ec": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x163ec, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6b528": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17528, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6b530": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17530, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6b53c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1753c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6b9f8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x179f8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6ba38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17a38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6bd74": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17d74, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6bdc0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17dc0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6bea0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17ea0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6bf24": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x17f24, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c190": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18190, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c1d0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x181d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c674": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18674, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c7bc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x187bc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c8e0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x188e0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6c91c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1891c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6ca04": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18a04, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cac0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18ac0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cb14": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18b14, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cd10": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18d10, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cd60": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18d60, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cd6c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18d6c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cdc8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18dc8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cddc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18ddc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6ce40": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18e40, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cf10": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18f10, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cf70": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18f70, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6cf9c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x18f9c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d154": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19154, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d164": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19164, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d1ec": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x191ec, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d3d8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x193d8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d620": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19620, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d630": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19630, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d6b8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x196b8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d6e0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x196e0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d784": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19784, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d7a4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x197a4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d980": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19980, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6d9c0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x199c0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6db38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19b38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6dce0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19ce0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6dce8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x19ce8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6e068": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1a068, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6e12c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1a12c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6e344": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1a344, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6e364": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1a364, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6f774": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1b774, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6fe50": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1be50, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6fff4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1bff4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c6fffc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1bffc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7002c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c02c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7009c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c09c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7010c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c10c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7016c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c16c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7019c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c19c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70224": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c224, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c702b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c2b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c702e4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c2e4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70368": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c368, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c703f8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c3f8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70478": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c478, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70710": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c710, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7071c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c71c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70730": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c730, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7079c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c79c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c707d0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c7d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c708b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c8b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c708bc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c8bc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c708cc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1c8cc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70b38": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cb38, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c70d44": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1cd44, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71160": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d160, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71168": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d168, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71488": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d488, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71490": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d490, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71534": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d534, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c715e4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d5e4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c715fc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d5fc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c71784": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d784, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c717c4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1d7c4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c72254": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1e254, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7238c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1e38c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c72544": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1e544, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7267c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1e67c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c72694": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1e694, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c73470": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1f470, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c73c00": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1fc00, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c73d88": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x1fd88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c740e8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x200e8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c743f0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x203f0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7470c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x2070c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c753b4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x213b4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76834": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22834, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76854": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22854, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c769a4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x229a4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c769dc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x229dc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76a50": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22a50, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76acc": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22acc, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76b44": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22b44, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76b88": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22b88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76ba4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22ba4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76bb0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22bb0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76bb8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22bb8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76d6c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22d6c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76d7c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22d7c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c76d88": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x22d88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77490": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23490, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c774d0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x234d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77574": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23574, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77584": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23584, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c775e4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x235e4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77818": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23818, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77ae4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23ae4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77d50": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23d50, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c77ee0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x23ee0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c78168": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x24168, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c7818c": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x2418c, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c78194": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x24194, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c783a4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x243a4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c783f4": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x243f4, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006c78564": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __TEXT_EXEC+0x24564, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006ce9f18": {
+     "target": "0xfffffff006cce4a8",
+     "why": "AppleARMPlatform __DATA_CONST: imported by AppleD5500 in both kernels; 8 neighbouring import slots map by name or proven binding"
+    },
+    "0xfffffff006d0a380": {
+     "target": "0xfffffff006cf0f40",
+     "why": "CoreAnalyticsFamily __DATA_CONST: pointer to the OSMetaClass of 'CoreAnalyticsHub': the object it holds is the one that class's constructor builds with that name in both kernels"
+    },
+    "0xfffffff006fea988": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0xc88, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fea998": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0xc98, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006feab08": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0xe08, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006febdb8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x20b8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fec880": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x2b80, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fecee0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x31e0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fed450": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x3750, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fed728": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x3a28, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fedbb0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x3eb0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fedd78": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x4078, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fedf00": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x4200, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fee2e0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x45e0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fee410": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x4710, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006feeb58": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x4e58, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fef2b8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x55b8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff006fefc70": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA_CONST+0x5f70, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007a05c68": {
+     "target": "0xfffffff007addc68",
+     "why": "AppleARMPlatform __DATA: 20 of 42 code references re-found by masked match (12+1+12) all address it; OSMetaClass of 'AppleARMFunction' (its constructor passes that name in both kernels)"
+    },
+    "0xfffffff007b3e188": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x2c8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e218": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x358, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e240": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x380, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e290": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x3d0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e2b8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x3f8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e380": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x4c0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e448": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x588, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e4e8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x628, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e538": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x678, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e5b0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x6f0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e5d8": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x718, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e600": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x740, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e678": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x7b8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e6a0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x7e0, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e6f0": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x830, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e738": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x878, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e798": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x8d8, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e810": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x950, which stage G1 transplants; resolved from its placement"
+    },
+    "0xfffffff007b3e860": {
+     "stage": "G1",
+     "why": "inside IOGPUFamily __DATA+0x9a0, which stage G1 transplants; resolved from its placement"
+    }
+   },
+   "defines_once": [
+    "AGXAcceleratorG5P_C0"
+   ]
+  },
+  {
+   "id": "G3",
+   "enabled": true,
+   "donor_raw_sha256": "4242a4d2cc20e08bc6abe69546c540a884209e6c85a0638841e592ca1f1e57a2",
+   "keep_personalities": true,
+   "donor": "com.apple.AGXFirmwareKextG5P",
+   "slot": "com.apple.AGXFirmwareKextG9PRTBuddy",
+   "slot_segments": {
+    "__TEXT": [
+     "0xfffffff005655580",
+     "0xfffffff0056b11ff"
+    ],
+    "__TEXT_EXEC": [
+     "0xfffffff0065e4000",
+     "0xfffffff0065e44c4"
+    ],
+    "__DATA": [
+     "0xfffffff007b52000",
+     "0xfffffff007b52130"
+    ],
+    "__DATA_CONST": [
+     "0xfffffff006efba40",
+     "0xfffffff006efc168"
+    ]
+   },
+   "bindings": {},
+   "order_evidence": true,
+   "non_instruction_words": {
+    "0xfffffff00631475c": {
+     "kext": "com.apple.driver.FairPlayIOKit",
+     "bytes": "c2f2cd970d0080d2",
+     "why": "FairPlayIOKit code: decodes as B to 0xfffffff005691264 inside AGXFirmwareKextG9PRTBuddy, which no branch there lands on; the instruction before it never falls through and no direct branch lands on it: data in code (55 other B/BL-looking words of this kext point outside the kernel)"
+    }
+   },
+   "defines_once": [
+    "AGXFirmwareKextG5P"
+   ]
+  }
+ ],
+ "checks": {
+  "kext_sha256": {
+   "com.apple.AGXFirmwareKextG9PRTBuddy": "3ca8d94d155392d8667ba2c7bd294df83624ef8f49d16dcba291f0c6dce1d7e7",
+   "com.apple.AGXG9P": "cfbdf4fb6e3486d55918482eb6b9b67580f79218c93d53f8904cfbe73f49ee4c",
+   "com.apple.driver.AppleARMPlatform": "6b61fe40bba7d08c90103335e11112e15b22969bf9ba9d9981190fbc7da7eead",
+   "com.apple.driver.AppleMobileFileIntegrity": "c480b674cc317339a589b4625dee49ea4f9bdf77d500d6da0169c9296293d7ac",
+   "com.apple.iokit.CoreAnalyticsFamily": "bc02af6e8c7f57ee04fe1807d67a873ca485af6e85212ef1977062dd26adac74",
+   "com.apple.iokit.IOGPUFamily": "517487f4ba4ee77a55e747b304ebce965103a955bbbab62ae0a82b9c9062d84f",
+   "com.apple.iokit.IOSurface": "02d194805fef384c83790f47cd4167d9c240d0532ab64085a0f1d9c68494152d",
+   "com.apple.kec.Libm": "bafb57114a708112738d13b560184696443048095dfbf013a17dfad9a959c325"
+  },
+  "kext_sha256_note": "__TEXT_EXEC + __DATA_CONST of every kext the bindings point into (AMFI, IOSurface, AppleARMPlatform, CoreAnalyticsFamily, Libm) and of the three kexts the stages replace or evict (IOGPUFamily 93.40.4, AGXG9P, AGXFirmwareKextG9PRTBuddy), measured on the stage input. A changed kext, or R2 still in the AGXG9P allocation, refuses the build.",
+  "parent_slots": [],
+  "unique_class_names": {
+   "com.apple.iokit.IOGPUFamily": {
+    "IOGPU": [],
+    "IOGPUDevice": [],
+    "IOGPUDeviceUserClient": [],
+    "IOGPUMemoryInfoUserClient": []
+   },
+   "com.apple.AGXG5P": {
+    "AGXAcceleratorG5P_C0": []
+   },
+   "com.apple.AGXFirmwareKextG5P": {
+    "AGXFirmwareKextG5P": [
+     "com.apple.AGXG5P"
+    ]
+   }
+  },
+  "unique_class_names_note": "AGXG5P names AGXFirmwareKextG5P in its __TEXT as a lookup (as on 16.7.16); any other kext naming a class fails the build.",
+  "absent_class_names": [
+   "AGXAcceleratorG9P_A0",
+   "AGXAcceleratorG9P_B0",
+   "AGXFirmwareKextG9PRTBuddy"
+  ],
+  "name_match": {
+   "gpu,s8000": [
+    [
+     "com.apple.AGXG5P",
+     "AGXG5P_C0"
+    ]
+   ],
+   "gpu,t8010": []
+  },
+  "name_match_note": "The phone's GPU node is gpu,s8000 (name sgx): exactly AGXG5P_C0 may match it; nothing may match the A10's gpu,t8010 any more."
+ },
+ "seeds": {
+  "from": "A9 iPadOS 16.7.16 (k16-ipad6f, raw 4242a4d2...)",
+  "to": "the GPU stage input: the PCIe e2 output of the current chain (thin raw fe153824...)",
+  "method": "tools/rechain_bindings.py k16-ipad6f -> stage input (49 of 61), plus 13 hand seeds (12 unmapped IOSurface targets and the 0xfffffff005be9480 conflict: 0xfffffff005ba4428 -> 0xfffffff005ba43f0). Every seed is accepted only with the evidence tools/derive_rehost_bindings.py recomputes (the \"why\" of its binding).",
+  "hand_note": "0xfffffff005be9480 (IOSurface 16) calls 0xfffffff005bd8458, whose iOS 17 counterpart by prologue is 0xfffffff005b92970, the callee of 0xfffffff005ba43f0; 0xfffffff005ba4428 is a new 17 twin that calls 0xfffffff005b92a88 and only wins the 17-instruction masked match because the next two getters follow it. IOGPUFamily 93 call sites and the sorted __got agree on 0xfffffff005ba43f0.",
+  "mapped": {
+   "0xfffffff0059b6f48": "0xfffffff005a47f4c",
+   "0xfffffff0059b6f88": "0xfffffff005a47f8c",
+   "0xfffffff0059b7558": "0xfffffff005a4855c",
+   "0xfffffff0059b75e4": "0xfffffff005a485e8",
+   "0xfffffff005a15638": "0xfffffff005aaa62c",
+   "0xfffffff005ac4274": "0xfffffff005b711a0",
+   "0xfffffff005bcbc84": "0xfffffff005b87c88",
+   "0xfffffff005bcbd80": "0xfffffff005b87c90",
+   "0xfffffff005bcc228": "0xfffffff005b88400",
+   "0xfffffff005bcc300": "0xfffffff005b8855c",
+   "0xfffffff005bcc308": "0xfffffff005b88564",
+   "0xfffffff005bcd0e4": "0xfffffff005b894a0",
+   "0xfffffff005bd3738": "0xfffffff005b8de28",
+   "0xfffffff005bd4140": "0xfffffff005b8e2fc",
+   "0xfffffff005bd5724": "0xfffffff005b8fad0",
+   "0xfffffff005bd57e4": "0xfffffff005b8fbac",
+   "0xfffffff005bd57ec": "0xfffffff005b8fbb4",
+   "0xfffffff005bd57f4": "0xfffffff005b8fbbc",
+   "0xfffffff005bd57fc": "0xfffffff005b8fbc4",
+   "0xfffffff005bd582c": "0xfffffff005b8fbf4",
+   "0xfffffff005bd586c": "0xfffffff005b8fc34",
+   "0xfffffff005bd5934": "0xfffffff005b8fd10",
+   "0xfffffff005bd5da8": "0xfffffff005b901fc",
+   "0xfffffff005bd8a10": "0xfffffff005b9300c",
+   "0xfffffff005bd8a94": "0xfffffff005b93090",
+   "0xfffffff005bd9050": "0xfffffff005b936dc",
+   "0xfffffff005bd93fc": "0xfffffff005b93a8c",
+   "0xfffffff005bdadb4": "0xfffffff005b9586c",
+   "0xfffffff005bdb8a8": "0xfffffff005b95d60",
+   "0xfffffff005bdba48": "0xfffffff005b95f08",
+   "0xfffffff005bdba64": "0xfffffff005b95f28",
+   "0xfffffff005bdba84": "0xfffffff005b95f6c",
+   "0xfffffff005bdbad4": "0xfffffff005b95fb0",
+   "0xfffffff005bddcc8": "0xfffffff005b9842c",
+   "0xfffffff005bdde18": "0xfffffff005b9857c",
+   "0xfffffff005bdde24": "0xfffffff005b98588",
+   "0xfffffff005bdde48": "0xfffffff005b985ac",
+   "0xfffffff005bdde60": "0xfffffff005b985c4",
+   "0xfffffff005bdde78": "0xfffffff005b985dc",
+   "0xfffffff005bdde84": "0xfffffff005b985e8",
+   "0xfffffff005bdde90": "0xfffffff005b985f4",
+   "0xfffffff005be0e04": "0xfffffff005b9b72c",
+   "0xfffffff005be1068": "0xfffffff005b9b994",
+   "0xfffffff005be1524": "0xfffffff005b9bef8",
+   "0xfffffff005be1560": "0xfffffff005b9bf34",
+   "0xfffffff005be1798": "0xfffffff005b9c178",
+   "0xfffffff005be2ef0": "0xfffffff005b9dc48",
+   "0xfffffff005be33b8": "0xfffffff005b9e1f8",
+   "0xfffffff005be33c0": "0xfffffff005b9e200",
+   "0xfffffff005be3410": "0xfffffff005b9e250",
+   "0xfffffff005be9480": "0xfffffff005ba43f0",
+   "0xfffffff005bed884": "0xfffffff005ba883c",
+   "0xfffffff005c76520": "0xfffffff005c46440",
+   "0xfffffff006ce9f18": "0xfffffff006cce4a8",
+   "0xfffffff006d0a380": "0xfffffff006cf0f40",
+   "0xfffffff006d22eb0": "0xfffffff006d0ca58",
+   "0xfffffff006d70108": "0xfffffff006d10928",
+   "0xfffffff006d707b0": "0xfffffff006d10ff0",
+   "0xfffffff006d70818": "0xfffffff006d11058",
+   "0xfffffff006d71278": "0xfffffff006d11c18",
+   "0xfffffff007a05c68": "0xfffffff007addc68"
+  }
+ }
+}

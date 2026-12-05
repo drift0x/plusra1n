@@ -82,11 +82,13 @@ def _check_dependents(stage: dict, ranges: dict, evicted: list) -> None:
         require(isinstance(row.get('stale_pointers'), int), f'{sid} evict {name}: stale_pointers must be counted.')
         evicted.append((sid, name, segment_ranges(row.get('segments'), f'{sid} evict {name}: segments')))
     for va, row in (stage.get('non_instruction_words') or {}).items():
-        require(same, f'{sid}: non_instruction_words is only for a same_bundle stage.')
+        # Words of other kexts' code that decode as B/BL into the slot but are data (FairPlayIOKit), each pinned by its
+        # bytes; any stage (G3: the AGXFirmwareKextG9PRTBuddy allocation is mostly a firmware blob in __TEXT).
         require(bool(HEX.fullmatch(va)) and bool(re.fullmatch(r'[0-9a-f]{16}', str(row.get('bytes')))),
                 f'{sid} non-instruction word {va}: bad address or bytes.')
         require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} non-instruction word {va}: no "why".')
     require(isinstance(stage.get('fold_adrp_add', False), bool), f'{sid}: fold_adrp_add must be a boolean.')
+    require(isinstance(stage.get('fold_adrp_ldst', False), bool), f'{sid}: fold_adrp_ldst must be a boolean.')
     for va, row in (stage.get('slot_overrides') or {}).items():
         require(bool(HEX.fullmatch(va)) and bool(HEX.fullmatch(str(row.get('target', '')))),
                 f'{sid} slot override {va}: bad donor slot or target.')
@@ -94,6 +96,12 @@ def _check_dependents(stage: dict, ranges: dict, evicted: list) -> None:
     defines = stage.get('defines_once', [])
     require(isinstance(defines, list) and all(isinstance(c, str) and c for c in defines),
             f'{sid}: defines_once must list class names.')
+    for name, row in (stage.get('idle') or {}).items():
+        names = row.get('name_match') if isinstance(row, dict) else None
+        require(name.startswith('com.apple.') and name not in (stage['slot'], stage['donor']), f'{sid}: bad idle kext {name}.')
+        require(isinstance(row.get('why'), str) and len(row['why']) > 10, f'{sid} idle {name}: no "why".')
+        require(isinstance(names, list) and names and all(isinstance(n, str) and n for n in names),
+                f'{sid} idle {name}: name_match must list the IONameMatch words it may carry.')
 
 
 def validate_profile(profile: dict) -> list[dict]:
@@ -140,6 +148,9 @@ def validate_profile(profile: dict) -> list[dict]:
                     require(not any(a <= t < b for a, b in ranges.values()),
                             f'{other["id"]} {donor_va}: binds into {sid}\'s evicted {what}.')
     require(not {s['donor'] for s in stages} & {name for _, name, _ in evicted}, 'A re-host donor is also evicted.')
+    idle = {name for s in stages for name in s.get('idle') or {}}
+    require(not idle & ({s['slot'] for s in stages} | {s['donor'] for s in stages} | {n for _, n, _ in evicted}),
+            'An idle kext is also a re-host slot, donor or evicted kext.')
     return stages
 
 
@@ -340,7 +351,8 @@ def check_slot_pointers(kc, stage: dict, exempt: set[str]) -> int:
 def check_result(kc, stages: list[dict], ran: list[str], evicted: set[str]) -> dict:
     """Whole-kernel checks after the stages: the evicted kexts cannot load, nothing matches the A10 PMGR, exactly one
     driver matches the phone's pmgr node once a stage brought its driver, every name the re-hosted donors match is
-    matched by them alone, and each defines_once class is defined by exactly one kext."""
+    matched by them alone, each defines_once class is defined by exactly one kext, and each idle kext can only match its
+    pinned names."""
     done = [s for s in stages if s['id'] in ran]
     for name in evicted:
         entry = kc.kexts.get(name)
@@ -368,6 +380,18 @@ def check_result(kc, stages: list[dict], ran: list[str], evicted: set[str]) -> d
                 hits = name_matchers(kc, word)
                 require(len(hits) == 1, f"{stage['id']}: {len(hits)} drivers match {word!r}: {hits}.")
                 report[word] = hits[0][1]
+        for name, row in (stage.get('idle') or {}).items():
+            # A kext left in place, loadable but idle (R2: AGXG9P after AppleS8000 moved out of its allocation): every
+            # personality may match by name only, only the pinned names (none of which the phone's devicetree has).
+            entry = kc.kexts.get(name)
+            require(entry is not None, f"{stage['id']}: idle kext {name} is not in the kernel.")
+            for key, personality in (entry.get('IOKitPersonalities') or {}).items():
+                match = personality.get('IONameMatch')
+                words = [match] if isinstance(match, str) else list(match or [])
+                require(words and set(words) <= set(row['name_match']),
+                        f"{stage['id']}: idle {name} personality {key} matches {words or 'without IONameMatch'}, "
+                        f"not only {row['name_match']}.")
+            report[f'idle {name}'] = sorted(row['name_match'])
         for cls in stage.get('defines_once', []):
             definers = class_definers(kc, cls)
             require(definers == [stage['donor']], f"{stage['id']}: class {cls} is defined by {definers or 'no kext'}, "
@@ -442,6 +466,10 @@ def apply_stages(kernel: bytes, donor: Path, profile: dict, work: Path, *, enabl
                                               for va, row in stage['non_instruction_words'].items()}
         if stage.get('fold_adrp_add'):
             extra['fold_adrp_add'] = True
+        if stage.get('fold_adrp_ldst'):
+            # opt-in ADRP + unsigned-offset LDR/STR folding (kernel_transplant.adrp_ldst_fold) for a donor whose
+            # page-value veneers would not fit the slot's spare __TEXT_EXEC.
+            extra['fold_adrp_ldst'] = True
         if stage.get('slot_overrides'):
             # An inherited vtable slot whose parent method moved in iOS 17 (the donor's word points at the iOS 16
             # parent's method, a target the bindings cannot name because it is an export of another build).

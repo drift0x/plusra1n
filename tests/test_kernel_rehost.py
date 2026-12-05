@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RESEARCH = Path.home() / 'Developer/plusra1n-research/ios17'
 K17, DONOR, WRONG_DONOR = RESEARCH / 'k17.raw', RESEARCH / 'k16-ipad6f.raw', RESEARCH / 'k15-iphone.raw'
 BOARDS = ('n66ap-21H461', 'n66map-21H461')
+RESEARCH_DT = RESEARCH / '2026-12-04-pmu-study/checker/dt.bin'      # the phone's devicetree, decoded
 PHONE_DT = Path.home() / 'plusra1n/work/targets/n66ap-20H392/extracted/iphone7_bootstrap/Firmware/all_flash/DeviceTree.n66ap.im4p'
 
 
@@ -95,16 +96,18 @@ class EngineOptInTests(unittest.TestCase):
         parameter = inspect.signature(apply).parameters['version_marker']
         self.assertIs(parameter.default, True)
         # appended after version_marker, all off by default: every earlier position and default is kept
-        self.assertEqual(list(inspect.signature(apply).parameters)[-5:],
-                         ['version_marker', 'same_bundle', 'rebind_words', 'evict', 'fold_adrp_add'])
+        self.assertEqual(list(inspect.signature(apply).parameters)[-6:],
+                         ['version_marker', 'same_bundle', 'rebind_words', 'evict', 'fold_adrp_add', 'fold_adrp_ldst'])
 
     def test_r3_options_are_off_by_default_and_used_only_by_the_rehost(self):
         from plusra1n.kernel_transplant import apply, xml_replace_entry
         parameters = inspect.signature(apply).parameters
-        self.assertEqual({n: parameters[n].default for n in ('same_bundle', 'rebind_words', 'evict', 'fold_adrp_add')},
-                         {'same_bundle': False, 'rebind_words': None, 'evict': None, 'fold_adrp_add': False})
+        self.assertEqual({n: parameters[n].default
+                          for n in ('same_bundle', 'rebind_words', 'evict', 'fold_adrp_add', 'fold_adrp_ldst')},
+                         {'same_bundle': False, 'rebind_words': None, 'evict': None, 'fold_adrp_add': False,
+                          'fold_adrp_ldst': False})
         self.assertIsNone(inspect.signature(xml_replace_entry).parameters['source'].default)
-        for option in ('same_bundle', 'rebind_words', 'fold_adrp_add'):
+        for option in ('same_bundle', 'rebind_words', 'fold_adrp_add', 'fold_adrp_ldst'):
             users = sorted(p.name for p in (ROOT / 'src/plusra1n').glob('*.py') if option in p.read_text())
             self.assertEqual(users, ['kernel_rehost.py', 'kernel_transplant.py'], option)
 
@@ -148,13 +151,20 @@ class ProfileTests(unittest.TestCase):
         rehost.validate_profile(p)
         self.assertEqual([(s['id'], s['donor'], s['slot']) for s in p['stages']],
                          [('R1', 'com.apple.driver.AppleTwisterErrorHandler', 'com.apple.driver.ApplePencilDriver'),
-                          ('R2', 'com.apple.driver.AppleS8000', 'com.apple.AGXG9P'),
+                          ('R2', 'com.apple.driver.AppleS8000', 'com.apple.driver.AppleAOPAudio'),
                           ('R3a', 'com.apple.driver.ApplePMGR', 'com.apple.driver.ApplePMGR'),
                           ('R3b', 'com.apple.driver.AppleS8000PMGR', 'com.apple.driver.AppleT8010PMGR')])
         self.assertTrue(all(isinstance(s['enabled'], bool) for s in p['stages']))
         self.assertIs(stage(p, 'R2')['keep_personalities'], True)
         self.assertEqual([len(s['bindings']) for s in p['stages']], [6, 96, 14, 83])
         self.assertEqual([s.get('same_bundle', False) for s in p['stages']], [False, False, True, False])
+
+    def test_r2_leaves_agxg9p_idle_for_the_gpu_plan(self):
+        # R2 moved out of AGXG9P (GPU plan: AGXG5P goes there); AGXG9P stays in place, matching only gpu,t8010.
+        p = profile()
+        self.assertEqual({s['id']: sorted(s.get('idle') or {}) for s in p['stages']},
+                         {'R1': [], 'R2': ['com.apple.AGXG9P'], 'R3a': [], 'R3b': []})
+        self.assertEqual(stage(p, 'R2')['idle']['com.apple.AGXG9P']['name_match'], ['gpu,t8010'])
 
     def test_no_clpc_soctuner_or_pmp_firmware_is_rehosted(self):
         donors = {s['donor'] for s in profile()['stages']}
@@ -248,6 +258,11 @@ class ProfileTests(unittest.TestCase):
         self.broken(lambda p: stage(p, 'R1')['bindings'].update({'0xfffffff00642b158': {
             'stage': 'R2', 'why': 'refers forward to a later stage'}}), 'not an earlier stage')
         self.broken(lambda p: first(p, 'R1').update(stage='R1'), 'exactly one of target/stage')
+        agx = lambda p: stage(p, 'R2')['idle']['com.apple.AGXG9P']
+        self.broken(lambda p: agx(p).pop('why'), 'no "why"')
+        self.broken(lambda p: agx(p).update(name_match=[]), 'name_match')
+        self.broken(lambda p: stage(p, 'R2')['idle'].update({'com.apple.driver.AppleAOPAudio': agx(p)}), 'bad idle')
+        self.broken(lambda p: stage(p, 'R1').update(idle={'com.apple.driver.AppleT8010CLPC': agx(p)}), 'idle kext is also')
 
     def test_validation_refuses_broken_r3_profiles(self):
         r3a = lambda p: stage(p, 'R3a')
@@ -265,6 +280,7 @@ class ProfileTests(unittest.TestCase):
         self.broken(lambda p: r3a(p)['evict'].update({'com.apple.driver.AppleS8000PMGR': clpc(p)}), 'also evicted')
         self.broken(lambda p: r3a(p)['non_instruction_words']['0xfffffff0062cab74'].update(bytes='17df'), 'bytes')
         self.broken(lambda p: r3a(p).update(fold_adrp_add='yes'), 'fold_adrp_add')
+        self.broken(lambda p: r3a(p).update(fold_adrp_ldst=1), 'fold_adrp_ldst')
         self.broken(lambda p: r3a(p).update(defines_once='ApplePMGRNub'), 'defines_once')
         # a target binding into an evicted kext (AppleT8010CLPC's code) is refused like one into a slot
         self.broken(lambda p: stage(p, 'R3b')['bindings']['0xfffffff005c75048'].update(target='0xfffffff006c4f010'),
@@ -325,6 +341,26 @@ class DevicetreeTests(unittest.TestCase):
         for word in (b't8010', b'hurricane', b'cpu-error-handler'):
             self.assertNotIn(word, every)          # nothing can start AppleT8010 / AppleHurricaneErrorHandler
 
+    @unittest.skipUnless(K17.is_file() and RESEARCH_DT.is_file(), "k17.raw or the phone's decoded devicetree absent")
+    def test_r2s_slot_and_the_idle_agxg9p_match_nothing_on_the_phone(self):
+        # AppleAOPAudio (R2's slot) and AGXG9P (left idle) by every IONameMatch and IOPropertyMatch compatible word.
+        sys.path.insert(0, str(ROOT / 'tests'))
+        from test_devicetree import parse
+        from plusra1n.kc import KC
+        tree, kc = parse(RESEARCH_DT.read_bytes()), KC(K17)
+        words = {w for n in tree for key in ('name', 'compatible', 'device_type')
+                 for w in n['props'].get(key, b'').rstrip(b'\0').split(b'\0') if w}
+        self.assertIn(b'gpu,s8000', words)
+        for bundle in ('com.apple.driver.AppleAOPAudio', 'com.apple.AGXG9P'):
+            entry, wanted = kc.kexts[bundle], set()
+            self.assertEqual([n for n, e in kc.kexts.items() if bundle in e.get('OSBundleLibraries', {})], [])
+            for personality in entry['IOKitPersonalities'].values():
+                match = personality.get('IONameMatch', [])
+                wanted |= {match} if isinstance(match, str) else set(match)
+                wanted |= {str(personality.get('IOPropertyMatch', {}).get('compatible', ''))} - {''}
+                self.assertTrue(wanted, bundle)
+            self.assertFalse({w.encode() for w in wanted} & words, bundle)
+
     @unittest.skipUnless(DONOR.is_file(), 'research kernels absent')
     def test_donor_name_matches(self):
         from plusra1n.kc import KC
@@ -377,15 +413,26 @@ class RealKernelTests(unittest.TestCase):
                           'AppleS8000PerformanceController', 'AppleS8000PlatformErrorHandler'])
 
     def test_slots_are_gone_and_twins_untouched(self):
-        for gone in ('com.apple.driver.ApplePencilDriver', 'com.apple.AGXG9P', 'com.apple.driver.AppleT8010PMGR'):
+        for gone in ('com.apple.driver.ApplePencilDriver', 'com.apple.driver.AppleAOPAudio', 'com.apple.driver.AppleT8010PMGR'):
             self.assertNotIn(gone, self.result.kexts)
         self.assertEqual(len(self.result.kexts), len(self.kc.kexts))
-        for twin in ('com.apple.driver.AppleHurricaneErrorHandler', 'com.apple.driver.AppleT8010'):
+        for twin in ('com.apple.driver.AppleHurricaneErrorHandler', 'com.apple.driver.AppleT8010', 'com.apple.AGXG9P'):
             self.assertEqual(self.result.kexts[twin], self.kc.kexts[twin])
 
-    def test_r1_r2_output_is_byte_identical_to_before_r3(self):
-        # sha256 of the R1 and R2 outputs as built before the R3 engine options existed (commit 355f69b). A9-errata
-        # sites added since then are restored to their original words first, so this pins the re-host alone.
+    def test_agxg9p_is_untouched_and_idle(self):
+        segments = lambda kc, data: b''.join(data[kc.offset(s['addr']):kc.offset(s['addr']) + s['size']]
+                                             for s in self.kc.ksegments('com.apple.AGXG9P') if s['size'])
+        self.assertEqual(segments(self.kc, self.after), segments(self.kc, self.before))
+        self.assertEqual(self.receipt['checks']['idle com.apple.AGXG9P'], ['gpu,t8010'])
+        stages = copy.deepcopy(profile()['stages'])
+        stage({'stages': stages}, 'R2')['idle']['com.apple.AGXG9P']['name_match'] = ['gpu,s8000']
+        with self.assertRaisesRegex(PortError, 'idle com.apple.AGXG9P personality'):
+            rehost.check_result(self.result, stages, [s['id'] for s in stages], set(rehost.evicted_ranges(stages)))
+
+    def test_r1_r2_outputs_are_pinned(self):
+        # sha256 of the R1 and R2 outputs. R1: as built before the R3 engine options existed (commit 355f69b). R2: re-pinned
+        # when it moved from the AGXG9P to the AppleAOPAudio allocation (GPU plan; it was e01ff202... in AGXG9P). A9-errata
+        # sites added since 355f69b are restored to their original words first, so this pins the re-host alone.
         import struct
         later_errata = {'0xfffffff0072782bc', '0xfffffff0072782cc',     # zalloc_ro_mut const check (after 355f69b)
                         '0xfffffff00733c55c',                           # EL0 SIMD-trap tripwire
@@ -407,7 +454,7 @@ class RealKernelTests(unittest.TestCase):
             shutil.rmtree(work, ignore_errors=True)
         self.assertEqual([s['output_raw_sha256'] for s in receipt['stages'][:2]],
                          ['e50a7316901886e801fb4acbcc7e77711ad6cecee8de1e1828fbaa94fbf35d55',
-                          'e01ff2023d7ab6e33900093a5cedd822295535606cba58e511e5c9872921bc09'])
+                          '1c8a5566f78dfa92c577842fe1b778bd4fc26477972302d1ab7c2fd584f1e10b'])
 
     def test_the_ios17_applepmgr_is_replaced_by_the_ios16_one(self):
         entry, donor = self.result.kexts['com.apple.driver.ApplePMGR'], self.donor.kexts['com.apple.driver.ApplePMGR']
@@ -614,6 +661,76 @@ class IndirectLandingTests(unittest.TestCase):
         from plusra1n.kernel_transplant import indirect_landings
         raw = bytes(16)
         self.assertEqual(indirect_landings(raw, 0x1000, lambda va, n: bytes(n), [0x1008, 0x9000]), {0x1008})
+
+
+class AdrpLdstFoldTests(unittest.TestCase):
+    # x8 = register 8. Every sequence starts with `adrp x8, page` at 0x1000.
+    ADRP = 0x90000008
+
+    def fold(self, *words, landing=()):
+        import struct
+        from plusra1n.kernel_transplant import adrp_ldst_fold
+        raw = struct.pack(f'<{len(words) + 1}I', self.ADRP, *words)
+        return adrp_ldst_fold(raw, 0, set(landing), 0x1000)
+
+    def test_decoder_scales(self):
+        from plusra1n.kernel_transplant import ldst_unsigned
+        self.assertEqual(ldst_unsigned(0xf9400508), (8, 8, 3, 'load'))      # ldr  x8, [x8, #8]
+        self.assertEqual(ldst_unsigned(0xb9400509), (9, 8, 2, 'load'))      # ldr  w9, [x8, #4]
+        self.assertEqual(ldst_unsigned(0x39400509), (9, 8, 0, 'load'))      # ldrb w9, [x8, #1]
+        self.assertEqual(ldst_unsigned(0x79800509), (9, 8, 1, 'load'))      # ldrsh x9, [x8, #2]
+        self.assertEqual(ldst_unsigned(0xf9000509), (9, 8, 3, 'store'))     # str  x9, [x8, #8]
+        self.assertEqual(ldst_unsigned(0x3dc00500), (0, 8, 4, 'fp'))        # ldr  q0, [x8, #0x10]
+        self.assertEqual(ldst_unsigned(0xfd400500), (0, 8, 3, 'fp'))        # ldr  d0, [x8, #8]
+        self.assertEqual(ldst_unsigned(0xf9800500), (0, 8, 3, 'prfm'))      # prfm pldl1keep, [x8, #8]
+        self.assertIsNone(ldst_unsigned(0xb9c00509))                        # ldrsw with size 2 opc 3: unallocated
+        self.assertIsNone(ldst_unsigned(0xf8408509))                        # ldr x9, [x8], #8 (post-index)
+        self.assertIsNone(ldst_unsigned(0x91000508))                        # add
+
+    def test_a_load_into_the_adrp_register_folds(self):
+        self.assertEqual(self.fold(0xf9400508), 3)                          # ldr x8, [x8, #8]
+        self.assertEqual(self.fold(0xb9400508), 2)                          # ldr w8, [x8, #4]
+
+    def test_a_landing_on_the_load_keeps_the_veneer(self):
+        self.assertIsNone(self.fold(0xf9400508, landing={0x1004}))
+        self.assertEqual(self.fold(0xf9400508, landing={0x1000, 0x1008}), 3)
+
+    def test_other_bases_and_non_ldst_do_not_fold(self):
+        self.assertIsNone(self.fold(0xf9400529))                            # ldr x9, [x9, #8]
+        self.assertIsNone(self.fold(0xf8408508))                            # ldr x8, [x8], #8
+        self.assertIsNone(self.fold())                                      # adrp is the last word
+
+    def test_a_store_of_the_page_itself_never_folds(self):
+        self.assertIsNone(self.fold(0xf9000508, 0xd2800008))                # str x8, [x8, #8]; mov x8, #0
+
+    def test_other_destinations_need_the_register_proven_dead(self):
+        ldr_x9 = 0xf9400509                                                 # ldr x9, [x8, #8]
+        self.assertEqual(self.fold(ldr_x9, 0xd2800008), 3)                  # mov x8, #0 kills x8
+        self.assertEqual(self.fold(ldr_x9, 0xaa0903e0, 0x90000008), 3)      # mov x0, x9 ; adrp x8 kills
+        self.assertEqual(self.fold(ldr_x9, 0xb9400148), 3)                  # ldr w8, [x10] kills (zero-extends)
+        self.assertEqual(self.fold(0xf9000509, 0x52800028), 3)              # str x9 ; mov w8, #1 kills
+        self.assertIsNone(self.fold(ldr_x9, 0xf940050a))                    # ldr x10, [x8, #8]: page reused
+        self.assertIsNone(self.fold(ldr_x9, 0x91002108))                    # add x8, x8, #8 reads x8
+        self.assertIsNone(self.fold(ldr_x9, 0xf2800028))                    # movk x8: reads x8
+        self.assertIsNone(self.fold(ldr_x9, 0xd65f03c0))                    # ret before any kill
+        self.assertIsNone(self.fold(ldr_x9, 0x94000004, 0xd2800008))        # bl before the kill
+        self.assertIsNone(self.fold(ldr_x9, 0xd503201f, 0xd2800008))        # even a hint stops the proof
+        self.assertIsNone(self.fold(ldr_x9))                                # end of code: unproven
+        self.assertIsNone(self.fold(ldr_x9, *([0xd2800009] * 40), 0xd2800008))   # beyond the 32-word window
+
+    def test_an_unrelated_register_in_any_field_stops_the_proof_conservatively(self):
+        self.assertIsNone(self.fold(0xf9400509, 0x8b080120, 0xd2800008))    # add x0, x9, x8 reads x8
+        self.assertEqual(self.fold(0xf9400509, 0x8b0a0120, 0xd2800008), 3)  # add x0, x9, x10 does not
+
+    def test_the_final_address_is_rescaled_and_misaligned_finals_keep_the_veneer(self):
+        from plusra1n.kernel_transplant import ldst_fold_final
+        # ldr x9, [x8, #0xff8] with the page moved to 0x5010: final 0x6008 -> adrp 0x6000, ldr x9, [x8, #8]
+        self.assertEqual(ldst_fold_final(0x5010, 0xf947fd09, 3), (0x6008, 0x6000, 0xf9400509))
+        # ldr q0, [x8, #0x10] with the page at 0x5020: 0x5030 is 16-byte aligned
+        self.assertEqual(ldst_fold_final(0x5020, 0x3dc00500, 4), (0x5030, 0x5000, 0x3dc00d00))
+        self.assertIsNone(ldst_fold_final(0x5004, 0xf9400509, 3))           # 0x500c not 8-aligned
+        self.assertIsNone(ldst_fold_final(0x5008, 0x3dc00500, 4))           # 0x5018 not 16-aligned
+        self.assertEqual(ldst_fold_final(0x5001, 0x39400509, 0)[0], 0x5002)  # bytes always fold
 
 
 class EvictedPersonalityTests(unittest.TestCase):
