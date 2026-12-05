@@ -2057,6 +2057,25 @@ Fixes (Mac-side, re-signed, trust-cache entries updated): metaltest gets `get-ta
 into it, not on the ramdisk). Review fixes: the shim (flat bind of `_copyAndNullifyRefsInDescriptor`) is weak-linked by metaltest.
 Pending: bundle rebuild (needs the owner's admin password), then `gputest.sh` (research folder) on a RAM-only boot.
 
+### GPU userland run 1: dyld paths honoured; Metal's ObjC data broken by our extractor (2026-12-05, RAM-only)
+Bundle rebuilt with the re-signed files and booted (kernel 32ff35b2 + shims; AGX G5P objects present). `gputest.sh blit`:
+1. dyld now honours DYLD_* (metaltest has get-task-allow): Metal and the stack load from /mnt1. One miss:
+   `libCoreFSCache.dylib` is linked as `/System/Library/Frameworks/OpenGLES.framework/libCoreFSCache.dylib`, and
+   DYLD_LIBRARY_PATH matches by leaf name only, so it must also sit in /mnt1/usr_lib (gputest.sh now copies it; the stage tar has it).
+2. Then libobjc aborted while methodizing `MTLRenderPipelineDescriptor`:
+   `entsize_list_tt overflow: index 1600350579 in list … with entsize 1633812480` (the "list" was the bytes `\0\0basic_string`).
+   Cause: in the iOS 17 shared cache, class_ro_t `baseMethods` can be a tagged pointer (bit 0 set) to a cache-only
+   `relative_list_list_t` (preattached category lists + the class's own list; entries are {imageIndex:16, listOffset:48}
+   relative to the entry). Our extractor (`env/tools/extract.py`) did not know the format: its string fallback matched the
+   list-list's first byte (NUL) to an empty string and pointed the field at `__cstring` + 1. 7 class lists in Metal were hit;
+   the other 18 staged binaries have none (new checker `env/tools/objccheck.py` walks every class/metaclass ro list).
+Fix: the extractor resolves each such field to the class's own list (the entry inside the image that is not one of the image's
+own `__objc_catlist` lists; categories still attach at load from each image's catlist) and its method names get the normal
+selref fix-up. Metal re-extracted (`list_list->own-methods: 7`, 0 unresolved, objccheck 874 lists / 0 bad), the driver-folder
+string and the Metal.monolithic gate (`bl` → `mov w0,#1` at file 0x59538) re-applied, ad hoc signed. New cdhashes:
+Metal 323649da25831be8d32a4e4527fd3c536d9bf591, Metal.monolithic 1d3132364a7c77af201887334e42874a5d73cd09.
+The GPU itself was not reached yet. Logs: `plusra1n-research/ios17/2026-12-05-gpu-mtl1/`.
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).
