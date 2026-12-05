@@ -2029,3 +2029,21 @@ Next (userland half): kernel shims (4 traps on slot 185, selector-20 thunk, kern
 dylib (`_copyAndNullifyRefsInDescriptor`, pipelineScript/getPipelineScript, LateEval, substream stubs), extract AGXMetalA9 16 from
 the 16.7.16 cache as a standalone image, then a headless Metal test binary on the phone.
 
+### GPU kernel shims: `--gpu-shims` (2026-12-04, off-phone, not booted)
+`kernel_gpu_shims_17.py`, `ios17-kernel … --pcie e2 --gpu --gpu-shims` (`apply_gpu_17(shims=True)`), applied to the G1-G3
+output; tests `tests/test_kernel_gpu_shims_17.py`. 0x1c0 bytes at 0xfffffff005feaa00 (IOGPUFamily slot spare __TEXT_EXEC,
+past G1's veneers), sha256-pinned blob re-assembled from source with clang and disassembled in the tests.
+- **Traps:** slot 185 of IOGPUDeviceUserClient and AGXDeviceUserClient (both were XNU's default 0x…78255dc) → `gtt`, a port
+  of 93's 0x5fc91b0. XNU's iokit_user_client_trap (0x…7830f28) calls func(target, p1..p6) with target = the client.
+  The IOExternalTrap table needs slid function pointers and the shims add no KASLR entries, so `gtt` writes the 4 entries
+  (ADR) into 96 spare bytes of the slot __DATA (0x…7b34c40, past 65's __bss) on every call. Traps 0-3 are 1:1 ports of
+  93's 0x5fc8d28/df4/dfc/e04 onto the 65 bodies behind selectors 26 (lookup 0x6c6a30c + submit 0x6c71d90, count 1),
+  10 (0x6c69fb4), 11 (0x6c6a83c), 12 (0x6c6a980, u32 copied out as 8 bytes); XNU copyin/copyout = the targets of 93's
+  import stubs. Trap 0 also keeps selector 26's entry-size check (93's trap does not), so a device entry > 0x40 is never read.
+- **Selector 20:** both dispatch rows → a thunk with 93's shape {1 scalar in, 0x18 struct out}: the 65 body (0x6c6a158)
+  writes {id, event+0x280}, the thunk stores the input scalar at +0x10 (93 also keeps it at event+0x38; 65 has no field).
+- **Kernel commands 11-14:** processKernelCommand's B.HI → `kcmd`: 11-14 return without setting queue+0x520 (skipped),
+  others keep the invalid-type path. The 4 rewritten pointer words are already in `_PrelinkLinkKASLROffsets` (checked).
+- Unverified: everything on hardware; skipped 11-13 shared-event commands may leave SPI waiters blocked; the selector-20
+  scalar is not stored.
+

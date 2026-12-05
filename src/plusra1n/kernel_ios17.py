@@ -142,7 +142,7 @@ def monitor16(project: Project) -> bytes:
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
-                       pcie: str | None = None, gpu: bool = False) -> dict:
+                       pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -155,6 +155,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         require(pmu and sn2400 and rehost, '--charging needs --pmu and --sn2400 (the B3 power chain).')
         require(load_json(project.profile_path('d2255-bindings.json')).get('hold_charger', True) is False,
                 '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
+    require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     profile = load_json(project.profile_path('ctrr-disable.json'))
     source_im4p = fetch_kernel(project)
     img4 = project.tool('img4')
@@ -216,7 +217,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         if gpu:
             require(pcie == 'e2', '--gpu is profiled on the PCIe e2 kernel (gpu-rehost.json input): add --pcie e2 (and --pmu --sn2400 --charging).')
             from .kernel_gpu_17 import apply_gpu_17
-            patched, gpu_record = apply_gpu_17(project, patched, work)
+            patched, gpu_record = apply_gpu_17(project, patched, work, shims=gpu_shims)
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder
