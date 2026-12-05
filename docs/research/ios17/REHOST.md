@@ -2098,6 +2098,26 @@ in-process one), consistent with AGX blits being internal shaders compiled on fi
 stack. Next: metaltest prints fault address/registers, every thread's frame chain and the image list on crash or watchdog,
 plus a marker before each blit call (needs a trust-cache rebuild and a new RAM-only boot).
 
+### GPU userland run 4: first real GPU work under iOS 17 — blit passes (2026-12-05, RAM-only)
+metaltest now prints fault registers, every thread's frame chain (thread_get_state, own watchdog thread) and the image list.
+Symbolised with `atos` against the staged files (`scratchpad/symb.py`, copied to the userland folder).
+- **XPC compiler (stock Metal), blit stalls** in the first `copyFromBuffer`: AGXMetalA9 (+0x64ae8 … +0x1bc54) → Metal
+  (+0x2262c → +0x5c204 → dispatch_sync → +0x4a5ec/+0x4aa34/+0xe5774) → libxpc → mach_msg. The 16 driver asks Metal to compile its
+  internal blit program, and Metal waits for MTLCompilerService, which is not running. Lead confirmed.
+- **In-process compiler (Metal.monolithic), blit crashed at pc 0** (ESR 0x82000006): Metal+0xe5f4c calls `MTLCodeGenServiceCreate`
+  from a table filled by `dlopen("/System/Library/PrivateFrameworks/MTLCompiler.framework/MTLCompiler", 5)` + dlsym; the dlopen
+  failed and Metal calls the NULL entry anyway. Forcing the load (DYLD_INSERT_LIBRARIES) showed why: MTLCompiler links
+  `…/GPUCompiler.framework/Libraries/libGPUCompiler.dylib`, and DYLD_LIBRARY_PATH matches only by leaf name. Copying the five
+  nested dylibs (same files, same cdhashes) into /mnt1/usr_lib fixed it.
+- **Re-run, in-process compiler: blit PASS.** One command buffer: shared→private→shared copy, fillBuffer, texture→buffer;
+  completed in 3.73 ms wall / **0.470 ms GPU**; all 16384 bytes identical, fill all 0xA5, texture copy identical. This is the
+  first GPU workload executed under iOS 17 on the A9 (iOS 16.7.16 AGXMetalA9 + iOS 17 Metal/MTLCompiler/IOGPU, re-hosted kernel).
+- **compute-source: abort** in `llvm::report_fatal_error` from libGPUCompiler: "Cannot find symbol:
+  __clang_metalfe_GPUCompiler_compileFromSourceWrapper" — the Metal front end lives in `libGPUCompilerImplLazy.dylib` (in the 17
+  shared cache, not staged). Also logged at device creation: AGX "Could not open …/AGXCompilerCore.framework/agxa_compiler_hash"
+  (non-fatal so far).
+Logs: `run-blit-082357.txt`, `run-compile-082529.txt`, `dlopen-mtlcompiler.txt`, `run-compile-082628.txt`.
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).
