@@ -2,7 +2,126 @@
   "schema": 1,
   "note": "cdhashes (sha256, 20-byte truncated) of the no-CMS SSHRD binaries that iOS 17 AMFI will not grant platform to via cs_enforcement_disable. Adding them to the loaded trust cache makes AMFI mark them CS_VALID|CS_SIGNED|CS_PLATFORM_BINARY through its designed trust-cache path, so launchd does not RB_PANIC 'unexpected exec of non-platform binary'. hash_type 2 = SHA256, flags 0 = same as the 249 stock entries.",
   "cdhashes": [
-    { "id": "restored_external", "cdhash": "e59b6a528fb3f3d24ba0e9d0f08a8a26a5f9dede", "hash_type": 2, "flags": 0 },
-    { "id": "dropbear", "cdhash": "ea3d358ad2a0035bbf0355ff56e0b788117dbbd0", "hash_type": 2, "flags": 0 }
-  ]
+    {
+      "id": "restored_external",
+      "cdhash": "e59b6a528fb3f3d24ba0e9d0f08a8a26a5f9dede",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "dropbear",
+      "cdhash": "ea3d358ad2a0035bbf0355ff56e0b788117dbbd0",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: AGXMetalA9 (AggregateDictionary load made weak)",
+      "cdhash": "c5e18b61c7dce38cbc546137d9db1dcd6dd5fc2e",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libllvm-lmdb.dylib",
+      "cdhash": "00729e47f2144e9675dd75aadc64ccf67a9fe97e",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libLLVM.dylib",
+      "cdhash": "0429126cb5493db0e164d04750981405629262cc",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libllvm-flatbuffers.dylib",
+      "cdhash": "85bf327573d80f9d54763205a451faf5d574e0f5",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: AGXCompilerCore",
+      "cdhash": "3d768d0a3050867f3fbae629ade1793a95b6152d",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: IOAccelerator",
+      "cdhash": "169d315f308cdbd7ffb25eb0179f69c0da3e9ea8",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: IOGPU",
+      "cdhash": "a0402113656ff9a3e6bcf0c2452dca832635d973",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libGPUCompiler.dylib",
+      "cdhash": "148a25a51c4e79389d4766583240429efb5d1951",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libGPUCompilerImpl.dylib",
+      "cdhash": "a8b387e3949a581e25be332fcbb00afff139c2f2",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libGPUCompilerUtils.dylib",
+      "cdhash": "b3e1731805a298871cec4f2bee6a88893328569d",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libMTLCompilerHelper.dylib",
+      "cdhash": "7f2e5a62090d56492113103739cdabf65af603d1",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: MTLCompiler",
+      "cdhash": "b871444a44930debe4867f76f0d95491cf091670",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: Metal",
+      "cdhash": "9aef1592bc71c11906456c9bf90bcbfb18425dfe",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: MTLCompilerService",
+      "cdhash": "c2a3986a133c40ca44fccc021e9b3fcbc90043a7",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libCoreFSCache.dylib",
+      "cdhash": "2c78b478da8bfca13ad5c886b5f9fdaa4fb7145f",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: Metal.monolithic",
+      "cdhash": "79e59449fa36ec3533c7861bff72e5d2dc98844e",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: metaltest",
+      "cdhash": "544f5ca9995ac26315fde409e85df2286985c7de",
+      "hash_type": 2,
+      "flags": 0
+    },
+    {
+      "id": "gpu-test: libagxshim.dylib",
+      "cdhash": "684450829fdce573e9066f896933aa54b49eef85",
+      "hash_type": 2,
+      "flags": 0
+    }
+  ],
+  "gpu_test_note": "GPU userland test files (REHOST.md 'GPU userland'): extracted standalone iOS 17 Metal/IOGPU/compiler libraries, the 16.7.16 AGXMetalA9 driver, the shim dylib and metaltest; they only run when staged into tmpfs by hand during a RAM-only research boot. Sources and hashes: plusra1n-research/ios17/2026-12-05-gpu/userland/."
 }
