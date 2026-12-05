@@ -2076,6 +2076,19 @@ string and the Metal.monolithic gate (`bl` → `mov w0,#1` at file 0x59538) re-a
 Metal 323649da25831be8d32a4e4527fd3c536d9bf591, Metal.monolithic 1d3132364a7c77af201887334e42874a5d73cd09.
 The GPU itself was not reached yet. Logs: `plusra1n-research/ios17/2026-12-05-gpu-mtl1/`.
 
+### GPU userland run 2: iOS 17 Metal drives the A9 GPU; first blit does not finish (2026-12-05, RAM-only)
+Fixed Metal in the bundle, booted RAM-only, `gputest.sh blit` (`metaltest -t 10 -W 60 -S -P`, log `run-blit-081300.txt`):
+- PASS devices: `MTLCreateSystemDefaultDevice` → "Apple A9 GPU", class AGXA9Device (16.7.16 AGXMetalA9 on iOS 17 Metal/IOGPU),
+  families Apple1-3/Common1-2, unified memory, working set 1.39 GB. agxshim installed its 9 methods.
+- PASS queue: command queue + buffer; an **empty command buffer committed and completed on the GPU** (GPU time 0.001 ms).
+- PASS buffer (shared + private) and texture (64x64 RGBA8 CPU round trip).
+- FAIL blit: watchdog after 60 s with no progress (copy shared→private→shared, fill, texture→buffer, one command buffer).
+  Not known yet whether it stops while encoding or waiting for completion. Kernel log afterwards: no AGX/GPU fault, no panic,
+  phone responsive; metaltest exited on its own watchdog (EXIT=101).
+Lead: on AGX the blit encoder runs driver-internal shader programs that may be compiled on first use through
+MTLCompilerService (XPC), which is not running on the ramdisk. Next, one variable: the same run with the in-process compiler
+(Metal.monolithic + MTL_MONOLITHIC_COMPILER=1).
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).
