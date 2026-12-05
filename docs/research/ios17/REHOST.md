@@ -2163,6 +2163,12 @@ Five investigations, a decision and two adversarial reviews (feasibility, hardwa
      OSBundleLibraries), so H9P must list the carrier; the engine has no partial-class carrier mode yet, and its "evict" would
      forbid dependents. DPBDriverV1 (7) and DitherDriverH6 (4) also call IOMobileGraphicsFamily. Slot-66 mask difference: harmless.
 
+### Display B0': backlight hold passes (2026-12-05, RAM-only)
+Kernel b2b1b2741519 (GPU + shims + `--display d0`), booted RAM-only. ioreg (`2026-12-05-display-b0/ioreg.txt`):
+AppleARMBacklight instance count 0; the `backlight` nub is now matched, busy 0 (48 ms), with no child (it was busy 1, 27 s,
+with AppleARMBacklight waiting); AppleLMBacklight still matched/active on lm3539@62 and lm3539-1@62; disp0 unchanged (no child).
+GPU test unchanged: metaltest 30 pass / 0 fail. This is the new baseline for the display ladder.
+
 ### Display D0: backlight hold built (2026-12-05, off-phone, not booted)
 `--display d0` (kernel_display_17.py, needs `--gpu --gpu-shims`): AppleARMPlatform AppleARMBacklight IONameMatch `backlight` →
 `bklt-hold` (kernel_d2255_17.hold_personality, same length; the build refuses if any personality still matches the name).

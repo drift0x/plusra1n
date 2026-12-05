@@ -2612,3 +2612,7 @@ service under launchd and render pipelines once a display exists. Details: REHOS
 Keep iOS 17's display driver (H9P) and graft the A9 parts into it; about 41 code words plus four small classes. Review found two
 things to fix first: a real hold on the backlight driver (releasing the display driver could otherwise drive the backlight), and
 a loader for the grafted classes. Details: REHOST.md.
+
+### iOS 17 display B0': the backlight hold works (2026-12-05, RAM-only)
+With D0 the backlight driver no longer loads (0 instances); the backlight chips' drivers, the display node and the GPU test
+(30/0) are unchanged. New baseline for the display steps.
