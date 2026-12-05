@@ -2089,6 +2089,15 @@ Lead: on AGX the blit encoder runs driver-internal shader programs that may be c
 MTLCompilerService (XPC), which is not running on the ramdisk. Next, one variable: the same run with the in-process compiler
 (Metal.monolithic + MTL_MONOLITHIC_COMPILER=1).
 
+### GPU userland run 3: in-process compiler changes the blit hang into a crash (2026-12-05, RAM-only)
+Same boot, one variable: Metal.monolithic in place of Metal + `MTL_MONOLITHIC_COMPILER=1` (`metaltest -t 10 -W 120 -P`,
+log `run-compile-081528.txt`). devices/queue (empty command buffer completed, GPU 0.002 ms)/buffer/texture PASS as in run 2;
+blit: **SIGSEGV** (signal 11) instead of the 60 s stall. Kernel log: only "metaltest Corpse allowed", no GPU fault.
+Reading: the blit path does reach the shader compiler (it stalls with the XPC compiler that is not running, and crashes in the
+in-process one), consistent with AGX blits being internal shaders compiled on first use. Not proven: metaltest printed no
+stack. Next: metaltest prints fault address/registers, every thread's frame chain and the image list on crash or watchdog,
+plus a marker before each blit call (needs a trust-cache rebuild and a new RAM-only boot).
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).

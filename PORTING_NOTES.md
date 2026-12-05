@@ -2593,3 +2593,7 @@ re-signed, trust cache updated. GPU not reached yet; next run needs a bundle reb
 ### iOS 17: Metal sees the A9 GPU and runs an empty job (2026-12-05, RAM-only)
 With the fixed Metal, iOS 17's Metal opens the GPU ("Apple A9 GPU"), creates a command queue, completes an empty command buffer
 on the GPU, and makes buffers and textures. The first copy (blit) job did not finish within 60 s; no kernel fault. Details: REHOST.md.
+
+### iOS 17 GPU: blit with the in-process compiler crashes instead of hanging (2026-12-05, RAM-only)
+Same boot, Metal.monolithic: the GPU setup steps pass again; the blit step now crashes (SIGSEGV) instead of stalling, which
+points at the shader compiler path. metaltest is being given a stack-trace reporter for the next boot. Details: REHOST.md.
