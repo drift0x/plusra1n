@@ -87,8 +87,8 @@
       "flags": 0
     },
     {
-      "id": "gpu-test: Metal",
-      "cdhash": "9aef1592bc71c11906456c9bf90bcbfb18425dfe",
+      "id": "gpu-test: Metal (driver folder /mnt1/SystemLibraryExtensi)",
+      "cdhash": "8a2b97091564063362fb4ed55c71ac0c216d6aca",
       "hash_type": 2,
       "flags": 0
     },
@@ -105,14 +105,14 @@
       "flags": 0
     },
     {
-      "id": "gpu-test: Metal.monolithic",
-      "cdhash": "79e59449fa36ec3533c7861bff72e5d2dc98844e",
+      "id": "gpu-test: Metal.monolithic (driver folder /mnt1/SystemLibraryExtensi)",
+      "cdhash": "79a4844b41f96e69612dd6b44a2c8046046ab76e",
       "hash_type": 2,
       "flags": 0
     },
     {
-      "id": "gpu-test: metaltest",
-      "cdhash": "544f5ca9995ac26315fde409e85df2286985c7de",
+      "id": "gpu-test: metaltest (get-task-allow, so dyld honours DYLD_* paths)",
+      "cdhash": "4653aaea8fe083104cdbca298e4f58b5fd9dbf09",
       "hash_type": 2,
       "flags": 0
     },
