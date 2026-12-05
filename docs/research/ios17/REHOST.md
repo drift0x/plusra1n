@@ -2134,6 +2134,35 @@ Result: the A9 GPU is fully usable for compute under iOS 17 with the 16.7.16 AGX
 in-process compiler. Open: the stock XPC path needs MTLCompilerService under launchd; `agxa_compiler_hash` path (non-fatal);
 graphics/render pipelines and display are not tested (no display driver yet).
 
+### Display route decided: (c), with two corrections from review (2026-12-05, off-phone)
+`plusra1n-research/ios17/2026-12-05-display/route2/` (decision.md, workflow-result.json, per-question folders a-e, verify-c).
+Five investigations, a decision and two adversarial reviews (feasibility, hardware safety):
+- **Profile (a):** H8 vs H9P IOMFBSoCProfile differ in 15 of 31 slots. Slot 9 = ADBEParamFIFOHalV1 in both; slots 18/20 =
+  TempComp/KSF handlers bound to the colour manager (H8) vs WhitePointCorrectionV2 (H9P), one load offset each (0x68 vs 0x80).
+  H9P extras to null: 14 PanelResponseCorrectionV1, 16 WPCV2, 17 UniformityCompensator (with 16), 23 a t8010 dither
+  register list (would be written to the phone's dither window by the grafted DitherDriverH6), 24 gamma ramps.
+  Block→reg table: H8 [0,1,-1,-1,-1,-1,2,-1,4,-1,-1,3,5] (= the phone's own 20B82 kext) vs H9P [0,2,-1,-1,-1,-1,3,-1,7,5,6,4,8];
+  H9P registers 2 extra pipe units. Graft = ~41 words + 6 vtable pointers + one 52-byte table + 4 thunks + 4 leaf classes
+  (graft-plan.json with old/new words).
+- **Registers (b):** with the table and leaves, 5 shared H9P ADP write paths still need fixes (S1-S5, mostly inside a restore
+  path gated on pipe+0x9f61). A t8010 devicetree (j71b) has 9 disp0 windows vs the phone's 6.
+- **Colour (c):** keep H9P's IOMFBColorManagerDriverH7 (do not null it: 24 unchecked uses); differences are colour quality only.
+- **Route (b) re-cost (d):** bindings are no longer the blocker (109/116 proven or carried by the GPU profile, 7 single-candidate);
+  the blocker is userland: 17 sends a 0x508-byte swap record per frame, the 16 kext takes 0x46c, and no full 16.7.16
+  IOMobileFramebuffer is on hand to map it.
+- **Panel (e):** bindings route-independent; Chestnut's only write is 0x6121b3c (register 0x05 read-modify-write, may set bits
+  0x03 besides the LDO bit when refcount is 0); reachable only via lcd_ldo (Pinot) and power_ana (touch). Pinot power-off path
+  0x6bb28e4-0x6bb2994 and a redundant-enable panic at 0x6bb2cdc.
+- **Decision: route (c).** Fallback to (b) only if the first ADBE boot fails with an ADP SError/hang or pipe-unit error.
+- **Review corrections (must fix before building):**
+  1. *Safety (refuted the plan):* the backlight hold had no mechanism. H9P serves callPlatformFunction 'ADPa' (0x5d0552c), the
+     phone's backlight node points function-disp_aap_ctrl at disp0, and H9P runs BacklightMatching/enableBacklight_gated, while
+     AppleARMBacklight is already instantiated today (waiting) with outputs to both LM3539 (I2C) and dwi. So releasing ADBE could
+     drive the backlight. Add a gated build step that holds AppleARMBacklight's personality, boot it as a new baseline first.
+  2. *Feasibility:* the 4 leaf classes need a carrier kext that actually loads (AppleANXDPTX has no dependents and is not in H9P's
+     OSBundleLibraries), so H9P must list the carrier; the engine has no partial-class carrier mode yet, and its "evict" would
+     forbid dependents. DPBDriverV1 (7) and DitherDriverH6 (4) also call IOMobileGraphicsFamily. Slot-66 mask difference: harmless.
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).

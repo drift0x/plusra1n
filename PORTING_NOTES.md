@@ -2607,3 +2607,8 @@ which is not running. Compiling a shader from source still needs libGPUCompilerI
 metaltest 30 pass / 0 fail: blits, compiling a shader from source and running it (4096/4096 correct), texture writes, and
 GPU/CPU events. Uses the iOS 16 A9 user driver on iOS 17 Metal with the in-process compiler. Next for the GPU: the compiler
 service under launchd and render pipelines once a display exists. Details: REHOST.md.
+
+### iOS 17 display: route (c) chosen, two fixes needed before building (2026-12-05, off-phone)
+Keep iOS 17's display driver (H9P) and graft the A9 parts into it; about 41 code words plus four small classes. Review found two
+things to fix first: a real hold on the backlight driver (releasing the display driver could otherwise drive the backlight), and
+a loader for the grafted classes. Details: REHOST.md.
