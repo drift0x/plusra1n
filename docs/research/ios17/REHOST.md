@@ -2072,3 +2072,15 @@ backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.drive
   obliteration/ASR/NVMe writes). Boots: B1 Chestnut (read-only), B2 ADBE, B3 colour bars, B4 Pinot, B5 touch.
 - Next off-phone: decide (c) vs (b) (how H9P selects block drivers, the leaf classes' private deps, s8000 vs t8010 CLCD offsets).
 
+### Display route (c) checked: feasible as a hybrid SoC profile, risky until proven (2026-12-04, off-phone, verified)
+`plusra1n-research/ios17/2026-12-05-display/route/` (route.json, sel/, deps, hw). Both kexts create their block drivers through one
+built-in `IOMFBSoCProfile` object (31-slot vtable, no SoC choice in code; the personality alone picks the kext): slots 0x38/0x40/0x58/0x60
+create AAP/ADBE0/Dither/DPB drivers (H8: AAPDriverH8 0x48, ADBE0H8Driver 0xb8, DitherDriverH6 0x58, DPBDriverV1 0x98; H9P: …H8G/H9P/V2).
+The 17 leaf classes are reached only through the profile, so swapping them orphans no caller; their parents match except one mask in
+ADBE0Driver_Impl slot 66 (0x7f vs 0xff). But the profile also carries SoC data: block→`reg` index table (H9P would map ADBE to the phone's
+AAP window and indices 6-8 that do not exist; the phone's disp0 has 6 reg windows like H8's table), the block registrar list (6 vs 4
+blocks), colour-manager creation (slot 13, IOMFBColorManagerDriverH7 with 23 changed slots and different LUT layout), and objects from slots
+9/18/20 not yet identified. So route (c) = graft the four leaf classes + H8's profile semantics (≈7-10 slot rewrites, the H8 index table,
+H8's colour manager or a bypass) into H9P, plus an `adbe0,s8000` personality; no separate slot (H9P has only 0xd30 B spare code).
+Open: H9P AppleCLCD/AppleDisplayPipe t8010 register offsets, the slot-9/18/20 classes, null tolerance of H9P callers.
+
