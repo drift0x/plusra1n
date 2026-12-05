@@ -87,8 +87,8 @@
       "flags": 0
     },
     {
-      "id": "gpu-test: Metal (driver folder /mnt1/SystemLibraryExtensi)",
-      "cdhash": "8a2b97091564063362fb4ed55c71ac0c216d6aca",
+      "id": "gpu-test: Metal (driver folder /mnt1/SystemLibraryExtensi; class list-of-lists fixed)",
+      "cdhash": "323649da25831be8d32a4e4527fd3c536d9bf591",
       "hash_type": 2,
       "flags": 0
     },
@@ -105,8 +105,8 @@
       "flags": 0
     },
     {
-      "id": "gpu-test: Metal.monolithic (driver folder /mnt1/SystemLibraryExtensi)",
-      "cdhash": "79a4844b41f96e69612dd6b44a2c8046046ab76e",
+      "id": "gpu-test: Metal.monolithic (driver folder /mnt1/SystemLibraryExtensi; class list-of-lists fixed)",
+      "cdhash": "1d3132364a7c77af201887334e42874a5d73cd09",
       "hash_type": 2,
       "flags": 0
     },

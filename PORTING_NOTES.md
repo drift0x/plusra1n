@@ -2585,3 +2585,7 @@ ADRP+LDR/STR fold in the engine, and `--gpu` (16.7.16 IOGPUFamily + AGXG5P + fir
 AGXAcceleratorG5P_C0 + AGXFirmwareKextG5P active under iOS 17, GPU powered, same properties as iOS 16.1 (AGXMetalA9 plugin,
 6 cores). Stable, no heat. Next: the user-side Metal driver and a headless test.
 
+### iOS 17 GPU userland, run 1: Metal's class data was broken by our extractor (2026-12-05, RAM-only)
+The libraries now load from the /mnt1 memory disk. libobjc then aborted in Metal: the iOS 17 shared cache stores some class
+method lists as a cache-only "list of lists", which our extractor mis-translated (7 classes). Extractor fixed, Metal re-extracted,
+re-signed, trust cache updated. GPU not reached yet; next run needs a bundle rebuild and a RAM-only boot. Details: REHOST.md.
