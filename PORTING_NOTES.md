@@ -2589,3 +2589,7 @@ AGXAcceleratorG5P_C0 + AGXFirmwareKextG5P active under iOS 17, GPU powered, same
 The libraries now load from the /mnt1 memory disk. libobjc then aborted in Metal: the iOS 17 shared cache stores some class
 method lists as a cache-only "list of lists", which our extractor mis-translated (7 classes). Extractor fixed, Metal re-extracted,
 re-signed, trust cache updated. GPU not reached yet; next run needs a bundle rebuild and a RAM-only boot. Details: REHOST.md.
+
+### iOS 17: Metal sees the A9 GPU and runs an empty job (2026-12-05, RAM-only)
+With the fixed Metal, iOS 17's Metal opens the GPU ("Apple A9 GPU"), creates a command queue, completes an empty command buffer
+on the GPU, and makes buffers and textures. The first copy (blit) job did not finish within 60 s; no kernel fault. Details: REHOST.md.
