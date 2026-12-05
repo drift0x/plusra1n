@@ -2018,3 +2018,14 @@ same driver class set as the E2 boot (426 objects: AppleS8000IO/PMGR/DWI/AES/Mem
 SN2400, AppleARMPMUCharger, AppleS8000PCIe, NVMe Ready, NS_01). 5-min watch: no reset. Logs `plusra1n-research/ios17/2026-12-05-r2move/`.
 Next: E2 + `--gpu` (one variable: the GPU kernel stack).
 
+### GPU kernel stack PASSED on hardware: AGXAcceleratorG5P_C0 runs under iOS 17 (2026-12-04, RAM-only)
+Kernel raw 8eb2d4a2 (E2 + R2 moved + `--gpu`, = dry run). SSH first try. `sgx@1000000` → **AGXAcceleratorG5P_C0** registered,
+matched, active; **AGXFirmwareKextG5P** active. Its property set is key-for-key the one the phone shows on iOS 16.1
+(29 lines): `MetalPluginName` AGXMetalA9, `MetalPluginClassName` AGXA9Device, `GPUConfigurationVariable` {gpu_gen 5, num_cores 6,
+num_frags 2, usc_gen 1, num_mgpus 1}, IOPowerManagement CurrentPowerState 1 = MaxPowerState, PerformanceStatistics with
+recoveryCount 0. The driver class set equals the R2-move boot plus exactly AGXAcceleratorG5P_C0 and AGXFirmwareKextG5P.
+5-min watch: no reset, battery 99 % at 27.9 °C (no heat from the GPU). Logs `plusra1n-research/ios17/2026-12-05-gpu-g1/`.
+Next (userland half): kernel shims (4 traps on slot 185, selector-20 thunk, kernel commands 11-14 as safe no-ops), the shim
+dylib (`_copyAndNullifyRefsInDescriptor`, pipelineScript/getPipelineScript, LateEval, substream stubs), extract AGXMetalA9 16 from
+the 16.7.16 cache as a standalone image, then a headless Metal test binary on the phone.
+

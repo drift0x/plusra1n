@@ -2581,3 +2581,7 @@ Off-phone checks: the iOS 16 GPU user-client interface is shimmable (49/50 selec
 on iOS 17 with small shims (the iOS 17 compiler keeps the A9 backend). Built: R2 moved to free the GPU slot, a new
 ADRP+LDR/STR fold in the engine, and `--gpu` (16.7.16 IOGPUFamily + AGXG5P + firmware). Not booted.
 
+### iOS 17: the A9 GPU kernel driver runs (2026-12-04, RAM-only)
+AGXAcceleratorG5P_C0 + AGXFirmwareKextG5P active under iOS 17, GPU powered, same properties as iOS 16.1 (AGXMetalA9 plugin,
+6 cores). Stable, no heat. Next: the user-side Metal driver and a headless test.
+
