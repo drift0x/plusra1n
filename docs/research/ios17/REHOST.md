@@ -2197,6 +2197,15 @@ the buttons node's properties (an earlier note said so; wrong).
 B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
 GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
 
+### Display B1: Chestnut display PMU runs under iOS 17 (2026-12-05, RAM-only)
+Kernel 554270e9c1a6 (`--display d1a`: D0 + DP1 Chestnut into AppleAOPVoiceTrigger's allocation + TOUCH hold), booted RAM-only
+(`2026-12-05-display-b1/`). ioreg: AppleChestnutDisplayPMU registered/matched/active on display-pmu@27 (IONameMatched
+`display-pmu,chestnut`), publishing `IOFunctionParent0000004E` (its dpLE LDO function, phandle 0x4e). lcd (AppleARMMIPIDSIDevice),
+multi-touch@0 and backlight have no driver; disp0 no child; AppleLMBacklight unchanged on both LM3539. Kernel log: no Chestnut,
+I2C or panic messages. start() succeeding implies the handleStart read of register 0x05 worked; individual I2C transfers are not
+observable from userland, so "zero writes" rests on the gated code paths (write site reachable only via lcd_ldo/power_ana, both
+consumers held/absent). GPU test unchanged (30/0). Next: B2 = d1 (Pinot present, personality held).
+
 ### Display B0': backlight hold passes (2026-12-05, RAM-only)
 Kernel b2b1b2741519 (GPU + shims + `--display d0`), booted RAM-only. ioreg (`2026-12-05-display-b0/ioreg.txt`):
 AppleARMBacklight instance count 0; the `backlight` nub is now matched, busy 0 (48 ms), with no child (it was busy 1, 27 s,

@@ -2616,3 +2616,7 @@ a loader for the grafted classes. Details: REHOST.md.
 ### iOS 17 display B0': the backlight hold works (2026-12-05, RAM-only)
 With D0 the backlight driver no longer loads (0 instances); the backlight chips' drivers, the display node and the GPU test
 (30/0) are unchanged. New baseline for the display steps.
+
+### iOS 17 display B1: the display power chip driver runs (2026-12-05, RAM-only)
+Chestnut (from the iPhone 8 16.7.x kernel) attaches to the display PMU and starts; panel, touch and backlight stay held, so it
+cannot write. GPU test still 30/0. Details: REHOST.md.
