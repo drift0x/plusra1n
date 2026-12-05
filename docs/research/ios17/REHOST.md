@@ -2163,6 +2163,13 @@ Five investigations, a decision and two adversarial reviews (feasibility, hardwa
      OSBundleLibraries), so H9P must list the carrier; the engine has no partial-class carrier mode yet, and its "evict" would
      forbid dependents. DPBDriverV1 (7) and DitherDriverH6 (4) also call IOMobileGraphicsFamily. Slot-66 mask difference: harmless.
 
+### Display D0: backlight hold built (2026-12-05, off-phone, not booted)
+`--display d0` (kernel_display_17.py, needs `--gpu --gpu-shims`): AppleARMPlatform AppleARMBacklight IONameMatch `backlight` →
+`bklt-hold` (kernel_d2255_17.hold_personality, same length; the build refuses if any personality still matches the name).
+Kernel raw b2b1b2741519 = the booted GPU kernel 32ff35b28d00 with exactly 8 bytes changed. Tests: tests/test_kernel_display_17.py.
+B0' checklist: no AppleARMBacklight object under the backlight node; AppleLMBacklight on both LM3539 and the console unchanged;
+GPU test still passes.
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).

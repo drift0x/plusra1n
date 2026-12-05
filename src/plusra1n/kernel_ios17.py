@@ -142,7 +142,7 @@ def monitor16(project: Project) -> bytes:
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
-                       pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False) -> dict:
+                       pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -156,6 +156,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         require(load_json(project.profile_path('d2255-bindings.json')).get('hold_charger', True) is False,
                 '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
+    require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
     profile = load_json(project.profile_path('ctrr-disable.json'))
     source_im4p = fetch_kernel(project)
     img4 = project.tool('img4')
@@ -218,6 +219,11 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             require(pcie == 'e2', '--gpu is profiled on the PCIe e2 kernel (gpu-rehost.json input): add --pcie e2 (and --pmu --sn2400 --charging).')
             from .kernel_gpu_17 import apply_gpu_17
             patched, gpu_record = apply_gpu_17(project, patched, work, shims=gpu_shims)
+        # Research (display plan, REHOST.md "Display route decided"): display stages, one hold released per boot.
+        display_record = None
+        if display:
+            from .kernel_display_17 import apply_display_17
+            patched, display_record = apply_display_17(project, patched, work, display)
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder
@@ -251,7 +257,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'gpu': gpu_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'gpu': gpu_record, 'display': display_record,
                 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
