@@ -2012,3 +2012,9 @@ Workflow (build agents + independent review; 486 tests pass). Dry-run harnesses 
   userland Metal, a later step).
 - Boot order: (1) E2 with R2 moved (one variable); (2) E2 + GPU: expect AGXAcceleratorG5P_C0 matched, firmware loaded, GPU powered.
 
+### R2 move PASSED on hardware (2026-12-04, RAM-only)
+E2 kernel with AppleS8000 in the AppleAOPAudio allocation (raw 3ac164eb, = dry run): SSH first try; the IORegistry has exactly the
+same driver class set as the E2 boot (426 objects: AppleS8000IO/PMGR/DWI/AES/MemCache/PlatformErrorHandler, D2255 PMU + RTC,
+SN2400, AppleARMPMUCharger, AppleS8000PCIe, NVMe Ready, NS_01). 5-min watch: no reset. Logs `plusra1n-research/ios17/2026-12-05-r2move/`.
+Next: E2 + `--gpu` (one variable: the GPU kernel stack).
+
