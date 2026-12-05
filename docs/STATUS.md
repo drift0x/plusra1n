@@ -90,8 +90,8 @@ grew out of is paused in-tree.
   driver still held) and **iOS 17 sees the internal storage read-only** (E2 passed: NVMe Ready, disk + GPT visible, APFS/
   NVRAM/Effaceable writers held; NVRAM and storage unchanged when checked from iOS 16). Gap survey (2026-12-04): a storage-booted
   iOS 17 console/SSH system looks plausible. GPU: the phone's A9 GPU kernel driver now runs under iOS 17 (AGXAcceleratorG5P_C0,
-  firmware loaded, powered; 2026-12-04, RAM-only). User-side Metal (2026-12-05, RAM-only): iOS 17 Metal runs real
-  GPU work on the A9 (blit test passes, data correct, in-process compiler); shader compile from source is next.
+  firmware loaded, powered; 2026-12-04, RAM-only). User-side Metal (2026-12-05, RAM-only): the full Metal test passes
+  on the A9 under iOS 17 (30/0: blits, shader compile + compute, textures, events; in-process compiler). Display is next.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

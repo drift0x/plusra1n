@@ -2602,3 +2602,8 @@ points at the shader compiler path. metaltest is being given a stack-trace repor
 With the in-process shader compiler, a blit command buffer (buffer copies through GPU memory, a fill and a texture copy) ran on
 the A9 GPU under iOS 17 and every byte came back correct (0.47 ms GPU time). The stock path waits for the compiler service,
 which is not running. Compiling a shader from source still needs libGPUCompilerImplLazy.dylib. Details: REHOST.md.
+
+### iOS 17: the A9 GPU passes the full Metal test (2026-12-05, RAM-only)
+metaltest 30 pass / 0 fail: blits, compiling a shader from source and running it (4096/4096 correct), texture writes, and
+GPU/CPU events. Uses the iOS 16 A9 user driver on iOS 17 Metal with the in-process compiler. Next for the GPU: the compiler
+service under launchd and render pipelines once a display exists. Details: REHOST.md.

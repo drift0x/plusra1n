@@ -2118,6 +2118,22 @@ Symbolised with `atos` against the staged files (`scratchpad/symb.py`, copied to
   (non-fatal so far).
 Logs: `run-blit-082357.txt`, `run-compile-082529.txt`, `dlopen-mtlcompiler.txt`, `run-compile-082628.txt`.
 
+### GPU userland run 5: metaltest all pass — compute from source, textures, events (2026-12-05, RAM-only)
+Added libGPUCompilerImplLazy.dylib (Metal front end; extracted from the 17 cache with the fixed extractor, 0 unresolved,
+cdhash dd23a317d3541f9842fa571335b3f63fdbdf5a01) and the 17 Metal headers (`lib/clang/32023.198`, prebuilt .pcm modules left out,
+2.8 MB tar; real copy under /mnt1/PF/GPUCompiler.framework/Libraries/lib, links from /mnt1/usr_lib/lib and /mnt1/lib).
+gputest.sh now moves framework-nested dylibs into /mnt1/usr_lib. In-process compiler (Metal.monolithic, MTL_MONOLITHIC_COMPILER=1),
+`metaltest -t 10 -W 120 -P`, log `run-compile-084900.txt`: **SUMMARY pass=30 fail=0 skip=2, EXIT=0.**
+- blit: PASS again (GPU 0.471 ms, data identical).
+- compute-source: `newLibraryWithSource` in 10.05 s (cold, no module cache); pipeline threadExecutionWidth 32, max 512/threadgroup;
+  4096-thread dispatch, readback 4096/4096 = in*3+7 (GPU 0.036 ms).
+- compute-texture: 64x64 shader write, 4096/4096 texels correct.
+- MTLEvent GPU signal/wait; MTLSharedEvent CPU/GPU signal, GPU wait on CPU, waitUntilSignaledValue, listener block: all PASS.
+- Skipped: MTLCopyAllDevices (not exported on iOS), precompiled metallib (no Metal toolchain on the Mac yet).
+Result: the A9 GPU is fully usable for compute under iOS 17 with the 16.7.16 AGXMetalA9 user driver on iOS 17 Metal, given the
+in-process compiler. Open: the stock XPC path needs MTLCompilerService under launchd; `agxa_compiler_hash` path (non-fatal);
+graphics/render pipelines and display are not tested (no display driver yet).
+
 ### Display under iOS 17 — off-phone study (2026-12-04, verified)
 `plusra1n-research/ios17/2026-12-05-display/plan.md`. Under 17 disp0@6200000 has no driver (0 ADBE/CLCD/IOMFB/Pinot/Chestnut objects;
 backlight nub !matched). On 16.x the screen is AppleMobileADBE0 (com.apple.driver.AppleH8ADBE0 140.0, `adbe0,s8000`).
