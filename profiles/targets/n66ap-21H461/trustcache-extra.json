@@ -111,8 +111,8 @@
       "flags": 0
     },
     {
-      "id": "gpu-test: metaltest (get-task-allow, so dyld honours DYLD_* paths)",
-      "cdhash": "4653aaea8fe083104cdbca298e4f58b5fd9dbf09",
+      "id": "gpu-test: metaltest (get-task-allow, so dyld honours DYLD_* paths; crash/hang stack reporter)",
+      "cdhash": "d2025f1ff19dce6633bd35c2fe81bf08f3ac065c",
       "hash_type": 2,
       "flags": 0
     },
