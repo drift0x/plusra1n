@@ -1992,3 +1992,23 @@ the 17.7.11 SystemOS cryptex member 044-75414 streamed by HTTP range (sha256 a1c
 - Remaining unknown: the 16 driver ↔ 17 compiler contract (Apple never shipped the pair); decided by an on-phone Metal test, a
   translation layer or a private 16 compiler only if that test fails (owner: build backups only when needed).
 
+### GPU kernel stack built: R2 moved, ADRP+LDR/STR folding, G1-G3 `--gpu` (2026-12-04, off-phone, not booted)
+Workflow (build agents + independent review; 486 tests pass). Dry-run harnesses in `plusra1n-research/ios17/2026-12-05-gpu/build/`.
+- **R2 moved** (rehost.json, both boards): AppleS8000 now lives in the **AppleAOPAudio** allocation (all four segments fit; no
+  dependents, no pointers or branches into it, its 20 personalities match nothing in the phone DT, no later stage uses it).
+  AGXG9P stays in place, untouched and pinned `idle` (new opt-in key: its personalities may only match `gpu,t8010`). The PMU
+  stage's slide-offset count follows (357855 → 357695). This changes the default chain: every iOS 17 kernel built from now on
+  carries it, so it gets its own boot test first (E2 with the move only, no GPU).
+- **Engine:** opt-in `fold_adrp_ldst` (ADRP + unsigned-offset LDR/STR, incl. SIMD, alignment-checked; folds only when no branch
+  lands on the load/store and the register is proven dead or is the load's destination; never a store of xR itself).
+- **GPU stage** (`ios17-kernel … --pcie e2 --gpu`, `kernel_gpu_17.py`, `gpu-rehost.json`, input = the e2 kernel, pinned):
+  G1 IOGPUFamily 65.60.1 replaces 93.40.4 in its own allocation (45 bindings, both folds, 25 veneers = 0x12c B), evicting
+  AGXG9P (613 stale pointers); G2 AGXG5P → AGXG9P allocation (325 bindings, 309 into G1); G3 AGXFirmwareKextG5P →
+  AGXFirmwareKextG9PRTBuddy allocation. Binding conflict resolved: 0x…be9480 → 0x…ba43f0 (not …ba4428, a new iOS 17 twin);
+  the 2 AGXG5P IOSurface targets mapped with evidence. Gates: sha256 of 8 kexts; checks: kalloc walk 214, unique classes,
+  `gpu,s8000` matched only by AGXG5P, nothing matches `gpu,t8010`. Dry run (e2 + GPU + fb-ladder) raw 8eb2d4a2….
+- Review notes: 4 IOSurface bindings rest on GOT-neighbour evidence only (bdadb4, bdba64, bd586c, bcbc84 → b87c88 adds a
+  default argument 1, not audited); `idle` checks IONameMatch words only. No kernel selector/trap shims yet (needed only for
+  userland Metal, a later step).
+- Boot order: (1) E2 with R2 moved (one variable); (2) E2 + GPU: expect AGXAcceleratorG5P_C0 matched, firmware loaded, GPU powered.
+

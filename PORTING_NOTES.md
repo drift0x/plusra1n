@@ -2576,3 +2576,8 @@ the MSI controller attach; same tree as iOS 16.1. NVMe driver held, so no storag
 NVMe controller attached (NAND Ready), the 16 GB disk, GPT and APFS container partition visible; APFS, Effaceable, NVRAM-to-NAND
 and raw-namespace writers held. iOS 16 before/after: NVRAM and storage identical.
 
+### iOS 17 GPU: kernel stack built (2026-12-04, off-phone)
+Off-phone checks: the iOS 16 GPU user-client interface is shimmable (49/50 selectors identical) and the A9 Metal driver can load
+on iOS 17 with small shims (the iOS 17 compiler keeps the A9 backend). Built: R2 moved to free the GPU slot, a new
+ADRP+LDR/STR fold in the engine, and `--gpu` (16.7.16 IOGPUFamily + AGXG5P + firmware). Not booted.
+

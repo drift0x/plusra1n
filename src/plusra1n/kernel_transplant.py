@@ -57,6 +57,89 @@ def branch_targets(raw, start):
         elif w&0x7e000000==0x36000000:out.add(pc+signed((w>>5)&0x3fff,14)*4)
     return out
 
+def ldst_unsigned(w):
+    """Decode a load/store with an unsigned 12-bit scaled immediate offset (`ldr/str/ldrs*/prfm ... [xN, #imm]`,
+    general or SIMD&FP register). Returns (rt, rn, scale, kind) with kind 'load' (writes general register rt),
+    'store' (reads general register rt), 'fp' (rt is a SIMD&FP register) or 'prfm' (rt is a prefetch operation);
+    None for any other or unallocated encoding. The byte offset is imm12 << scale."""
+    if w & 0x3b000000 != 0x39000000:
+        return None
+    size, vector, opc = w >> 30, (w >> 26) & 1, (w >> 22) & 3
+    rt, rn = w & 31, (w >> 5) & 31
+    if vector:
+        if opc & 2:
+            return (rt, rn, 4, 'fp') if size == 0 else None          # 128-bit q register
+        return rt, rn, size, 'fp'
+    if opc == 0:
+        return rt, rn, size, 'store'
+    if opc == 1:
+        return rt, rn, size, 'load'
+    if opc == 2:
+        return (rt, rn, 3, 'prfm') if size == 3 else (rt, rn, size, 'load')
+    return (rt, rn, size, 'load') if size < 2 else None
+
+def _overwrites(w, reg):
+    """True only for a small set of encodings that write general register `reg` (any width; a W write zero-extends)
+    without reading it. Anything unlisted is treated as unknown."""
+    if w & 31 != reg:
+        return False
+    rn, rm = (w >> 5) & 31, (w >> 16) & 31
+    if w & 0x1f000000 == 0x10000000:                       # adr / adrp
+        return True
+    if w & 0x7f800000 in (0x12800000, 0x52800000):         # movn / movz (not movk, which reads)
+        return True
+    if w & 0x1f000000 == 0x11000000 or w & 0x1f800000 == 0x12000000:   # add/sub imm, logical imm
+        return rn != reg
+    if w & 0x1f000000 in (0x0a000000, 0x0b000000):         # logical / add-sub shifted or extended register
+        return rn != reg and rm != reg
+    if w & 0x3b000000 == 0x18000000:                       # ldr literal (general register; not prfm)
+        return not (w >> 26) & 1 and w >> 30 != 3
+    d = ldst_unsigned(w)
+    return d is not None and d[3] == 'load' and d[1] != reg
+
+def register_dead_after(raw, i, reg, window=32):
+    """Prove that general register `reg` is dead at byte offset `i` of the code `raw`: walking straight-line code
+    forward, it is overwritten (see _overwrites) before any instruction that names `reg` in any register field, and
+    before any branch, system instruction or the end of the window/code. False means "not proven"."""
+    for j in range(i, min(len(raw) - 3, i + 4 * window), 4):
+        w = struct.unpack_from('<I', raw, j)[0]
+        if w & 0x1c000000 == 0x14000000:                   # branches, exception generation, system, hints
+            return False
+        if _overwrites(w, reg):
+            return True
+        if reg in (w & 31, (w >> 5) & 31, (w >> 10) & 31, (w >> 16) & 31):
+            return False
+    return False
+
+def adrp_ldst_fold(raw, i, landing, start):
+    """For the ADRP at byte offset `i` of `raw` (loaded at `start`): the access scale if it may be folded with the
+    following load/store, else None. Foldable means: the next instruction is an unsigned-offset load/store based on
+    the ADRP register xR, no direct or indirect branch lands on it, a store does not store xR itself, and xR's page
+    value is never observed afterwards (the load overwrites xR, or register_dead_after proves it dead). The caller
+    must still check that the final low 12 bits are a multiple of 1 << scale."""
+    if i + 8 > len(raw):
+        return None
+    w, nxt = struct.unpack_from('<II', raw, i)
+    reg = w & 31
+    d = ldst_unsigned(nxt)
+    if d is None or start + i + 4 in landing:
+        return None
+    rt, rn, scale, kind = d
+    if rn != reg or (kind == 'store' and rt == reg):
+        return None
+    if (kind == 'load' and rt == reg) or register_dead_after(raw, i + 8, reg):
+        return scale
+    return None
+
+def ldst_fold_final(value, ldst, scale):
+    """The folded pair for an ADRP whose page moved to `value` (not page aligned) and the load/store word `ldst` of
+    access scale `scale`: (final address, new ADRP page, new load/store word), or None when the final address's low
+    12 bits are not a multiple of the access size (the scaled immediate cannot express it; keep the veneer)."""
+    final = value + (((ldst >> 10) & 4095) << scale)
+    if final % (1 << scale):
+        return None
+    return final, final & ~4095, (ldst & ~(4095 << 10)) | (((final & 4095) >> scale) << 10)
+
 def indirect_landings(raw, start, read, code_pointers=()):
     """Addresses in the code `raw` (loaded at `start`) that execution can reach without a direct branch: ADR targets,
     `code_pointers` that fall inside the code, and every entry of the ADR-relative jump tables
@@ -136,7 +219,8 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
           private_bindings=None, private_review=None, slot_overrides=None,
           extra_donor_slots=None, donor_word_patches=None, finalize=None, non_instruction_words=None,
           skip_donor_slots=None, expanded_segments=None, entry_transform=None, version_marker=True,
-          same_bundle=False, rebind_words=None, evict=None, fold_adrp_add=False):
+          same_bundle=False, rebind_words=None, evict=None, fold_adrp_add=False,
+          fold_adrp_ldst=False):
     """Transplant donor bundle NAME into the allocation of bundle OLD of `source`; writes work/kernelcache.raw.
 
     version_marker (default True, used by every iOS 16 chain stage): the source must contain SOURCE_MARKER exactly
@@ -160,6 +244,12 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     the slot's spare __TEXT_EXEC. With this on, an ADRP immediately followed by ADD of the same register into itself
     (and no direct branch landing on that ADD) is rewritten in place to form the final address, so a donor with
     thousands of string references fits a slot with little spare code space (R3a). Other ADRPs still use veneers.
+
+    fold_adrp_ldst (default off): likewise for an ADRP xR immediately followed by an unsigned-offset load or store
+    (any size, general or SIMD&FP) based on xR, with no direct or indirect branch landing on the load/store, when xR's
+    page value is provably never observed again (the load overwrites xR, or a straight-line scan shows xR overwritten
+    before any use; see adrp_ldst_fold). A store of xR itself never folds. The final address's low 12 bits must be a
+    multiple of the access size, or the ADRP keeps its veneer.
     """
     if not version_marker:
         require(SOURCE_MARKER is None and TARGET_MARKER is None, 'Markers given with version_marker=False')
@@ -279,7 +369,7 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
     tail=dst['__TEXT_EXEC']+((code['size']+3)&~3)
     adrp=[]
     landing=set()
-    if fold_adrp_add:
+    if fold_adrp_add or fold_adrp_ldst:
         code_pointers=[struct.unpack('<Q',d.read(db+off,8))[0] for off in dr]
         landing=branch_targets(raw,code['addr'])|indirect_landings(raw,code['addr'],d.read,code_pointers)
     for i in range(0,len(raw),4):
@@ -289,6 +379,10 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
             require(reg not in (30,31),'Unexpected ADRP destination')
             value=page+dst[n]-ds[n]['addr']
             nxt=struct.unpack_from('<I',raw,i+4)[0] if fold_adrp_add and i+8<=len(raw) else None
+            ldst_final=None
+            scale=adrp_ldst_fold(raw,i,landing,code['addr']) if fold_adrp_ldst else None
+            if scale is not None:
+                ldst_final=ldst_fold_final(value,struct.unpack_from('<I',raw,i+4)[0],scale)
             if value%4096==0:
                 write(npc,struct.pack('<I',encode_adrp(w,npc,value)))
                 adrp.append(dict(pc=hex(npc),value=hex(value),kind='page'))
@@ -299,6 +393,11 @@ def apply(source, donor, work, OLD, NAME, SOURCE_MARKER, TARGET_MARKER=None,
                 final=value+((nxt>>10)&4095)
                 write(npc,struct.pack('<II',encode_adrp(w,npc,final&~4095),(nxt&~(4095<<10))|((final&4095)<<10)))
                 adrp.append(dict(pc=hex(npc),value=hex(final),kind='page-add-fold'))
+            elif ldst_final is not None:
+                # ADRP xR / LDR|STR [xR, #imm] with xR's page value never observed: the pair forms the final address.
+                final,new_page,new_ldst=ldst_final
+                write(npc,struct.pack('<II',encode_adrp(w,npc,new_page),new_ldst))
+                adrp.append(dict(pc=hex(npc),value=hex(final),kind='page-ldst-fold'))
             else:
                 require(tail+12<=old['__TEXT_EXEC']['addr']+old['__TEXT_EXEC']['size'],'Veneer overflow')
                 add=0x91000000|((value&4095)<<10)|(reg<<5)|reg

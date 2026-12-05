@@ -526,12 +526,12 @@
  "config": {
   "callback_target": "0xfffffff005f14498",
   "removed_relocations": 943,
-  "slide_offsets": 357855,
+  "slide_offsets": 357695,
   "kext_count": 226,
   "marker": null,
   "preserve_text_span": true
  },
- "config_note": "21H461 (re-hosted, R1-R3 applied before this stage): rechained from n66ap-20H392 d2255-bindings.json with tools/rechain_bindings.py k16-ipad6f.raw -> k17.raw (100/100 targets, 0 unmapped; PMU study 2026-12-04, REHOST.md). callback_target = the byte-identical 28-byte PowerSource dispatcher in k17 (0xfffffff005f14498; the rechain's stale 0xfffffff005f14538 is OSMetaClass constructor code). TempSensor factory bound to the native 17 entry 0xfffffff005f1d1e0. Counts measured on the re-hosted 21H461 kernel: 226 kexts, 943 D2365 relocations removed, 906 D2255 added, 357855 slide offsets. marker null: the iOS 17 kernel has no H1 marker string; nothing outside the slot and prelink info changes. preserve_text_span: the kext header keeps the slot's __TEXT size (0x1e81) and original __LINKEDIT command, and the XML _PrelinkExecutableSize the slot's 7809, so iOS 17's kalloc_type walk of __PRELINK_TEXT still reaches all 214 kexts (O4 verifier: with the donor's 0x1de8 it stopped after 195).",
+ "config_note": "21H461 (re-hosted, R1-R3 applied before this stage): rechained from n66ap-20H392 d2255-bindings.json with tools/rechain_bindings.py k16-ipad6f.raw -> k17.raw (100/100 targets, 0 unmapped; PMU study 2026-12-04, REHOST.md). callback_target = the byte-identical 28-byte PowerSource dispatcher in k17 (0xfffffff005f14498; the rechain's stale 0xfffffff005f14538 is OSMetaClass constructor code). TempSensor factory bound to the native 17 entry 0xfffffff005f1d1e0. Counts measured on the re-hosted 21H461 kernel: 226 kexts, 943 D2365 relocations removed, 906 D2255 added, 357695 slide offsets (357855 while R2 used the AGXG9P allocation; AppleAOPAudio carries 160 more relocations, which R2 now removes). marker null: the iOS 17 kernel has no H1 marker string; nothing outside the slot and prelink info changes. preserve_text_span: the kext header keeps the slot's __TEXT size (0x1e81) and original __LINKEDIT command, and the XML _PrelinkExecutableSize the slot's 7809, so iOS 17's kalloc_type walk of __PRELINK_TEXT still reaches all 214 kexts (O4 verifier: with the donor's 0x1de8 it stopped after 195).",
  "hold_charger": false,
  "hold_charger_note": "SN2400 step B3 (2026-12-04): AppleARMPMUCharger released after the verified B3 pre-check (REHOST.md). true (the default) keeps its IONameMatch renamed to chrghld."
 }

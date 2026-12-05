@@ -11,8 +11,16 @@ transplant engine sees them (kernel_rehost.private_targets), then:
   - data referenced from code: every referencing instruction re-found by masked match (12 before/after) loads the seed;
   - vtable (or its 16-byte header): its first method pointers map one-to-one by the code rule, none disagrees.
   A seed with no evidence, or no seed, is left out and listed as unresolved (the build then refuses the stage).
-usage: PYTHONPATH=src:tools python3 tools/derive_rehost_bindings.py DONOR.raw K17.raw core-private-17.json rehost.json
-       [--check]   (--check: recompute and compare, write nothing; exit 1 on any difference)"""
+A stage with "order_evidence": true (opt-in; gpu-rehost.json) gets a third pass for what is still unproven: the donor's
+own call sites of the seed (through its __stubs/__got), re-found by masked match in its iOS 17 twin (the slot of a
+same_bundle stage, else "twin"), must all reach a GOT slot holding the seed: two agreeing sites, or one plus the
+function-order rule (the only masked 9-instruction match between the nearest proven neighbours). Such a stage that
+replaces another bundle also lists other kexts' data-in-code words that decode as B/BL into its slot
+(non_instruction_words, as for a same_bundle stage).
+usage: PYTHONPATH=src:tools python3 tools/derive_rehost_bindings.py DONOR.raw K17.raw SEEDS.json rehost.json
+       [--check]   (--check: recompute and compare, write nothing; exit 1 on any difference)
+       SEEDS.json: {"mapped": {donor VA: target}} (core-private-17.json), or the profile itself when it carries "seeds".
+"""
 import json
 import struct
 import sys
@@ -362,6 +370,83 @@ def neighbour_rule(d, k, v, t, known, twin):
     return None
 
 
+def _stub_slots(kext: Kext) -> dict[int, int]:
+    """{word index: GOT slot} for each BL to one of the kext's __stubs (adrp x16; ldr x16, [x16, #o]; br x16) and each
+    ADRP + LDR (unsigned offset) of a slot of its own __got."""
+    sections = {t['name']: t for s in kext.kc.ksegments(kext.bundle) for t in s['sections']}
+    stubs, got = sections.get('__stubs'), sections.get('__got')
+    if not stubs or not got:
+        return {}
+    by_stub = {}
+    for a in range(stubs['addr'], stubs['addr'] + stubs['size'] - 11, 12):
+        w0, w1, _ = struct.unpack('<3I', kext.kc.read(a, 12))
+        if w0 & 0x9f00001f == 0x90000010 and w1 & 0xffc003ff == 0xf9400210:
+            page = (a & ~0xfff) + (signed(((w0 >> 29) & 3) | (((w0 >> 5) & 0x7ffff) << 2), 21) << 12)
+            by_stub[a] = page + ((w1 >> 10) & 0xfff) * 8
+    out = {}
+    for i, w in enumerate(kext.words):
+        if w & 0xfc000000 == 0x94000000:
+            target = kext.start + 4 * i + 4 * signed(w & 0x3ffffff, 26)
+            if target in by_stub:
+                out[i] = by_stub[target]
+        elif w & 0x9f000000 == 0x90000000:
+            r = kext.reference(i)
+            if r and r[1] is None and got['addr'] <= r[0] < got['addr'] + got['size']:
+                out[i] = r[0]
+    return out
+
+
+def importer_rule(d, k, kexts, v, t, importer, twin):
+    """The stage donor (`importer`) calls or loads `v` through its own GOT; every such site, re-found by masked match
+    (12+1+12, else 24+1+24) in the donor's iOS 17 twin, calls or loads a GOT slot holding `t`. Returns (agreeing sites,
+    total sites), or None when a re-found site reaches a slot holding anything else."""
+    key = ('importer', importer, twin)
+    if key not in kexts:
+        old, new = Kext(d, importer), Kext(k, twin)
+        kexts[key] = (old, new, _stub_slots(old), _stub_slots(new))
+    old, new, mine, theirs = kexts[key]
+    agree = total = 0
+    for i, slot in mine.items():
+        if struct.unpack('<Q', d.read(slot, 8))[0] != v:
+            continue
+        total += 1
+        for before, after in ((12, 12), (24, 24)):
+            pattern, at = old.window(i, before, after)
+            hits = new.find(pattern)
+            if len(hits) == 1:
+                break
+        if len(hits) != 1:
+            continue
+        j = new.index(hits[0]) + at
+        if j not in theirs or struct.unpack('<Q', k.read(theirs[j], 8))[0] != t:
+            return None
+        agree += 1
+    return agree, total
+
+
+def order_rule(d, k, kexts, v, t, proven):
+    """Code only: t is the only place in the kext whose first 9 instructions match v's (masked) strictly between the
+    iOS 17 addresses of the nearest proven bindings below and above v in the same kext (the linker keeps function
+    order); both neighbours must exist."""
+    bundle, seg = owner(owner_ranges(d), v)
+    if seg != '__TEXT_EXEC' or owner(owner_ranges(k), t) != (bundle, seg):
+        return None
+    if bundle not in kexts:
+        kexts[bundle] = (Kext(d, bundle), Kext(k, bundle))
+    old, new = kexts[bundle]
+    same = sorted((a, b) for a, b in proven.items() if a != v and old.index(a) is not None and new.index(b) is not None)
+    below = [p for p in same if p[0] < v]
+    above = [p for p in same if p[0] > v]
+    if not below or not above or not below[-1][1] < t < above[0][1]:
+        return None
+    (lo, lo2), (hi, hi2) = below[-1], above[0]
+    pattern, _ = old.window(old.index(v), 0, 8)
+    hits = [h for h in new.find(pattern) if lo2 < h < hi2]
+    if hits != [t]:
+        return None
+    return f'only masked 9-instruction match between the proven neighbours {lo:#x}->{lo2:#x} and {hi:#x}->{hi2:#x}'
+
+
 def slot_pointers(k, stage):
     """{word VA: (owning kext, target)} for every pointer of the iOS 17 kernel outside the stage's slot into it."""
     segs = [s for s in k.ksegments(stage['slot']) if s['size']]
@@ -518,6 +603,13 @@ def derive(d, k, seeds, profile):
             problems = derive_dependents(d, k, stage, kexts, by_name)
             if problems:
                 unresolved.setdefault(stage['id'] + ' dependents', []).extend(problems)
+        elif stage.get('order_evidence'):
+            # a slot replaced by another bundle can still be the target of data words that decode as B/BL (G3)
+            words, problems = branch_lookalikes(k, stage['slot'])
+            if problems:
+                unresolved.setdefault(stage['id'] + ' dependents', []).extend(problems)
+            if words:
+                stage['non_instruction_words'] = words
         bindings, missing = {}, []
         for v, slots in sorted(private_targets(d, k, stage['donor']).items()):
             bundle, seg = owner(owner_ranges(d), v)
@@ -551,6 +643,32 @@ def derive(d, k, seeds, profile):
                 bindings[f'{v:#x}'] = {'target': f'{t:#x}', 'why': f"{where[0].rsplit('.', 1)[-1]} {where[1]}: {why}"}
                 proven[v] = t
                 missing.remove(v)
+        # Third pass, opt-in per stage ("order_evidence": true; the GPU stack): the donor's own call sites re-found in
+        # its iOS 17 twin (>= 2 agreeing, none disagreeing), or one agreeing call site plus the function-order rule.
+        twin_kext = stage['slot'] if stage.get('same_bundle') else stage.get('twin')
+        progress = bool(stage.get('order_evidence')) and twin_kext in k.kexts
+        while progress:
+            progress = False
+            for v in list(missing):
+                t = seeds.get(v)
+                where = owner(owner_ranges(d), v)
+                if t is None or owner(owner_ranges(k), t) != where:
+                    continue
+                sites = importer_rule(d, k, kexts, v, t, stage['donor'], twin_kext)
+                if not sites or not sites[0]:
+                    continue
+                agree, total = sites
+                short = stage['donor'].rsplit('.', 1)[-1]
+                calls = (f'{agree} of {total} {short} call sites re-found by masked match in its iOS 17 twin all reach a '
+                         'GOT slot holding it')
+                order = order_rule(d, k, kexts, v, t, proven)
+                if agree < 2 and not order:
+                    continue
+                why = f"{where[0].rsplit('.', 1)[-1]} {where[1]}: {calls}" + (f'; {order}' if order else '')
+                bindings[f'{v:#x}'] = {'target': f'{t:#x}', 'why': why}
+                proven[v] = t
+                missing.remove(v)
+                progress = True
         stage['bindings'] = dict(sorted(bindings.items()))
         unresolved[stage['id']] = missing
         earlier[stage['donor']] = stage['id']
@@ -561,7 +679,9 @@ def main(argv):
     check = '--check' in argv
     argv = [a for a in argv if a != '--check']
     d, k = KC(argv[0]), KC(argv[1])
-    seeds = {int(a, 16): int(b, 16) for a, b in json.loads(Path(argv[2]).read_text())['mapped'].items()}
+    source = json.loads(Path(argv[2]).read_text())
+    # a seeds file ({"mapped": ...}), or a profile that carries its own seeds ({"seeds": {"mapped": ...}}, gpu-rehost.json)
+    seeds = {int(a, 16): int(b, 16) for a, b in (source.get('mapped') or source['seeds']['mapped']).items()}
     path = Path(argv[3])
     original = json.loads(path.read_text())
     profile = json.loads(path.read_text())
