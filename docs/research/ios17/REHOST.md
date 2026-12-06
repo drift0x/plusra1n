@@ -2442,6 +2442,11 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B5f: the 0x80008000 bits change nothing (2026-12-06, RAM-only)
+Kernel 11150e2609c3 (d3 + CM78 + CM13 + FLAG), colourbars `swap -p bands -I` (`2026-12-05-display-b5f/run-swap-012925.txt`):
+identical to B5e — disp0 0 +31 handler calls between SwapBegin and the 1 s abort (0xe00002eb), +0 during the hold; frame shown.
+FLAG is ruled out as the cause (kept: H8 fidelity, harmless). Note the count is exactly 31 in both boots (deterministic).
+
 ### Display FLAG: H8's 0x80008000 bits on the per-swap ADP writes (2026-12-06, off-phone, not booted)
 display-graft.json `h9p.flags` (derive tool `FLAGS`): the 5 calls to the ADP FIFO write 0x5cfdd70 for layer rects 0x4040 (bl at
 0x5cff5bc), 0x4048 (0x5cff5e4), 0x4050 (0x5cff888), 0x4054 (0x5cff8b0) and active size 0x1030 (tail `b` at 0x5cffc20) now
