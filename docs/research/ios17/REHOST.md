@@ -2416,6 +2416,13 @@ The grey ramp cycles hue with brightness (0 green, 0x40 cyan, 0x80 white, 0xc0 r
 that overflow and wrap, not a swizzle/packing fault. Leading suspect: H9P builds the type-0 colour LUTs with 14-bit values
 (`mov w3,#14` at 0x5ceb6dc and 0x5ceb7c0) while the A9 hardware/H8 use 13-bit lanes (H8 0x5d18964/0x5d18a38 `mov w3,#13`), so
 bit 13 spills into the neighbouring lane / wraps. To confirm off-phone by simulating the LUT words before booting the 2-word fix.
+**LUT study (route2/../lut/synthesis.md + verifier):** the 14-bit type-0 table is shared by R, G and B (one LUT object per type),
+so it can only change brightness, never hue (simulated: greys too bright, still neutral); H8 itself writes values above 8191, so
+A9 lanes are at least 14 bits. Real per-channel bug found: H9P colour-manager slot 78 (vt+0x270, 0x5ceb848) accepts type-1 LUT
+locations only < 3 (H8 donor 0x5d18ab8 and the phone's own 16.1, file offset 0x1410a2c: < 5), so slot 69 skips loc 3/4 and the
+post-blend G bank (0x3000/ctl 0x20a4) and B bank (0x3800/ctl 0x20a8) are never uploaded; the S5 cave routing for them was dead
+code. Verifier: the code fact holds, but the photo also shows R off (R(00) high, R(ff) < R(c0)), so the fix may not give true
+colours alone. Next test B5c = only the 5-word slot-78 fix; fallback F1 (skip the colour-manager pass, 0x5d1ec68 → b 0x5d1ed04).
 
 ### Display B5: iOS 17 framebuffer opens; swap submitted but aborted (2026-12-05, RAM-only)
 Same kernel as B4 retry (2c560b480f20) + `colourbars` in the trust cache (cdhash 157e1406…; research b5/colourbars/), booted RAM-only
