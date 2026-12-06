@@ -209,6 +209,12 @@ CM78 = [  # (va, old, new, instruction): H9P 0x5ceb848 `cmp w1,#1` and the 0x5ce
     ('0xfffffff005ceb858', '0x54000062', '0x6b08005f', 'cmp w2,w8 (was b.hs)'),
     ('0xfffffff005ceb85c', '0x52800020', '0x1a9f27e0', 'cset w0,lo (was mov w0,#1)'),
 ]
+CM13_WHY = ('CM13: IOMFBColorManagerDriverH7 builds its type-0 colour LUTs with 13-bit values like H8 0x5d18964/0x5d18a38 '
+            '(and the phone\'s own 16.1, 0x1410a2c - 0x154 / - 0x80); H9P\'s 14 doubled mid-tones on A9 (B5c: greys too bright)')
+CM13 = [  # (va, old, new, instruction): the precision argument w3 of the table builder 0x5d222b0
+    ('0xfffffff005ceb6dc', '0x528001c3', '0x528001a3', 'mov w3,#13 (table A, curve 1; was #14)'),
+    ('0xfffffff005ceb7c0', '0x528001c3', '0x528001a3', 'mov w3,#13 (table B, identity; was #14)'),
+]
 CM78_KEEP = [('0xfffffff005ceb848', 'CM78: cmp w1,#1 stays'), ('0xfffffff005ceb860', 'CM78: ret stays'),
              ('0xfffffff005ceb864', 'CM78: mov w0,#0 stays (type > 1)'), ('0xfffffff005ceb868', 'CM78: ret stays')]
 
@@ -231,6 +237,7 @@ def _h9p(spec, kernel, donor):
         'plan': rows, 'thunks': thunks,
         'fixes': [{'va': va, 'old': old, 'new': '0xd503201f', 'why': why} for va, old, why in FIXES],
         'cm78': [{'va': va, 'old': old, 'new': new, 'why': f'{CM78_WHY}; {ins}'} for va, old, new, ins in CM78],
+        'cm13': [{'va': va, 'old': old, 'new': new, 'why': f'{CM13_WHY}; {ins}'} for va, old, new, ins in CM13],
         's5': {'va': '0xfffffff005ceb958', 'old': '0x52850008', 'back': '0xfffffff005ceb9a8'},
         'keep': [{'va': va, 'old': f'{u(kernel, va):#010x}', 'why': why} for va, why in keep],
         'donor_keep': [{'va': f'{0xfffffff005d20498 + 4 * i:#x}', 'old': f'{u(donor, hex(0xfffffff005d20498 + 4 * i)):#010x}',
@@ -240,7 +247,7 @@ def _h9p(spec, kernel, donor):
                               '0xfffffff006d5ca08'],
         's4_keep': '0xfffffff005cfdbf0', 'generic_writer': '0xfffffff005cfbb90',
     }
-    for f in spec['h9p']['fixes'] + spec['h9p']['cm78']:
+    for f in spec['h9p']['fixes'] + spec['h9p']['cm78'] + spec['h9p']['cm13']:
         require(u(kernel, f['va']) == int(f['old'], 16), f"fix {f['va']}")
 
 

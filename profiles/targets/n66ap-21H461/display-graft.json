@@ -2644,6 +2644,20 @@
     "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; cset w0,lo (was mov w0,#1)"
    }
   ],
+  "cm13": [
+   {
+    "va": "0xfffffff005ceb6dc",
+    "old": "0x528001c3",
+    "new": "0x528001a3",
+    "why": "CM13: IOMFBColorManagerDriverH7 builds its type-0 colour LUTs with 13-bit values like H8 0x5d18964/0x5d18a38 (and the phone's own 16.1, 0x1410a2c - 0x154 / - 0x80); H9P's 14 doubled mid-tones on A9 (B5c: greys too bright); mov w3,#13 (table A, curve 1; was #14)"
+   },
+   {
+    "va": "0xfffffff005ceb7c0",
+    "old": "0x528001c3",
+    "new": "0x528001a3",
+    "why": "CM13: IOMFBColorManagerDriverH7 builds its type-0 colour LUTs with 13-bit values like H8 0x5d18964/0x5d18a38 (and the phone's own 16.1, 0x1410a2c - 0x154 / - 0x80); H9P's 14 doubled mid-tones on A9 (B5c: greys too bright); mov w3,#13 (table B, identity; was #14)"
+   }
+  ],
   "s5": {
    "va": "0xfffffff005ceb958",
    "old": "0x52850008",

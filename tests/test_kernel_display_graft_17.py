@@ -26,8 +26,10 @@ D1_SHA = 'a986d9c415b3d7840fa40569f1cb68c65025086ed7456c9259c26ff9067762a0'
 # d3 622e067624f0 (B4, panicked). The B4-fix outputs (d2 be7543394e92, d3 2c560b480f20 = booted, B5b) differed from those
 # only in the 4 carrier words and the carrier LC_UUID. CM78 (REHOST.md "Display CM slot-78 fix (not booted)"): the new
 # outputs differ from be7543394e92 / 2c560b480f20 only in the 5 CM78 words at 0x5ceb84c..0x5ceb85c.
-D2_SHA = 'bf855a1cfaacc52ff959ce55d5126579895d8fb55833133cbd09e95c0aeb8683'
-D3_SHA = 'ae802562a6d61b9e8f51b01a34116ecadb9ea4a79831a7604297ee286414113e'
+# CM13 (B5c greys too bright): the outputs differ from bf855a1c / ae802562 (B5c) only in the 2 words 0x5ceb6dc, 0x5ceb7c0.
+D2_SHA = '58d6f8ca4c4be49732809fdb174ac5002d1639cad06924405b01ea34b69ff7a0'
+D3_SHA = '9c0ebac656bfc5447ff0a4716f9a317a3d20a2a82b72b392fcdcb75c7724d2a2'
+CM13_WORDS = {0xfffffff005ceb6dc: (0x528001c3, 0x528001a3), 0xfffffff005ceb7c0: (0x528001c3, 0x528001a3)}   # mov w3,#14 -> #13
 CM78_VA = 0xfffffff005ceb848                             # IOMFBColorManagerDriverH7 slot 78 (vt 0x6d5c480 + 0x270)
 CM78_WORDS = {0xfffffff005ceb84c: (0x54000040, 0x540000c8), 0xfffffff005ceb850: (0x350000a1, 0x531f7828),
               0xfffffff005ceb854: (0x71000c5f, 0x11000d08), 0xfffffff005ceb858: (0x54000062, 0x6b08005f),
@@ -160,6 +162,11 @@ class ProfileTests(unittest.TestCase):
                          [(16, 0xf0, 0, -8), (20, 0x100, 1, 16), (24, 0x100, 2, 0), (24, 0x100, 2, 8),
                           (28, 0xf0, 3, 32), (28, 0x100, 3, 40)])
         self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0xf0)])
+
+    def test_cm13_words_are_pinned(self):
+        cm = {int(f['va'], 16): (int(f['old'], 16), int(f['new'], 16)) for f in self.spec['h9p']['cm13']}
+        self.assertEqual(cm, CM13_WORDS)
+        self.assertTrue(all('H8 0x5d18964/0x5d18a38' in f['why'] for f in self.spec['h9p']['cm13']))
 
     def test_cm78_words_are_pinned(self):
         cm = {int(f['va'], 16): (int(f['old'], 16), int(f['new'], 16)) for f in self.spec['h9p']['cm78']}
@@ -320,6 +327,14 @@ class BuildTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.staged).hexdigest(), self.spec['also_derived_on'])
         self.assertEqual(self.left, [])
 
+    def test_cm13_lut_precision_is_13_bits(self):
+        import struct
+        u = lambda k, a: struct.unpack('<I', k.read(a, 4))[0]
+        for a, (old, new) in CM13_WORDS.items():
+            self.assertEqual(u(self.kstaged, a), old)
+            for k in (self.kc2, self.kc3):
+                self.assertEqual(u(k, a), new)
+
     def test_cm78_slot_78_accepts_type_1_locations_3_and_4(self):
         u = lambda k, a: struct.unpack('<I', k.read(a, 4))[0]
         for a, (old, new) in CM78_WORDS.items():
@@ -346,7 +361,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(g['carrier']['folds'], {'add': 120, 'ldst3': 21})
         self.assertEqual(g['carrier']['calls'], {'xnu': 73, 'iomgf': 12, 'bound': 16, 'code': 35})
         self.assertLessEqual(g['carrier']['fit']['__DATA']['used'], 0x698)                  # d2-design.md §8 item 2
-        self.assertEqual(g['h9p_words'], 100)                                              # 95 + CM78's 5
+        self.assertEqual(g['h9p_words'], 102)                                              # 95 + CM78's 5 + CM13's 2
         self.assertEqual(g['carrier']['carrier_words'], 4)
         self.assertEqual(g['input_gates']['carrier_words'], 4)
         rg = g['result_gates']
@@ -420,7 +435,7 @@ class BuildTests(unittest.TestCase):
 
     def test_a_mutated_old_word_is_refused(self):
         from plusra1n.kernel_display_graft_17 import apply_graft
-        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old'), ('cm78', 2, 'old')):
+        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old'), ('cm78', 2, 'old'), ('cm13', 1, 'old')):
             bad = copy.deepcopy(self.spec)
             bad['h9p'][key][idx][field] = '0x12345678'
             with self.assertRaises(PortError):

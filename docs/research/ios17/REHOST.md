@@ -2442,6 +2442,12 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display CM13: colour LUT precision 13 bits (2026-12-06, off-phone, not booted)
+display-graft.json `h9p.cm13` (derive tool `CM13`): H9P 0x5ceb6dc and 0x5ceb7c0 `mov w3,#14` (0x528001c3) → `mov w3,#13`
+(0x528001a3), as H8 0x5d18964/0x5d18a38 and the phone's own 16.1. Gate G-H4 checks them. d2 58d6f8ca4c4b, d3 9c0ebac656bf (test
+input); d3 differs from the B5c kernel only in these 2 words (byte diff: 7 words vs the B5b kernel = CM78's 5 + CM13's 2).
+577 tests pass. B5d checklist: colourbars `swap -p bands`; expect the three greys dark/mid/light, colours unchanged.
+
 ### Display B5c: true colours after the slot-78 fix; greys too bright (2026-12-06, RAM-only)
 Kernel ae802562a6d6 (d3 + H9P colour-manager slot 78 accepting type-1 LUT loc 3/4 like H8), booted RAM-only, colourbars
 `swap -p bands` (`2026-12-05-display-b5c/`, photo `screen-bands.jpg`). Swap wait still aborts after 1 s (0xe00002eb), frame shown.
