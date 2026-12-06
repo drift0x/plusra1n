@@ -2796,3 +2796,11 @@ created disk1s8, wrote and verified iOS 17.7.11 (21H461), added both Cryptexes a
 way: the 16.7.16 ramdisk has no `tr`, used by a size check; fixed and the last step re-run (launchd had not been touched).
 Read-only check passed (install 88fc0bcd). Storage-boot bundle built (e3 kernel 50be2978, 2587 trust-cache entries). Data,
 xART, Preboot and the other volumes were not written. Next: the first iOS 17 boot from storage (text only, SSH).
+
+### iOS 17 booted from storage, hit the planned root-seal blocker (F0, 2026-12-06)
+First boot of iOS 17 from the phone's own storage (disk1s8). It started, found disk1s8, mounted it as the root system and
+read it, then stopped at Apple's sealed-root check with a held panic: "rootvp not authenticated after mounting @bsd_init.c:974"
+(photo F0-panic.jpg). This is blocker B2 from the plan, and reaching it means the install, the storage-boot bundle and H6 all
+worked (APFS mounted root read-only, no SEP, RAM /var not reached yet). The phone is fine (force reset recovers; DFU restore
+always available). Fix (next): the iOS 16 port already neutralises this same check in kernel_base.rootful(); the iOS 17 kernel
+doesn't carry it yet, so add the iOS 17 equivalent to the e3 kernel and boot again.
