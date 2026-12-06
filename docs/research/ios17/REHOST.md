@@ -2406,6 +2406,16 @@ AppleMobileADBE0 starts is unlikely to be the DPB poll (DPB stays inert).
   "no ADP parameter FIFO!" (carrier init_adp_param_fifo, swap/timing path) means ADPParamFIFO is missing. Not walked: the IOMGF
   continuation after vt+0x900, interrupt event-source indices, the CM +0x60 slot 0 return, timer 0x5d0c914.
 
+### Display B5: iOS 17 framebuffer opens; swap submitted but aborted (2026-12-05, RAM-only)
+Same kernel as B4 retry (2c560b480f20) + `colourbars` in the trust cache (cdhash 157e1406…; research b5/colourbars/), booted RAM-only
+(`2026-12-05-display-b5/`). probe: IOMobileFramebuffer and IOSurfaceRoot user clients open (platform-application + the two
+user-client classes suffice); **GetMainDisplay ok, GetDisplaySize 1080 x 1920**; GetLayerDefaultSurface(0) = 0xe00002bc (the
+framework passes canvas-width/canvas-height, absent on this disp0, so 0,0) → `fill` impossible; CopyLayerDisplayedSurface needs
+a private entitlement (0xe00002c1, expected). swap (preflight: holds present; first attempt aborted closed because the script
+called `ioreg` without /usr/sbin, fixed): new BGRA IOSurface 1080x1920 rowbytes 4352, bars drawn, SwapBegin token 1,
+SwapSetLayer ok, **SwapEnd ok (submitted)**, SwapWaitWithTimeout(1 s) = 0xe00002eb (kIOReturnAborted). No kernel log lines,
+no panic, phone responsive. Leading hypothesis: the swap is dropped because the display is "off" to H9P (power flag 0, holds).
+
 ### Display B4 retry: iOS 17's display driver runs on the phone (2026-12-05, RAM-only)
 Kernel 2c560b480f20 (`--display d3` with the DPBDriverV1 secondary-group fix), booted RAM-only, SSH up (`2026-12-05-display-b4b/`).
 ioreg: **AppleMobileADBE0 registered/matched/active on disp0@6200000** (busy 0), with ADBEParamFIFO and ADPParamFIFO; instance counts
