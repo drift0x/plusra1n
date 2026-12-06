@@ -129,8 +129,8 @@
       "flags": 0
     },
     {
-      "id": "display-test: colourbars (IOMFB probe/fill/swap colour-bar test with -p vbars|bands|solid:RRGGBB -I IRQ counters -K kdebug trace, platform-application + IOMFB/IOSurfaceRoot/IOReport user-client classes; plusra1n-research/ios17/2026-12-05-display/b5/colourbars/)",
-      "cdhash": "042fc1da3c26259d67f812f9bdaad3835eb02bbc",
+      "id": "display-test: colourbars (IOMFB probe/fill/swap colour-bar test with -p vbars|bands|solid:RRGGBB -I IRQ counters -K kdebug trace -M wait mode, platform-application + IOMFB/IOSurfaceRoot/IOReport user-client classes; plusra1n-research/ios17/2026-12-05-display/b5/colourbars/)",
+      "cdhash": "84ed4ab3122f4b911ab54db5509eff7945d3be6e",
       "hash_type": 2,
       "flags": 0
     }
