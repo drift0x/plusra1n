@@ -2582,6 +2582,21 @@ trust cache build, M6 install profile + 17 full-boot bundle, M5 holds.
 OS cache; `trustcache-merged.bin` sha256 7ab206d3… in the install media (also produced by prepare-install17 from now on). Still
 open for B1: extras for the storage boot (dropbear etc.), IM4P tag, and whether iBoot accepts ~62 KB+ (T1). Suite 607 OK.
 
+### Install prep W1/W2 code: `install17` (2026-12-06, off-phone, not run)
+`src/plusra1n/install17.py`. Writer = the iOS 16 SSHRD target holding the latest `install-rootfs` (today **n66ap-20H392**,
+which also holds reclaim-stock-system and system-role-placeholder; INSTALL_PLAN.md's "the 16.1 SSHRD wrote 16.1 and 16.7.16" is
+corrected: 16.7.16 was written from the 16.7.16 SSHRD). Checks before anything: sw_vers = the writer's version/build, ramdisk
+root, ECID from /chosen = the writer's recorded device, hw.machine iPhone8,2, layout (disk1s1 placeholder accepted only with a
+matching reclaim record), SEP not started in this session. The 24-hour first-setup confirmations are not required (they attest
+a fresh 15.8.8 phone); the typed token is. W1 = install_rootfs with: token `DELETE disk1s8`, records install17-rootfs /
+install17-cryptex (iOS 16 records untouched, so 16.x boots/installs refuse on the marker mismatch: M7 by marker), free-space
+check **after** the deletion (needed = root 6.17 GB + unpacked Cryptex files + the larger archive + 1 GiB margin ≈ 10.99 GB for
+the prepared media), newfs_apfs role r "Xystem" → disk1s8, upload, apfs_invert -s 8, SystemVersion.plist = 17.7.11 / 21H461,
+marker with `writer`. W2 = the iOS 16 link-preserving Cryptex extract + chown. `check` = read-only (marker, Cryptex links,
+dyld cache, df). Preboot/finalize writes are not implemented on purpose (plan W4/W5 verify-only). 3 unit tests.
+Still before the write: W3 (17 patch set: SSH on :22, /var tmpfs, F0 boot-task disables), the storage-boot bundle (M6),
+holds H6/H7/H8 (M5), then T1/P1/E3/E4 on the phone.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

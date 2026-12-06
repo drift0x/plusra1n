@@ -2744,3 +2744,11 @@ decoder tested: output mounts, files identical, fsck OK). Result in ~/Plusra1n w
 ### iOS 17 install: merged system trust cache (M3, 2026-12-06, off-phone)
 The three iOS 17 trust caches (system, SystemOS, AppOS) merge into one: 2583 entries, 62,016 bytes, no conflicts; written with
 the install media. Boot-specific extras get added when the boot-from-storage bundle is built. Full test suite: 607 OK.
+
+### iOS 17 installer written (install prep step 2, 2026-12-06, off-phone, not run)
+New `install17` command (rootfs / cryptex / check / all) installs iOS 17.7.11 into disk1s8 from the iOS 16 SSH ramdisk
+that last wrote this phone. Correction to the plan: that is the 16.7.16 ramdisk (target 20H392: it made disk1s1's
+placeholder and wrote 16.7.16), not the 16.1 one. One approval: the typed DELETE disk1s8 (it says iOS 16 will no longer
+boot from storage). The space check runs again after the old system is deleted, before anything is created (iOS 17 needs
+about 11 GB with a 1 GB margin). Afterwards: the installed version must read 17.7.11 (21H461). Preboot and finalize are
+read-only checks. Not run; nothing touched the phone.
