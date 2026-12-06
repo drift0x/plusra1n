@@ -2620,3 +2620,6 @@ With D0 the backlight driver no longer loads (0 instances); the backlight chips'
 ### iOS 17 display B1: the display power chip driver runs (2026-12-05, RAM-only)
 Chestnut (from the iPhone 8 16.7.x kernel) attaches to the display PMU and starts; panel, touch and backlight stay held, so it
 cannot write. GPU test still 30/0. Details: REHOST.md.
+
+### iOS 17 display B2: panel driver present but held, nothing changes (2026-12-05, RAM-only)
+Pinot is in the kernel but blocked from matching; it never loaded. Everything else as in B1; GPU test 30/0.

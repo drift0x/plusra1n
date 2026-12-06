@@ -2197,6 +2197,12 @@ the buttons node's properties (an earlier note said so; wrong).
 B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
 GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
 
+### Display B2: Pinot present but held, no change (2026-12-05, RAM-only)
+Kernel a986d9c415b3 (`--display d1` = d1a + DP2 ApplePinotLCD into AppleCS46L10Audio's allocation, IONameMatch held
+`lcdp-hold`), booted RAM-only (`2026-12-05-display-b2/`). ioreg identical to B1 for the display nodes: Chestnut active on
+display-pmu@27 (1 instance); ApplePinotLCD never loaded (class absent from the class counts); lcd, multi-touch@0, backlight no
+driver; disp0 no child; AppleLMBacklight unchanged. GPU test 30/0.
+
 ### Display B1: Chestnut display PMU runs under iOS 17 (2026-12-05, RAM-only)
 Kernel 554270e9c1a6 (`--display d1a`: D0 + DP1 Chestnut into AppleAOPVoiceTrigger's allocation + TOUCH hold), booted RAM-only
 (`2026-12-05-display-b1/`). ioreg: AppleChestnutDisplayPMU registered/matched/active on display-pmu@27 (IONameMatched
