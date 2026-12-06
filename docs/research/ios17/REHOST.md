@@ -2420,7 +2420,7 @@ through iOS 17 IOMFB → H9P → the grafted A9 blocks: first iOS 17 image on th
 cyan, green, magenta, red, blue, black) appeared as green shades, i.e. only (or mostly) the green channel survives the pipe; then a
 solid green (likely the pipe's fallback/background after the swap was aborted). Leads: colour-manager/degamma/regamma LUTs or the
 colour matrix (H9P's own IOMFBColorManagerDriverH7 on s8000; enableADBEColorManager No), pixel-format/channel order in the
-ADP/AAP path, or dither/DPB. Swap aborted after 1 s (0xe00002eb) is a separate question.
+ADP/AAP path, or dither/DPB. Swap aborted after 1 s (0xe00002eb) is a separate question. Afterwards (photo `screen-after-swap.jpg`) the whole panel is solid green and the console is gone: the pipe no longer scans out the iBoot framebuffer; likely a fallback/background colour once the swapped surface was released at process exit (UNVERIFIED).
 
 ### Display B4 retry: iOS 17's display driver runs on the phone (2026-12-05, RAM-only)
 Kernel 2c560b480f20 (`--display d3` with the DPBDriverV1 secondary-group fix), booted RAM-only, SSH up (`2026-12-05-display-b4b/`).
