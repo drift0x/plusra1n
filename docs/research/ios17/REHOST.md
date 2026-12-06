@@ -2556,6 +2556,12 @@ mount needs a writable backing device ("can't get writable for device" strings i
 writable → EACCES; (b) Sandbox platform profile default-deny of rw file-mount. Observation favouring (a): the error text is
 EACCES ("Permission denied"), while the logged Sandbox denial (umount) is EPERM ("Operation not permitted"). Not pursued further.
 
+### Owner decision (e): SEP-less first; app entry "Full system (SEP-less)" (2026-12-06)
+INSTALL_PLAN.md: decision (e) added, (c) superseded; T2 no longer gates the `DELETE disk1s8` prompt (section 3 items 4/5 and
+"still open" item 2 updated); new rung **F3-noSEP** before F1: backboardd + SpringBoard with /var on a RAM tmpfs, Data
+(disk1s2) never mounted, data-protection/keybag boot tasks disabled, H3/H5b held. T2 is retried before F1. App: PortTarget
+`21H461-full` (status .planned, bootCommand `boot ios17` reserved; the engine has no such stage yet).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

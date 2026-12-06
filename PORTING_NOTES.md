@@ -2727,3 +2727,10 @@ Next (off-phone): find what refuses the read-write disk-image mount on iOS 17. D
 - The off-phone study of why iOS 17 refuses the read-write mount of the RAM xART image was stopped by an automated safety
   filter (4 of 6 agents); the two finished ones disagree (APFS device-writability vs Sandbox policy), unverified. Not continued.
   Details: REHOST.md.
+
+### Owner decision: iOS 17 SEP-less first (2026-12-06)
+The SEP test no longer gates the iOS 17 install. iOS 17 will be installed and booted without the Secure Enclave first: the
+text-only boot from storage (already SEP-free), then a home-screen attempt with a temporary data area in RAM (iOS 16's
+encrypted data area stays unmounted and untouched; nothing is saved between boots; no passcode, Keychain or Touch ID). The SEP
+comes back once the RAM-only SEP test passes. Plan updated (INSTALL_PLAN.md decision (e), new rung F3-noSEP). App: new top-list
+entry "iOS 17.7.11 full system (SEP-less)", marked Planned until iOS 17 is installed. Next: the off-phone install prep.

@@ -11,8 +11,12 @@ Owner decisions folded in (2026-12-06):
   plan only ever meant "no identity changes".
 - (b) **Secure Enclave via the iOS 16 method:** the phone's own 15.8.8 sepOS loaded with `seputil --load`, xART mounted read-write
   when the time comes.
-- (c) **A RAM-only SEP test with the iOS 17 kernel comes before any install write** (step T2 SEP below).
+- (c) ~~A RAM-only SEP test with the iOS 17 kernel comes before any install write~~ **superseded by (e).**
 - (d) **Mac space is done** (see M0).
+- (e) **SEP-less first (2026-12-06):** the SEP test no longer gates the install. iOS 17 is installed and booted without the
+  Secure Enclave: F0 console boot from storage (already SEP-free), then a UI attempt **F3-noSEP** with /var on a RAM tmpfs (the
+  iOS 16 Data volume is SEP-encrypted and stays unmounted and untouched, so nothing is saved between boots; no passcode,
+  Keychain or Touch ID). The SEP returns at F1 after T2 passes. The app lists the target as "iOS 17.7.11 full system (SEP-less)".
 
 Related repo documents (committed 2026-12-06):
 - `docs/research/ios17/SEP_TEST_PLAN.md`: exact steps for the T2 SEP test (RAM-only: E1 kernel, xART copy in a RAM disk image).
@@ -112,7 +116,7 @@ Review points already logged in REHOST.md and folded into this revision:
 9. **T1:** 17 SSHRD with the merged trust cache. Check iBoot accepts the size, exec root-image binaries from tmpfs, check platform status. Stop on any AMFI/launchd panic.
 10. **P0: pre-SEP capture from the 16.1 SSHRD (new; strictly read-only; own approval).** Take the untouched baseline before the SEP test: same rules as P1 (no read-write mount of xART or Preboot, no `seputil --gigalocker-init`, no `seputil --load`; read-only mounts only). Copy to the Mac: the xART files, Preboot (SEP firmware dir, `/Cryptexes` links, kernelcache.bak), `nvram -p`, the NVRAM generation count, the volume list with sizes, and container state (feature flags, clean-unmount flag, incomplete-restore marks). Coarse, like every 16.1 SSHRD before/after check (the SSHRD boot checkpoints the container).
 11. **T2 SEP (new; prerequisite before any install write):** RAM-only Secure Enclave test with the iOS 17 kernel, using the iOS 16 method (the phone's own 15.8.8 sepOS via `seputil --gigalocker-init` + `seputil --load`, against a read-write xART). Exact steps, success and failure signs, and what is captured: `docs/research/ios17/SEP_TEST_PLAN.md`. **It writes nothing to storage:** it runs on the `e1` kernel (H1: no NVMe driver, so NAND, xART, Effaceable and the NVRAM backing store are unreachable), and xART is a **copy** (taken read-only in its Boot A, which covers the xART/Preboot-sepOS/NVRAM part of P0) inside a small APFS disk image in RAM, mounted read-write there. Boot C re-checks the real xART file byte for byte and `nvram -p` from the 16.1 SSHRD. Residual, unprovable off-phone: that the 15.8.8 sepOS keeps no state outside xART (no evidence of any; worst case a DFU restore). Needs the owner's go like any RAM-only boot.
-    - **Its result gates the write.** If the iOS 17 SEP drivers cannot talk to the 15.8.8 sepOS, the owner decides, before anything is written, between fixing that first and the SEP-less path B (see F1). The `DELETE disk1s8` prompt is not offered until T2 has passed or the owner has chosen path B.
+    - **No longer gates the write (owner decision (e), 2026-12-06).** Run 1 stopped before the SEP step (the RAM xART image mounts read-only only). The install goes ahead SEP-less; T2 is retried later, before F1.
 12. **T3: MobileGestalt check (not a decision).** Probe DeviceClass, ProductType, main-screen-*, ArtworkTraits. Expected: the same as iOS 16 today (no identity changes; the phone reports iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 should too). If iOS 17 reports or lays out differently, that is a new finding to bring to the owner; no choice is made in advance.
 13. **GPU/display/HID ladder (can run in parallel with the install work):** T4 Metal render into IOSurface through IOMFB with a 10-minute 60 Hz soak; T7 DT canvas-width/height; T5 MTLCompilerService as an XPC service; T6 CARenderer offscreen; T8 button HID events. Touch (T9) stays separate and owner-gated (LDO 0x19 / Chestnut LDO2).
 
@@ -141,8 +145,8 @@ Before typing it, the owner sees and agrees to:
 1. iOS 16.7.16 on disk1s8 will be removed; iOS 16 will no longer boot.
 2. Data (disk1s2), xART, Baseband, Hardware, Preboot, Update and the GPT are not written by the install. NVRAM is not written by the install, but iBoot writes it on every boot.
 3. The way back: reinstall 16.7.16 from the 16.1 SSHRD with the 20H392 install media (present on the Mac as of 2026-12-06; re-checked in M0b), or a DFU restore to 15.8.8 (erases everything).
-4. The steps the write actually needs have passed: M0b, M1-M7, T1, P0, T2 SEP (or path B, item 5), T3 run and its result recorded, P1 (backups on the Mac, space check passed), E3 and E4. The GPU/display/HID ladder and touch (T9) are **not** prerequisites for the write.
-5. T2 SEP passed, or the owner has explicitly chosen the SEP-less path B.
+4. The steps the write actually needs have passed: M0b, M1-M7, T1, P0, T3 run and its result recorded, P1 (backups on the Mac, space check passed), E3 and E4. The GPU/display/HID ladder and touch (T9) are **not** prerequisites for the write.
+5. The owner accepts a SEP-less iOS 17 first (decision (e)): no data area, passcode, Keychain or Touch ID until the SEP works.
 
 The later write steps (cryptex, patches) are separate approvals in the same session. Every later hold release (section 5: S3, S4, F1, F2, F3) is its own approval.
 
@@ -173,6 +177,7 @@ Hold names follow `src/plusra1n/kernel_pcie_17.py` and `docs/research/ios17/STOR
 | **F0 console boot** | H2, H3, H4a-d released only with H6 on, H5a-c, H7, and the NVMe format/namespace/firmware/UpdateUC refusals (same list as M6) | Root disk1s8 read-only, /var tmpfs, SSH from storage. | Blockers in order: B1 trust cache/AMFI (non-platform exec panic), B2 unsealed root mount, B3 launchd cache loader, B4 libignition finding the role-1 placeholder and the cryptex links. Stop on any APFS write line in dmesg. |
 | **S3 NVRAM reads** | release H5a only | IONVRAM published, real NVRAM readable; writes still dropped (H5b). | Generation count changes only by iBoot's +1. |
 | **S4 writable APFS** | drop H6 | Needed for `mount -P 1` (xART rw), persistent /var, Data. Only after the rw-attach paths are traced and flags recorded. | Afterwards the 16.1 SSHRD must still mount the container read-write. If not, stop and plan a restore. |
+| **F3-noSEP UI without the SEP** (owner decision (e)) | as F0 (H3 held, H5b held); H6 off only if a writable root is needed | backboardd + SpringBoard on the GPU/display stack with /var on a RAM tmpfs; Data (disk1s2) never mounted, so the iOS 16 data stays intact; data-protection/keybag boot tasks disabled. | Unknown whether the UI starts without AKS/keybag; daemons that require a keybag may crash-loop (B7). Nothing persists between boots. |
 | **F1 SEP from storage** | release H3 behind an Effaceable write filter (reads of BAG1/Dkey/EMF allowed, wipe refused) | The iOS 16 method, now from storage: mount xART rw, `seputil --gigalocker-init`, `--load` the phone's 15.8.8 sepOS; check sep-booted, securitymode, an AKS keybag query. | T2 SEP (RAM-only, before the install) has already answered the biggest unknown: whether the 17 SEP drivers speak to the 15.8.8 sepOS (there is no A9 sepOS for 17). F1 repeats that on the installed system. A hang needs a force reset. If the owner chose path B after T2: SEP-less, new unprotected Data, kernel AKS stubs (loses Keychain, passcode, Touch ID, activation records). |
 | **F2 full boot tasks** | as F1, H5b still on, sleep prevented | Kept iOS 16 Data volume, 16 -> 17 migration, keybag, mount -P 2, fsck. | Migration is one-way: from here iOS 16's Data cannot go back without a restore. Obliterator stays stubbed. Watch battery temperature (iPad thermal config on phone sensors). |
 | **F3 UI** | as F2, watchdogd off | backboardd + SpringBoard with Metal (MTLCompilerService XPC), home screen. | No identity changes; expected normal iPhone layout as on iOS 16 (T3 checks this; a different layout is a new finding for the owner). Needs B11 GPU/display (render pipelines, canvas size). No touch yet: Home button only. Setup via SSH pre-seed or USB activation. |
@@ -217,7 +222,7 @@ Decided (2026-12-06, logged in REHOST.md): Mac space (done); presentation (no de
 
 Still open:
 1. **Accept the replacement of iOS 16** at the `DELETE disk1s8` prompt (section 3). iOS 16 will no longer boot from storage after it.
-2. **The SEP outcome choice, if T2 SEP fails:** fix the iOS 17 SEP drivers / 15.8.8 sepOS pairing first, or take the SEP-less path B (loses Keychain, passcode, Touch ID, activation records). Only needed if T2 does not pass; decided before any write.
+2. ~~The SEP outcome choice before the write~~: decided (e), SEP-less first; the SEP comes back at F1 once T2 passes.
 3. **Go for each RAM-only and read-only phone step** (T1, P0, T2 SEP, T3, the GPU/display ladder, P1, E3, E4), each its own approval. T2 SEP's exact phone steps are in SEP_TEST_PLAN.md section 5.
 4. **Each later hold release** (S3, S4, F1, F2, F3), each its own approval.
 5. **Dropping the 2 GiB install margin**, only if P1 shows too little space.
