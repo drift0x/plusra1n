@@ -2442,6 +2442,15 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B5e: the display interrupt arrives during a swap, then stops (2026-12-06, RAM-only)
+Same kernel 9c0ebac656bf, colourbars `swap -p bands -I` (libIOReport "Interrupt Statistics (by index)", log
+`2026-12-05-display-b5e/run-swap-011622.txt`). disp0 index 0 (ADP, AIC 0x8c): FLIHC 0 before SwapBegin, **31** first- and second-
+level handler calls between SwapBegin and the 1 s SwapWait abort, then **0** more during the 10 s hold. disp0 1 and dart-disp0 0/1:
+0 throughout. Control usb-device 0 ticked normally (+2218 / +4171). So the interrupt is enabled for the swap and delivered (routing,
+AIC line and enable work), but completion never matches (u16 ADP 0x1034 never reaches the swap ID, or the interrupts are not frame-
+done), and after the abort the driver disables it again. Rules out "interrupt never arrives". Next (one variable, H8 fidelity): the
+0x80008000 flag bits on ADP 0x1030 and the layer rects 0x4040/0x4048/0x4050/0x4054 that H8 / the phone's 16.1 set on every swap.
+
 ### Display swap completion: study (2026-12-06, off-phone)
 `2026-12-05-display/swapdone/synthesis.md` (+ verifier, not refuted). The completion software path in H9P is instruction-
 equivalent to H8 and the phone's own 16.1 (offsets aside): swap-ID bump 0x5d02608, the ID travels in the ADPParamFIFO packet header
