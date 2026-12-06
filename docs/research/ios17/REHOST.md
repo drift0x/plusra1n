@@ -2442,6 +2442,23 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B7/B8 safety study (2026-12-06, off-phone)
+`2026-12-05-display/b7b8/` (3 investigations, synthesis, hardware-safety skeptic — the skeptic refuted part of the plan):
+- **Swaps with Pinot running: NO-GO until more analysis.** Pinot makes H9P's do_power_state_change_gated (0x5d091c0) live (it is a
+  no-op while the lcd function [+0xacd8] is null, i.e. before B6). On last-client close IOMGF disp_has_no_clients_gated (0x5ccd544)
+  can set fHard=0 after a failed exit dummy swap (0x5ccd6f4 → panel off through Pinot: DCS 0x28/0x10, reset GPIO, LDO1 off = one
+  Chestnut write). The skeptic found a second, unanalysed call on a normal close: 0x5ccd858(1,0) at 0x5ccd5c4..0x5ccd5d0 (vt+0xb10
+  and state 1 unresolved), plus 0x5cce44c(this,1) on every exit. Swap tests stay on kernels with Pinot held (d3) until resolved.
+- **B7 as planned is a no-op:** AppleSPUControl matches AppleARMIODevice (an AOP/SPU class; A9 has no SPU); multi-touch@0 is an
+  AppleARMSPIDevice. Under 16.1 touch was AppleMultitouchN1SPI (com.apple.driver.AppleMultitouchSPI) with its personality from the
+  codeless kext com.apple.driver.AppleMultitouchSPIN66 ('C1,N66' multi-touch,n66), which iOS 17 dropped; the N1SPI class is still in
+  k17 (AppleMultitouchSPI 7150.1). A real B7 = re-add that personality — NO-GO for now: N1SPI finishStarting (0x6064b6c) calls
+  setPowerEnabled(1,0) at start (D2255 LDO 0x19 + Chestnut LDO2) and may power-cycle on failed bootload without firmware.
+- **B8 (release D0) is safe but a no-op:** AppleARMBacklight::start waits for resource "IONVRAM" forever (resourceMatching 0x5a6f00c,
+  waitForService 0x5a6f020 → 0x77cb290, NULL timeout = forever); IONVRAM is never published because hold H5a keeps NVRAM RAM-only.
+  B8b (NOP 0x5a6f020 `bl` → keep the IODTNVRAM wait) would let it start from NVRAM "backlight-level" (DWI level + LM3539 reg 0x10
+  bit 0); needs a walk of H9P's found-backlight path (0x5d05310, handler 0x5d0bed0 → grafted AAP leaf) and the actual NVRAM value first.
+
 ### Display swap "never completes" was a test artifact: SwapWait mode 0 (2026-12-06, off-phone)
 `2026-12-05-display/swapwake/synthesis.md` (+ verifier, not refuted). Every debugid in the B5g trace maps to its emitter: SwapBegin
 (IOMGF 0x5cd0518), SwapEnd (vt+0x590, scope 0x318001e0), H9P makes the swap current (0x5cf4128), the interrupt at +7.3 ms, bit 10
