@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "note": "iOS 17.7.11 (iPad7,5 21H461) install media (INSTALL_PLAN.md M1/M2/M3): fetched by partial download from the pinned IPSW and checked against this pinned BuildManifest's SHA-384 component digests (customer erase identity, j71bap).",
+  "manifest": {"member": "BuildManifest.plist", "size": 374942, "sha256": "f5d17744433687ea7b205da8c25429310399c03ddc7be29f7d4a97d387241aa1", "model": "j71bap"},
+  "components": {
+    "root": "OS",
+    "system": "Cryptex1,SystemOS",
+    "app": "Cryptex1,AppOS",
+    "trustcache-os": "StaticTrustCache",
+    "trustcache-system": "Cryptex1,SystemTrustCache",
+    "trustcache-app": "Cryptex1,AppTrustCache"
+  },
+  "cryptex_exclude": ["System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.symbols"],
+  "expected": {"container_size": 6169821184, "volume_incompat": 8}
+}
