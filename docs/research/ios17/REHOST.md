@@ -2545,7 +2545,10 @@ signs tools/battery/plusra1n-battery (iOS SDK, battery-entitlements.plist; the r
 SEP_TEST_PLAN Boots A/B/C with their abort rules (sep-run stops at the rw-mount check today, before `LOAD SEP`). Kernel-build
 check of the 15 flag sets on the runtime (in progress at logging time): u16 99834343, ssh 94d8fc79, power 5c26e9ec, link
 **70dde81a** (= the T2 run-1 kernel), storage 3ac164eb, gpu-kernel 8eb2d4a2, gpu **32ff35b2** (= the Metal 30/0 kernel), d0
-b2b1b274, d1a 554270e9; the rest still building. Installed Plusra1n.app replaced by a make-app.sh build (unpacks the repo
+b2b1b274, d1a 554270e9, d1 a986d9c4, d2 17cb63be, d3 **11150e26** (= the splash / swap-completion kernel), d4 **9986fe2f** (= B6),
+d5 **51c4bf7a** (= B8), d5b **010a25b4** (= B8b): all 15 build (rc 0, 23-57 s each) and every one checked against a booted
+build reproduces it byte for byte. Updated app installed afterwards; ~/Plusra1n engine = repo; `ios17-test import` there: 7 files,
+all 20 pinned cdhashes matched. Installed Plusra1n.app replaced by a make-app.sh build (unpacks the repo
 engine over ~/Plusra1n; repo src verified a strict superset of the runtime first).
 rw-mount study (why `mount_apfs` rw of the hdik RAM image returns "Permission denied"): workflow stopped by automated cyber
 safeguards (4 of 6 agents incl. both verifiers and the synthesis). Unverified leads from the two finished agents: (a) APFS rw

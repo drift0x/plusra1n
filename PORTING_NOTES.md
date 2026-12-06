@@ -2721,8 +2721,9 @@ Next (off-phone): find what refuses the read-write disk-image mount on iOS 17. D
   test-program sources in tools/ios17-tests (binaries stay private, pinned by cdhash). 5 new unit tests; full suite passes.
 - Installed app replaced with a local build of the repo; it re-synced ~/Plusra1n from the repo (checked first that the repo
   engine was a strict superset; backups kept in the research folder).
-- Kernel-build check of all 15 configurations: running; those done so far build cleanly (storage link = 70dde81a, GPU =
-  32ff35b2, matching the hardware-tested builds). Nothing booted on the phone.
+- Kernel-build check: all 15 configurations build cleanly; every one that was booted before reproduces its hardware-tested
+  build exactly (storage link 70dde81a, GPU 32ff35b2, display d3 11150e26, d4 9986fe2f, d5 51c4bf7a, all drivers 010a25b4).
+  Updated app installed; its engine imported the test files (all 20 pinned programs match). Nothing booted on the phone.
 - The off-phone study of why iOS 17 refuses the read-write mount of the RAM xART image was stopped by an automated safety
   filter (4 of 6 agents); the two finished ones disagree (APFS device-writability vs Sandbox policy), unverified. Not continued.
   Details: REHOST.md.
