@@ -2653,3 +2653,7 @@ Plus. Next for the display: frame-completion signals (the swap wait still times 
 ### iOS 17 display: the frame does complete in the kernel (2026-12-06, RAM-only)
 A kernel trace of one swap shows the A9 hardware signals "frame done" with the right frame number and iOS 17's display driver
 accepts it within 5 ms. The missing piece is higher up: the completion never reaches the waiting program. Details: REHOST.md B5g.
+
+### iOS 17 display B6: the panel driver runs (2026-12-06, RAM-only)
+Pinot (the panel driver from the iPhone 8 16.7.x kernel) attaches to the panel and starts with no panic and no change on screen.
+Next: B7 touch power, B8 backlight; the swap-completion study is in progress.

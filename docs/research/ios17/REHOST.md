@@ -2442,6 +2442,12 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B6: the Pinot panel driver runs (2026-12-06, RAM-only)
+Kernel 9986fe2f0164 (`--display d4`), booted RAM-only (`2026-12-05-display-b6/ioreg.txt`): ApplePinotLCD registered/matched/active
+under lcd (AppleARMMIPIDSIDevice), IONameMatched lcd,pinot, IOFunctionParent0000005B published; AppleMobileADBE0, Chestnut
+unchanged; multi-touch and backlight still have no driver; no panic, screen unchanged. The colourbars swap preflight now refuses to
+run (it aborts whenever a Pinot class is present, a rule from before Pinot was released) — to be relaxed for B7/B8.
+
 ### Display D4 (B6): Pinot released — safety check, built (2026-12-06, off-phone, not booted)
 Safety check (donor = iPhone 8 16.7.x addresses; the phone's own 16.1 Pinot is instruction-identical below +0xdc4): ApplePinotLCD
 start() (0x6bb21f0) reads lcd-panel-id 0xa2c316d1 (class 2), looks up lcd_ldo (Chestnut, phandle 0x4e; LDOEnable init stores
