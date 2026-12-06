@@ -2422,6 +2422,18 @@ solid green (likely the pipe's fallback/background after the swap was aborted). 
 colour matrix (H9P's own IOMFBColorManagerDriverH7 on s8000; enableADBEColorManager No), pixel-format/channel order in the
 ADP/AAP path, or dither/DPB. Swap aborted after 1 s (0xe00002eb) is a separate question. Afterwards (photo `screen-after-swap.jpg`) the whole panel is solid green and the console is gone: the pipe no longer scans out the iBoot framebuffer; likely a fallback/background colour once the swapped surface was released at process exit (UNVERIFIED).
 
+**Green study (route2/../b5-green/synthesis.md + verifier, 2026-12-05):** not settled. Instruction-identical to H8 (so not the cause):
+layer format word ADP+0x402c (BGRA swizzle 0xe4), detectFBFormat table, setColor_gated ADBE component order (0,1,2), post-blend CSC
+(0x2034 = 0xaaaaaaab bypass; BlendOutputCSCMethod 0 in both ioregs), dither (EightBits), AAP coefficient table. Differences left:
+the per-swap ADP+0x1030 active-size word and the layer rectangles 0x4040/0x4048/0x4050/0x4054 lack H8's 0x80008000 flag bits
+(H9P 0x5cffc10, 0x5cff5a0/5c8/86c/894), the ADP interrupt enable mask 0x1e0e4a vs H8 0xe4a (0x5cfd55c), type-0 LUT precision 14 vs
+13 bits (0x5ceb6dc/0x5ceb7c0), and H8-only ADBE leaf paths (+0x3c/+0x58/+0x50/+0x5c). The verifier refuted the synthesis' ranking:
+"differently shaded" green stripes mean brightness survives and chroma is lost (a luma/CSC/back-end packing stage), not a plain R/B
+kill; and the frame did show, so the missing flag bits cannot be "frame never takes effect". The swap abort is a 1 s timeout (no
+frame-done + swap-ID match), not a power refusal; the console was never redirected because the swap never completed.
+Next test (B6, same kernel, only pixels change): colourbars `-p bands` (8 horizontal bands black/white/red/green/blue/greys),
+then `-p solid:RRGGBB` frames; owner describes each band. colourbars rebuilt with `-p` (cdhash ed97cc33…).
+
 ### Display B4 retry: iOS 17's display driver runs on the phone (2026-12-05, RAM-only)
 Kernel 2c560b480f20 (`--display d3` with the DPBDriverV1 secondary-group fix), booted RAM-only, SSH up (`2026-12-05-display-b4b/`).
 ioreg: **AppleMobileADBE0 registered/matched/active on disp0@6200000** (busy 0), with ADBEParamFIFO and ADPParamFIFO; instance counts
