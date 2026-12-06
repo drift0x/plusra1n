@@ -27,8 +27,12 @@ D1_SHA = 'a986d9c415b3d7840fa40569f1cb68c65025086ed7456c9259c26ff9067762a0'
 # only in the 4 carrier words and the carrier LC_UUID. CM78 (REHOST.md "Display CM slot-78 fix (not booted)"): the new
 # outputs differ from be7543394e92 / 2c560b480f20 only in the 5 CM78 words at 0x5ceb84c..0x5ceb85c.
 # CM13 (B5c greys too bright): the outputs differ from bf855a1c / ae802562 (B5c) only in the 2 words 0x5ceb6dc, 0x5ceb7c0.
-D2_SHA = '58d6f8ca4c4be49732809fdb174ac5002d1639cad06924405b01ea34b69ff7a0'
-D3_SHA = '9c0ebac656bfc5447ff0a4716f9a317a3d20a2a82b72b392fcdcb75c7724d2a2'
+# FLAG (B5e: interrupts arrive, completion never matches): the 5 per-swap FIFO-write call sites go through a 2-word carrier
+# cave that ORs in 0x80008000 like H8; outputs differ from the CM13 ones only there and in the carrier LC_UUID.
+D2_SHA = '17cb63bef30946452ef977858cb892a40e5afad77ab2948cf7e1f9b288c728ff'
+D3_SHA = '11150e2609c371eb2bb2c52d9a06d17cc43dbdc36cd0d1daa21289ced592ac75'
+FLAG_SITES = {0xfffffff005cff5bc: 0x97fff9ed, 0xfffffff005cff5e4: 0x97fff9e3, 0xfffffff005cff888: 0x97fff93a,
+              0xfffffff005cff8b0: 0x97fff930, 0xfffffff005cffc20: 0x17fff854}   # bl/b 0x5cfdd70 (ADP FIFO write)
 CM13_WORDS = {0xfffffff005ceb6dc: (0x528001c3, 0x528001a3), 0xfffffff005ceb7c0: (0x528001c3, 0x528001a3)}   # mov w3,#14 -> #13
 CM78_VA = 0xfffffff005ceb848                             # IOMFBColorManagerDriverH7 slot 78 (vt 0x6d5c480 + 0x270)
 CM78_WORDS = {0xfffffff005ceb84c: (0x54000040, 0x540000c8), 0xfffffff005ceb850: (0x350000a1, 0x531f7828),
@@ -327,6 +331,28 @@ class BuildTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.staged).hexdigest(), self.spec['also_derived_on'])
         self.assertEqual(self.left, [])
 
+    def test_flag_sites_go_through_the_cave(self):
+        import struct
+        from plusra1n.kernel_display_graft_17 import FLAG_ORR, ADP_FIFO_WRITE
+        u = lambda k, a: struct.unpack('<I', k.read(a, 4))[0]
+        self.assertEqual({int(f['va'], 16): int(f['old'], 16) for f in self.spec['h9p']['flags']}, FLAG_SITES)
+        def target(w, va):
+            imm = w & 0x3ffffff
+            return va + ((imm - (1 << 26) if imm & (1 << 25) else imm) << 2)
+        for k in (self.kc2, self.kc3):
+            caves = set()
+            for a, old in FLAG_SITES.items():
+                self.assertEqual(u(self.kstaged, a), old)
+                self.assertEqual(target(old, a), ADP_FIFO_WRITE)
+                w = u(k, a)
+                self.assertEqual(w >> 26, old >> 26)                       # bl stays bl, b stays b
+                caves.add(target(w, a))
+            self.assertEqual(len(caves), 1)
+            cave = caves.pop()
+            self.assertEqual(u(k, cave), FLAG_ORR)
+            self.assertEqual(target(u(k, cave + 4), cave + 4), ADP_FIFO_WRITE)
+            self.assertEqual(u(k, cave + 4) >> 26, 0x14000000 >> 26)
+
     def test_cm13_lut_precision_is_13_bits(self):
         import struct
         u = lambda k, a: struct.unpack('<I', k.read(a, 4))[0]
@@ -361,7 +387,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(g['carrier']['folds'], {'add': 120, 'ldst3': 21})
         self.assertEqual(g['carrier']['calls'], {'xnu': 73, 'iomgf': 12, 'bound': 16, 'code': 35})
         self.assertLessEqual(g['carrier']['fit']['__DATA']['used'], 0x698)                  # d2-design.md §8 item 2
-        self.assertEqual(g['h9p_words'], 102)                                              # 95 + CM78's 5 + CM13's 2
+        self.assertEqual(g['h9p_words'], 107)                                              # 95 + CM78 5 + CM13 2 + FLAG 5
         self.assertEqual(g['carrier']['carrier_words'], 4)
         self.assertEqual(g['input_gates']['carrier_words'], 4)
         rg = g['result_gates']
@@ -435,7 +461,7 @@ class BuildTests(unittest.TestCase):
 
     def test_a_mutated_old_word_is_refused(self):
         from plusra1n.kernel_display_graft_17 import apply_graft
-        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old'), ('cm78', 2, 'old'), ('cm13', 1, 'old')):
+        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old'), ('cm78', 2, 'old'), ('cm13', 1, 'old'), ('flags', 3, 'old')):
             bad = copy.deepcopy(self.spec)
             bad['h9p'][key][idx][field] = '0x12345678'
             with self.assertRaises(PortError):

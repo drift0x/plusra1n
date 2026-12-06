@@ -2658,6 +2658,38 @@
     "why": "CM13: IOMFBColorManagerDriverH7 builds its type-0 colour LUTs with 13-bit values like H8 0x5d18964/0x5d18a38 (and the phone's own 16.1, 0x1410a2c - 0x154 / - 0x80); H9P's 14 doubled mid-tones on A9 (B5c: greys too bright); mov w3,#13 (table B, identity; was #14)"
    }
   ],
+  "flags": [
+   {
+    "va": "0xfffffff005cff5bc",
+    "old": "0x97fff9ed",
+    "kind": "bl",
+    "why": "layer rect ADP 0x4040: bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone's 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)"
+   },
+   {
+    "va": "0xfffffff005cff5e4",
+    "old": "0x97fff9e3",
+    "kind": "bl",
+    "why": "layer rect ADP 0x4048: bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone's 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)"
+   },
+   {
+    "va": "0xfffffff005cff888",
+    "old": "0x97fff93a",
+    "kind": "bl",
+    "why": "layer rect ADP 0x4050: bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone's 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)"
+   },
+   {
+    "va": "0xfffffff005cff8b0",
+    "old": "0x97fff930",
+    "kind": "bl",
+    "why": "layer rect ADP 0x4054: bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone's 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)"
+   },
+   {
+    "va": "0xfffffff005cffc20",
+    "old": "0x17fff854",
+    "kind": "b",
+    "why": "active size ADP 0x1030: bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone's 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)"
+   }
+  ],
   "s5": {
    "va": "0xfffffff005ceb958",
    "old": "0x52850008",

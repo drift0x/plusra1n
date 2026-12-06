@@ -215,6 +215,15 @@ CM13 = [  # (va, old, new, instruction): the precision argument w3 of the table 
     ('0xfffffff005ceb6dc', '0x528001c3', '0x528001a3', 'mov w3,#13 (table A, curve 1; was #14)'),
     ('0xfffffff005ceb7c0', '0x528001c3', '0x528001a3', 'mov w3,#13 (table B, identity; was #14)'),
 ]
+FLAG_WHY = ('bits 31/15 (0x80008000) set on the per-swap ADP write like H8 / the phone\'s 16.1 (0x5d21e2c/0x5d22118/0x5d224f8 '
+            'in the donor); the call to the FIFO write 0x5cfdd70 goes through a 2-word carrier cave (orr w3,w3,#0x80008000; b)')
+FLAGS = [  # (va, old, kind, register)
+    ('0xfffffff005cff5bc', '0x97fff9ed', 'bl', 'layer rect ADP 0x4040'),
+    ('0xfffffff005cff5e4', '0x97fff9e3', 'bl', 'layer rect ADP 0x4048'),
+    ('0xfffffff005cff888', '0x97fff93a', 'bl', 'layer rect ADP 0x4050'),
+    ('0xfffffff005cff8b0', '0x97fff930', 'bl', 'layer rect ADP 0x4054'),
+    ('0xfffffff005cffc20', '0x17fff854', 'b', 'active size ADP 0x1030'),
+]
 CM78_KEEP = [('0xfffffff005ceb848', 'CM78: cmp w1,#1 stays'), ('0xfffffff005ceb860', 'CM78: ret stays'),
              ('0xfffffff005ceb864', 'CM78: mov w0,#0 stays (type > 1)'), ('0xfffffff005ceb868', 'CM78: ret stays')]
 
@@ -238,6 +247,7 @@ def _h9p(spec, kernel, donor):
         'fixes': [{'va': va, 'old': old, 'new': '0xd503201f', 'why': why} for va, old, why in FIXES],
         'cm78': [{'va': va, 'old': old, 'new': new, 'why': f'{CM78_WHY}; {ins}'} for va, old, new, ins in CM78],
         'cm13': [{'va': va, 'old': old, 'new': new, 'why': f'{CM13_WHY}; {ins}'} for va, old, new, ins in CM13],
+        'flags': [{'va': va, 'old': old, 'kind': kind, 'why': f'{reg}: {FLAG_WHY}'} for va, old, kind, reg in FLAGS],
         's5': {'va': '0xfffffff005ceb958', 'old': '0x52850008', 'back': '0xfffffff005ceb9a8'},
         'keep': [{'va': va, 'old': f'{u(kernel, va):#010x}', 'why': why} for va, why in keep],
         'donor_keep': [{'va': f'{0xfffffff005d20498 + 4 * i:#x}', 'old': f'{u(donor, hex(0xfffffff005d20498 + 4 * i)):#010x}',
@@ -247,7 +257,7 @@ def _h9p(spec, kernel, donor):
                               '0xfffffff006d5ca08'],
         's4_keep': '0xfffffff005cfdbf0', 'generic_writer': '0xfffffff005cfbb90',
     }
-    for f in spec['h9p']['fixes'] + spec['h9p']['cm78'] + spec['h9p']['cm13']:
+    for f in spec['h9p']['fixes'] + spec['h9p']['cm78'] + spec['h9p']['cm13'] + spec['h9p']['flags']:
         require(u(kernel, f['va']) == int(f['old'], 16), f"fix {f['va']}")
 
 

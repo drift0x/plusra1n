@@ -2442,6 +2442,15 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display FLAG: H8's 0x80008000 bits on the per-swap ADP writes (2026-12-06, off-phone, not booted)
+display-graft.json `h9p.flags` (derive tool `FLAGS`): the 5 calls to the ADP FIFO write 0x5cfdd70 for layer rects 0x4040 (bl at
+0x5cff5bc), 0x4048 (0x5cff5e4), 0x4050 (0x5cff888), 0x4054 (0x5cff8b0) and active size 0x1030 (tail `b` at 0x5cffc20) now
+branch to a 2-word carrier cave after the S5 cave (`orr w3,w3,#0x80008000` = 0x32018063, verified with clang; `b 0x5cfdd70`), so
+w3 carries bits 31/15 like H8 (donor 0x5d21e2c/0x5d22118/0x5d224f8; phone 16.1). The swap study's suggested words (replacing
+`mov w4,#1` with the orr) would have dropped the FIFO write's w4 argument and were not used. Gate G-FLAG + G-C5 allowance.
+Byte diff vs the CM13 build: the 5 site words, the 2 cave words, the carrier LC_UUID. d2 17cb63bef309, d3 11150e2609c3 (test input).
+578 tests pass. B5f checklist: colourbars `swap -p bands -I`; success = SwapWait returns 0 and disp0 0 keeps ticking.
+
 ### Display B5e: the display interrupt arrives during a swap, then stops (2026-12-06, RAM-only)
 Same kernel 9c0ebac656bf, colourbars `swap -p bands -I` (libIOReport "Interrupt Statistics (by index)", log
 `2026-12-05-display-b5e/run-swap-011622.txt`). disp0 index 0 (ADP, AIC 0x8c): FLIHC 0 before SwapBegin, **31** first- and second-

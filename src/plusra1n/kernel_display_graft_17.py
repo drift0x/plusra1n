@@ -668,6 +668,15 @@ def s5_cave(at: int, back: int) -> bytes:
     return struct.pack('<13I', *words)
 
 
+FLAG_ORR = 0x32018063            # orr w3, w3, #0x80008000
+ADP_FIFO_WRITE = 0xfffffff005cfdd70
+
+
+def flag_cave(at: int) -> bytes:
+    """FLAG: H8 sets bits 31/15 on every per-swap ADP 0x1030 and layer-rect write; H9P's call sites jump here first."""
+    return struct.pack('<2I', FLAG_ORR, encode_branch(0x14000000, at + 4, ADP_FIFO_WRITE))
+
+
 class Layout:
     """Carrier placement: donor address -> carrier address for every copied function and object, plus the carrier's
     own GOT words, init/term lists, kmod_info and stubs."""
@@ -702,6 +711,8 @@ class Layout:
         self.kmod_stop = p + 8
         self.s5 = p + 16
         p += 16 + 4 * len(S5_CAVE_WORDS)
+        self.flag = p
+        p += 8
         self.sections[('__TEXT_EXEC', '__text')] = (start, p - start)
         self.sections[('__TEXT_EXEC', '__stubs')] = (p, 0)
         self.end_exec = p
@@ -853,6 +864,8 @@ def build_carrier(kernel: bytes, k, graft: Graft, spec: dict) -> dict:
     write(L.kmod_start, struct.pack('<4I', MOV_W0_0, RET, MOV_W0_0, RET))
     back = int(spec['h9p']['s5']['back'], 16)
     write(L.s5, s5_cave(L.s5, back))
+    if spec['h9p'].get('flags'):
+        write(L.flag, flag_cave(L.flag))
     # data objects
     for a, (kind, size, info) in sorted(graft.objects.items()):
         if kind in ('copy', 'view'):
@@ -960,6 +973,11 @@ def h9p_patches(spec: dict, L: Layout, graft: Graft) -> list[dict]:
         rows.append({'va': va, 'size': 4, 'old': a, 'new': b, 'why': 'allocation thunk -> carrier'})
     for p in spec['h9p']['fixes'] + spec['h9p']['cm78'] + spec['h9p'].get('cm13', []):
         rows.append({'va': int(p['va'], 16), 'size': 4, 'old': int(p['old'], 16), 'new': int(p['new'], 16), 'why': p['why']})
+    for f in spec['h9p'].get('flags', []):
+        va = int(f['va'], 16)
+        op = 0x94000000 if f['kind'] == 'bl' else 0x14000000
+        rows.append({'va': va, 'size': 4, 'old': int(f['old'], 16), 'new': encode_branch(op, va, L.flag),
+                     'why': f"FLAG: {f['why']}"})
     s5 = spec['h9p']['s5']
     va = int(s5['va'], 16)
     rows.append({'va': va, 'size': 4, 'old': int(s5['old'], 16), 'new': encode_branch(0x14000000, va, L.s5),
@@ -1275,7 +1293,9 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
         who = owner(ranges, t)[0]
         require(who in ('XNU', IOMGF, H9P), f'Graft G-C5: carrier {s["addr"] + i:#x} branches into {who}.')
         if who == H9P:
-            require(t in bound or s['addr'] + i == L.s5 + 48, f'Graft G-C5: carrier branch to unbound H9P {t:#x}.')
+            require(t in bound or s['addr'] + i == L.s5 + 48 or (spec['h9p'].get('flags') and s['addr'] + i == L.flag + 4
+                                                                  and t == ADP_FIFO_WRITE),
+                    f'Graft G-C5: carrier branch to unbound H9P {t:#x}.')
         if who == IOMGF:
             require(t in set(graft.iomgf.values()), f'Graft G-C5: carrier branch to unpinned IOMGF {t:#x}.')
         ext[who] = ext.get(who, 0) + 1
@@ -1321,6 +1341,11 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
     s5 = int(spec['h9p']['s5']['va'], 16)
     require(btarget(_word(v, s5), s5)[0] == L.s5 and v.read(L.s5, 52) == s5_cave(L.s5, int(spec['h9p']['s5']['back'], 16)),
             'Graft G-S5: the S5 branch or cave is not the pinned one.')
+    for f in spec['h9p'].get('flags', []):     # G-FLAG: each per-swap write site goes through the flag cave
+        fva = int(f['va'], 16)
+        require(btarget(_word(v, fva), fva)[0] == L.flag, f'Graft G-FLAG: {f["va"]} does not branch to the flag cave.')
+    if spec['h9p'].get('flags'):
+        require(v.read(L.flag, 8) == flag_cave(L.flag), 'Graft G-FLAG: the flag cave is not the pinned one.')
     rec['adp_1054_stores'] = [hex(x) for x in st[0x1054]]
     rec['generic_adp_writer'] = check_unreachable(v, int(spec['h9p']['generic_writer'], 16))
     return rec
