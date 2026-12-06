@@ -29,6 +29,13 @@ struct BootView: View {
                         .controlSize(.large)
                         .disabled(model.busy || model.target.status == .planned)   // no phone visible: pressing arms it for DFU
 
+                        if model.activeAction == "prepare" {
+                            Label("Building this test's iOS 17 kernel and boot files on the Mac (about 3–5 minutes; macOS may ask for your password). The phone isn't needed yet: it boots by itself once it's in DFU.",
+                                  systemImage: "hammer")
+                                .font(.callout).foregroundStyle(Theme.accent)
+                            ProgressStrip(action: "prepare")
+                        }
+
                         if isFullSystemBoot {
                             Toggle(isOn: $model.verboseBoot) {
                                 VStack(alignment: .leading, spacing: 2) {
