@@ -2649,3 +2649,7 @@ correctly through iOS 17's display driver. Greys are still too bright; a 2-word 
 ### iOS 17 display B5d: correct colours on the phone's screen (2026-12-06, RAM-only)
 With the 13-bit colour tables the test bands show true colours and a proper grey ramp: iOS 17 draws correctly on the iPhone 6s
 Plus. Next for the display: frame-completion signals (the swap wait still times out), then panel driver, touch power, backlight.
+
+### iOS 17 display: the frame does complete in the kernel (2026-12-06, RAM-only)
+A kernel trace of one swap shows the A9 hardware signals "frame done" with the right frame number and iOS 17's display driver
+accepts it within 5 ms. The missing piece is higher up: the completion never reaches the waiting program. Details: REHOST.md B5g.

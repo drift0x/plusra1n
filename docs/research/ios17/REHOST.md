@@ -2442,6 +2442,18 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B5g: kernel trace shows the swap completes in the driver within 5 ms (2026-12-06, RAM-only)
+Same kernel 11150e2609c3, colourbars `swap -p bands -I -K` (kdebug class/subclass 0x3180 around the one swap; log
+`2026-12-05-display-b5g/run-swap-015429.txt`, 164 display events). The 31 interrupt actions: the first (t=0) has ADP status
+0x491 (bits 0 VBI, 4, 7, **10 frame done**); then 30 more at exactly 16.7 ms intervals with status 0x81 (VBI + bit 7) up to
+500 ms, then none. At t=5.4 ms the trace has 0x31800344 / 0x31800360 (bit 10 with the swap in state 3) and **0x3180004c (the
+u16(0x1034) ≥ swap-ID compare succeeded → completion ran)**, then 0x31800118, 0x318001e9, 0x3180001c/40/44/48. So the hardware
+reports the right swap ID and H9P retires the swap; the 30 following VBIs are the normal idle tail before VBL is switched off.
+The 31 is 1 completion + 30 idle VBIs, not a recovery loop. Yet SwapWaitWithTimeout still returns 0xe00002eb after the family's
+5 s cancel: completion is not propagated from the driver's retire (vt+0x938) to the IOMobileGraphicsFamily waiter
+(commandWakeup / swap state). Bit 7 is set in every status word (not enabled in the mask; meaning unknown); bit 4 once.
+Next: study the retire → family wake path (H9P vt+0x938 → IOMGF), comparing with H8.
+
 ### Display swap completion, round 2 (2026-12-06, off-phone)
 `2026-12-05-display/swapdone2/synthesis.md` (+ verifier, not refuted). Corrections: the failing wait is the family's 5 s cancel
 (0x5cce0c8 `mov w8,#5000` → commandSleep 0x5cce118 → cancel 0x5cce154, log "CommandWake didn't happen even after 5 seconds"), not
