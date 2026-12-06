@@ -51,9 +51,18 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   The board picks the engine target folder.
 - Targets: iOS 16.1 full system (`boot ios16 --panic-hold`, Working since 2026-11-30), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
   test (`boot ios16-sshrd --kernel-from n66ap-20H392`).
-- iOS 17 kernel tests (Experiments, RAM only, Samsung A9 / N66AP only), one per driver group that passed on hardware:
-  SSH (`--userland 17`), power (`+ --pmu --sn2400 --charging`), storage read-only (`+ --pcie e2`), GPU (`+ --gpu --gpu-shims`)
-  and display (`+ --display d5b`). Pressing Boot first runs the target's `prepare` calls on the Mac (no DFU needed yet):
+- iOS 17 kernel tests (Experiments, RAM only, Samsung A9 / N66AP only): every configuration the engine builds — iOS 16
+  userland (`--userland 16`), SSH (`--userland 17`), power (`+ --pmu --sn2400 --charging`), storage link (`+ --pcie e1`,
+  storage invisible; the Secure Enclave test's kernel), storage read-only (`+ --pcie e2`), GPU kernel only (`+ --gpu`), GPU
+  (`+ --gpu-shims`), the display steps d0, d1a, d1, d2, d3 (panel held: the swap/splash configuration), d4, d5, and display
+  with all drivers (d5b).
+- iOS 17 **test cards** (Experiments, `PortTarget.after`): each builds its kernel, runs `ios17-test import` (private test
+  files into work/, checked against the pinned cdhashes; skipped when already imported), boots, then runs its test over
+  SSH: GPU Metal (`gpu --mode blit|compile`), display probe / colour bands / splash (`display`, on the d3 "panel held"
+  kernel; swaps refused unless backlight/panel/soft power are still held), battery reading (`battery`), charging monitor
+  (`charge`), and the RAM-only Secure Enclave test in three cards: capture on the 16.1 SSH ramdisk (`sep-capture`), run on
+  the storage-link kernel (`sep-run`, asks `LOAD SEP` first), check on the 16.1 SSH ramdisk (`sep-verify`). None of them
+  writes the phone's storage. Pressing Boot first runs the target's `prepare` calls on the Mac (no DFU needed yet):
   `--target <board>-21H461 ios17-kernel --trailer monitor16 --fb-ladder <options>`, then
   `--target <board>-20B82 build ios16-sshrd --kernel-from <board>-21H461 --replace` (macOS may ask for a password for the
   root-owned ramdisk), then waits for DFU and runs `boot ios16-sshrd --kernel-from <board>-21H461`. Choosing another iOS 17

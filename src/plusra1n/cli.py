@@ -109,6 +109,16 @@ def parser():
     ios17.add_argument('--gpu', action='store_true', help='Research (GPU): also re-host the phone\'s 16.7.16 GPU kernel stack (IOGPUFamily 65.60.1 in place of 93.40.4, AGXG5P into AGXG9P, AGXFirmwareKextG5P into AGXFirmwareKextG9PRTBuddy; gpu-rehost.json, identity-gated); kernel only unless --gpu-shims; needs --pcie')
     ios17.add_argument('--gpu-shims', action='store_true', help='Research (GPU, userland Metal): with --gpu, also add the IOGPUFamily 65 user-client shims IOGPU.framework 93 needs (4 external traps on vtable slot 185, the selector-20 thunk, kernel commands 11-14 skipped instead of faulting the queue); kernel_gpu_shims_17.py, pinned; unverified on hardware')
     ios17.add_argument('--display', choices=['d0', 'd1a', 'd1', 'd2', 'd3', 'd4', 'd5', 'd5b'], help='Research (display, route (c)): display stages on the GPU kernel; d0 = hold AppleARMBacklight (IONameMatch backlight -> bklt-hold) so a future display driver cannot drive the backlight; d1a (decision.md B1) = d0 + the iPhone 8 16.7.x AppleChestnutDisplayPMU only (into AppleAOPVoiceTrigger) with touch held; d1 (decision.md B2) = d0 + the iPhone 8 16.7.x AppleChestnutDisplayPMU (into AppleAOPVoiceTrigger) and ApplePinotLCD (into AppleCS46L10Audio) re-hosted (display-rehost.json, identity-gated), with Pinot (lcd,pinot -> lcdp-hold) and touch (AppleSPUControl multi-touch -> mtouch-hold) held so nothing can call Chestnut\'s only write site, H9P untouched; d2 (decision.md B3) = d1 + the four H8 display leaf classes (iPad 16.7.16 AppleH8ADBE0) grafted into a carrier kext in AppleANXDPTX\'s allocation and H9P patched to create them (display-graft.json, kernel_display_graft_17.py), with the carrier\'s AppleADBE0-S8000 personality held (adbe0,s8000 -> adbe0-hold0); d3 (B4) = d2 with that hold released; d4 (B6) = d3 with Pinot released (lcd,pinot); d5 (B8) = d4 with AppleARMBacklight released; d5b (B8b) = d5 + NVWAIT (AppleARMBacklight stops waiting for IONVRAM); kernel_display_17.py; needs --gpu --gpu-shims')
+    t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk); never writes the phone\'s storage')
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify'])
+    t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17)')
+    t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
+    t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
+    t17.add_argument('--irq', action='store_true', help='display: also print the display interrupt counters')
+    t17.add_argument('--trace', action='store_true', help='display: kernel trace of the swap')
+    t17.add_argument('--wait-mode', type=int, choices=[0, 1], help='display swap: SwapWait mode (1 = return once shown)')
+    t17.add_argument('--force', action='store_true', help='import: copy and check again even if already imported')
+    t17.add_argument('--port', type=int, default=2222)
     ios17.add_argument('--charging', action='store_true', help='Research, SAFETY-CRITICAL (P5): restore Apple\'s function-usb_500_100 lookup (drop change #4) so USB current reaches the charger; needs --pmu --sn2400 and the charger released')
     ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
     ios17.add_argument('--rehost-donor', type=Path, default=None, help='Path to the decoded iPad6,11 16.7.16 kernel (kernelcache.release.ipad6f, raw sha256 4242a4d2...), if the 20H392 target has not decoded it; any other file is refused')
@@ -280,6 +290,26 @@ def main(argv=None):
             from .kernel_ios17 import build_ios17_kernel
             build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer, fb_ladder=args.fb_ladder,
                                rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging, pcie=args.pcie, gpu=args.gpu, gpu_shims=args.gpu_shims, display=args.display)
+        elif args.command == 'ios17-test':
+            from . import ios17_tests as t
+            if args.action == 'import':
+                t.import_assets(project, args.source, force=args.force)
+            elif args.action == 'status':
+                t.status(project)
+            elif args.action == 'gpu':
+                t.gpu_test(project, args.mode or 'blit', port=args.port)
+            elif args.action == 'display':
+                t.display_test(project, args.mode or 'probe', args.pattern, args.irq, args.trace, args.wait_mode, port=args.port)
+            elif args.action == 'battery':
+                t.battery_reading(project, port=args.port)
+            elif args.action == 'charge':
+                t.charge_monitor(project, port=args.port)
+            elif args.action == 'sep-capture':
+                t.sep_capture(project, port=args.port)
+            elif args.action == 'sep-run':
+                t.sep_run(project, port=args.port)
+            else:
+                t.sep_verify(project, port=args.port)
         elif args.command == 'reset-phone-steps':
             from .reset import reset_phone_steps
             reset_phone_steps(project)

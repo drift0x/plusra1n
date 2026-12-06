@@ -377,8 +377,17 @@ final class AppModel: ObservableObject {
             defer { Task { @MainActor in try? await Task.sleep(nanoseconds: 4_000_000_000); withAnimation { self.bootStage = nil } } }
             beginAction("boot", title: "Starting the boot…")
             defer { endAction("boot") }
-            try await backend.boot(target: target, verbose: verboseBoot) { line in Task { @MainActor in self.receive(line) } }
+            let booted = target
+            try await backend.boot(target: booted, verbose: verboseBoot) { line in Task { @MainActor in self.receive(line) } }
             withAnimation { bootStage = BootStage.all.count - 1 }
+            // Test cards: run their test right after the boot (over SSH, RAM only).
+            for call in booted.after {
+                append("Running \(booted.kind)…", .info)
+                try await backend.command(call.arguments, build: call.build, target: booted) { line in
+                    Task { @MainActor in self.receive(line) }
+                }
+            }
+            if !booted.after.isEmpty { append("\(booted.name): done.", .success) }
             startConsole()                               // live phone text from here on
         }
     }

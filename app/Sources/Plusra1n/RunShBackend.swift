@@ -138,6 +138,10 @@ final class RunShBackend: Plusra1nBackend {
         try await engine(target, command, log: log)
     }
 
+    func command(_ arguments: [String], build: String, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        try await engine(target, arguments, build: build, log: log)
+    }
+
     /// Mac-side builds a boot needs first (e.g. an iOS 17 test kernel, then its bundle). Never touches the phone.
     func prepare(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
         // The iOS 17 tests are profiled (iBEC, PCIe, GPU, display) for the Samsung A9 board only so far.

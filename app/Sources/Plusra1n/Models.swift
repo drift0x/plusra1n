@@ -18,6 +18,8 @@ struct PortTarget: Identifiable, Hashable {
     let note: String
     /// Engine runs before the boot, in order (e.g. build this test's iOS 17 kernel, then its boot bundle). Mac only.
     var prepare: [EngineCall] = []
+    /// Engine runs after a successful boot (e.g. the test this card is for), on the given build folder.
+    var after: [EngineCall] = []
 
     enum Status: String {
         case working = "Working"
@@ -46,6 +48,10 @@ struct PortTarget: Identifiable, Hashable {
         PortTarget(id: "20H392-nokpp", version: "iOS 16.7.16", kind: "Kernel test, no KPP", donor: "iPad 5 (iPad6,11)", status: .research,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392nk"],
                    note: "The 16.7.16 kernel test with the KPP monitor removed (kernel otherwise unchanged). RAM only. Checks whether the phone runs fine without KPP, which cellular needs (more room for drivers)."),
+        PortTarget(id: "21H461-u16", version: "iOS 17.7.11", kind: "Kernel test · iOS 16 userland", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "The iOS 17 kernel with the iOS 16.1 ramdisk's userland (the first SSH boot, 2026-12-04). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "16"])),
         PortTarget(id: "21H461-ssh", version: "iOS 17.7.11", kind: "Kernel test · SSH", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "iOS 17's own userland with SSH over USB (passed 2026-12-04). The power, storage, GPU and display drivers stay off. RAM only. Builds its kernel and boot files on the Mac first (a few minutes; macOS may ask for your password once).",
@@ -54,31 +60,109 @@ struct PortTarget: Identifiable, Hashable {
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "Adds the phone's power chip, Lightning port, charger chip and battery gauge, and charging from the Mac (60-minute run passed 2026-12-04). RAM only. Builds its kernel and boot files first.",
                    prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging"])),
+        PortTarget(id: "21H461-link", version: "iOS 17.7.11", kind: "Kernel test · storage link", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Power drivers plus the storage link, with the storage driver held: the phone's storage is invisible. Used by the Secure Enclave test. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e1"])),
         PortTarget(id: "21H461-storage", version: "iOS 17.7.11", kind: "Kernel test · storage (read-only)", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "Adds the storage link and shows the phone's storage read-only (passed 2026-12-04). Settings memory, the security area and all file-system writes stay held. RAM only. Builds its kernel and boot files first.",
                    prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2"])),
+        PortTarget(id: "21H461-gpu-kernel", version: "iOS 17.7.11", kind: "Kernel test · GPU kernel only", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "The A9 GPU kernel driver without the Metal shims (the 2026-12-04 GPU kernel boot). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu"])),
         PortTarget(id: "21H461-gpu", version: "iOS 17.7.11", kind: "Kernel test · GPU", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "Adds the phone's A9 GPU driver with the Metal shims (Metal test passed 30/0 on 2026-12-05). RAM only. Builds its kernel and boot files first.",
                    prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims"])),
-        PortTarget(id: "21H461-display", version: "iOS 17.7.11", kind: "Kernel test · display", donor: "iPad 6 (iPad7,5)", status: .testing,
+        PortTarget(id: "21H461-d0", version: "iOS 17.7.11", kind: "Kernel test · display 0 · backlight held", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "GPU kernel with the backlight driver held. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d0"])),
+        PortTarget(id: "21H461-d1a", version: "iOS 17.7.11", kind: "Kernel test · display 1 · power chip", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the display power chip driver (Chestnut); panel, touch and backlight held. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d1a"])),
+        PortTarget(id: "21H461-d1", version: "iOS 17.7.11", kind: "Kernel test · display 2 · panel added", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the panel driver (Pinot), held so it can't start. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d1"])),
+        PortTarget(id: "21H461-d2", version: "iOS 17.7.11", kind: "Kernel test · display 3 · A9 code", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the grafted A9 display blocks; the display driver still held. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d2"])),
+        PortTarget(id: "21H461-d3", version: "iOS 17.7.11", kind: "Kernel test · display 4 · panel held", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "The display driver runs; panel and backlight drivers held. The configuration for colour bands and the splash. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d3"])),
+        PortTarget(id: "21H461-d4", version: "iOS 17.7.11", kind: "Kernel test · display 5 · panel runs", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the running panel driver (Pinot). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d4"])),
+        PortTarget(id: "21H461-d5", version: "iOS 17.7.11", kind: "Kernel test · display 6 · backlight", donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Releases the backlight driver (it waits for NVRAM, which stays off). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d5"])),
+        PortTarget(id: "21H461-display", version: "iOS 17.7.11", kind: "Kernel test · display (all drivers)", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "Everything above plus the display, panel and backlight drivers (all running 2026-12-06; iOS 17 has drawn images on this screen). Touch is not ported yet. RAM only. Builds its kernel and boot files first.",
                    prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d5b"])),
+        PortTarget.ios17Test(id: "t17-metal-blit", kind: "Test · GPU Metal (blit)",
+                             note: "Boots the iOS 17 GPU kernel, then runs the Metal test: copies through GPU memory (passed 2026-12-05).",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims"], test: ["gpu", "--mode", "blit"]),
+        PortTarget.ios17Test(id: "t17-metal-compile", kind: "Test · GPU Metal (compile + compute)",
+                             note: "Boots the iOS 17 GPU kernel, then runs the full Metal test: compiles a shader on the phone and runs it (30/0 on 2026-12-05).",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims"], test: ["gpu", "--mode", "compile"]),
+        PortTarget.ios17Test(id: "t17-display-probe", kind: "Test · display probe",
+                             note: "Boots the iOS 17 display kernel (panel held) and reads the display's state without drawing.",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d3"], test: ["display", "--mode", "probe"]),
+        PortTarget.ios17Test(id: "t17-display-bands", kind: "Test · colour bands",
+                             note: "Boots the iOS 17 display kernel (panel held) and shows colour test bands on the screen.",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d3"], test: ["display", "--mode", "swap", "--pattern", "bands", "--wait-mode", "1"]),
+        PortTarget.ios17Test(id: "t17-splash", kind: "Test · splash screen",
+                             note: "Boots the iOS 17 display kernel (panel held) and shows the plusra1n iOS 17 splash on the screen.",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d3"], test: ["display", "--mode", "swap", "--pattern", "splash", "--wait-mode", "1"]),
+        PortTarget.ios17Test(id: "t17-battery", kind: "Test · battery reading",
+                             note: "Boots the iOS 17 power kernel and reads the battery gauge (temperature, voltage, current, charge).",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging"], test: ["battery"]),
+        PortTarget.ios17Test(id: "t17-charge", kind: "Test · charging monitor",
+                             note: "Boots the iOS 17 power kernel and runs the attended 60-minute charging monitor; it stops by itself at its limits. Stay with the phone.",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging"], test: ["charge"]),
+        PortTarget(id: "t17-sep-1", version: "iOS 16.1", kind: "SEP test 1 · capture", donor: "iPad 5 (iPad6,11)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd"],
+                   note: "Secure Enclave test, step 1 of 3: boots the iOS 16.1 SSH ramdisk and copies xART and the Secure Enclave software to the Mac, read-only.",
+                   after: [EngineCall(build: "20B82", arguments: ["ios17-test", "sep-capture"])]),
+        PortTarget.ios17Test(id: "t17-sep-2", kind: "SEP test 2 · run",
+                             note: "Secure Enclave test, step 2 of 3: boots iOS 17 with the storage invisible and starts the phone's own Secure Enclave against a copy of xART in RAM (asks first). Currently stops at the read-write mount (open issue).",
+                             kernel: ["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e1"], test: ["sep-run"]),
+        PortTarget(id: "t17-sep-3", version: "iOS 16.1", kind: "SEP test 3 · check", donor: "iPad 5 (iPad6,11)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd"],
+                   note: "Secure Enclave test, step 3 of 3: boots the iOS 16.1 SSH ramdisk and checks, read-only, that xART and NVRAM are unchanged since step 1.",
+                   after: [EngineCall(build: "20B82", arguments: ["ios17-test", "sep-verify"])]),
     ]
 
     var name: String { "\(version) \(kind.lowercased())" }
 
     /// Build this test's iOS 17 kernel (with the given driver options), then its kernel-swap boot bundle.
     /// `{board}` becomes the phone's board (n66ap / n66map) when the app runs it.
+    /// An iOS 17 test card: build the kernel, import the private test files (skipped when already imported), boot, then run
+    /// `ios17-test <test>`.
+    static func ios17Test(id: String, kind: String, note: String, kernel: [String], test: [String]) -> PortTarget {
+        PortTarget(id: id, version: "iOS 17.7.11", kind: kind, donor: "iPad 6 (iPad7,5)", status: .research,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: note + " RAM only; nothing is written to the phone's storage.",
+                   prepare: ios17Prepare(kernel) + [EngineCall(build: "20B82", arguments: ["ios17-test", "import"])],
+                   after: [EngineCall(build: "20B82", arguments: ["ios17-test"] + test)])
+    }
+
     static func ios17Prepare(_ options: [String]) -> [EngineCall] {
         [EngineCall(build: "21H461", arguments: ["ios17-kernel", "--trailer", "monitor16", "--fb-ladder"] + options),
          EngineCall(build: "20B82", arguments: ["build", "ios16-sshrd", "--kernel-from", "{board}-21H461", "--replace"])]
     }
 
     /// Kernel tests: RAM-only experiments, listed apart from the everyday boots.
-    var isExperiment: Bool { kind.hasPrefix("Kernel test") }
+    var isExperiment: Bool { kind.hasPrefix("Kernel test") || kind.hasPrefix("Test ·") || kind.hasPrefix("SEP test") }
 
     /// Engine target folder for the detected board, e.g. n66ap-20H392 (Samsung) or n66map-20H392 (TSMC).
     func engineTarget(board: String) -> String { "\(board.lowercased())-\(engineBuild)" }
