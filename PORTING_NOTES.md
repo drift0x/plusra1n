@@ -2734,3 +2734,9 @@ text-only boot from storage (already SEP-free), then a home-screen attempt with 
 encrypted data area stays unmounted and untouched; nothing is saved between boots; no passcode, Keychain or Touch ID). The SEP
 comes back once the RAM-only SEP test passes. Plan updated (INSTALL_PLAN.md decision (e), new rung F3-noSEP). App: new top-list
 entry "iOS 17.7.11 full system (SEP-less)", marked Planned until iOS 17 is installed. Next: the off-phone install prep.
+
+### iOS 17 install media ready (M1/M2, 2026-12-06, off-phone)
+New `prepare-install17`: downloads only what the install needs from Apple's iOS 17.7.11 IPSW, checks each file against
+Apple's manifest, and decodes the system image straight to the raw container the installer writes (no 2x-space conversion;
+decoder tested: output mounts, files identical, fsck OK). Result in ~/Plusra1n work: root.dmg 6.17 GB, SystemOS archive
+1.19 GB (debug symbols left out), AppOS archive, three trust caches. Mac free space now ~13 GB. Nothing touched the phone.

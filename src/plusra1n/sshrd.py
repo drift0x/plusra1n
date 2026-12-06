@@ -34,6 +34,9 @@ def attached(project: Project, image: Path, mountpoint: Path, *, readonly=False)
     arguments = ["hdiutil", "attach", "-nobrowse", "-owners", "off", "-mountpoint", mountpoint]
     if readonly:
         arguments.append("-readonly")
+    with open(image, 'rb') as stream:                      # a bare APFS container (e.g. iOS 17 Cryptex images)
+        if stream.read(36)[32:36] == b'NXSB':
+            arguments += ["-imagekey", "diskimage-class=CRawDiskImage"]
     project.run([*arguments, image], timeout=180)
     try:
         yield mountpoint

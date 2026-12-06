@@ -157,12 +157,18 @@ def prepare_install17(project: Project):
                     f"{item['filename']} changed since it was prepared; move the folder aside and prepare again.")
         say('Using verified iOS 17 install media. No device action was performed.', 'success')
         return record
-    require(not folder.exists(), f'Incomplete preparation at {folder}. Move it aside or delete it before preparing again.')
-    require(shutil.disk_usage(project.root).free >= 13 * 1024**3,
-            'About 13 GB of free space is needed on the Mac to prepare the iOS 17 install media.')
-    folder.mkdir(mode=0o700)
+    # Resumable: finished parts are recorded in progress.json and re-checked by sha256 instead of downloaded again.
+    folder.mkdir(mode=0o700, exist_ok=True)
+    progress_file = folder / 'progress.json'
+    artifacts = load_json(progress_file, {}) if progress_file.exists() else {}
+    for key, item in list(artifacts.items()):
+        path = folder / item['filename']
+        if not (path.is_file() and digest_file(path, ('sha256',))['sha256'] == item['sha256']):
+            artifacts.pop(key)
+    done = lambda key, item: (artifacts.__setitem__(key, item), save_json(progress_file, artifacts))
+    if artifacts:
+        say(f'Resuming: {", ".join(sorted(artifacts))} already prepared and verified.', 'success')
     staging = Path(tempfile.mkdtemp(prefix='.download-', dir=folder))
-    artifacts = {}
     try:
         say('iOS 17 install media: step 1 of 5 (BuildManifest)', 'info')
         manifest_path = fetch_member(project, source['url'], spec['manifest']['member'], staging, timeout=300)
@@ -180,29 +186,43 @@ def prepare_install17(project: Project):
             return path, member
 
         for key in ('trustcache-os', 'trustcache-system', 'trustcache-app'):
+            if key in artifacts:
+                continue
             path, member = get(key, key)
             target = folder / f'{key}.im4p'
             path.replace(target)
-            artifacts[key] = {'filename': target.name, 'member': member, 'size': target.stat().st_size,
-                              **digest_file(target, ('sha256',))}
+            done(key, {'filename': target.name, 'member': member, 'size': target.stat().st_size,
+                       **digest_file(target, ('sha256',))})
 
-        say('iOS 17 install media: step 2 of 5 (system image, about 5 GB)', 'info')
-        os_image, member = get('root', 'the iOS 17 system image')
-        say('iOS 17 install media: step 3 of 5 (decoding the system image to a raw APFS container)', 'info')
         root = folder / 'root.dmg'
-        udif_apfs_to_raw(os_image, root)
-        os_image.unlink()
-        size = apfs_size(root)
-        require(size == spec['expected']['container_size'], f'The container is {size} bytes, expected {spec["expected"]["container_size"]}.')
-        incompat = volume_superblock_incompat(root)
-        require(incompat & 0x10 == 0 and incompat & 0x20 == 0, f'The system volume has unexpected incompat flags {incompat:#x}.')
-        root.chmod(0o600)
-        artifacts['root'] = {'filename': 'root.dmg', 'member': member, 'size': size, 'volume_incompat': incompat,
-                             **digest_file(root, ('sha256',))}
+        if 'root' not in artifacts and root.is_file() and root.stat().st_size == spec['expected']['container_size']:
+            # decoded by an earlier run that stopped later on: accept it after the same checks
+            say('Checking the system container from the earlier run…', 'info')
+            incompat = volume_superblock_incompat(root)
+            require(apfs_size(root) == root.stat().st_size and incompat & 0x30 == 0, 'The earlier root.dmg is not valid.')
+            done('root', {'filename': 'root.dmg', 'member': components['root']['Info']['Path'], 'size': root.stat().st_size,
+                          'volume_incompat': incompat, **digest_file(root, ('sha256',))})
+        if 'root' not in artifacts:
+            say('iOS 17 install media: step 2 of 5 (system image, about 5 GB)', 'info')
+            os_image, member = get('root', 'the iOS 17 system image')
+            say('iOS 17 install media: step 3 of 5 (decoding the system image to a raw APFS container)', 'info')
+            root.unlink(missing_ok=True)
+            udif_apfs_to_raw(os_image, root)
+            os_image.unlink()
+            size = apfs_size(root)
+            require(size == spec['expected']['container_size'],
+                    f'The container is {size} bytes, expected {spec["expected"]["container_size"]}.')
+            incompat = volume_superblock_incompat(root)
+            require(incompat & 0x30 == 0, f'The system volume has unexpected incompat flags {incompat:#x}.')
+            root.chmod(0o600)
+            done('root', {'filename': 'root.dmg', 'member': member, 'size': size, 'volume_incompat': incompat,
+                          **digest_file(root, ('sha256',))})
 
         env = os.environ.copy()
         env['COPYFILE_DISABLE'] = '1'
         for number, (key, label) in enumerate((('system', 'SystemOS Cryptex'), ('app', 'AppOS Cryptex')), 4):
+            if key in artifacts:
+                continue
             say(f'iOS 17 install media: step {number} of 5 ({label})', 'info')
             image, member = get(key, label)
             target = folder / f'cryptex-{key}.tar.gz'
@@ -215,12 +235,13 @@ def prepare_install17(project: Project):
                              *roots], timeout=3600, env=env)
             image.unlink()
             target.chmod(0o600)
-            artifacts[key] = {'filename': target.name, 'member': member, 'size': target.stat().st_size,
-                              'excluded': [e.split('=', 1)[1] for e in excludes],
-                              **digest_file(target, ('sha256',)), 'entries': archive_entries(target)}
+            done(key, {'filename': target.name, 'member': member, 'size': target.stat().st_size,
+                        'excluded': [e.split('=', 1)[1] for e in excludes],
+                        **digest_file(target, ('sha256',)), 'entries': archive_entries(target)})
         record = {'schema': 1, 'version': project.profile['target']['version'], 'build': project.profile['target']['build'],
                   'role': 'ipad_target', 'manifest_sha256': spec['manifest']['sha256'], 'artifacts': artifacts}
         save_json(receipt, record)
+        progress_file.unlink(missing_ok=True)
         project.record('install-media-17', {'folder': str(folder)})
         say('iOS 17 install media ready: raw root.dmg, both Cryptex archives and the three trust caches. '
             'No phone action was performed.', 'success')

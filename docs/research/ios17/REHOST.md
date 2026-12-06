@@ -2562,6 +2562,20 @@ INSTALL_PLAN.md: decision (e) added, (c) superseded; T2 no longer gates the `DEL
 (disk1s2) never mounted, data-protection/keybag boot tasks disabled, H3/H5b held. T2 is retried before F1. App: PortTarget
 `21H461-full` (status .planned, bootCommand `boot ios17` reserved; the engine has no such stage yet).
 
+### Install prep M1/M2: iOS 17.7.11 install media prepared (2026-12-06, off-phone)
+`src/plusra1n/install_media17.py` + `profiles/targets/<board>-21H461/install17.json` (pinned BuildManifest sha256 f5d17744…,
+374,942 B; j71bap customer erase identity; components OS 044-75473-038.dmg, Cryptex1,SystemOS 044-75414-038.dmg,
+Cryptex1,AppOS 044-75188-038.dmg, StaticTrustCache / Cryptex1,SystemTrustCache / Cryptex1,AppTrustCache). pzb partial downloads,
+each checked against the manifest SHA-384. OS image (stored, 5.14 GB UDIF) decoded in-process (koly/mish, LZFSE via
+libcompression, zlib, zero/ignore as sparse) to the single Apple_APFS partition: **root.dmg 6,169,821,184 B** (= expected
+container size), NXSB, system volume incompat 0x8 (no 0x10/0x20), sha256 0b0e1ab4…. Unit test: a ULFO image made by hdiutil
+decodes to a container that mounts with identical files and passes fsck_apfs (free "ignore" regions are zero, not hdiutil's
+leftovers). The iOS 17 Cryptex images are **bare APFS containers** (NXSB at 32), not UDIF: `attached()` now adds
+`-imagekey diskimage-class=CRawDiskImage` for those. cryptex-system.tar.gz 1,190,130,462 B (2181 entries, main
+dyld_shared_cache_arm64.symbols excluded), cryptex-app.tar.gz 2,480,185 B (1149 entries); trust caches trst 59,495 /
+trcs 1,871 / trca 767 B (IM4P). Prep is resumable (progress.json, sha256 re-check). Mac free ~13 GB afterwards. Next: M3 merged
+trust cache build, M6 install profile + 17 full-boot bundle, M5 holds.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
