@@ -2627,3 +2627,7 @@ Pinot is in the kernel but blocked from matching; it never loaded. Everything el
 ### iOS 17 display B3: the grafted display code loads without a panic (2026-12-05, RAM-only)
 The four A9 display classes (in our carrier kext) and iOS 17's display driver load and register; the driver is still held off
 the display hardware. Nothing else changed; GPU test 30/0. Next is B4: the display driver attaches.
+
+### iOS 17: the display driver runs on the phone (2026-12-05, RAM-only)
+After the graft fix, iOS 17's display driver (H9P with the four A9 classes) attaches to the phone's display hardware and starts:
+framebuffer, parameter queues and all four A9 blocks are live; nothing panicked; GPU test 30/0. Next: B5, a colour-bar program.

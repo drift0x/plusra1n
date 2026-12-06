@@ -2406,6 +2406,15 @@ AppleMobileADBE0 starts is unlikely to be the DPB poll (DPB stays inert).
   "no ADP parameter FIFO!" (carrier init_adp_param_fifo, swap/timing path) means ADPParamFIFO is missing. Not walked: the IOMGF
   continuation after vt+0x900, interrupt event-source indices, the CM +0x60 slot 0 return, timer 0x5d0c914.
 
+### Display B4 retry: iOS 17's display driver runs on the phone (2026-12-05, RAM-only)
+Kernel 2c560b480f20 (`--display d3` with the DPBDriverV1 secondary-group fix), booted RAM-only, SSH up (`2026-12-05-display-b4b/`).
+ioreg: **AppleMobileADBE0 registered/matched/active on disp0@6200000** (busy 0), with ADBEParamFIFO and ADPParamFIFO; instance counts
+AppleMobileADBE0 1, AppleCLCD 1, IOMobileFramebuffer 1, and the grafted AAPDriverH8 1, ADBE0H8Driver 1, DitherDriverH6 1,
+DPBDriverV1 1. AppleMobileADBE0 publishes the IOMFB property set (DisplayPipeStrideRequirements linear 64/tiled 256,
+DisplayPipePlaneBaseAlignment, IOMFBDisplayRefresh, IOMFBMaxSrcPixels, scaling limits, enableDither Yes, enableADBEColorManager No).
+AppleARMBacklight 0 (D0), Chestnut 1, Pinot and touch held. Kernel log: no display errors. GPU test 30/0. The restore ramdisk has
+IOMobileFramebuffer.framework and IOSurface.framework (no CoreGraphics/QuartzCore), enough for a colour-bar program (B5).
+
 ### Display B4: H9P start panics (null+8 read) — diagnosed, fix built (2026-12-05, RAM-only)
 Kernel 622e067624f0 (`--display d3` = d2 with the ADBE hold released), booted RAM-only. No SSH; the panic stayed on the iBoot
 framebuffer (photo + transcript `2026-12-05-display-b4/`): Kernel data abort, ESR 0x96000005, FAR 0x8; unslid pc 0xfffffff00774c26c
