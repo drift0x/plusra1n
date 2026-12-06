@@ -2764,3 +2764,10 @@ services from a signed list, so SSH is started by the early-boot program. Nothin
 `install17 patches` adds the SSH tools, dropbear (prepared the same way as on the iOS 17 ramdisk) and the two boot
 programs to disk1s8 without overwriting anything iOS 17 already has, and swaps in the patched launchd (original kept as
 launchd.orig). Built and checked on the Mac (39.7 MB payload; builds reproduce the same hashes). Not run on the phone.
+
+### iOS 17 storage hold H6 built; e3 kernels (2026-12-06, off-phone, not booted)
+New kernel variant `--pcie e3`: iOS 17's APFS may now attach the storage container, but only with hold H6, which makes every
+APFS container read-only (it reports "hibernate unlock", so APFS refuses read-write). Everything else stays held as in e2.
+Builds: e3 power/storage kernel 50be2978, and e3 with GPU + display (all drivers) 785f4d8b (the display graft re-derived
+on the e3 input gives an identical profile, so that input was approved). Not booted. Still open before E3 on the phone:
+the plan's trace that APFS writes nothing before it marks the container read-only.

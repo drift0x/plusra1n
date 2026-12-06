@@ -8,7 +8,8 @@
  "input_raw_sha256_note": "the d1 stage output (display-rehost.json DP1+DP2 on route2/k32ff35b2.raw, before the holds)",
  "input_raw_sha256": "77e76058f485a910ae5422f5c1b2719f6b453897187162e2b38fa0b626258cb4",
  "also_derived_on": {
-  "1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031": "the same stages run on the finished GPU kernel 32ff35b28d00 (tests); derive_display_graft.py gives an identical profile on both, and the graft writes byte-identical carrier and H9P segments on both (the real chain d2 output equalled the tests d2 6a8a6755ad90 before the B4 fix; after it the tests d2 is be7543394e92)"
+  "1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031": "the same stages run on the finished GPU kernel 32ff35b28d00 (tests); derive_display_graft.py gives an identical profile on both, and the graft writes byte-identical carrier and H9P segments on both (the real chain d2 output equalled the tests d2 6a8a6755ad90 before the B4 fix; after it the tests d2 is be7543394e92)",
+  "7fbaf4beb156f870924ba857b2a140761363839808fed551b3f4da6f3c79dbca": "the d1 stage output on the PCIe e3 chain (H4a-d released, H6 on; iOS 17 storage boot / F3-noSEP): derive_display_graft.py on it gives a profile identical to this one in every section (2026-12-06)"
  },
  "graft": {
   "leaves": {

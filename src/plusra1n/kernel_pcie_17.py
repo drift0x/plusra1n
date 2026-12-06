@@ -56,13 +56,21 @@ CODE_HOLDS = {
             'NOP the BLR to registerService in AppleNVMeNamespaceDevice::start (mov w1,#2 before it): no user client can '
             'open a raw namespace (NS_07) and write it'),
 }
-VARIANTS = {'e1': ('H1', 'H2'), 'e2': ('H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', 'H5a', 'H5b', 'H5c')}
+# APFS 17 code hold (docs/research/ios17/STORAGE_HOLD.md section 3; old words verified in k17 and the re-hosted builds).
+CODE_HOLDS['H6'] = (0xfffffff0066e34c0, (0xa9bd57f6, 0xa9014ff4), (0x52800020, 0xd65f03c0),
+                    'APFS hibernate-unlock predicate (reads /chosen "hibernate-unlock") -> mov w0,#1; ret: nx_mount marks '
+                    'every container read-only (nx+0x12b, set at 0x679c8d8) and nx_rw_update refuses read-write (EROFS)')
+CODE_HOLD_KEXT = {'H6': 'com.apple.filesystems.apfs'}       # others: IONVMeFamily
+VARIANTS = {'e1': ('H1', 'H2'), 'e2': ('H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', 'H5a', 'H5b', 'H5c'),
+            # e3 (plan E3/E4/F0): APFS container attach allowed (H4a-d released) only with H6 on; everything else as e2
+            'e3': ('H2', 'H3', 'H5a', 'H5b', 'H5c', 'H6')}
 
 
 def apply_code_hold(data: bytes, kc, hid: str) -> bytes:
     va, old, new, _ = CODE_HOLDS[hid]
-    seg = next(s for s in kc.ksegments('com.apple.iokit.IONVMeFamily') if s['name'] == '__TEXT_EXEC')
-    require(seg['addr'] <= va and va + 4 * len(old) <= seg['addr'] + seg['size'], f'{hid}: not in IONVMeFamily code.')
+    bundle = CODE_HOLD_KEXT.get(hid, 'com.apple.iokit.IONVMeFamily')
+    seg = next(s for s in kc.ksegments(bundle) if s['name'] == '__TEXT_EXEC')
+    require(seg['addr'] <= va and va + 4 * len(old) <= seg['addr'] + seg['size'], f'{hid}: not in {bundle} code.')
     off = kc.offset(va)
     have = struct.unpack_from(f'<{len(old)}I', data, off)
     require(have == old, f'{hid}: {va:#x} holds {[hex(w) for w in have]}, expected {[hex(w) for w in old]}; refusing.')
@@ -147,7 +155,7 @@ def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e
         if hid in CODE_HOLDS:
             data = apply_code_hold(data, after_kc, hid)
             va, old, new, _ = CODE_HOLDS[hid]
-            record['holds'].append(f'{hid} IONVMeFamily code {va:#x}: {" ".join(f"{w:08x}" for w in old)} -> '
+            record['holds'].append(f'{hid} {CODE_HOLD_KEXT.get(hid, "IONVMeFamily").rsplit(".", 1)[-1]} code {va:#x}: {" ".join(f"{w:08x}" for w in old)} -> '
                                    f'{" ".join(f"{w:08x}" for w in new)}')
             continue
         bundle, personality, key, old, new = HOLDS[hid]

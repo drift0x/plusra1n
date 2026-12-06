@@ -216,7 +216,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         # Research (GPU plan, REHOST.md): the phone's 16.7.16 GPU kernel stack (G1-G3, gpu-rehost.json), after the PCIe stage.
         gpu_record = None
         if gpu:
-            require(pcie == 'e2', '--gpu is profiled on the PCIe e2 kernel (gpu-rehost.json input): add --pcie e2 (and --pmu --sn2400 --charging).')
+            require(pcie in ('e2', 'e3'), '--gpu is profiled on the PCIe e2 kernel (gpu-rehost.json input; e3 differs only in APFS '
+                    'holds): add --pcie e2 or e3 (and --pmu --sn2400 --charging).')
             from .kernel_gpu_17 import apply_gpu_17
             patched, gpu_record = apply_gpu_17(project, patched, work, shims=gpu_shims)
         # Research (display plan, REHOST.md "Display route decided"): display stages, one hold released per boot.

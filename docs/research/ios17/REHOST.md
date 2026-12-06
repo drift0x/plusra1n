@@ -2626,6 +2626,17 @@ size-checked, original moved to /sbin/launchd.orig, root:wheel 755. Record `inst
 the storage-boot trust cache. Runtime ~/Plusra1n got tools/ios17-boot copied for the build (repo = runtime once the app is
 reinstalled).
 
+### M5: H6 code hold + variant e3 (2026-12-06, off-phone, not booted)
+kernel_pcie_17.py: CODE_HOLDS['H6'] = 0xfffffff0066e34c0 `a9bd57f6 a9014ff4` → `52800020 d65f03c0` in com.apple.filesystems.apfs
+__TEXT_EXEC (CODE_HOLD_KEXT; old words gated at build); VARIANTS['e3'] = H2, H3, H5a, H5b, H5c, H6 (H4a-d released only with
+H6 on). `--pcie e3` in the CLI; `--gpu` accepts e2 or e3. Build record: "H6 apfs code 0xfffffff0066e34c0: a9bd57f6 a9014ff4 ->
+52800020 d65f03c0". Kernels: `--pmu --sn2400 --charging --pcie e3` raw **50be2978e2a2**; `+ --gpu --gpu-shims --display d5b`
+raw **785f4d8b4c14** (graft gates: kalloc walk 214, kaslr 317, generic ADP writer 562,171 branches checked). Display graft input
+on the e3 chain = d1 output 7fbaf4be…; `tools/derive_display_graft.py` on it reproduces display-graft.json identically in every
+section, so it was added to `also_derived_on`. Not booted. Open (STORAGE_HOLD.md open item 1, blocks E3 per the plan): proof
+that nothing on the nx_mount path writes before nx+0x12b is set (0x679c8d8; e.g. `bl 0x67a26d0` at 0x679c868); H7/H8 sites
+still TO LOCATE (F0 would run with the same NVMe exposure as the e2 GPU/display boots).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
