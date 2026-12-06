@@ -2740,3 +2740,7 @@ New `prepare-install17`: downloads only what the install needs from Apple's iOS 
 Apple's manifest, and decodes the system image straight to the raw container the installer writes (no 2x-space conversion;
 decoder tested: output mounts, files identical, fsck OK). Result in ~/Plusra1n work: root.dmg 6.17 GB, SystemOS archive
 1.19 GB (debug symbols left out), AppOS archive, three trust caches. Mac free space now ~13 GB. Nothing touched the phone.
+
+### iOS 17 install: merged system trust cache (M3, 2026-12-06, off-phone)
+The three iOS 17 trust caches (system, SystemOS, AppOS) merge into one: 2583 entries, 62,016 bytes, no conflicts; written with
+the install media. Boot-specific extras get added when the boot-from-storage bundle is built. Full test suite: 607 OK.

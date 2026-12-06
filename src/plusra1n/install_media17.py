@@ -20,6 +20,7 @@ from .core import Project, digest_file, load_json, require, save_json
 from .firmware import safe_member, select_identity
 from .install_media import apfs_size, archive_entries
 from .sshrd import attached
+from .trustcache import im4p_trustcache_payload, merge_trustcaches
 
 SECTOR = 512
 CHUNK_ZERO, CHUNK_RAW, CHUNK_IGNORE = 0x0, 0x1, 0x2
@@ -141,6 +142,18 @@ def check_digest(path: Path, expected: bytes, label: str):
     require(digest_file(path, (algorithm,))[algorithm] == expected.hex(), f'{label} does not match Apple\'s BuildManifest; refusing it.')
 
 
+def merge_system_trustcaches(folder: Path, artifacts: dict) -> tuple:
+    """One v2 payload of the OS static + SystemOS + AppOS trust caches (INSTALL_PLAN.md M3; boot extras are added when the
+    boot bundle is built). Refuses any cdhash listed twice with different attributes."""
+    blobs = []
+    for key, kind in (('trustcache-os', 'trst'), ('trustcache-system', 'trcs'), ('trustcache-app', 'trca')):
+        found, payload = im4p_trustcache_payload((folder / artifacts[key]['filename']).read_bytes())
+        require(found == kind, f'{key} is an IM4P of type {found!r}, expected {kind!r}.')
+        blobs.append(payload)
+    merged, report = merge_trustcaches(blobs, version=2)
+    return merged, report
+
+
 def prepare_install17(project: Project):
     """Fetch, verify and prepare the iOS 17.7.11 install media (root.dmg, two Cryptex archives, three trust caches)."""
     project.initialize()
@@ -238,6 +251,12 @@ def prepare_install17(project: Project):
             done(key, {'filename': target.name, 'member': member, 'size': target.stat().st_size,
                         'excluded': [e.split('=', 1)[1] for e in excludes],
                         **digest_file(target, ('sha256',)), 'entries': archive_entries(target)})
+        say('Merging the three iOS 17 trust caches (OS, SystemOS, AppOS)…', 'info')
+        merged, report = merge_system_trustcaches(folder, artifacts)
+        target = folder / 'trustcache-merged.bin'
+        target.write_bytes(merged)
+        done('trustcache-merged', {'filename': target.name, 'size': len(merged), 'entries': report['entries'],
+                                   'version': report['version'], **digest_file(target, ('sha256',))})
         record = {'schema': 1, 'version': project.profile['target']['version'], 'build': project.profile['target']['build'],
                   'role': 'ipad_target', 'manifest_sha256': spec['manifest']['sha256'], 'artifacts': artifacts}
         save_json(receipt, record)

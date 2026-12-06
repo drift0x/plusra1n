@@ -2576,6 +2576,12 @@ dyld_shared_cache_arm64.symbols excluded), cryptex-app.tar.gz 2,480,185 B (1149 
 trcs 1,871 / trca 767 B (IM4P). Prep is resumable (progress.json, sha256 re-check). Mac free ~13 GB afterwards. Next: M3 merged
 trust cache build, M6 install profile + 17 full-boot bundle, M5 holds.
 
+### Install prep M3: merged OS + SystemOS + AppOS trust cache (2026-12-06, off-phone)
+`install_media17.merge_system_trustcaches`: IM4P types checked (trst/trcs/trca), all v2 (2477 / 76 / 30 entries; uuids
+631de58e…, 6b023105…, 031eae47…), `merge_trustcaches(version=2)`: **2583 entries, 62,016 B, 0 conflicts, 0 duplicates**, uuid of the
+OS cache; `trustcache-merged.bin` sha256 7ab206d3… in the install media (also produced by prepare-install17 from now on). Still
+open for B1: extras for the storage boot (dropbear etc.), IM4P tag, and whether iBoot accepts ~62 KB+ (T1). Suite 607 OK.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
