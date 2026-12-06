@@ -2316,6 +2316,14 @@ the buttons node's properties (an earlier note said so; wrong).
 B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
 GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
 
+### Display B3: graft loads cleanly, display driver still held (2026-12-05, RAM-only)
+Kernel 6a8a6755ad90 (`--display d2`: d1 + the H8 leaf graft in the carrier `com.plusra1n.driver.H8DisplayLeaves`, 95 pinned H9P
+words, ADBE held `adbe0-hold0`), booted RAM-only without a panic (`2026-12-05-display-b3/`). The CarrierLoad personality loaded the
+carrier, AppleMobileDispH9P and IOMobileGraphicsFamily for the first time on this phone: class counts now list AAPDriverH8,
+ADBE0H8Driver, DitherDriverH6, DPBDriverV1, AppleMobileADBE0, AppleCLCD, IOMobileFramebuffer(Legacy), all 0 instances (the 4 leaf
+metaclasses constructed after H9P's parents; kalloc_type views accepted). The CarrierLoad IOService object sits under IOResources.
+disp0 no child; Chestnut active (1); lcd, multi-touch, backlight no driver; AppleARMBacklight 0. GPU test 30/0. Next: B4 = d3.
+
 ### Display B2: Pinot present but held, no change (2026-12-05, RAM-only)
 Kernel a986d9c415b3 (`--display d1` = d1a + DP2 ApplePinotLCD into AppleCS46L10Audio's allocation, IONameMatch held
 `lcdp-hold`), booted RAM-only (`2026-12-05-display-b2/`). ioreg identical to B1 for the display nodes: Chestnut active on

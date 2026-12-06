@@ -2623,3 +2623,7 @@ cannot write. GPU test still 30/0. Details: REHOST.md.
 
 ### iOS 17 display B2: panel driver present but held, nothing changes (2026-12-05, RAM-only)
 Pinot is in the kernel but blocked from matching; it never loaded. Everything else as in B1; GPU test 30/0.
+
+### iOS 17 display B3: the grafted display code loads without a panic (2026-12-05, RAM-only)
+The four A9 display classes (in our carrier kext) and iOS 17's display driver load and register; the driver is still held off
+the display hardware. Nothing else changed; GPU test 30/0. Next is B4: the display driver attaches.
