@@ -2163,6 +2163,119 @@ Five investigations, a decision and two adversarial reviews (feasibility, hardwa
      OSBundleLibraries), so H9P must list the carrier; the engine has no partial-class carrier mode yet, and its "evict" would
      forbid dependents. DPBDriverV1 (7) and DitherDriverH6 (4) also call IOMobileGraphicsFamily. Slot-66 mask difference: harmless.
 
+### Display D2/D3 (not booted): the H8 leaf graft, carrier kext, H9P words (2026-12-05, off-phone)
+Design: `plusra1n-research/ios17/2026-12-05-display/route2/d2-design.md` (checks in `route2/d2-check/`). Code:
+`kernel_display_graft_17.py` (new; no engine change: it only imports kernel_transplant / kernel_chestnut helpers), profile
+`display-graft.json` (derived by `tools/derive_display_graft.py` on the d1 stage output 1d8b27cdf0aa..., a test re-derives it),
+`kernel_display_17.py` variants `d2` / `d3` (`--display d2|d3`, still needs `--gpu --gpu-shims`). Builds on k32ff35b2:
+- `d2` (B3) = d1 stages + graft + holds D0, PINOT, TOUCH, **ADBE** (`adbe0,s8000` → `adbe0-hold0`). Raw **6a8a6755ad90**
+  (6a8a6755ad9013acbe86d761007bd971416e29294f330a56cd311dc5ed82ad49).
+- `d3` (B4) = d2 with the ADBE hold released. Raw **622e067624f0** (622e067624f0f6d87856dffd27d6aa1c58a7bc315a79091a97b6830fa7ad223d).
+- d2 vs d1 (a986d9c415b3): only the AppleANXDPTX slot, 95 H9P words and the prelink XML differ (tested); d3 vs d2: 5 bytes of
+  the XML (`adbe0-hold0` → `adbe0,s8000`: `-hold` vs `,s800`). d0/d1a/d1 outputs unchanged.
+
+What is built:
+- **Carrier** `com.plusra1n.driver.H8DisplayLeaves` in AppleANXDPTX's allocation (slot zeroed first; header kept at the slot
+  start, sections rewritten, LC_UUID = sha256 of the image). Contents, all from the pinned iPad 16.7.16 AppleH8ADBE0
+  (donor __TEXT_EXEC sha pinned): 172 functions (0x32c0 bytes, each pinned by donor sha256): the 4 leaves' own vtable slots
+  (12/33/12/48), MetaClass alloc/dtors, init/term, operator new and constructor, plus everything they reach. Every ADRP of
+  the closure folds (120 ADRP+ADD, 21 ADRP+LDR; liveness proven over the function's CFG, `reg_dead_cfg`), so no veneers.
+  Calls become direct BLs: 73 to XNU exports (by symbol name), 12 to IOMobileGraphicsFamily (0x5d0ec20 → 0x5cdcd28,
+  0x5d0fd30 → 0x5cde268, heads pinned), 16 to bound H9P constructors/destructors. Data: 4 leaf vtables rebuilt (own slot →
+  carrier, inherited slot → the H9P parent's same slot), 4 MetaClass vtables (XNU slots by name), 4 gMetaClass (__common),
+  6 kalloc_type views verbatim (4 leaves + 2 IOFBSAGammaLUT; size = signature length × 8 gated), 2 GOT words
+  (`___stack_chk_guard`, the IOMGF AppleARMParamFIFO metaclass word 0x6db4d40 → 0x6d58090), cstrings, the LUT tables and
+  curve constants. Parent gMetaClass/vtables bind by class name to H9P. 317 pointer words, each with a KASLR entry
+  (the slot's 9237 old entries removed). Fit: __TEXT 0x164c/0xd200, __TEXT_EXEC 0x3304/0x37944, **__DATA 0x300/0x698**,
+  __DATA_CONST 0xbb0/0x12f78. kmod start/stop = `mov w0,#0 ; ret`.
+- **Bindings** (gated on both kernels): R-ctor 10 = the corrected table of d2-design.md §3.3 (by the vtable each constructor
+  stores; the masked-equality candidates 0x5d04f60/0x5d13108 are refused by a test); R-dtor 10 = the `b ~parent` after each
+  constructor, checked as a chain down to OSObject::~OSObject on both sides.
+- **Prelink**: AppleANXDPTX's entry replaced by the carrier's: libraries = H9P's kpi set + IOMGF 1.0 + AppleMobileDispH9P
+  140.0; personalities `CarrierLoad` {IOClass IOService, IOProviderClass IOResources, IOMatchCategory
+  plusra1n,h8-display-leaves} and `AppleADBE0-S8000` (H9P's AppleADBE0-8970X dict, IONameMatch `adbe0,s8000`). H9P's entry
+  gains only `OSBundleCompatibleVersion` 140.0; H9P does not list the carrier (no cycle).
+  **This deliberately reverses review correction 2 above ("H9P must list the carrier")**, as d2-design.md §2 decided: the
+  carrier's leaf classes subclass H9P classes, so H9P's parent metaclasses must be constructed before the carrier's static
+  inits run, which needs the carrier to list H9P. H9P's own personality (`disp0,t8010`/`disp1,t8010`) matches nothing on the
+  phone, so H9P loads only as the carrier's library. Gated: the carrier lists H9P, and the carrier is the only kext that lists
+  H9P; nothing lists the carrier. The carrier's personalities carry no CFBundleIdentifier, so XNU stamps the carrier's own.
+- **H9P words** (all pinned old→new, refused on mismatch): graft-plan.json unchanged (slot 0 NOPs, slot 13, null vt14/16/17/
+  **23**/24, slots 18/20, the slot-21 table, slot 29); thunks: sizes 0x48/0xb8/0x58/0x98 (word 2) and bl/b into the carrier
+  (pinned computed words); S1 5 NOPs (0x5cfdce8/cf4/cf8/cfc/d04; 0x5cfdd0c kept); S2 the store 0x5cfbb80; S3a/S3b
+  0x5cfdb6c/0x5cfdb74; **S3c 0x5cfdbd4 applied**; S4a 0x5cfd958 NOPed, **0x5cfdbf0 kept** (H8's formula, the only remaining
+  ADP+0x1054 store, gated); S5 0x5ceb958 → 13-word carrier cave (0x3000/0x20a4, 0x3800/0x20a8 for idx 3/4, else 0x2800/0x20a0,
+  then b 0x5ceb9a8; re-assembled with Xcode clang in a test).
+
+The four items d2-design.md §8 said must be closed before building:
+1. **DPB LUT ABI: closed by private copy.** The LUT code (0x5d4b0d4 → 0x5d4af04 → 0x5d4acdc, vtables 0x6dc0718/0x6dc0758,
+   transfer table 0x6dc07b8 with its 10 curve functions and constants) is copied, never bound to H9P 0x5d222b0. Gate: in the
+   closure 0x5d4b0d4 is called only from DPBDriverV1 slot 53 (0x5d4c3d8, 0x5d4c408), 0x5d4af04 only from it, 0x5d4acdc only
+   from 0x5d4af04. Slot 53 allocates two IOFBSAGammaLUT objects (IOMallocTypeImpl, carrier view), initialises them, copies
+   [+0x8]/[+0x10] to [this+0x10]+0x4000.. through IOMGF 0x5cde268 and releases both through vt+0x8 before returning: no LUT
+   object leaves slot 53 (slot 53's bytes are pinned by the function sha).
+2. **__DATA fit: measured**, 0x300 of 0x698 (kmod_info, the ADPParamFIFO name pointer, the 99-word AAP coefficient table,
+   4 gMetaClass).
+3. **Helpers: copied instead of R-equiv binding** (a change from the design). The non-constructor helpers (0x5d3c7d4, 0x5d3c9a4,
+   0x5d3c9b4, 0x5d3c9c0, 0x5d3ca08, 0x5d3cab8, 0x5d4090c, 0x5d40c0c, 0x5d40e5c, 0x5d4e44c and the 6 copy helpers) only touch
+   their arguments, XNU and copied data, so a private copy needs no equivalence proof. The data objects 0x6dc0f18/0x6dc10f0
+   are not in the closure at all (they were reached only through the bound DPBDriver constructor / other TUs). Every operand
+   of the closure is classified; anything else stops the build.
+4. **S3c: proven.** H9P 0x5cfdb88..0x5cfdbe0 without the bit-12 bfi = H8 0x5d20498..0x5d204d0 under the +0x250 pipe shift:
+   f1988<<16, vector lanes f1990..f199c shifted by (8,4,3,2) and masked (0x100,0x10,0x8,0x4) = H8 f1740→8, f1744→4, f1748→3,
+   f174c→2, f19a0→bit 1, f19a4→bit 0. Both instruction runs and both tables are pinned.
+
+Gates (all must pass; failures tested by injection where cheap): input kext digests (H9P 434301d1 = stock, ANXDPTX 46103a4c,
+IOMGF, AppleARMPlatform, MIPIDSI, AppleSPU, Chestnut, Pinot) and the d1 stage output sha; no kext lists AppleANXDPTX, no pointer
+into the slot; every keep word; derived closure == profile (G-C1); R-ctor/R-dtor/IOMGF heads; LUT callers; fit (G-FIT); carrier
+header/sections inside segments and the kalloc walk 214 with the carrier in AppleANXDPTX's place (G-HDR); slot KASLR entries ==
+carrier pointer words and no kernel address without one (G-REL); inherited vtable slots == H9P parent's (G-C2); view
+size/signature (G-C3); each init calls only OSMetaClass::OSMetaClass with its class name, the H9P parent gMetaClass and the
+size (G-C4); the H9P parents' class sizes and slot counts equal the donor parents' (derivation gate, sizes 0x48/0x60/0x48/0x98
+pinned in a test); carrier branches land only in XNU, IOMGF pinned targets or bound H9P functions (G-C5); vt14/16/17/23/24 = the null
+slot (G-H1); thunks land on the carrier's operator new/constructor (G-H2); H9P stores to ADP+0x108c/1094/10a4/10a8/10ac/10bc:
+none, to +0x1054: only 0x5cfdbf0 (G-H3); no pointer/branch/ADR/ADRP+ADD to the generic ADP writer 0x5cfbb90 in the whole image
+(G-GW; its page is reached by 3 ADRPs, none followed within 16 instructions by an ADD of +0xb90 on the ADRP's register;
+an arithmetic base+offset computation is outside what it can see); S5 branch and cave (G-S5); prelink parsed == expected (G-X1); byte audit
+(G-X2); name matches (d2: adbe0,s8000 → none, adbe0-hold0 → carrier; d3: adbe0,s8000 → carrier; both: backlight, lcd,pinot,
+multi-touch → none; display-pmu,chestnut → Chestnut; disp0,t8010 → H9P only); AppleMobileADBE0 personalities = H9P's t8010 one
++ the carrier's; the only carrier IOResources personality is CarrierLoad. Devicetree (test): disp0 is the only `adbe0,s8000`
+node, 6 windows, table max 5; no `disp0,t8010` / `disp1,t8010` node.
+
+UNVERIFIED (off-phone limits):
+- The load mechanism (a personality whose IOClass is in a library kext; CarrierLoad on IOResources) is standard XNU but first
+  exercised at B3. If B3 does not show the carrier and H9P loaded, stop before d3.
+- Leaf code calls virtuals at k16 offsets on Block-family objects (parent layouts equal 16/17) and on one IOMGF object:
+  AppleARMParamFIFO slot 168 (+0x540, 4 sites in ADBE0H8Driver slot 39): pure virtual in IOMGF in both kernels, both vtables 172
+  slots with every named slot equal; the H9P subclass implementing it is k17 code.
+- Register-level hardware behaviour (decision.md fallback trigger), only settled at B4: whether s8000 ADP decodes the remaining
+  reads at 0x1088-0x10bc / 0x20b4; registrar kinds 2/3 dropped; the s8000 values of the pipe fields; WPC/PRC NULL paths; the 8
+  dynamic-offset ADP accesses.
+
+B3 checklist (`--display d2`, RAM-only, only after B2 passed): no panic; IOKitDiagnostics Classes gain ADBE0H8Driver,
+AAPDriverH8, DitherDriverH6, DPBDriverV1, AppleMobileADBE0, AppleCLCD and IOMobileFramebuffer, all with 0 instances; one
+IOService under IOResources with IOMatchCategory `plusra1n,h8-display-leaves`; disp0 has no child; Chestnut as in B1 (1 read,
+0 writes); no ApplePinotLCD object; backlight nub matched with no child; AppleLMBacklight unchanged; console and GPU test (30/0)
+unchanged. Stop if: any class missing, the carrier or H9P not loaded, or any change on disp0, lcd or backlight.
+
+B4 checklist (`--display d3`, only after B3 passed): AppleMobileADBE0 on disp0 with ADBEParamFIFO, ADPParamFIFO,
+IOMobileFramebuffer and one instance of each leaf; "backlight matching timed out, proceeding" expected (AppleARMBacklight held,
+nothing publishes backlight-control); no lcd_enable provider (Pinot held); no ApplePinotLCD; Chestnut 0 writes; the console may
+blank (data). Stop on: SError/hang (bisect the S-fixes, then the route (b) trigger), a PipeUnitList error (registrar kinds), any
+Pinot, Chestnut, backlight or touch activity.
+Known d3 side paths (safety review, 2026-12-05; none writes hardware before intended):
+- **Never set the boot-arg `iomfb_RuntimeProperty_registerTraceEnable`** (nor the matching userland property): turning the
+  register trace on then off makes H9P write `/var/mobile/iomfb_register_dump` (0x5d1a340, vnode_open O_CREAT|O_RDWR +
+  vn_rdwr). Its initial state is off.
+- H9P (0x5d0c1e0..0x5d0c250) looks up IONameMatch `charger` and hands it to the slot-18 TableCompensator (vt+0x50 =
+  0x5ceedac), which wraps it in an IOMGF accessor (0x5cae3f4) and reads the registry property `Temperature` once (no
+  setProperty, no message, no platform function). The phone's own 16.1 AppleH8ADBE0 carries the same code
+  (`charger`, `Temperature`, TableCompensator.cpp). UNVERIFIED: whether AppleARMPMUCharger computes `Temperature` on read.
+- IOMGF 0x5ce2354 (own thread) queries pmgr `function-clpc_enabled`; if it is non-zero it waits forever for
+  `function-frame_swap` on clpc (no provider). Same as the phone's 16.1 IOMGF.
+- The `lcd_fun_search` thread_call blocks forever waiting for IOFunctionParent0000005B (Pinot held), so lcd_enable is never
+  called.
+
 ### Display D1: Chestnut + Pinot re-hosted, Pinot/touch held (2026-12-05, off-phone, not booted)
 Names: the code's d0/d1a/d1 are not decision.md's. decision.md's "D0" is this Chestnut/Pinot stage (ladder B1/B2) and it
 has no name for the backlight hold; here d0 = the backlight hold (B0'), `d1a` = decision.md B1, `d1` = decision.md B2.

@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Derive profiles/targets/n66ap-21H461/display-graft.json's `graft` section (REHOST.md "Display D2/D3 (not booted)").
+
+Inputs (read only): the pinned iPad6,11 16.7.16 donor kernel (decoded), the d1 stage output of the booted GPU kernel
+(route2/k32ff35b2.raw through display-rehost.json DP1+DP2), and the class tables route2's pipe/ study decoded from both
+kernels (c16.json, c17.json: vtable address points, slot counts, gMetaClass addresses by class name).
+
+What it derives, and the rule it uses for each part:
+- leaves: the four H8 leaf classes' vtables, MetaClass vtables, gMetaClass, kalloc_type view, static init/term (the
+  donor init/term functions that name the leaf's gMetaClass), operator new (`mov x1,x0 ; adrp/add x0,view ;
+  b OSObject_typed_operator_new`) and constructor (the function right after operator new, which stores the leaf
+  vtable), and the H9P parent class (vtable, slot count, gMetaClass, size; slot count and size gated equal to the
+  donor parent's) by class name;
+- bind_code: R-ctor (the H9P function that stores the same class's vtable into [x0] and calls the mapped parent
+  constructor; route2/d2-check ctors.out) and R-dtor (the 4-byte `b ~parent` that follows each such constructor, checked
+  recursively down to OSObject::~OSObject);
+- bind_data: parent and ancestor gMetaClass objects by class name;
+- parent_vtables: whole donor vtable objects (address point - 0x10, 2 + slots words) of every non-leaf class the leaves
+  name, bound to the H9P vtable object of the same class (slot counts and class sizes equal, gated);
+- iomgf: the two IOMobileGraphicsFamily functions and one data word (route2/d2-design.md §3.5);
+- extents: data objects whose size the code fixes (the indexed tables), pinned with the instruction that bounds them.
+Then the module's analysis (kernel_display_graft_17.Graft) runs on it and the closure it finds (functions with their
+donor sha256, data objects) is written as `derived`, so the builder can refuse any drift.
+
+Usage: tools/derive_display_graft.py DONOR.raw D1_OUTPUT.raw C16.json C17.json PROFILE.json  (rewrites PROFILE.json)
+"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+
+from plusra1n.core import require  # noqa: E402
+from plusra1n.kernel_display_graft_17 import H8, H9P, Donor, Graft  # noqa: E402
+
+LEAF_NAMES = ('AAPDriverH8', 'ADBE0H8Driver', 'DitherDriverH6', 'DPBDriverV1')
+# R-ctor: route2/d2-check/ctors.out (the vtable each constructor stores; masked equality alone picks the wrong ones)
+CTORS = {'Block': (0xfffffff005d3d2b4, 0xfffffff005d13a84), 'ADBE0Driver': (0xfffffff005d42624, 0xfffffff005d19014),
+         'ADBE0Driver_Impl': (0xfffffff005d4080c, 0xfffffff005d15f04), 'AAPDriver': (0xfffffff005d404b8, 0xfffffff005d15bb0),
+         'AAPDriver_Impl': (0xfffffff005d44298, 0xfffffff005d1a634), 'DitherDriver': (0xfffffff005d402f4, 0xfffffff005d159ec),
+         'DitherDriver_Impl': (0xfffffff005d4b6a0, 0xfffffff005d22890),
+         'PixelBacklightModulator': (0xfffffff005d4486c, 0xfffffff005d1ac08),
+         'DPBDriver': (0xfffffff005d4cdf8, 0xfffffff005d23040), 'DPBDriver_Impl': (0xfffffff005d3c378, 0xfffffff005d120dc)}
+IOMGF_MAP = {  # route2/d2-design.md §3.5 (unique masked match; bodies equal but for ADRP/BL offsets)
+    '0xfffffff005d0ec20': {'k17': '0xfffffff005cdcd28', 'why': 'ADBE0H8Driver: 1 call via the H8 stub'},
+    '0xfffffff005d0fd30': {'k17': '0xfffffff005cde268', 'why': 'DPBDriverV1 7 calls, DitherDriverH6 4 calls: the '
+                                                            '4-byte-aligned copy helper'},
+    '0xfffffff006db4d40': {'k17': '0xfffffff006d58090', 'why': 'ADBE0H8Driver GOT 0x6db70a8: the 2-pointer IOMGF const '
+                                                            'object {IOMGF __DATA ptr, XNU ptr}'},
+}
+LUT = {  # d2-design.md §8 item 1: the LUT code is copied privately; each function's only callers in the closure
+    'callers': {'0xfffffff005d4b0d4': ['0xfffffff005d4c3d8', '0xfffffff005d4c408'],
+                '0xfffffff005d4af04': ['0xfffffff005d4b0fc'], '0xfffffff005d4acdc': ['0xfffffff005d4af58']},
+    'objects': ['0xfffffff006dc0718', '0xfffffff006dc0758', '0xfffffff006dc07b8'],
+}
+EXTENTS = {  # sizes fixed by the code that indexes them
+    '0xfffffff007a59ed8': {'size': 0x18c, 'why': 'AAPDriverH8 slot 33 0x5d3c188..0x5d3c1e8: x20 = 0,3..0x60 (cmp x20,#0x60 '
+                                                '; b.lo), reads [x21 + 4*x20 + 0/4/8]: 99 u32 coefficients'},
+    '0xfffffff006dbf5b0': {'size': 0x30, 'why': 'DitherDriverH6 0x5d432ec: cmp w0,#5 ; b.hi ; ldr x0,[x9,x8,lsl #3] '
+                                               '(6 BitDepth name pointers)'},
+    '0xfffffff006dc07b8': {'size': 0x50, 'why': 'LUT 0x5d4af24: cmp w1,#9 ; b.hi ; ldr x8,[x8,w1,sxtw #3] (10 transfer '
+                                               'functions)'},
+}
+
+
+def h(v):
+    return f'{v:#x}'
+
+
+def derive(donor, kernel, c16: dict, c17: dict, spec: dict) -> dict:
+    v16 = {v['cls']: v for v in c16[H8]['vtables'] if v['cls']}
+    v17 = {v['cls']: v for v in c17[H9P]['vtables'] if v['cls']}
+    m16 = {m['name']: m for m in c16[H8]['metaclasses']}
+    m17 = {m['name']: m for m in c17[H9P]['metaclasses']}
+    q = lambda kc, a: struct.unpack('<Q', kc.read(a, 8))[0]
+    u = lambda kc, a: struct.unpack('<I', kc.read(a, 4))[0]
+    dn = Donor(donor)
+    leaves = {}
+    for c in LEAF_NAMES:
+        v, parent = v16[c], v16[c]['super']
+        meta = int(m16[c]['meta'], 16)
+        inits = [x for x in dn.init + dn.term if _names(dn, x, meta)]
+        require(len(inits) == 2, f'{c}: init/term {inits}')
+        init = next(x for x in inits if x in dn.init)
+        term = next(x for x in inits if x in dn.term)
+        view = _view(dn, init, term, c, donor)
+        op_new = _op_new(dn, view)
+        ctor = op_new + 0x10
+        require(_stores(dn, ctor, int(v['vtable'], 16)), f'{c}: {ctor:#x} does not store the leaf vtable.')
+        mvt = None
+        for pc in range(init, dn.extent(init) - 4, 4):
+            w = dn.w(pc)
+            if w & 0x9f00001f == 0x90000008:
+                from plusra1n.kernel_chestnut import adrp_page
+                mvt = adrp_page(w, pc) + ((dn.w(pc + 4) >> 10) & 0xfff)
+        leaves[c] = {'size': int(m16[c]['size'], 16), 'vtable': v['vtable'], 'slots': v['slots'],
+                     'meta': m16[c]['meta'], 'meta_vtable': h(mvt), 'view': h(view), 'init': h(init), 'term': h(term),
+                     'op_new': h(op_new), 'ctor': h(ctor), 'parent': parent,
+                     'donor_parent_vtable': v16[parent]['vtable'], 'parent_slots': v16[parent]['slots'],
+                     'h9p_parent_vtable': v17[parent]['vtable'], 'h9p_parent_meta': m17[parent]['meta'],
+                     'h9p_parent_size': int(m17[parent]['size'], 16), 'name': h(_ctor_name(dn, init))}
+        require(v17[parent]['slots'] == v16[parent]['slots'], f'{parent}: slot counts differ.')
+        # The leaf lays its own fields after the parent's: the H9P parent must have the donor parent's size.
+        require(int(m17[parent]['size'], 16) == int(m16[parent]['size'], 16), f'{parent}: class sizes differ.')
+    bind_code, bind_data, parents = {}, {}, {}
+    for cls, (a, b) in CTORS.items():
+        require(_stores(dn, a, int(v16[cls]['vtable'], 16)), f'R-ctor: donor {a:#x} does not store {cls} vtable.')
+        require(_stores_k(kernel, b, int(v17[cls]['vtable'], 16)), f'R-ctor: H9P {b:#x} does not store {cls} vtable.')
+        bind_code[h(a)] = {'target': h(b), 'rule': f'R-ctor {cls}'}
+        da, ka = _dtor(dn.d, a), _dtor(kernel, b)
+        bind_code[h(da)] = {'target': h(ka), 'rule': f'R-dtor {cls}'}
+    for cls in CTORS:
+        bind_data[m16[cls]['meta']] = {'target': m17[cls]['meta'], 'rule': f'gMetaClass {cls} by class name'}
+        require(v16[cls]['slots'] == v17[cls]['slots'], f'{cls}: slot counts differ.')
+        require(int(m16[cls]['size'], 16) == int(m17[cls]['size'], 16), f'{cls}: class sizes differ.')
+        parents[cls] = {'donor': h(int(v16[cls]['vtable'], 16) - 0x10), 'h9p': h(int(v17[cls]['vtable'], 16) - 0x10),
+                        'bytes': 0x10 + 8 * v16[cls]['slots']}
+    g = spec.setdefault('graft', {})
+    g.update(leaves=leaves, bind_code=bind_code, bind_data=bind_data, parent_vtables=parents, iomgf=IOMGF_MAP,
+             extents=EXTENTS, donor_vtables=sorted(v['vtable'] for v in c16[H8]['vtables']), lut_private=LUT)
+    for a, r in bind_code.items():
+        if r['rule'].startswith('R-ctor'):
+            r['donor_head'] = donor.read(int(a, 16), 16).hex()
+            r['h9p_head'] = kernel.read(int(r['target'], 16), 16).hex()
+    for a, r in g['iomgf'].items():
+        r['k17_head'] = kernel.read(int(r['k17'], 16), 16).hex()
+    graft = Graft(dn, kernel, spec)
+    spec['derived'] = {'functions': graft.function_list(), 'objects': graft.object_list(),
+                       'code_bytes': graft.code_bytes()}
+    _h9p(spec, kernel, donor)
+    from plusra1n.kernel_display_graft_17 import Layout, h9p_patches
+    from plusra1n.kernel_pcie_17 import kext_digest
+    L = Layout(kernel, graft)
+    spec['h9p']['computed_words'] = {f"{r['va']:#x}": f"{r['new']:#x}" for r in h9p_patches(spec, L, graft)
+                                     if r['why'].startswith(('allocation thunk', 'S5'))}
+    seg = next(s for s in donor.ksegments(H8) if s['name'] == '__TEXT_EXEC')
+    import hashlib
+    c = spec.setdefault('checks', {})
+    c['donor_h8_text_exec_sha256'] = hashlib.sha256(donor.read(seg['addr'], seg['size'])).hexdigest()
+    c['input_kext_sha256'] = {b: kext_digest(kernel, b) for b in INPUT_KEXTS}
+    c['carrier_call_deny'] = DENY
+    c.setdefault('devicetree', DEVICETREE)
+    return spec
+
+
+INPUT_KEXTS = ('com.apple.driver.AppleMobileDispH9P', 'com.apple.driver.AppleANXDPTX', 'com.apple.iokit.IOMobileGraphicsFamily',
+               'com.apple.driver.AppleARMPlatform', 'com.apple.driver.AppleSynopsysMIPIDSI', 'com.apple.driver.AppleSPU',
+               'com.apple.driver.AppleChestnutDisplayPMU', 'com.apple.driver.ApplePinotLCD')
+# the carrier may only call XNU, IOMobileGraphicsFamily and the bound H9P functions (result_gates); these owners are
+# named explicitly as well: backlight/IIC/PMU (AppleARMPlatform), the display PMU, the panel, storage, PMU/charger
+DENY = ['com.apple.driver.AppleARMPlatform', 'com.apple.driver.AppleChestnutDisplayPMU', 'com.apple.driver.ApplePinotLCD',
+        'com.apple.driver.AppleS3ENVMe', 'com.apple.driver.AppleANS2NVMeController', 'com.apple.iokit.IONVMeFamily',
+        'com.apple.driver.AppleDialogPMU', 'com.apple.driver.AppleSMCWirelessCharger', 'com.apple.driver.AppleBattery']
+DEVICETREE = {'name': 'adbe0,s8000', 'path': '/device-tree/arm-io/disp0',
+              'reg': ['0x6200000', '0x100000', '0x6400000', '0x8000', '0x6440000', '0x8000', '0x6480000', '0x8000',
+                      '0x64c0000', '0x8000', '0x6500000', '0x1c'],
+              'absent': ['disp0,t8010', 'disp1,t8010'],
+              'note': "the phone devicetree (kernel-swap bundles, sha256 a14200d7c3f4...); j71b (9 windows) only explains H9P's table"}
+GRAFT_PLAN = Path.home() / 'Developer/plusra1n-research/ios17/2026-12-05-display/route2/a-profile/graft-plan.json'
+THUNK_CLASS = {7: 'AAPDriverH8', 8: 'ADBE0H8Driver', 11: 'DitherDriverH6', 12: 'DPBDriverV1'}
+FIXES = [  # route2/b-regs wrong_paths.tsv S1-S4 with the reviewers' corrections (workflow-result.json)
+    ('0xfffffff005cfdce8', '0xb9109509', 'S1: str ADP+0x1094 (t8010-only timing register)'),
+    ('0xfffffff005cfdcf4', '0xb910a509', 'S1: str ADP+0x10a4'),
+    ('0xfffffff005cfdcf8', '0xb910a909', 'S1: str ADP+0x10a8'),
+    ('0xfffffff005cfdcfc', '0xb910ad09', 'S1: str ADP+0x10ac'),
+    ('0xfffffff005cfdd04', '0xb910bd09', 'S1: str ADP+0x10bc (0x5cfdd0c +0x20ac stays: H8 writes it)'),
+    ('0xfffffff005cfbb80', '0xb9108d09', 'S2: the store of ADP+0x108c itself (the pipe+0x9f61 check at 0x5cfbb70 stays)'),
+    ('0xfffffff005cfdb6c', '0x33080149', 'S3a: bfi bit 24 of ADP+0x1038 (pipe+0x19ec; H8 sets bit16|lsl12 only)'),
+    ('0xfffffff005cfdb74', '0x330c0149', 'S3b: bfi bit 20 of ADP+0x1038 (pipe+0x19f0)'),
+    ('0xfffffff005cfdbd4', '0x3314018b', 'S3c: bfi bit 12 of ADP+0x1050 (pipe+0x198c); the rest of 0x5cfdb88..0x5cfdbe0 is '
+                                         'H8 0x5d20498..0x5d204d0 under the +0x250 pipe shift (shift table 8,4,3,2 / mask '
+                                         '0x100,0x10,0x8,0x4 = H8 bits 8,4,3,2; keep words pinned)'),
+    ('0xfffffff005cfd958', '0xb9105528', 'S4a: the H9P-only ADP+0x1054 constant write (behind cbz 0x5cfd924; w8/x9 '
+                                         'are overwritten at 0x5cfd95c/0x5cfd964); 0x5cfdbf0 = H8 0x5d204d4..e0 stays'),
+]
+
+
+def _h9p(spec, kernel, donor):
+    plan = json.loads(GRAFT_PLAN.read_text())
+    rows = [p for p in plan if p['kind'] in ('code32', 'ptr64', 'data')]
+    thunks = [{'slot': p['slot'], 'va': p['va'], 'words': p['words'], 'class': THUNK_CLASS[p['slot']]}
+              for p in plan if p['kind'] == 'thunk']
+    keep = [('0xfffffff005cfdd0c', 'S1: +0x20ac stays (H8 writes it)'), ('0xfffffff005cfdbf0', 'S4b: H8 formula'),
+            ('0xfffffff005cfd924', 'S4: the cbz guarding 0x5cfd958'), ('0xfffffff005cfdb38', 'pipe enable check'),
+            ('0xfffffff005cfdb3c', 'pipe enable check'),
+            *[(f'{0xfffffff005ceb95c + 4 * i:#x}', 'S5: dead after the branch, unchanged') for i in range(4)],
+            *[(f'{0xfffffff005cfdb88 + 4 * i:#x}', 'S3c equivalence: ADP+0x1050 formula') for i in range(23)
+              if 0xfffffff005cfdb88 + 4 * i != 0xfffffff005cfdbd4],
+            *[(f'{0xfffffff0054579c0 + 4 * i:#x}', 'S3c equivalence: shift/mask tables (8,4,3,2 / 0x100,0x10,0x8,0x4)')
+              for i in range(8)]]
+    u = lambda kc, a: struct.unpack('<I', kc.read(int(a, 16), 4))[0]
+    spec['h9p'] = {
+        'plan': rows, 'thunks': thunks,
+        'fixes': [{'va': va, 'old': old, 'new': '0xd503201f', 'why': why} for va, old, why in FIXES],
+        's5': {'va': '0xfffffff005ceb958', 'old': '0x52850008', 'back': '0xfffffff005ceb9a8'},
+        'keep': [{'va': va, 'old': f'{u(kernel, va):#010x}', 'why': why} for va, why in keep],
+        'donor_keep': [{'va': f'{0xfffffff005d20498 + 4 * i:#x}', 'old': f'{u(donor, hex(0xfffffff005d20498 + 4 * i)):#010x}',
+                        'why': 'S3c: H8 ADP+0x1050 formula'} for i in range(15)],
+        'null_slot': '0xfffffff005cec92c',
+        'null_vtable_words': ['0xfffffff006d5c9b8', '0xfffffff006d5c9c8', '0xfffffff006d5c9d0', '0xfffffff006d5ca00',
+                              '0xfffffff006d5ca08'],
+        's4_keep': '0xfffffff005cfdbf0', 'generic_writer': '0xfffffff005cfbb90',
+    }
+    for f in spec['h9p']['fixes']:
+        require(u(kernel, f['va']) == int(f['old'], 16), f"fix {f['va']}")
+
+
+def _names(dn, f, target):
+    from plusra1n.kernel_chestnut import adrp_page
+    for pc in range(f, dn.extent(f) - 4, 4):
+        w, n = dn.w(pc), dn.w(pc + 4)
+        if w & 0x9f000000 == 0x90000000 and n & 0xff800000 == 0x91000000 and adrp_page(w, pc) + ((n >> 10) & 0xfff) == target:
+            return True
+    return False
+
+
+def _ctor_name(dn, init):
+    from plusra1n.kernel_chestnut import adrp_page
+    for pc in range(init, dn.extent(init) - 4, 4):
+        w, n = dn.w(pc), dn.w(pc + 4)
+        if w & 0x9f00001f == 0x90000001:
+            return adrp_page(w, pc) + ((n >> 10) & 0xfff)
+    require(False, f'no class name in {init:#x}')
+
+
+def _view(dn, init, term, c, donor):
+    sect = dn.sect[('__DATA_CONST', '__kalloc_type')]
+    for a in range(sect['addr'], sect['addr'] + sect['size'], 0x40):
+        name = donor.read(dn.q(a + 0x10), 64).split(b'\0')[0]
+        if name == f'site.{c}'.encode():
+            return a
+    require(False, f'{c}: no kalloc_type view')
+
+
+def _op_new(dn, view):
+    from plusra1n.kernel_chestnut import adrp_page
+    hits = []
+    for pc in range(dn.T0, dn.T1 - 12, 4):
+        if pc in dn.Sset and dn.w(pc) == 0xaa0003e1 and dn.w(pc + 4) & 0x9f00001f == 0x90000000:
+            if adrp_page(dn.w(pc + 4), pc + 4) + ((dn.w(pc + 8) >> 10) & 0xfff) == view and dn.w(pc + 12) >> 26 == 5:
+                hits.append(pc)
+    require(len(hits) == 1, f'operator new for view {view:#x}: {hits}')
+    return hits[0]
+
+
+def _stores(dn, f, vt):
+    return _stores_k(dn.d, f, vt)
+
+
+def _stores_k(kc, f, vt):
+    from plusra1n.kernel_chestnut import adrp_page
+    words = struct.unpack('<16I', kc.read(f, 64))
+    for i in range(14):
+        a, b, c = words[i:i + 3]
+        if a & 0x9f00001f == 0x90000008 and b & 0xffc003ff == 0x91000108 and c == 0xf9000008:
+            if adrp_page(a, f + 4 * i) + ((b >> 10) & 0xfff) == vt:
+                return True
+    return False
+
+
+def _dtor(kc, ctor):
+    """The 4-byte `b ~parent` that follows the constructor(s) at ctor (the first B right after a RET)."""
+    for o in range(4, 0x80, 4):
+        w, prev = struct.unpack('<II', kc.read(ctor + o, 4) + kc.read(ctor + o - 4, 4))
+        if w & 0xfc000000 == 0x14000000 and prev == 0xd65f03c0:
+            return ctor + o
+    require(False, f'no destructor after {ctor:#x}')
+
+
+def main(argv):
+    from plusra1n.kc import KC
+    donor, kernel, c16, c17, path = argv[1:6]
+    spec = json.loads(Path(path).read_text())
+    derive(KC(donor), KC(kernel), json.loads(Path(c16).read_text()), json.loads(Path(c17).read_text()), spec)
+    Path(path).write_text(json.dumps(spec, indent=1) + '\n')
+
+
+if __name__ == '__main__':
+    main(sys.argv)

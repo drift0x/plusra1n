@@ -38,7 +38,7 @@ class HoldTests(unittest.TestCase):
     def test_d1_is_d0_plus_the_pinot_and_touch_holds(self):
         from plusra1n.kernel_display_17 import HOLDS, LIST_HOLDS, STAGED, VARIANTS
         self.assertEqual(VARIANTS['d1'], ('D0', 'PINOT', 'TOUCH'))
-        self.assertEqual(STAGED, {'d1a', 'd1'})
+        self.assertEqual(STAGED, {'d1a', 'd1', 'd2', 'd3'})
         self.assertEqual(HOLDS['PINOT'], (PI, 'ApplePinotLCD', 'IONameMatch', 'lcd,pinot', 'lcdp-hold'))
         self.assertEqual(LIST_HOLDS['TOUCH'], ('com.apple.driver.AppleSPU', 'AppleSPUControl', 'IONameMatch',
                                                'multi-touch', 'mtouch-hold'))
@@ -53,7 +53,7 @@ class HoldTests(unittest.TestCase):
         # decision.md B1: Chestnut only (its LDO2 consumer, touch, held); Pinot (B2) comes in d1, on top of it
         from plusra1n.kernel_display_17 import VARIANT_STAGES, VARIANTS
         self.assertEqual(VARIANTS['d1a'], ('D0', 'TOUCH'))
-        self.assertEqual(VARIANT_STAGES, {'d1a': ('DP1',), 'd1': ('DP1', 'DP2')})
+        self.assertEqual(VARIANT_STAGES, {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2')})
 
     def test_the_code_names_are_mapped_to_decision_md(self):
         doc = (ROOT / 'src/plusra1n/kernel_display_17.py').read_text()
@@ -63,20 +63,52 @@ class HoldTests(unittest.TestCase):
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
         self.assertIn("require(display is None or (gpu and gpu_shims)", src)
 
-    def test_cli_offers_d0_and_d1(self):
+    def test_cli_offers_d0_to_d3(self):
         src = (ROOT / 'src/plusra1n/cli.py').read_text()
-        self.assertIn("'--display', choices=['d0', 'd1a', 'd1']", src)
+        self.assertIn("'--display', choices=['d0', 'd1a', 'd1', 'd2', 'd3']", src)
+
+    def test_d2_and_d3_keep_d1s_holds_and_stages(self):
+        # d2 (B3) = d1 + graft + the ADBE hold; d3 (B4) = d2 with the ADBE hold released; D0, PINOT, TOUCH stay
+        from plusra1n.kernel_display_17 import CARRIER, GRAFTED, HOLDS, VARIANT_STAGES, VARIANTS
+        self.assertEqual(VARIANTS['d2'], ('D0', 'PINOT', 'TOUCH', 'ADBE'))
+        self.assertEqual(VARIANTS['d3'], ('D0', 'PINOT', 'TOUCH'))
+        self.assertEqual(VARIANT_STAGES['d2'], VARIANT_STAGES['d1'])
+        self.assertEqual(VARIANT_STAGES['d3'], VARIANT_STAGES['d1'])
+        self.assertEqual(GRAFTED, {'d2', 'd3'})
+        self.assertEqual(HOLDS['ADBE'], (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0'))
+        self.assertEqual(len(HOLDS['ADBE'][3]), len(HOLDS['ADBE'][4]))
 
     def test_unknown_variant_is_refused(self):
         from plusra1n.core import Project
         from plusra1n.kernel_display_17 import apply_display_17
         with tempfile.TemporaryDirectory() as t, self.assertRaisesRegex(PortError, 'Unknown display variant'):
-            apply_display_17(Project(ROOT, 'n66ap-21H461'), b'', Path(t), 'd2')
+            apply_display_17(Project(ROOT, 'n66ap-21H461'), b'', Path(t), 'd9')
 
 
 class ProfileTests(unittest.TestCase):
     def setUp(self):
         self.spec = json.loads(PROFILE.read_text())
+
+    def test_the_d2_d3_specs_extend_d1(self):
+        from plusra1n.kernel_display_17 import CARRIER, H9P, variant_spec
+        d1, d2, d3 = (variant_spec(self.spec, v) for v in ('d1', 'd2', 'd3'))
+        self.assertEqual(d2['stages'], d1['stages'])
+        for spec in (d2, d3):
+            c = spec['checks']
+            self.assertNotIn(H9P, c['unchanged_kexts'])
+            self.assertNotIn(H9P, c['unchanged_entries'])
+            self.assertEqual(sorted(c['unique_class_names'][CARRIER]),
+                             ['AAPDriverH8', 'ADBE0H8Driver', 'DPBDriverV1', 'DitherDriverH6'])
+            self.assertIn('AppleANXDPTXController', c['absent_class_names'])
+            self.assertEqual(c['name_match']['lcd,pinot'], [])
+            self.assertEqual(c['name_match']['backlight'], [])
+            self.assertEqual(c['name_match']['multi-touch'], [])
+            self.assertEqual(c['name_match']['disp0,t8010'], [[H9P, 'AppleADBE0-8970X']])
+        self.assertEqual(d2['checks']['name_match']['adbe0,s8000'], [])
+        self.assertEqual(d2['checks']['name_match']['adbe0-hold0'], [[CARRIER, 'AppleADBE0-S8000']])
+        self.assertEqual(d3['checks']['name_match']['adbe0,s8000'], [[CARRIER, 'AppleADBE0-S8000']])
+        self.assertEqual(d3['checks']['name_match']['adbe0-hold0'], [])
+        self.assertIn(H9P, self.spec['checks']['unchanged_kexts'])          # the profile itself unchanged
 
     def test_the_profile_needs_the_iphone8_donor_allowed(self):
         from plusra1n.kernel_rehost import IPHONE8_DONOR_SHA256, validate_profile
@@ -157,6 +189,8 @@ class ProfileTests(unittest.TestCase):
     def test_the_tsmc_target_does_not_carry_the_display_profile(self):
         self.assertFalse((ROOT / 'profiles/targets/n66map-21H461/display-rehost.json').exists())
         self.assertIn("'display-rehost.json'", (ROOT / 'tools/derive_tsmc_target.py').read_text())
+        self.assertFalse((ROOT / 'profiles/targets/n66map-21H461/display-graft.json').exists())
+        self.assertIn("'display-graft.json'", (ROOT / 'tools/derive_tsmc_target.py').read_text())
 
 
 class EngineTests(unittest.TestCase):

@@ -34,8 +34,17 @@ zero refcount it may also set bits 0x03 or 4<<[+0x98], not only the requested LD
 only through vtable +0x548, loaded once, in AppleDisplayPMUFunctionLDOEnable::callFunction (0x61214cc/0x61214dc), the
 'dpLE' platform function that only the devicetree's lcd function-lcd_ldo (LDO1) and multi-touch function-power_ana
 (LDO2) name. The gates pin exactly that, on the donor and again on the transplanted code. No code holds in D1.
+- D2/D3 (variants 'd2' = boot B3, 'd3' = boot B4; REHOST.md "Display D2/D3 (not booted)", route2/d2-design.md): d1's
+  stages, then kernel_display_graft_17 (display-graft.json): the four H8 leaf classes of the iPad 16.7.16 AppleH8ADBE0
+  extracted into the carrier com.plusra1n.driver.H8DisplayLeaves (AppleANXDPTX's allocation) and H9P patched to create
+  them (graft-plan with vt23 nulled, allocation thunks, register fixes S1-S5). The carrier lists H9P as a library and
+  carries AppleMobileADBE0's only phone-matching personality, AppleADBE0-S8000 (IONameMatch adbe0,s8000), plus
+  CarrierLoad (IOResources / IOService / own category) so B3 loads the carrier, H9P and IOMGF and starts nothing.
+  d2 keeps D0, PINOT and TOUCH and adds the ADBE hold (adbe0,s8000 -> adbe0-hold0, same length); d3 = d2 with ADBE
+  released (B4: AppleMobileADBE0 on disp0; "backlight matching timed out" and no lcd_enable provider are expected).
 A built kernel is not a tested one: follow the B0'/B1... ladder in route2/decision.md.
 """
+import copy
 import hashlib
 import shutil
 import struct
@@ -55,10 +64,18 @@ HOLDS = {
 LIST_HOLDS = {
     'TOUCH': ('com.apple.driver.AppleSPU', 'AppleSPUControl', 'IONameMatch', 'multi-touch', 'mtouch-hold'),
 }
-VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH')}
+VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH'),
+            'd2': ('D0', 'PINOT', 'TOUCH', 'ADBE'), 'd3': ('D0', 'PINOT', 'TOUCH')}
 # variants that run display-rehost.json's stages (only these, in profile order) before their holds
-VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2')}
+VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2')}
 STAGED = set(VARIANT_STAGES)
+# variants that graft the H8 leaves (kernel_display_graft_17, display-graft.json) after the stages, before the holds
+GRAFTED = {'d2', 'd3'}
+CARRIER = 'com.plusra1n.driver.H8DisplayLeaves'
+# d2 holds the carrier's AppleADBE0-S8000 personality (the only one naming the phone's disp0); d3 releases it
+HOLDS['ADBE'] = (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0')
+LEAF_CLASSES = ('ADBE0H8Driver', 'AAPDriverH8', 'DitherDriverH6', 'DPBDriverV1')
+SLOT_CLASSES = ('AppleANXDPTXController', 'AppleS8000DPTXController', 'AppleS8000LPDPTXPHY')
 CS46L10 = 'com.apple.driver.AppleCS46L10Audio'
 RENAMED = {'com.apple.driver.AppleAOPVoiceTrigger': CHESTNUT, CS46L10: PINOT}
 # The iPhone 8 16.7.x kernel, decoded: the 20H392 board target prepares it for its own chain (role iphone8_donor).
@@ -272,7 +289,10 @@ def renamed(spec: dict) -> dict:
 
 def variant_spec(spec: dict, variant: str) -> dict:
     """display-rehost.json for one variant: only its stages enabled, and for d1a (no DP2) the checks that name Pinot
-    or its slot follow from that: AppleCS46L10Audio stays, with its own name, and nothing holds Pinot."""
+    or its slot follow from that: AppleCS46L10Audio stays, with its own name, and nothing holds Pinot. For the grafted
+    variants (d2, d3) H9P's code and prelink entry are expected to change (checked by the graft gates and by
+    check_graft_result instead), AppleANXDPTX's classes are gone, the leaf classes exist only in the carrier, and
+    adbe0,s8000 is matched by nothing (d2: held as adbe0-hold0) or exactly the carrier (d3)."""
     from .kernel_d2255_17 import json_copy
     out = json_copy(spec)
     run = VARIANT_STAGES[variant]
@@ -289,10 +309,23 @@ def variant_spec(spec: dict, variant: str) -> dict:
         # the slot keeps its stock personality; lcd,pinot stays pinned to nothing (Pinot is not in the kernel at all)
         c['name_match']['audio-control,cs46l10'] = [[CS46L10, 'AppleCS46L10Audio']]
         c['power_consumers']['function-lcd_ldo'].remove(PINOT)
+    if variant in GRAFTED:
+        c = out['checks']
+        c['unchanged_kexts'].remove(H9P)
+        c['unchanged_entries'].remove(H9P)
+        c['absent_class_names'] += list(SLOT_CLASSES)
+        c['unique_class_names'][CARRIER] = {name: [] for name in LEAF_CLASSES}
+        hold = HOLDS['ADBE']
+        if 'ADBE' in VARIANTS[variant]:
+            c['name_match'][hold[3]] = []
+            c['name_match'][hold[4]] = [[CARRIER, hold[1]]]
+        else:
+            c['name_match'][hold[3]] = [[CARRIER, hold[1]]]
+            c['name_match'][hold[4]] = []
     return out
 
 
-def check_result(kc, before_kc, spec: dict) -> dict:
+def check_result(kc, before_kc, spec: dict, grafted: bool = False) -> dict:
     """After the stages and holds: the class names exist only in their new kexts (the slots' are gone), the pinned
     kexts are unchanged (H9P above all), every pinned devicetree name is matched by exactly the pinned personalities,
     the transplanted Chestnut has the same sites, and the LDO consumers are the reviewed ones."""
@@ -314,6 +347,28 @@ def check_result(kc, before_kc, spec: dict) -> dict:
         matches[word] = have
     after = prelink_walk(kc)
     moved = renamed(spec)
+    if grafted:
+        moved['com.apple.driver.AppleANXDPTX'] = CARRIER
+        want = copy.deepcopy(before_kc.kexts[H9P])
+        want['OSBundleCompatibleVersion'] = want['CFBundleVersion']
+        require(kc.kexts[H9P] == want, 'Display check: the H9P prelink entry is not stock + OSBundleCompatibleVersion.')
+        require(not set(kc.kexts[CARRIER].get('OSBundleLibraries', {})) - {*before_kc.kexts[H9P]['OSBundleLibraries'], H9P},
+                'Display check: the carrier lists a library outside H9P\'s set.')
+        require(CARRIER not in kc.kexts[H9P].get('OSBundleLibraries', {}), 'Display check: H9P lists the carrier.')
+        users = sorted(n for n, e in kc.kexts.items() if CARRIER in (e.get('OSBundleLibraries') or {}))
+        require(not users, f'Display check: {users} list the carrier.')
+        # H9P must load only as the carrier's library (its own personality matches nothing on the phone), so its parent
+        # metaclasses exist before the carrier's static inits: the carrier lists H9P and nothing else does.
+        require(H9P in (kc.kexts[CARRIER].get('OSBundleLibraries') or {}), 'Display check: the carrier does not list H9P.')
+        h9p_users = sorted(n for n, e in kc.kexts.items() if H9P in (e.get('OSBundleLibraries') or {}))
+        require(h9p_users == [CARRIER], f'Display check: H9P is listed by {h9p_users}, expected only the carrier.')
+        adbe = [(n, key) for n, e in kc.kexts.items() for key, p in (e.get('IOKitPersonalities') or {}).items()
+                if p.get('IOClass') == 'AppleMobileADBE0']
+        require(sorted(adbe) == sorted([(H9P, 'AppleADBE0-8970X'), (CARRIER, 'AppleADBE0-S8000')]),
+                f'Display check: AppleMobileADBE0 personalities are {adbe}.')
+        res = [(n, key) for n, e in kc.kexts.items() for key, p in (e.get('IOKitPersonalities') or {}).items()
+               if n == CARRIER and p.get('IOProviderClass') == 'IOResources']
+        require(res == [(CARRIER, 'CarrierLoad')], f'Display check: carrier IOResources personalities {res}.')
     expected = [moved.get(b, b) for b in prelink_walk(before_kc)]
     require(after == expected, f'kalloc walk reaches {len(after)} kexts after the display stages, {len(expected)} before.')
     code = _segment(kc, CHESTNUT, '__TEXT_EXEC')['addr']
@@ -382,6 +437,27 @@ def _stages(project: Project, kernel: bytes, work: Path, spec: dict) -> tuple[by
     return data, record
 
 
+def graft_donor_path(project: Project) -> Path:
+    """The pinned iPad6,11 16.7.16 donor (kernel_rehost.DONOR_SHA256): the graft's source of the H8 leaves."""
+    from .kernel_rehost import donor_path as rehost_donor
+    return rehost_donor(project)
+
+
+def _graft(project: Project, data: bytes, work: Path) -> tuple[bytes, dict]:
+    """kernel_display_graft_17 on the stage output `data`, with display-graft.json and the pinned iPad donor."""
+    from .kc import KC
+    from .kernel_display_graft_17 import PROFILE as GRAFT_PROFILE, apply_graft
+    spec = load_json(project.profile_path(GRAFT_PROFILE))
+    require(hashlib.sha256(data).hexdigest() == spec['input_raw_sha256'],
+            f'Display graft: the stage output is not the kernel {GRAFT_PROFILE} was derived on.')
+    staged = work / 'display-graft-in.raw'
+    staged.write_bytes(data)
+    try:
+        return apply_graft(data, KC(staged), KC(graft_donor_path(project)), spec, work)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str = 'd0') -> tuple[bytes, dict]:
     from .kc import KC, plist
     from .kernel_d2255_17 import hold_personality
@@ -393,6 +469,8 @@ def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str =
         if variant in STAGED:
             spec = variant_spec(load_json(project.profile_path(PROFILE)), variant)
             data, record = _stages(project, kernel, work, spec)
+            if variant in GRAFTED:
+                data, record['graft'] = _graft(project, data, work)
         else:
             source.write_bytes(kernel)
         input_kc = KC(source)
@@ -418,10 +496,12 @@ def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str =
         require(not left, f'Still matching name "backlight" after D0: {left}.')
         if spec is None:
             return data, {'variant': variant, 'holds': holds}
-        record['checks'] = check_result(KC(out), input_kc, spec)
+        record['checks'] = check_result(KC(out), input_kc, spec, variant in GRAFTED)
+        adbe = ('ADBE AppleMobileDispH9P unchanged (not grafted)' if variant not in GRAFTED else
+                None if 'ADBE' in VARIANTS[variant] else 'ADBE released: carrier AppleADBE0-S8000 matches adbe0,s8000')
         record.update(variant=variant, holds=[f'{hid} {" ".join((HOLDS.get(hid) or LIST_HOLDS[hid])[:3])} '
                                               f'{(HOLDS.get(hid) or LIST_HOLDS[hid])[3]} -> {(HOLDS.get(hid) or LIST_HOLDS[hid])[4]}'
-                                              for hid in holds] + ['ADBE AppleMobileDispH9P unchanged (not grafted)'])
+                                              for hid in holds] + ([adbe] if adbe else []))
         return data, record
     finally:
         for path in (source, staged, out):
