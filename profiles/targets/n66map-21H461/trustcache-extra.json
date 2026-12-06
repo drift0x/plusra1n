@@ -127,6 +127,12 @@
       "cdhash": "684450829fdce573e9066f896933aa54b49eef85",
       "hash_type": 2,
       "flags": 0
+    },
+    {
+      "id": "display-test: colourbars (IOMFB probe/fill/swap colour-bar test with -p vbars|bands|solid:RRGGBB, platform-application + IOMFB/IOSurfaceRoot user-client classes; plusra1n-research/ios17/2026-12-05-display/b5/colourbars/)",
+      "cdhash": "ed97cc336714d09ed9969034df837139c50aec84",
+      "hash_type": 2,
+      "flags": 0
     }
   ],
   "gpu_test_note": "GPU userland test files (REHOST.md 'GPU userland'): extracted standalone iOS 17 Metal/IOGPU/compiler libraries, the 16.7.16 AGXMetalA9 driver, the shim dylib and metaltest; they only run when staged into tmpfs by hand during a RAM-only research boot. Sources and hashes: plusra1n-research/ios17/2026-12-05-gpu/userland/."
