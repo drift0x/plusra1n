@@ -65,12 +65,13 @@ LIST_HOLDS = {
     'TOUCH': ('com.apple.driver.AppleSPU', 'AppleSPUControl', 'IONameMatch', 'multi-touch', 'mtouch-hold'),
 }
 VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH'),
-            'd2': ('D0', 'PINOT', 'TOUCH', 'ADBE'), 'd3': ('D0', 'PINOT', 'TOUCH')}
+            'd2': ('D0', 'PINOT', 'TOUCH', 'ADBE'), 'd3': ('D0', 'PINOT', 'TOUCH'),
+            'd4': ('D0', 'TOUCH')}             # B6: d3 with the Pinot panel driver released (b6-check: no patch needed)
 # variants that run display-rehost.json's stages (only these, in profile order) before their holds
-VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2')}
+VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'), 'd4': ('DP1', 'DP2')}
 STAGED = set(VARIANT_STAGES)
 # variants that graft the H8 leaves (kernel_display_graft_17, display-graft.json) after the stages, before the holds
-GRAFTED = {'d2', 'd3'}
+GRAFTED = {'d2', 'd3', 'd4'}
 CARRIER = 'com.plusra1n.driver.H8DisplayLeaves'
 # d2 holds the carrier's AppleADBE0-S8000 personality (the only one naming the phone's disp0); d3 releases it
 HOLDS['ADBE'] = (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0')
@@ -309,6 +310,12 @@ def variant_spec(spec: dict, variant: str) -> dict:
         # the slot keeps its stock personality; lcd,pinot stays pinned to nothing (Pinot is not in the kernel at all)
         c['name_match']['audio-control,cs46l10'] = [[CS46L10, 'AppleCS46L10Audio']]
         c['power_consumers']['function-lcd_ldo'].remove(PINOT)
+    if 'DP2' in run and 'PINOT' not in VARIANTS[variant]:
+        c = out['checks']          # Pinot released: only ApplePinotLCD matches the lcd node, nothing matches the hold string
+        p = HOLDS['PINOT']
+        require(c['name_match'].get(p[3]) == [] and c['name_match'].get(p[4]) == [[p[0], p[1]]], 'Unexpected Pinot name checks.')
+        c['name_match'][p[3]] = [[p[0], p[1]]]
+        c['name_match'][p[4]] = []
     if variant in GRAFTED:
         c = out['checks']
         c['unchanged_kexts'].remove(H9P)

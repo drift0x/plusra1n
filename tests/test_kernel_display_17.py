@@ -38,7 +38,7 @@ class HoldTests(unittest.TestCase):
     def test_d1_is_d0_plus_the_pinot_and_touch_holds(self):
         from plusra1n.kernel_display_17 import HOLDS, LIST_HOLDS, STAGED, VARIANTS
         self.assertEqual(VARIANTS['d1'], ('D0', 'PINOT', 'TOUCH'))
-        self.assertEqual(STAGED, {'d1a', 'd1', 'd2', 'd3'})
+        self.assertEqual(STAGED, {'d1a', 'd1', 'd2', 'd3', 'd4'})
         self.assertEqual(HOLDS['PINOT'], (PI, 'ApplePinotLCD', 'IONameMatch', 'lcd,pinot', 'lcdp-hold'))
         self.assertEqual(LIST_HOLDS['TOUCH'], ('com.apple.driver.AppleSPU', 'AppleSPUControl', 'IONameMatch',
                                                'multi-touch', 'mtouch-hold'))
@@ -53,7 +53,8 @@ class HoldTests(unittest.TestCase):
         # decision.md B1: Chestnut only (its LDO2 consumer, touch, held); Pinot (B2) comes in d1, on top of it
         from plusra1n.kernel_display_17 import VARIANT_STAGES, VARIANTS
         self.assertEqual(VARIANTS['d1a'], ('D0', 'TOUCH'))
-        self.assertEqual(VARIANT_STAGES, {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2')})
+        self.assertEqual(VARIANT_STAGES, {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'),
+                                          'd4': ('DP1', 'DP2')})
 
     def test_the_code_names_are_mapped_to_decision_md(self):
         doc = (ROOT / 'src/plusra1n/kernel_display_17.py').read_text()
@@ -63,9 +64,9 @@ class HoldTests(unittest.TestCase):
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
         self.assertIn("require(display is None or (gpu and gpu_shims)", src)
 
-    def test_cli_offers_d0_to_d3(self):
+    def test_cli_offers_d0_to_d4(self):
         src = (ROOT / 'src/plusra1n/cli.py').read_text()
-        self.assertIn("'--display', choices=['d0', 'd1a', 'd1', 'd2', 'd3']", src)
+        self.assertIn("'--display', choices=['d0', 'd1a', 'd1', 'd2', 'd3', 'd4']", src)
 
     def test_d2_and_d3_keep_d1s_holds_and_stages(self):
         # d2 (B3) = d1 + graft + the ADBE hold; d3 (B4) = d2 with the ADBE hold released; D0, PINOT, TOUCH stay
@@ -74,7 +75,7 @@ class HoldTests(unittest.TestCase):
         self.assertEqual(VARIANTS['d3'], ('D0', 'PINOT', 'TOUCH'))
         self.assertEqual(VARIANT_STAGES['d2'], VARIANT_STAGES['d1'])
         self.assertEqual(VARIANT_STAGES['d3'], VARIANT_STAGES['d1'])
-        self.assertEqual(GRAFTED, {'d2', 'd3'})
+        self.assertEqual(GRAFTED, {'d2', 'd3', 'd4'})
         self.assertEqual(HOLDS['ADBE'], (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0'))
         self.assertEqual(len(HOLDS['ADBE'][3]), len(HOLDS['ADBE'][4]))
 

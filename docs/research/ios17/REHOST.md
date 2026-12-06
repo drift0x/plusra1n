@@ -2442,6 +2442,23 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display D4 (B6): Pinot released — safety check, built (2026-12-06, off-phone, not booted)
+Safety check (donor = iPhone 8 16.7.x addresses; the phone's own 16.1 Pinot is instruction-identical below +0xdc4): ApplePinotLCD
+start() (0x6bb21f0) reads lcd-panel-id 0xa2c316d1 (class 2), looks up lcd_ldo (Chestnut, phandle 0x4e; LDOEnable init stores
+only), reset (GPIO, phandle 0x1e) and gpio (absent), marks the panel on (`[+0xc5]=1` at 0x6bb22e4, no iBoot-state detection, as on
+16.1) and publishes IOFunctionParent0000005B. No DCS command, no LDO request, no Chestnut write at start; the only hardware touch
+is the GPIO function init re-driving panel reset pin 0x4c to its current level (16.1 does the same). The sole caller of lcd_enable
+is H9P: lcd_fun_search (0x5d0c914) waits on its own thread for IOFunctionParent0000005B, and lcd_power (0x5d090a0) calls it only from
+do_power_state_change_gated on a hard power transition (0x5d094fc/0x5d095b8/0x5d09624, guarded by old != new); setDefaultValues
+starts H9P "on" (0x16cc..0x16d8 = 1), matching Pinot's [+0xc5]=1, so the redundant-enable panic (0x6bb2624..0x6bb2640 →
+0x6bb2cdc, armed with debug=0x2014e) can only fire through a hard-off-before-bind / hard-on-after race. Pinot cannot reach the
+backlight (no such function) or touch power (LDO2 bit 0x10 never computed from its request). Recommendation: release only the hold;
+optional hardening (not applied, keeps one variable): 0x6bb2634 `bl PE_i_can_has_debugger` → `mov w0,#0`.
+`--display d4` = d3 with PINOT released (`lcdp-hold` → `lcd,pinot`; 6 bytes vs d3). Expected B6: ApplePinotLCD under lcd
+(IOFunctionParent0000005B, IONameMatched lcd,pinot), 0 Chestnut writes (corrects decision.md's "LDO1 written once"), screen and
+colour test unchanged. Failure modes: start failed (harmless), redundant-enable panic (re-hold or apply the hardening word), screen
+dark later (power-off path ran; reboot, no damage).
+
 ### Display B5g: kernel trace shows the swap completes in the driver within 5 ms (2026-12-06, RAM-only)
 Same kernel 11150e2609c3, colourbars `swap -p bands -I -K` (kdebug class/subclass 0x3180 around the one swap; log
 `2026-12-05-display-b5g/run-swap-015429.txt`, 164 display events). The 31 interrupt actions: the first (t=0) has ADP status

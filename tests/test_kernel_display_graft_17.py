@@ -167,6 +167,18 @@ class ProfileTests(unittest.TestCase):
                           (28, 0xf0, 3, 32), (28, 0x100, 3, 40)])
         self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0xf0)])
 
+    def test_d4_releases_only_the_pinot_hold(self):
+        from plusra1n.kernel_display_17 import VARIANTS, VARIANT_STAGES, GRAFTED, variant_spec
+        self.assertEqual(VARIANTS['d4'], ('D0', 'TOUCH'))
+        self.assertEqual(VARIANT_STAGES['d4'], VARIANT_STAGES['d3'])
+        self.assertIn('d4', GRAFTED)
+        rehost = json.loads((ROOT / 'profiles/targets/n66ap-21H461/display-rehost.json').read_text())
+        nm3, nm4 = variant_spec(rehost, 'd3')['checks']['name_match'], variant_spec(rehost, 'd4')['checks']['name_match']
+        self.assertEqual(nm4['lcd,pinot'], [['com.apple.driver.ApplePinotLCD', 'ApplePinotLCD']])
+        self.assertEqual(nm4['lcdp-hold'], [])
+        self.assertEqual({k: v for k, v in nm4.items() if k not in ('lcd,pinot', 'lcdp-hold')},
+                         {k: v for k, v in nm3.items() if k not in ('lcd,pinot', 'lcdp-hold')})
+
     def test_cm13_words_are_pinned(self):
         cm = {int(f['va'], 16): (int(f['old'], 16), int(f['new'], 16)) for f in self.spec['h9p']['cm13']}
         self.assertEqual(cm, CM13_WORDS)
