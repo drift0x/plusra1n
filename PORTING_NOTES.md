@@ -2665,3 +2665,7 @@ the frame was replaced by a newer one (mode 0), which never happens with a singl
 ### iOS 17 display B8b: the backlight driver runs (2026-12-06, RAM-only)
 With one word changed (it no longer waits for the NVRAM service that stays off by design), iOS 17's AppleARMBacklight starts and
 takes over the backlight at the same level iOS 16 uses (1526/2047, 163 nits). Panel, display and backlight drivers all run now.
+
+### iOS 17 shows a splash screen, and frame completion reaches the app (2026-12-06, RAM-only)
+A test program drew a plusra1n / iOS 17 splash and handed it to iOS 17's display driver; the "frame shown" confirmation came back
+to the program (wait mode 1), confirming end-to-end frame completion on the A9.

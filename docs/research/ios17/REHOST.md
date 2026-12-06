@@ -2442,6 +2442,12 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display demo: splash screen from iOS 17, swap completes end to end (2026-12-06, RAM-only)
+Kernel 11150e2609c3 (`--display d3`, Pinot held — the proven swap configuration), colourbars `swap -p splash -M 1` (new pattern:
+gradient, PLUSRA1N / IOS 17 / IPHONE 6S PLUS in a 5x7 bitmap font, rainbow bar; log
+`2026-12-06-display-splash/run-swap-082038.txt`): **SUMMARY PASS, SwapWaitWithTimeout(token 1, mode 1) completed** — the first
+swap whose completion reached the waiting client, confirming the mode-0 diagnosis.
+
 ### Display B8b: AppleARMBacklight runs under iOS 17 (2026-12-06, RAM-only)
 Kernel 010a25b4d0c5 (`--display d5b` = d5 + NVWAIT), quiet boot (`2026-12-05-display-b8b/ioreg.txt`): AppleARMBacklight under
 backlight registered, matched, active, busy 0 (6 ms); backlight nub busy 0 (731 ms); backlight-control = Yes, use-AAP = Yes;
