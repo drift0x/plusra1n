@@ -657,7 +657,7 @@ probe binary — only worth doing if persona-less spawning starts to matter else
 
 ### PMU (D2255) under iOS 17 — off-phone study (2026-12-04)
 Workflow: 3 investigators (fit/ABI, binding rechain, hardware safety) + 2 adversarial checkers (40/49 safety claims confirmed; the 9 refuted ones were incomplete or misattributed, all folded in below) + synthesis. Working files archived in `plusra1n-research/ios17/2026-12-04-pmu-study/`.
-Scope: this study puts the iPhone 6s Plus AppleD2255PMU (15.8.8, `k15-iphone.raw`) into the AppleD2365PMU slot of the iPad7,5 17.7.11 kernel (`k17.raw`, 21H461). It was done read-only, with no phone access. Three investigators (fit-abi, rechain, hw-safety) did the work and two adversarial checkers reviewed it. Their scratch outputs are under `(a local scratch folder)`. Short addresses such as 0x6b7b890 mean 0xfffffff006b7b890.
+Scope: this study puts the iPhone 6s Plus AppleD2255PMU (15.8.8, `k15-iphone.raw`) into the AppleD2365PMU slot of the iPad7,5 17.7.11 kernel (`k17.raw`, 21H461). It was done read-only, with no phone access. Three investigators (fit-abi, rechain, hw-safety) did the work and two adversarial checkers reviewed it. Their scratch outputs are under `(a local scratch folder){fitabi,rechain,hwsafety}/`. Short addresses such as 0x6b7b890 mean 0xfffffff006b7b890.
 
 #### 1. Findings
 
