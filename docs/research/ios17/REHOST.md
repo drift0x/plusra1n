@@ -2323,7 +2323,15 @@ framebuffer (photo + transcript `2026-12-05-display-b4/`): Kernel data abort, ES
 So the personality matched, the carrier and H9P loaded, AppleMobileADBE0 was created and its start ran into H9P 0x5d0c5dc: a loop
 over block types 0..0x12 (x22 = this->vt[0xd08](i)); when x22 equals [this+0xac90] (0xac90 = sizeof AppleCLCD, i.e. AppleMobileADBE0's
 first own field) it calls x22->vt[0x178], then ([this+0xac90]+0x40)->vtable[1], which lands in XNU and reads [null+8].
-Nothing beyond this start path ran; storage untouched. Root cause and fix: route2/b4-panic/ (in progress).
+Nothing beyond this start path ran; storage untouched.
+**Root cause (route2/b4-panic/diagnosis.md, verified, not refuted):** block 11 (DynamicPixelBacklight, x23=x24=0xb in the photo) is
+the carrier DPBDriverV1. Its two constructors (copied verbatim from donor 0x5d4bf64/68 and 0x5d4bfc0/c4) overwrite obj+0x40 with
+vt+0x278 (the donor's secondary-base vtable group, offset-to-top -0x40), but the builder emitted only the 77 primary slots and packed
+the MetaClass vtable right after, so +0x40 pointed into the MetaClass vtable: slot 1 = the MetaClass destructor stub 0x67ce468
+(`b 0x774c248`, OSMetaClass::~OSMetaClass), which loaded [obj+0x48]=0 and read [0+8]. H9P's own DPBDriver_Impl constructor
+(0x5d120dc) had already stored the correct group 0x6d62508 there. Fix: NOP the 4 carrier words of the secondary-vptr store, keeping
+H9P's group (stubs `mov w0,#0; ret` / kIOReturnUnsupported, identical to stock DPBDriverV2's), plus gates for secondary vtable groups.
+Effect: dynamic pixel backlight stays off. kd2 had the same layout (unreached in B3).
 
 ### Display B3: graft loads cleanly, display driver still held (2026-12-05, RAM-only)
 Kernel 6a8a6755ad90 (`--display d2`: d1 + the H8 leaf graft in the carrier `com.plusra1n.driver.H8DisplayLeaves`, 95 pinned H9P
