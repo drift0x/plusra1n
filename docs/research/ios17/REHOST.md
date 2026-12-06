@@ -2406,6 +2406,42 @@ AppleMobileADBE0 starts is unlikely to be the DPB poll (DPB stays inert).
   "no ADP parameter FIFO!" (carrier init_adp_param_fifo, swap/timing path) means ADPParamFIFO is missing. Not walked: the IOMGF
   continuation after vt+0x900, interrupt event-source indices, the CM +0x60 slot 0 return, timer 0x5d0c914.
 
+### Display CM slot-78 fix (not booted): type-1 LUT locations 3 and 4 accepted like H8 (2026-12-05, off-phone)
+One variable on top of the booted B5b graft (lut/synthesis.md "Minimal fix"): H9P IOMFBColorManagerDriverH7 slot 78
+(vt 0x6d5c480 + 0x270 = 0x5ceb848, "is this LUT location supported") is rewritten to H8's rule, loc < 3 + 2*type for
+type <= 1, else 0 (H8 donor 0x5d18ab8 `cmp w2,#5` for type 1; the phone's own 16.1 kernel has the identical sequence at
+file offset 0x1410a2c). So slot 69 no longer skips type-1 loc 3/4 and the post-blend G bank (0x3000, last word 0x20a4) and
+B bank (0x3800, 0x20a8) are uploaded through the already-booted S5 cave, like R (loc 2). The 14-bit type-0 precision words
+(0x5ceb6dc, 0x5ceb7c0) are NOT changed (separate later test).
+- **Words** (`display-graft.json` `h9p.cm78`, from tools/derive_display_graft.py `CM78`; each old word read from nd3.raw /
+  the test input; encodings decoded by hand and by the test's decoder): 0x5ceb84c `54000040`→`540000c8` (b.hi 0x5ceb864),
+  0x5ceb850 `350000a1`→`531f7828` (lsl w8,w1,#1), 0x5ceb854 `71000c5f`→`11000d08` (add w8,w8,#3), 0x5ceb858 `54000062`→
+  `6b08005f` (cmp w2,w8), 0x5ceb85c `52800020`→`1a9f27e0` (cset w0,lo). Keep words: 0x5ceb848 `7100043f` (cmp w1,#1),
+  0x5ceb860 `d65f03c0`, 0x5ceb864/868 `52800000 d65f03c0`. Unsigned compares as before; x8 is a scratch register.
+- **Gates:** the old words are G-IN3 pins (apply refuses a mismatch), the keep words are pinned, G-H4 checks the 5 new
+  words in the output; d2 and d3 both carry them (shared graft), h9p_words 95 → 100.
+- **Outputs (test input):** d2 bf855a1cfaac (was be7543394e92), d3 ae802562a6d6 (was 2c560b480f20, booted). The new d3
+  differs from the booted nd3.raw only in the 5 words (15 bytes) at 0x5ceb84c..0x5ceb85f (file offset 0x13d784c..0x13d785f).
+- **Also newly reachable:** the second slot-78 caller 0x5d20340 now also creates type-1 tables for loc 3/4
+  (cm-post-blend-engamma) at CM+0x158/0x160 (memory only, inside `_Impl`'s 0x460); slot 69 queues the G/B uploads through
+  the bounded writer 0x5d17ed4, which refuses (0xe00002db, logged) rather than overflowing if the queue is full. Whether the
+  queue has room for the two extra 513-word uploads is unverified (H8 makes the same uploads).
+- **Tests:** test_cm78_words_are_pinned (profile words, keep words, a decoder run of the leaf: new = type 0 loc < 3, type 1
+  loc < 5, type >= 2 → 0; old = loc < 3 for both), test_cm78_slot_78_accepts_type_1_locations_3_and_4 (d2/d3 words, the
+  vtable slot still points at 0x5ceb848, loc 3/4 now pass, the input still refuses loc 3), the mutated-old-word refusal.
+
+UNVERIFIED: that the G/B banks held stale contents (no register dump); that the 0x2074 enable gates all three post-blend
+banks on s8000; the verifier's objection that the B5b photo also shows R off (R(00) high, R(ff) < R(c0)), so this fix may
+not give true colours alone; the real chain build hash (only the test-input build was run).
+
+**B5c checklist** (`--display d3`, RAM-only; first confirm the real build prints the new d2/d3 hashes, else stop): same
+colourbars `swap -p bands` as B5b, photo the panel. Expect no colour cast: black, white, red, green, blue bands true, and the
+grey bands neutral but possibly too bright (404040 about 808080, 808080 light grey to white, c0c0c0 white: the unchanged
+14-bit type-0 table). Reading it: neutral but too-bright greys → next test the 2-word precision fix; a green/cyan/red cast
+still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3c/0x58/0x50/0x5c) or the FIFO write path, or
+fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
+Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
+
 ### Display B5b: test bands show a per-channel lookup-table wrap (2026-12-05, RAM-only)
 Same kernel 2c560b480f20, colourbars `swap -p bands` (`2026-12-05-display-b5b/`, photo `screen-bands.jpg`). Swap again submitted,
 wait aborted after 1 s (0xe00002eb), panel shows the frame. All 8 horizontal bands are present, sharp and correctly placed, so the

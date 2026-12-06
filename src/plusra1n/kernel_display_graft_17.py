@@ -33,7 +33,9 @@ What the builder does (every step refuses on any mismatch):
    inherit H9P's t8010 dither register list), the four allocation thunks (size words and bl/b to the carrier), and the
    register fixes S1-S5 of route2/b-regs with the reviewers' corrections (S4: only 0x5cfd958 is NOPed; 0x5cfdbf0 is
    H8's formula and stays; S3c bit 12 is NOPed on the pinned equivalence of 0x5cfdb88..0x5cfdbe0 with H8 0x5d20498..
-   0x5d204d0 and the two vector tables).
+   0x5d204d0 and the two vector tables), and CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270, 0x5ceb848) rewritten
+   to H8's rule (0x5d18ab8; the phone's 16.1 agrees) so type-1 LUT locations 3,4 are accepted: loc < 3 + 2*type for
+   type <= 1, else 0 (5 pinned words, gate G-H4).
 B4 fix (route2/b4-panic/diagnosis.md): DPBDriverV1's donor constructors also store vt+0x278, the donor's secondary-base
 vtable group, at obj+0x40; the carrier emits only primary slots (the MetaClass vtable follows), so that store is NOPed
 through the pinned `graft.carrier_words` and the subobject keeps H9P DPBDriver_Impl's group (the leaf's `secondary`
@@ -942,7 +944,7 @@ def thunk_words(spec: dict, L: Layout, graft: Graft) -> dict[int, tuple[int, int
 
 
 def h9p_patches(spec: dict, L: Layout, graft: Graft) -> list[dict]:
-    """Every H9P change as {va, size, old, new, why}: graft-plan words, thunks, S1-S5. All old values are pinned."""
+    """Every H9P change as {va, size, old, new, why}: graft-plan words, thunks, S1-S5, CM78. All old values are pinned."""
     rows = []
     for p in spec['h9p']['plan']:
         va = int(p['va'], 16)
@@ -955,7 +957,7 @@ def h9p_patches(spec: dict, L: Layout, graft: Graft) -> list[dict]:
                 rows.append({'va': va + 4 * i, 'size': 4, 'old': a & 0xffffffff, 'new': b & 0xffffffff, 'why': p['why']})
     for va, (a, b) in thunk_words(spec, L, graft).items():
         rows.append({'va': va, 'size': 4, 'old': a, 'new': b, 'why': 'allocation thunk -> carrier'})
-    for p in spec['h9p']['fixes']:
+    for p in spec['h9p']['fixes'] + spec['h9p']['cm78']:
         rows.append({'va': int(p['va'], 16), 'size': 4, 'old': int(p['old'], 16), 'new': int(p['new'], 16), 'why': p['why']})
     s5 = spec['h9p']['s5']
     va = int(s5['va'], 16)
@@ -1311,6 +1313,8 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
     require(st[0x1054] == [int(spec['h9p']['s4_keep'], 16)], f'Graft G-H3: ADP+0x1054 stores {[hex(x) for x in st[0x1054]]}.')
     for p in spec['h9p']['fixes']:
         require(_word(v, int(p['va'], 16)) == NOP, f'Graft G-H3: {p["va"]} is not NOPed.')
+    for p in spec['h9p']['cm78']:
+        require(_word(v, int(p['va'], 16)) == int(p['new'], 16), f'Graft G-H4: CM78 word {p["va"]} is not {p["new"]}.')
     s5 = int(spec['h9p']['s5']['va'], 16)
     require(btarget(_word(v, s5), s5)[0] == L.s5 and v.read(L.s5, 52) == s5_cave(L.s5, int(spec['h9p']['s5']['back'], 16)),
             'Graft G-S5: the S5 branch or cave is not the pinned one.')

@@ -2612,6 +2612,38 @@
     "why": "S4a: the H9P-only ADP+0x1054 constant write (behind cbz 0x5cfd924; w8/x9 are overwritten at 0x5cfd95c/0x5cfd964); 0x5cfdbf0 = H8 0x5d204d4..e0 stays"
    }
   ],
+  "cm78": [
+   {
+    "va": "0xfffffff005ceb84c",
+    "old": "0x54000040",
+    "new": "0x540000c8",
+    "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; b.hi 0x5ceb864 (type > 1 -> 0; was b.eq)"
+   },
+   {
+    "va": "0xfffffff005ceb850",
+    "old": "0x350000a1",
+    "new": "0x531f7828",
+    "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; lsl w8,w1,#1 (was cbnz w1)"
+   },
+   {
+    "va": "0xfffffff005ceb854",
+    "old": "0x71000c5f",
+    "new": "0x11000d08",
+    "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; add w8,w8,#3 (was cmp w2,#3)"
+   },
+   {
+    "va": "0xfffffff005ceb858",
+    "old": "0x54000062",
+    "new": "0x6b08005f",
+    "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; cmp w2,w8 (was b.hs)"
+   },
+   {
+    "va": "0xfffffff005ceb85c",
+    "old": "0x52800020",
+    "new": "0x1a9f27e0",
+    "why": "CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 (and the phone's own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0; cset w0,lo (was mov w0,#1)"
+   }
+  ],
   "s5": {
    "va": "0xfffffff005ceb958",
    "old": "0x52850008",
@@ -2812,6 +2844,26 @@
     "va": "0xfffffff0054579dc",
     "old": "0x00000004",
     "why": "S3c equivalence: shift/mask tables (8,4,3,2 / 0x100,0x10,0x8,0x4)"
+   },
+   {
+    "va": "0xfffffff005ceb848",
+    "old": "0x7100043f",
+    "why": "CM78: cmp w1,#1 stays"
+   },
+   {
+    "va": "0xfffffff005ceb860",
+    "old": "0xd65f03c0",
+    "why": "CM78: ret stays"
+   },
+   {
+    "va": "0xfffffff005ceb864",
+    "old": "0x52800000",
+    "why": "CM78: mov w0,#0 stays (type > 1)"
+   },
+   {
+    "va": "0xfffffff005ceb868",
+    "old": "0xd65f03c0",
+    "why": "CM78: ret stays"
    }
   ],
   "donor_keep": [

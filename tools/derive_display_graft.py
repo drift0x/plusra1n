@@ -200,6 +200,17 @@ FIXES = [  # route2/b-regs wrong_paths.tsv S1-S4 with the reviewers' corrections
     ('0xfffffff005cfd958', '0xb9105528', 'S4a: the H9P-only ADP+0x1054 constant write (behind cbz 0x5cfd924; w8/x9 '
                                          'are overwritten at 0x5cfd95c/0x5cfd964); 0x5cfdbf0 = H8 0x5d204d4..e0 stays'),
 ]
+CM78_WHY = ('CM78: IOMFBColorManagerDriverH7 slot 78 (vt+0x270) accepts type-1 LUT locations 3,4 like H8 0x5d18ab8 '
+            '(and the phone\'s own 16.1 at file offset 0x1410a2c): loc < 3 + 2*type for type <= 1, else 0')
+CM78 = [  # (va, old, new, instruction): H9P 0x5ceb848 `cmp w1,#1` and the 0x5ceb860.. ret / mov w0,#0 ; ret stay
+    ('0xfffffff005ceb84c', '0x54000040', '0x540000c8', 'b.hi 0x5ceb864 (type > 1 -> 0; was b.eq)'),
+    ('0xfffffff005ceb850', '0x350000a1', '0x531f7828', 'lsl w8,w1,#1 (was cbnz w1)'),
+    ('0xfffffff005ceb854', '0x71000c5f', '0x11000d08', 'add w8,w8,#3 (was cmp w2,#3)'),
+    ('0xfffffff005ceb858', '0x54000062', '0x6b08005f', 'cmp w2,w8 (was b.hs)'),
+    ('0xfffffff005ceb85c', '0x52800020', '0x1a9f27e0', 'cset w0,lo (was mov w0,#1)'),
+]
+CM78_KEEP = [('0xfffffff005ceb848', 'CM78: cmp w1,#1 stays'), ('0xfffffff005ceb860', 'CM78: ret stays'),
+             ('0xfffffff005ceb864', 'CM78: mov w0,#0 stays (type > 1)'), ('0xfffffff005ceb868', 'CM78: ret stays')]
 
 
 def _h9p(spec, kernel, donor):
@@ -214,11 +225,12 @@ def _h9p(spec, kernel, donor):
             *[(f'{0xfffffff005cfdb88 + 4 * i:#x}', 'S3c equivalence: ADP+0x1050 formula') for i in range(23)
               if 0xfffffff005cfdb88 + 4 * i != 0xfffffff005cfdbd4],
             *[(f'{0xfffffff0054579c0 + 4 * i:#x}', 'S3c equivalence: shift/mask tables (8,4,3,2 / 0x100,0x10,0x8,0x4)')
-              for i in range(8)]]
+              for i in range(8)], *CM78_KEEP]
     u = lambda kc, a: struct.unpack('<I', kc.read(int(a, 16), 4))[0]
     spec['h9p'] = {
         'plan': rows, 'thunks': thunks,
         'fixes': [{'va': va, 'old': old, 'new': '0xd503201f', 'why': why} for va, old, why in FIXES],
+        'cm78': [{'va': va, 'old': old, 'new': new, 'why': f'{CM78_WHY}; {ins}'} for va, old, new, ins in CM78],
         's5': {'va': '0xfffffff005ceb958', 'old': '0x52850008', 'back': '0xfffffff005ceb9a8'},
         'keep': [{'va': va, 'old': f'{u(kernel, va):#010x}', 'why': why} for va, why in keep],
         'donor_keep': [{'va': f'{0xfffffff005d20498 + 4 * i:#x}', 'old': f'{u(donor, hex(0xfffffff005d20498 + 4 * i)):#010x}',
@@ -228,7 +240,7 @@ def _h9p(spec, kernel, donor):
                               '0xfffffff006d5ca08'],
         's4_keep': '0xfffffff005cfdbf0', 'generic_writer': '0xfffffff005cfbb90',
     }
-    for f in spec['h9p']['fixes']:
+    for f in spec['h9p']['fixes'] + spec['h9p']['cm78']:
         require(u(kernel, f['va']) == int(f['old'], 16), f"fix {f['va']}")
 
 

@@ -23,9 +23,59 @@ CARRIER, H9P = 'com.plusra1n.driver.H8DisplayLeaves', 'com.apple.driver.AppleMob
 SLOT = 'com.apple.driver.AppleANXDPTX'
 D1_SHA = 'a986d9c415b3d7840fa40569f1cb68c65025086ed7456c9259c26ff9067762a0'
 # B4 fix (route2/b4-panic/diagnosis.md): DPBDriverV1's secondary-vptr store NOPed. Before it: d2 6a8a6755ad90 (B3),
-# d3 622e067624f0 (B4, panicked). The new outputs differ from those only in the 4 carrier words and the carrier LC_UUID.
-D2_SHA = 'be7543394e92949a32a91923825c39afc420169d0cf468a6d97cc286aa55c1e4'
-D3_SHA = '2c560b480f20658fd600951a021c0d6198d660c7912dc4cbe55ad6ca15354f05'
+# d3 622e067624f0 (B4, panicked). The B4-fix outputs (d2 be7543394e92, d3 2c560b480f20 = booted, B5b) differed from those
+# only in the 4 carrier words and the carrier LC_UUID. CM78 (REHOST.md "Display CM slot-78 fix (not booted)"): the new
+# outputs differ from be7543394e92 / 2c560b480f20 only in the 5 CM78 words at 0x5ceb84c..0x5ceb85c.
+D2_SHA = 'bf855a1cfaacc52ff959ce55d5126579895d8fb55833133cbd09e95c0aeb8683'
+D3_SHA = 'ae802562a6d61b9e8f51b01a34116ecadb9ea4a79831a7604297ee286414113e'
+CM78_VA = 0xfffffff005ceb848                             # IOMFBColorManagerDriverH7 slot 78 (vt 0x6d5c480 + 0x270)
+CM78_WORDS = {0xfffffff005ceb84c: (0x54000040, 0x540000c8), 0xfffffff005ceb850: (0x350000a1, 0x531f7828),
+              0xfffffff005ceb854: (0x71000c5f, 0x11000d08), 0xfffffff005ceb858: (0x54000062, 0x6b08005f),
+              0xfffffff005ceb85c: (0x52800020, 0x1a9f27e0)}
+CM78_KEEP = {0xfffffff005ceb848: 0x7100043f, 0xfffffff005ceb860: 0xd65f03c0, 0xfffffff005ceb864: 0x52800000,
+             0xfffffff005ceb868: 0xd65f03c0}
+
+
+def run_slot78(word, va, w1, w2):
+    """Decode and run the slot-78 leaf at va (w1 = LUT type, w2 = location) on exactly the instruction forms it uses
+    (cmp #imm / cmp reg, b.cond, cbnz, lsl, add #imm, cset, movz, ret); any other word is a test failure."""
+    m = 0xffffffff
+    r = {1: w1 & m, 2: w2 & m, 31: 0}
+    nzcv = None
+    cond = {0: lambda c: c[1], 1: lambda c: not c[1], 2: lambda c: c[2], 3: lambda c: not c[2],
+            8: lambda c: c[2] and not c[1], 9: lambda c: not (c[2] and not c[1])}
+    def sub(a, b):
+        res = (a - b) & m
+        return (res >> 31, res == 0, a >= b)                     # N, Z, C (unsigned no-borrow)
+    pc = va
+    for _ in range(32):
+        w = word(pc)
+        if w == 0xd65f03c0:
+            return r[0]
+        if w & 0xffc0001f == 0x7100001f:                         # cmp wn,#imm
+            nzcv = sub(r[(w >> 5) & 31], (w >> 10) & 0xfff)
+        elif w & 0xffe0fc1f == 0x6b00001f:                       # cmp wn,wm
+            nzcv = sub(r[(w >> 5) & 31], r[(w >> 16) & 31])
+        elif w & 0xff000010 == 0x54000000:                       # b.cond
+            if cond[w & 15](nzcv):
+                pc += ((w >> 5) & 0x7ffff) * 4
+                continue
+        elif w & 0xff000000 == 0x35000000:                       # cbnz w
+            if r[w & 31]:
+                pc += ((w >> 5) & 0x7ffff) * 4
+                continue
+        elif w & 0xffc00000 == 0x53000000 and (w >> 16) & 63 == ((w >> 10) & 63) + 1:   # lsl wd,wn,#(31-imms)
+            r[w & 31] = (r[(w >> 5) & 31] << (31 - ((w >> 10) & 63))) & m
+        elif w & 0xffc00000 == 0x11000000:                       # add wd,wn,#imm
+            r[w & 31] = (r[(w >> 5) & 31] + ((w >> 10) & 0xfff)) & m
+        elif w & 0xffff0fe0 == 0x1a9f07e0:                       # cset wd,cond (csinc wd,wzr,wzr,!cond)
+            r[w & 31] = 0 if cond[(w >> 12) & 15](nzcv) else 1
+        elif w & 0xffe00000 == 0x52800000:                       # movz wd,#imm
+            r[w & 31] = (w >> 5) & 0xffff
+        else:
+            raise AssertionError(f'{pc:#x}: undecoded {w:#010x}')
+        pc += 4
+    raise AssertionError('no ret')
 B4_WORDS = {0xfffffff005d4bf64: 0x9109e108, 0xfffffff005d4bf68: 0xf9002008,      # donor -> old word (add #0x278 ;
             0xfffffff005d4bfc0: 0x9109e108, 0xfffffff005d4bfc4: 0xf9002008}      # str x8,[x0,#0x40]), both ctors
 HAVE_XCRUN = shutil.which('xcrun') is not None
@@ -110,6 +160,23 @@ class ProfileTests(unittest.TestCase):
                          [(16, 0xf0, 0, -8), (20, 0x100, 1, 16), (24, 0x100, 2, 0), (24, 0x100, 2, 8),
                           (28, 0xf0, 3, 32), (28, 0x100, 3, 40)])
         self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0xf0)])
+
+    def test_cm78_words_are_pinned(self):
+        cm = {int(f['va'], 16): (int(f['old'], 16), int(f['new'], 16)) for f in self.spec['h9p']['cm78']}
+        self.assertEqual(cm, CM78_WORDS)
+        self.assertTrue(all('H8 0x5d18ab8' in f['why'] and '0x1410a2c' in f['why'] for f in self.spec['h9p']['cm78']))
+        keep = {int(k['va'], 16): int(k['old'], 16) for k in self.spec['h9p']['keep']}
+        self.assertEqual({a: keep[a] for a in CM78_KEEP}, CM78_KEEP)
+        self.assertFalse(set(cm) & set(int(k, 16) for k in self.spec['h9p']['computed_words']))
+        # the new leaf on its own: type 0 loc < 3, type 1 loc < 5 (H8), type >= 2 never; the old one capped type 1 at 3
+        new = {**CM78_KEEP, **{a: b for a, (_, b) in CM78_WORDS.items()}}
+        old = {**CM78_KEEP, **{a: o for a, (o, _) in CM78_WORDS.items()}}
+        for t in range(4):
+            for loc in range(8):
+                self.assertEqual(run_slot78(new.get, CM78_VA, t, loc), int(loc < (3, 5)[t] if t < 2 else 0), (t, loc))
+                self.assertEqual(run_slot78(old.get, CM78_VA, t, loc), int(t < 2 and loc < 3), (t, loc))
+        self.assertEqual(run_slot78(new.get, CM78_VA, 1, 0xffffffff), 0)                 # unsigned compare
+        self.assertEqual(run_slot78(new.get, CM78_VA, 0xffffffff, 0), 0)
 
     def test_dither_slot_23_list_is_nulled(self):
         # DitherDriverH6 inherits slot 31 (0x5d229a4, the slot-23 list writer): safe only with profile slot 23 null
@@ -253,6 +320,21 @@ class BuildTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.staged).hexdigest(), self.spec['also_derived_on'])
         self.assertEqual(self.left, [])
 
+    def test_cm78_slot_78_accepts_type_1_locations_3_and_4(self):
+        u = lambda k, a: struct.unpack('<I', k.read(a, 4))[0]
+        for a, (old, new) in CM78_WORDS.items():
+            self.assertEqual(u(self.kstaged, a), old)
+            for k in (self.kc2, self.kc3):
+                self.assertEqual(u(k, a), new)
+        for k in (self.kstaged, self.kc2, self.kc3):
+            self.assertEqual({a: u(k, a) for a in CM78_KEEP}, CM78_KEEP)
+        vt = 0xfffffff006d5c480                                  # IOMFBColorManagerDriverH7 (pipe/c17.json)
+        for k in (self.kc2, self.kc3):
+            self.assertEqual(struct.unpack('<Q', k.read(vt + 0x270, 8))[0], CM78_VA)
+            for t, loc, want in ((0, 2, 1), (0, 3, 0), (1, 2, 1), (1, 3, 1), (1, 4, 1), (1, 5, 0), (2, 0, 0)):
+                self.assertEqual(run_slot78(lambda a: u(k, a), CM78_VA, t, loc), want, (t, loc))
+        self.assertEqual(run_slot78(lambda a: u(self.kstaged, a), CM78_VA, 1, 3), 0)     # the input still refuses loc 3
+
     def test_d2_record(self):
         r = self.r2
         self.assertEqual([h.split()[0] for h in r['holds']], ['D0', 'PINOT', 'TOUCH', 'ADBE'])
@@ -264,7 +346,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(g['carrier']['folds'], {'add': 120, 'ldst3': 21})
         self.assertEqual(g['carrier']['calls'], {'xnu': 73, 'iomgf': 12, 'bound': 16, 'code': 35})
         self.assertLessEqual(g['carrier']['fit']['__DATA']['used'], 0x698)                  # d2-design.md §8 item 2
-        self.assertEqual(g['h9p_words'], 95)
+        self.assertEqual(g['h9p_words'], 100)                                              # 95 + CM78's 5
         self.assertEqual(g['carrier']['carrier_words'], 4)
         self.assertEqual(g['input_gates']['carrier_words'], 4)
         rg = g['result_gates']
@@ -338,7 +420,7 @@ class BuildTests(unittest.TestCase):
 
     def test_a_mutated_old_word_is_refused(self):
         from plusra1n.kernel_display_graft_17 import apply_graft
-        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old')):
+        for key, idx, field in (('fixes', 0, 'old'), ('keep', 1, 'old'), ('plan', 0, 'old'), ('cm78', 2, 'old')):
             bad = copy.deepcopy(self.spec)
             bad['h9p'][key][idx][field] = '0x12345678'
             with self.assertRaises(PortError):
