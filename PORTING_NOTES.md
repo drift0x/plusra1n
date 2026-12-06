@@ -2631,3 +2631,8 @@ the display hardware. Nothing else changed; GPU test 30/0. Next is B4: the displ
 ### iOS 17: the display driver runs on the phone (2026-12-05, RAM-only)
 After the graft fix, iOS 17's display driver (H9P with the four A9 classes) attaches to the phone's display hardware and starts:
 framebuffer, parameter queues and all four A9 blocks are live; nothing panicked; GPU test 30/0. Next: B5, a colour-bar program.
+
+### iOS 17 puts its first image on the phone's screen (2026-12-05, RAM-only)
+A test program used iOS 17's framebuffer library to send colour bars through the iOS 17 display driver (with the grafted A9
+blocks): the owner saw shaded green stripes, then solid green. The picture reaches the panel; the colours are wrong (green
+channel only). Next: the colour stage. Details: REHOST.md "Display B5".
