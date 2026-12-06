@@ -2783,3 +2783,9 @@ from the iOS 17 kernel-swap bundle, an iBEC with the full-system arguments (rd=d
 a trust cache of the merged system caches plus the four first-boot programs. `boot ios17` sends it (no ramdisk) and waits for
 SSH. A Mac-only dry build worked end to end (2587 trust-cache entries); it used placeholder program hashes, so it was set aside
 unbooted. The real bundle can only be built after the install. Also: two pin tests updated for e3; full suite OK.
+
+### iOS 17 E3 passed: iOS 17 sees the phone's storage read-only and changes nothing (2026-12-06)
+P0 (16.7.16 ramdisk, read-only): layout as expected (disk1s1-s8), 4.78 GB free, iOS 16 system ≈ 7.8 GB, so iOS 17 (≈ 11 GB with
+margin) fits after replacing it. E3 (iOS 17 e3 kernel, RAM-only): APFS attached the container with H6 ("hibernate-lock mount,
+mount r/o"), listed all 8 volumes, mounted none, no write/TRIM/cleanup lines. Back on the 16.7.16 ramdisk: layout, free space,
+xART, Preboot, NVRAM and the container header all identical to P0. Next: the install (typed DELETE disk1s8).

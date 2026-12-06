@@ -2656,6 +2656,20 @@ like `ios16` (no ramdisk, exactly rd=disk1s8). `boot_storage17`: requires build-
 GPU + display d5b): 2587 entries, 62,112 B, `added 4`; bundle moved aside as ios17-storage.dryrun-placeholder-cdhashes and its
 state record removed, so it cannot be booted. Tests: display-graft and GPU pin tests updated for the e3 input / e2|e3; 613 OK.
 
+### E3 PASSED: H6 read-only attach on hardware, container unchanged (2026-12-06, owner decision (f))
+Capture `~/Developer/plusra1n-research/ios17/2026-12-06-e3/`. P0 on the n66ap-20H392 SSHRD (16.7.16 20H392): volumes 1
+Plusra1nSystem (role 1), 2 Data (64), 3 xART (256), 4 Baseband Data (128), 5 Hardware (320), 6 Preboot (16), 7 Update (192),
+8 Xystem (4); container free 4.784 GiB (plusra1n-statfs via Preboot ro); `du -sk` of disk1s8 ro = 8,216,428 KB; xART/Preboot ro
+listings, `nvram -p`; /dev/rdisk0s1 block 0: NXSB xid 3263, features 0 / ro_compat 0 / incompat 0x2. E3: kernel **50be2978**
+(`--pmu --sn2400 --charging --pcie e3`, no GPU), iPad 17.7.11 ramdisk; dmesg: `nx_mount:1617 checkpoint search: largest xid
+3314, best xid 3314 @ 75`, `nx_mount:1619 reloading after unclean unmount, checkpoint xid 3314, superblock xid 3263`,
+**`nx_mount:1632 disk0s1 hibernate-lock mount, mount r/o`**, `stable checkpoint indices: desc 74 data 8058`, then only the
+harmless root-hash lines; no spaceman/TRIM/destroy/write/error lines (163-line log). ioreg: AppleAPFSContainer + 8
+AppleAPFSVolume (Plusra1nSystem@1 … ), no /dev/disk* nodes created for mounting, `mount` = ramdisk + devfs. P1c (16.7.16
+SSHRD again): layout JSON identical (UUIDs, names, roles), free 4.784 GiB (Δ 0.0 MiB), xART and Preboot listings identical, `nvram
+-p` identical, block 0 still xid 3263 with the same features. Result: with H6 the 17 APFS attach is read-only on hardware and
+leaves no detectable change. Next per plan: install (W1-W3) after the owner's typed `DELETE disk1s8`.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
