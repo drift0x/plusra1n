@@ -100,6 +100,9 @@ grew out of is paused in-tree.
   SEP test (iOS 17 kernel that cannot see storage, xART copy in RAM; [SEP_TEST_PLAN.md](research/ios17/SEP_TEST_PLAN.md)).
   Done off-phone: trust-cache v2 support (merged OS trust cache) and the storage-hold design
   ([STORAGE_HOLD.md](research/ios17/STORAGE_HOLD.md)).
+  SEP test run 1 (2026-12-06, RAM-only) stopped safely before the Secure Enclave step: iOS 17 mounts the RAM copy of xART
+  only read-only (cause not yet found). The app now offers every iOS 17 kernel configuration and test (GPU Metal, display,
+  splash, battery, charging, the three-step SEP test) as one-press Experiments.
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

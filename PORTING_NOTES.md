@@ -2711,3 +2711,18 @@ slot move of 2026-12-04 changed the E1 hash): no NVMe, no storage; sep-booted No
 But iOS 17 refuses to mount it read-write (Permission denied at /mnt7, /mnt6, /mnt2); read-only works, and System Policy denies
 unmounting it. Abort rule hit before gigalocker-init / --load: the SEP was never started. Nothing on storage was reachable.
 Next (off-phone): find what refuses the read-write disk-image mount on iOS 17. Details: REHOST.md.
+
+### App: every iOS 17 experiment wired in; app reinstalled; SEP mount study blocked (2026-12-06, off-phone)
+- App (Boot → Experiments): 15 iOS 17 kernel tests (iOS 16 userland, SSH, power, storage link, storage read-only, GPU kernel
+  only, GPU, display steps 0-6, display all drivers) and 11 test cards (GPU Metal blit / compile, display probe, colour bands,
+  splash, battery reading, charging monitor, SEP test 1 capture / 2 run / 3 check). Each card builds its kernel and boot
+  bundle on the Mac, imports the private test files, waits for DFU, boots, then runs its test. N66AP only.
+- Engine: new `ios17-test` command (import, status, gpu, display, battery, charge, sep-capture, sep-run, sep-verify);
+  test-program sources in tools/ios17-tests (binaries stay private, pinned by cdhash). 5 new unit tests; full suite passes.
+- Installed app replaced with a local build of the repo; it re-synced ~/Plusra1n from the repo (checked first that the repo
+  engine was a strict superset; backups kept in the research folder).
+- Kernel-build check of all 15 configurations: running; those done so far build cleanly (storage link = 70dde81a, GPU =
+  32ff35b2, matching the hardware-tested builds). Nothing booted on the phone.
+- The off-phone study of why iOS 17 refuses the read-write mount of the RAM xART image was stopped by an automated safety
+  filter (4 of 6 agents); the two finished ones disagree (APFS device-writability vs Sandbox policy), unverified. Not continued.
+  Details: REHOST.md.

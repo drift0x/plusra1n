@@ -2528,6 +2528,31 @@ start, no NVMe/NAND/Effaceable/format line in dmesg. Boot C skipped (nothing cou
 read-write mount of a disk-image APFS volume on iOS 17 (APFS mount path for removable/disk-image volumes, the Sandbox platform
 profile's file-mount rules, or an entitlement mount_apfs/restored has), then the cheapest RAM-only fix.
 
+### App wiring of all iOS 17 experiments; rw-mount study blocked (2026-12-06, off-phone, nothing booted)
+App (`app/Sources/Plusra1n/Models.swift`): `PortTarget.prepare` (engine calls before the boot: `ios17-kernel --trailer
+monitor16 --fb-ladder <options>` on `<board>-21H461`, then `build ios16-sshrd --kernel-from <board>-21H461 --replace` on
+`<board>-20B82`; run as soon as Boot is pressed, then DFU-armed) and `PortTarget.after` (engine calls after a successful boot).
+15 kernel cards: `--userland 16`; `--userland 17`; `+ --pmu --sn2400 --charging`; `+ --pcie e1`; `+ --pcie e2`; `+ --gpu`;
+`+ --gpu-shims`; `+ --display d0|d1a|d1|d2|d3|d4|d5|d5b`. 11 test cards (`ios17-test` after the boot): gpu blit / compile (GPU
+kernel), display probe / swap bands / swap splash with `--wait-mode 1` (d3, Pinot held), battery and charge (power kernel),
+sep-capture and sep-verify (16.1 SSHRD), sep-run (e1 storage link). iOS 17 cards refuse on N66mAP (no pcie/gpu/display/ibec
+profiles there). Engine `src/plusra1n/ios17_tests.py`: `import` copies the GPU stage tars (usr_lib, PrivateFrameworks,
+Frameworks, Extensions, mnt1, headers) and colourbars from the research folder into `work/…/ios17-tests` after checking all 20
+pinned gpu-test/display-test cdhashes (skips when already imported); `gpu` = gputest.sh port; `display` = colourtest.sh port
+with the fail-closed swap preflight (no AppleARMBacklight / backlight-control, no Pinot, no DisplayWidth); `battery` builds and
+signs tools/battery/plusra1n-battery (iOS SDK, battery-entitlements.plist; the run-1 SIGKILL was the unsigned P5 sketch);
+`charge` runs tools/battery/charge_monitor.py through a generated SSH wrapper; `sep-capture` / `sep-run` / `sep-verify` =
+SEP_TEST_PLAN Boots A/B/C with their abort rules (sep-run stops at the rw-mount check today, before `LOAD SEP`). Kernel-build
+check of the 15 flag sets on the runtime (in progress at logging time): u16 99834343, ssh 94d8fc79, power 5c26e9ec, link
+**70dde81a** (= the T2 run-1 kernel), storage 3ac164eb, gpu-kernel 8eb2d4a2, gpu **32ff35b2** (= the Metal 30/0 kernel), d0
+b2b1b274, d1a 554270e9; the rest still building. Installed Plusra1n.app replaced by a make-app.sh build (unpacks the repo
+engine over ~/Plusra1n; repo src verified a strict superset of the runtime first).
+rw-mount study (why `mount_apfs` rw of the hdik RAM image returns "Permission denied"): workflow stopped by automated cyber
+safeguards (4 of 6 agents incl. both verifiers and the synthesis). Unverified leads from the two finished agents: (a) APFS rw
+mount needs a writable backing device ("can't get writable for device" strings in k17) and the disk-image media was not
+writable → EACCES; (b) Sandbox platform profile default-deny of rw file-mount. Observation favouring (a): the error text is
+EACCES ("Permission denied"), while the logged Sandbox denial (umount) is EPERM ("Operation not permitted"). Not pursued further.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
