@@ -2406,6 +2406,17 @@ AppleMobileADBE0 starts is unlikely to be the DPB poll (DPB stays inert).
   "no ADP parameter FIFO!" (carrier init_adp_param_fifo, swap/timing path) means ADPParamFIFO is missing. Not walked: the IOMGF
   continuation after vt+0x900, interrupt event-source indices, the CM +0x60 slot 0 return, timer 0x5d0c914.
 
+### Display B5b: test bands show a per-channel lookup-table wrap (2026-12-05, RAM-only)
+Same kernel 2c560b480f20, colourbars `swap -p bands` (`2026-12-05-display-b5b/`, photo `screen-bands.jpg`). Swap again submitted,
+wait aborted after 1 s (0xe00002eb), panel shows the frame. All 8 horizontal bands are present, sharp and correctly placed, so the
+surface is scanned out correctly; only the colour mapping is wrong (top to bottom, sent → seen):
+black → bright green; white → pale green; red → yellow-green; green → green; blue → light green; 404040 → light cyan;
+808080 → near-white; c0c0c0 → red.
+The grey ramp cycles hue with brightness (0 green, 0x40 cyan, 0x80 white, 0xc0 red, 0xff pale green): per-channel lookup tables
+that overflow and wrap, not a swizzle/packing fault. Leading suspect: H9P builds the type-0 colour LUTs with 14-bit values
+(`mov w3,#14` at 0x5ceb6dc and 0x5ceb7c0) while the A9 hardware/H8 use 13-bit lanes (H8 0x5d18964/0x5d18a38 `mov w3,#13`), so
+bit 13 spills into the neighbouring lane / wraps. To confirm off-phone by simulating the LUT words before booting the 2-word fix.
+
 ### Display B5: iOS 17 framebuffer opens; swap submitted but aborted (2026-12-05, RAM-only)
 Same kernel as B4 retry (2c560b480f20) + `colourbars` in the trust cache (cdhash 157e1406…; research b5/colourbars/), booted RAM-only
 (`2026-12-05-display-b5/`). probe: IOMobileFramebuffer and IOSurfaceRoot user clients open (platform-application + the two

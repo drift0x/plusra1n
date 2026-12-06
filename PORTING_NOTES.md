@@ -2636,3 +2636,8 @@ framebuffer, parameter queues and all four A9 blocks are live; nothing panicked;
 A test program used iOS 17's framebuffer library to send colour bars through the iOS 17 display driver (with the grafted A9
 blocks): the owner saw shaded green stripes, then solid green. The picture reaches the panel; the colours are wrong (green
 channel only). Next: the colour stage. Details: REHOST.md "Display B5".
+
+### iOS 17 display B5b: test bands pin the colour fault on the colour tables (2026-12-05, RAM-only)
+Eight test bands appear sharp and in place; only the colours are off, and the grey ramp cycles through green, cyan, white and
+red as it gets brighter. That is a colour lookup table overflowing, most likely iOS 17 writing 14-bit values into the A9's
+13-bit tables. Next: confirm off-phone, then a 2-word fix.
