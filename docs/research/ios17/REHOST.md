@@ -2442,6 +2442,19 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display swap completion, round 2 (2026-12-06, off-phone)
+`2026-12-05-display/swapdone2/synthesis.md` (+ verifier, not refuted). Corrections: the failing wait is the family's 5 s cancel
+(0x5cce0c8 `mov w8,#5000` → commandSleep 0x5cce118 → cancel 0x5cce154, log "CommandWake didn't happen even after 5 seconds"), not
+the 1 s timeout; the measured window is 5014/5022 ms; 0xe00002eb is kIOReturnAborted. On every interrupt with no packet IRQ after 5
+VBIs ([swap+0x33c] ≥ 5) the action runs recovery 0x5cf69d0, which re-pushes the packet with a freshly bumped swap ID (0x5cfec2c →
+0x5d02608) and re-enables VBL; 31 ≈ six 5-VBI rounds + 1, then the ADP goes quiet (UNVERIFIED). The packet header, PIO push to
+0x10c0, FIFO state read, 0x1034 read/compare and the 0x104c/0x1010/0x1048/0x1074 writes are instruction-identical to H8 and 16.1.
+Remaining live differences: interrupt-enable bits 17-20 (0x5cfd55c) and iBoot's 0x1038 bits 24/20 re-inserted on every swap packet
+(0x5cfea4c/0x5cfea5c; H8/16.1 insert bit 16 only). The IOMFB log stub is empty, so "no packet IRQ"/"Packet missed" never reach
+dmesg, but the interrupt action emits kdebug events (START 0x318001e5 a1 = OR of raw ADP status words, VBI 0x31800358, bit-10
+0x31800344/0x31800360, compare-ok 0x3180004c). Next (B5g, no kernel change): colourbars `-K` enables kdebug (class/subclass 0x3180)
+around the one swap and dumps the events.
+
 ### Display B5f: the 0x80008000 bits change nothing (2026-12-06, RAM-only)
 Kernel 11150e2609c3 (d3 + CM78 + CM13 + FLAG), colourbars `swap -p bands -I` (`2026-12-05-display-b5f/run-swap-012925.txt`):
 identical to B5e — disp0 0 +31 handler calls between SwapBegin and the 1 s abort (0xe00002eb), +0 during the hold; frame shown.
