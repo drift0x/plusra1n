@@ -2597,6 +2597,25 @@ dyld cache, df). Preboot/finalize writes are not implemented on purpose (plan W4
 Still before the write: W3 (17 patch set: SSH on :22, /var tmpfs, F0 boot-task disables), the storage-boot bundle (M6),
 holds H6/H7/H8 (M5), then T1/P1/E3/E4 on the phone.
 
+### W3 part 1: launchd boot-task patch + early-boot programs (2026-12-06, off-phone, not booted)
+M4 findings (root.dmg mounted read-only on the Mac): OS `/sbin/launchd` __TEXT,__config (9238 B at file offset 426879) is
+byte-identical to the 17.7.11 restore ramdisk's. Boot tasks of interest: mount-phase-1/2 (`mount -P 1|2`), keybag
+(`keybagd --init`), data-protection (init_data_protection), fsck-safe (`fsck -qy`), fsck (`fsck -qL`), finish-obliteration
+(`mobile_obliterator --init`, RebootOnExitCode 89), finish-restore (FinishRestoreFromBackup), **recovery-mode (`nvram
+auto-boot=false`, an NVRAM write)**, auearlyboot (`--early-boot`), MSUEarlyBootTask; built-in Blocks (commit-boot-mode,
+init-with-data-volume, …) cannot be replaced by program and are kept. Daemons come from the signed cache
+/System/Library/xpc/launchd.plist (+ .sig, 1.6 MB, 520 LaunchDaemons on disk), so a new LaunchDaemon plist is not used; SSH is
+spawned (POSIX_SPAWN_SETSID) by the early-boot task instead. The 17 root has no /bin/sh, cp, tar or true (bin: df, ps; sbin:
+mount*, fsck*, newfs*, launchd, umount); /private/var is 231 MB of which 236,412 KB is staged_system_apps (rest ≈ 0.6 MB, 4253
+files total). `src/plusra1n/boot17.py`: `patch_config` re-serialises the plist compactly and pads with an XML comment to the exact
+section length, refuses unknown tasks / Blocks / overflow; F0_TASKS = the 11 above (mount-phase-1 → plusra1n-earlyboot, the
+rest → plusra1n-noop, ProgramArguments → [basename]); `build_launchd` re-signs ad hoc as com.apple.xpc.launchd keeping its
+entitlements (apfs get-dev-by-role, amfi can-allow-non-platform, system-nvram-allow, …): test cdhash 9f3d4960…. tools/ios17-boot:
+plusra1n-noop (exit 0), plusra1n-earlyboot (mount_tmpfs -s 128m /private/var, copy the skeleton through a directory fd
+opened before the mount, skip staged_system_apps, spawn /usr/local/bin/dropbear -E -p 22 with the payload's host keys),
+entitlements platform-application / no container / no-sandbox; test cdhashes noop 26cb257b…, earlyboot 3b3af002…. These three
+cdhashes + dropbear join the merged trust cache when the storage-boot bundle is built (next). 3 unit tests.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

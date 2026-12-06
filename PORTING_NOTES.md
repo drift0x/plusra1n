@@ -2752,3 +2752,10 @@ placeholder and wrote 16.7.16), not the 16.1 one. One approval: the typed DELETE
 boot from storage). The space check runs again after the old system is deleted, before anything is created (iOS 17 needs
 about 11 GB with a 1 GB margin). Afterwards: the installed version must read 17.7.11 (21H461). Preboot and finalize are
 read-only checks. Not run; nothing touched the phone.
+
+### iOS 17 first storage boot: startup changes built (W3 part 1, 2026-12-06, off-phone)
+iOS 17's launchd startup list (identical to the restore ramdisk's) is patched in place: data-volume mounts, keybag, data
+protection, fsck, obliteration, the NVRAM auto-boot write, accessory and software-update early boot now run a do-nothing
+program; the first data mount runs our early-boot program instead (RAM /private/var with the system's 0.6 MB skeleton, then
+SSH on port 22). Tested on the real launchd: same length, only those 11 tasks change, entitlements kept. iOS 17 starts its
+services from a signed list, so SSH is started by the early-boot program. Nothing installed or booted yet.
