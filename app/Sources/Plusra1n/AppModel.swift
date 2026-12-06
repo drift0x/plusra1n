@@ -17,6 +17,8 @@ final class AppModel: ObservableObject {
     @Published var prompt: EnginePrompt?
     @Published var bootStage: Int?            // index into BootStage.all while a boot runs
     @Published var bootArmed = false
+    /// The test whose Mac-side builds (PortTarget.prepare) were made last; another test's builds replace them.
+    private var preparedTargetID: String?
     /// Full-system Boot only: off (default) strips `-v` for an Apple logo; on scrolls verbose boot text.
     @Published var verboseBoot: Bool = UserDefaults.standard.bool(forKey: "verboseBoot") {
         didSet { UserDefaults.standard.set(verboseBoot, forKey: "verboseBoot") }
@@ -346,6 +348,22 @@ final class AppModel: ObservableObject {
         // Refuse up front (before touching the boot progress or the console) when something else is running.
         guard !busy, !updater.isWorking else {
             append(updater.isWorking ? "An app update is in progress; boot after it finishes." : "Another step is running; boot after it finishes.", .warning)
+            return
+        }
+        // Tests that need Mac-side builds (iOS 17 kernels) build first, before DFU is needed; the boot then starts by
+        // itself once DFU is there (bootArmed). Rebuilt whenever another such test was built since.
+        if !target.prepare.isEmpty && preparedTargetID != target.id && !isMock {
+            let wanted = target
+            append("Building \(wanted.name) on the Mac first (nothing is sent to the phone).", .info)
+            perform { [self] in
+                beginAction("prepare", title: "Building \(wanted.name)…")
+                defer { endAction("prepare") }
+                try await backend.prepare(target: wanted) { line in Task { @MainActor in self.receive(line) } }
+                preparedTargetID = wanted.id
+                guard target == wanted else { return }
+                withAnimation { bootArmed = true }       // boots as soon as DFU is seen (right away if it already is)
+                append(device == .dfu ? "Built. Booting \(wanted.name)." : "Built. Waiting for DFU, then booting \(wanted.name).", .success)
+            }
             return
         }
         guard device == .dfu || isMock else {

@@ -6,6 +6,8 @@ import Foundation
 protocol Plusra1nBackend {
     func deviceState() async -> DeviceState
     func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws
+    /// Mac-side builds a target needs before its boot (PortTarget.prepare). Never touches the phone.
+    func prepare(target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func setExtra(_ extra: Extra, enabled: Bool, target: PortTarget, log: @escaping (LogLine) -> Void) async throws
     func survey(target: PortTarget) async throws -> [SurveyRow]
@@ -88,6 +90,10 @@ final class MockBackend: Plusra1nBackend {
         record(.status(state: "lost", text: "The phone stopped answering. Last line: AppleKeyStore: wai"))
         record(.status(state: "waiting", text: "Waiting for the phone to answer over USB SSH…"))
         while !Task.isCancelled { try await Task.sleep(nanoseconds: 500_000_000) }
+    }
+
+    func prepare(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        for call in target.prepare { log(LogLine(text: "(preview) ./run.sh --target n66ap-\(call.build) " + call.arguments.joined(separator: " "), tone: .info)) }
     }
 
     func boot(target: PortTarget, verbose: Bool, log: @escaping (LogLine) -> Void) async throws {

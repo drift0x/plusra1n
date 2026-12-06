@@ -1,5 +1,11 @@
 import Foundation
 
+/// One engine run: `./run.sh --target <board>-<build> <arguments>`.
+struct EngineCall: Hashable {
+    let build: String
+    let arguments: [String]
+}
+
 /// A Plusra1n port target. Mirrors profiles/targets/<build>/ in the Python engine.
 struct PortTarget: Identifiable, Hashable {
     let id: String          // menu id
@@ -10,6 +16,8 @@ struct PortTarget: Identifiable, Hashable {
     let engineBuild: String // build suffix of the engine target folder (board prefix comes from the phone)
     let bootCommand: [String]
     let note: String
+    /// Engine runs before the boot, in order (e.g. build this test's iOS 17 kernel, then its boot bundle). Mac only.
+    var prepare: [EngineCall] = []
 
     enum Status: String {
         case working = "Working"
@@ -18,8 +26,8 @@ struct PortTarget: Identifiable, Hashable {
         case planned = "Planned"
     }
 
-    /// iPhone 6s Plus. iOS 16 runs fully; iOS 17 has no A9 donor (no A9 device ever got it), so only a kernel test
-    /// with the A10 iPad 6 kernel exists so far (docs/research/ios17/).
+    /// iPhone 6s Plus. iOS 16 runs fully. iOS 17 (re-hosted iPad 6 kernel, docs/research/ios17/) runs RAM-only as a ladder of
+    /// kernel tests, each adding the driver groups that passed on hardware.
     static let all: [PortTarget] = [
         PortTarget(id: "20B82", version: "iOS 16.1", kind: "Full system", donor: "iPad 5 (iPad6,11)", status: .working, engineBuild: "20B82",
                    bootCommand: ["boot", "ios16", "--panic-hold"],
@@ -38,12 +46,36 @@ struct PortTarget: Identifiable, Hashable {
         PortTarget(id: "20H392-nokpp", version: "iOS 16.7.16", kind: "Kernel test, no KPP", donor: "iPad 5 (iPad6,11)", status: .research,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-20H392nk"],
                    note: "The 16.7.16 kernel test with the KPP monitor removed (kernel otherwise unchanged). RAM only. Checks whether the phone runs fine without KPP, which cellular needs (more room for drivers)."),
-        PortTarget(id: "21H461-kernel", version: "iOS 17.7.11", kind: "Kernel test", donor: "iPad 6 (iPad7,5)", status: .research,
+        PortTarget(id: "21H461-ssh", version: "iOS 17.7.11", kind: "Kernel test · SSH", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
-                   note: "First iOS 17 experiment: the 16.1 ramdisk with the iPad 6 iOS 17 kernel (CTRR disabled, no KPP monitor). Downloads only the kernel (~16 MB) the first time. RAM only; expected to stop early (the A9 drivers aren't ported yet); the phone shows verbose text, so film the screen to see how far it gets."),
+                   note: "iOS 17's own userland with SSH over USB (passed 2026-12-04). The power, storage, GPU and display drivers stay off. RAM only. Builds its kernel and boot files on the Mac first (a few minutes; macOS may ask for your password once).",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17"])),
+        PortTarget(id: "21H461-power", version: "iOS 17.7.11", kind: "Kernel test · power", donor: "iPad 6 (iPad7,5)", status: .testing,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the phone's power chip, Lightning port, charger chip and battery gauge, and charging from the Mac (60-minute run passed 2026-12-04). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging"])),
+        PortTarget(id: "21H461-storage", version: "iOS 17.7.11", kind: "Kernel test · storage (read-only)", donor: "iPad 6 (iPad7,5)", status: .testing,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the storage link and shows the phone's storage read-only (passed 2026-12-04). Settings memory, the security area and all file-system writes stay held. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2"])),
+        PortTarget(id: "21H461-gpu", version: "iOS 17.7.11", kind: "Kernel test · GPU", donor: "iPad 6 (iPad7,5)", status: .testing,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Adds the phone's A9 GPU driver with the Metal shims (Metal test passed 30/0 on 2026-12-05). RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims"])),
+        PortTarget(id: "21H461-display", version: "iOS 17.7.11", kind: "Kernel test · display", donor: "iPad 6 (iPad7,5)", status: .testing,
+                   engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
+                   note: "Everything above plus the display, panel and backlight drivers (all running 2026-12-06; iOS 17 has drawn images on this screen). Touch is not ported yet. RAM only. Builds its kernel and boot files first.",
+                   prepare: PortTarget.ios17Prepare(["--userland", "17", "--pmu", "--sn2400", "--charging", "--pcie", "e2", "--gpu", "--gpu-shims", "--display", "d5b"])),
     ]
 
     var name: String { "\(version) \(kind.lowercased())" }
+
+    /// Build this test's iOS 17 kernel (with the given driver options), then its kernel-swap boot bundle.
+    /// `{board}` becomes the phone's board (n66ap / n66map) when the app runs it.
+    static func ios17Prepare(_ options: [String]) -> [EngineCall] {
+        [EngineCall(build: "21H461", arguments: ["ios17-kernel", "--trailer", "monitor16", "--fb-ladder"] + options),
+         EngineCall(build: "20B82", arguments: ["build", "ios16-sshrd", "--kernel-from", "{board}-21H461", "--replace"])]
+    }
 
     /// Kernel tests: RAM-only experiments, listed apart from the everyday boots.
     var isExperiment: Bool { kind.hasPrefix("Kernel test") }

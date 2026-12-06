@@ -50,7 +50,14 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 - `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
   The board picks the engine target folder.
 - Targets: iOS 16.1 full system (`boot ios16 --panic-hold`, Working since 2026-11-30), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
-  test (`boot ios16-sshrd --kernel-from n66ap-20H392`). The Install screen follows the A9 flow used on 2026-11-30
+  test (`boot ios16-sshrd --kernel-from n66ap-20H392`).
+- iOS 17 kernel tests (Experiments, RAM only, Samsung A9 / N66AP only), one per driver group that passed on hardware:
+  SSH (`--userland 17`), power (`+ --pmu --sn2400 --charging`), storage read-only (`+ --pcie e2`), GPU (`+ --gpu --gpu-shims`)
+  and display (`+ --display d5b`). Pressing Boot first runs the target's `prepare` calls on the Mac (no DFU needed yet):
+  `--target <board>-21H461 ios17-kernel --trailer monitor16 --fb-ladder <options>`, then
+  `--target <board>-20B82 build ios16-sshrd --kernel-from <board>-21H461 --replace` (macOS may ask for a password for the
+  root-owned ramdisk), then waits for DFU and runs `boot ios16-sshrd --kernel-from <board>-21H461`. Choosing another iOS 17
+  test rebuilds, since all of them share one kernel slot. The Install screen follows the A9 flow used on 2026-11-30
   (`prepare` … `install finalize`, `install system-role-placeholder`, `install backboardd-proximity-patch`, `install virtualaudio-haptics-patch`, `boot ios16 --panic-hold`).
 - Checked headless on 2026-11-30 (no phone): device none, kernel 13/14, survey 7 rows, `boot ios16 --plan` streamed
   20 lines with tones, the `confirm` prompt was detected as a phrase and cancelling it left state.json unchanged.

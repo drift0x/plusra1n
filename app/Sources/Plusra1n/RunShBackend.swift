@@ -138,6 +138,18 @@ final class RunShBackend: Plusra1nBackend {
         try await engine(target, command, log: log)
     }
 
+    /// Mac-side builds a boot needs first (e.g. an iOS 17 test kernel, then its bundle). Never touches the phone.
+    func prepare(target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
+        // The iOS 17 tests are profiled (iBEC, PCIe, GPU, display) for the Samsung A9 board only so far.
+        if target.prepare.contains(where: { $0.build == "21H461" }) && board.uppercased() != "N66AP" {
+            throw BackendError(message: "The iOS 17 tests are only built for the Samsung A9 iPhone 6s Plus (N66AP) so far; this phone is \(board).")
+        }
+        for call in target.prepare {
+            let arguments = call.arguments.map { $0.replacingOccurrences(of: "{board}", with: board.lowercased()) }
+            try await engine(target, arguments, build: call.build, log: log)
+        }
+    }
+
     func run(step: InstallStep, target: PortTarget, log: @escaping (LogLine) -> Void) async throws {
         try await engine(target, step.id.split(separator: " ").map(String.init), log: log)
     }
@@ -375,17 +387,20 @@ final class RunShBackend: Plusra1nBackend {
 
     // MARK: engine process in a pseudo-terminal
 
-    func engine(_ target: PortTarget, _ arguments: [String], log: @escaping (LogLine) -> Void) async throws {
+    /// `build` runs the engine on another build folder of the same board (e.g. 21H461 for an iOS 17 kernel).
+    func engine(_ target: PortTarget, _ arguments: [String], build: String? = nil,
+                log: @escaping (LogLine) -> Void) async throws {
+        let engineTarget = build.map { "\(board.lowercased())-\($0)" } ?? target.engineTarget(board: board)
         // The two 6s Plus boards build different files: never guess before the phone has been seen once.
         guard knownBoard != nil else {
             throw BackendError(message: "Plug in your iPhone 6s Plus once (any mode: normal, Recovery or DFU) so Plusra1n can tell which chip it has. Then try again.")
         }
         // Not every iOS version has a profile for both 6s Plus boards.
-        let profile = root.appendingPathComponent("profiles/targets/\(target.engineTarget(board: board))")
+        let profile = root.appendingPathComponent("profiles/targets/\(engineTarget)")
         guard FileManager.default.fileExists(atPath: profile.path) else {
             throw BackendError(message: "\(target.version) isn't available for this iPhone 6s Plus board (\(board)) yet. Pick another iOS version.")
         }
-        let args = ["--target", target.engineTarget(board: board)] + arguments
+        let args = ["--target", engineTarget] + arguments
         log(LogLine(text: "./run.sh " + args.joined(separator: " "), tone: .info))
         var master: Int32 = -1, slave: Int32 = -1
         guard openpty(&master, &slave, nil, nil, nil) == 0 else { throw BackendError(message: "Could not open a terminal for the engine.") }
