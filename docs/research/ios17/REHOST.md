@@ -2472,6 +2472,25 @@ are not prerequisites); M6 and F0 share one hold list (H2, H3, H4a-d only with H
 replacement of iOS 16 at `DELETE disk1s8`; path B only if T2 fails; a go per phone step; each later hold release; the 2 GiB
 margin only if P1 is short.
 
+### iOS 17 install: storage-hold design (2026-12-06, off-phone, design only)
+`STORAGE_HOLD.md` (written + independent check + fixes, then aligned with the RAM-only SEP test). Holds H1-H5c match
+kernel_pcie_17.py. New, DESIGN: **H6** APFS hibernate-unlock predicate 0x66e34c0 `a9bd57f6 a9014ff4` -> `52800020 d65f03c0`
+(old words VERIFIED in k17 and the latest re-hosted build; the predicate reads /chosen "hibernate-unlock", 2 callers; nx_mount
+sets nx+0x12b at 0x679c8d8 and nx_rw_update then returns EROFS at 0x66d3594; NOT yet proven that nothing on the attach path writes
+before 0x679c8d8, e.g. `bl 0x67a26d0` at 0x679c868 — M5 trace blocks E3). **H7** NVMe IOMedia write-protect backstop (site TO
+LOCATE; NS_01 off at S4, NS_02/NS_06 never). **H8a-e** refusals, never released: doFormatMedia, CreateNamespaces, `fw-write-done`
+commit (candidate 0x6a83a4c `cbz x0` `b4000600` VERIFIED, but the return path at 0x6a83b0c returns w20, zeroed at 0x6a83b08:
+do not build until traced), AppleNVMeUpdateUC (incl. UpdateMspBfhParams), EAN allocation + AppleNVMeEANUC (eanErase/eanFormat);
+xrefs VERIFIED, entries TO LOCATE; AppleNVMeSMARTUserClient and other setProperties keys not assessed. **H9** Effaceable write
+filter (reads allowed, set/efface/wipe refused) replaces H3 at F1. H5b held through F3 (only after an off-phone proof that the 17
+NVRAM image round-trips with iBoot's). Stage order unchanged from the plan (T2 SEP needs no release: it runs on `e1`); new
+hold-only boots e2w (H7 alone) and e2r (H8a-e alone) before E3. Proposed VARIANTS: e1 (also T2), e2n = e2 + H1, e2, e2w, e2r,
+e3 = e2r - H4a-d + H6, s3, s4, f1. **Safety finding:** `--gpu` requires `--pcie e2` (kernel_ios17.py ~219), so every
+GPU/display boot so far ran the NVMe driver with format/namespace/firmware-commit/UpdateUC/EAN paths reachable from a root
+userland (nothing in those ramdisks is known to call them; E2 and later before/after checks were clean). Proposal: build GPU/
+display/HID boots on `e2n` (H1 is an equal-length XML rename; the gpu-rehost.json gates don't hash IONVMeFamily, so they should
+still pass — inferred, not built) until e2r exists. PMU/charger/gauge are out of scope here (their own studies).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

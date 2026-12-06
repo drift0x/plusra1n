@@ -2688,3 +2688,12 @@ show the normal iPhone layout like iOS 16; T3 is a check, not a choice), Secure 
 SEP test (T2) before any write and gating it, Mac space done, a read-only P0 capture before T2, the review points (strictly
 read-only P1, coarse before/after checks, E3/E4 own approvals, iBoot writes NVRAM), and links to the SEP plan, the storage-hold
 design and the trust-cache v2 code. The 16.7.16 install media is still on the Mac (no-loss way back kept). Details: REHOST.md.
+
+### iOS 17 install: storage-hold design (2026-12-06, off-phone)
+docs/research/ios17/STORAGE_HOLD.md: which storage writes stay blocked at each step and why. Held for good (a restore can't
+undo them): NVMe format, namespace changes, storage-chip firmware commit and its update/EAN user clients (new refusal holds
+H8a-e), the firmware namespace, the raw-namespace writer (H5c), the modem (H2). Released one per attended boot: APFS read-only
+attach (new H6) at E3, NVRAM reads at S3, writable APFS at S4, Effaceable reads behind a write filter (new H9) at F1. During the
+install only the iOS 16.1 SSH ramdisk writes, and only disk1s8. Finding: the GPU/display test kernels use `--pcie e2`, where the
+NVMe driver runs with those irreversible paths not yet blocked; proposed `e2n` (= e2 + H1) for every boot that doesn't need
+storage. Design only, no kernel change. Details: REHOST.md.
