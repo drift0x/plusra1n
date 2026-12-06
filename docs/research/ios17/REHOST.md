@@ -2442,6 +2442,23 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### iOS 17 SEP test plan (T2): RAM copy of xART on the E1 kernel (2026-12-06, off-phone, nothing run)
+`SEP_TEST_PLAN.md` (written + independent check + fixes). Owner decision (c) (RAM-only) vs the iOS 16 method (xART read-write):
+resolved with an APFS RAM image. Verified in k17.raw: AppleSEPManager `gl_open` opens the gigalocker FWRITE|O_NOFOLLOW (line 294),
+needs the APFS raw-device ioctl `0x40044a37` (298) and `/dev/apfs-raw-device.M.m` (313), then checks attributes/size (322/323), so
+tmpfs and the HFS+ kernel-swap ramdisk root cannot host it; the kernel opens whatever path seputil passes
+(`_setGigalockerAvailable`); iOS 17 seputil builds `/mnt7/<gethostuuid()>.gl` for `--gigalocker-init`. Kernel = E1
+(`--pcie e1`, raw 6d3a52ce, passed 2026-12-04): H1 keeps NVMe off and E1 does not rename APFS (H4), so the RAM image attaches.
+Userland = the 17.7.11 ramdisk's own seputil/hdik/mount_apfs (static trust cache; no trust-cache v2 needed). The sepOS pushed is
+the phone's Preboot `sep-firmware.img4` (sha256 354e1723…, = the 20H392 capture), **not** the 20B82 bundle's iBoot-sent
+`sep.img4` (93982df5…, different file). Safety: no NVRAM ART (`com.apple.System.sep.art` absent, seputil "non-ART platform"), no
+oblit-inprogress, the iOS 16 SEP-up runs only "Fetched" lockers (same CRC); not provable off-phone: no hidden sepOS state outside
+xART (worst case DFU restore). Boots A/C are routine 16.1 SSHRD boots (normal APFS checkpoint + NVRAM sync, xART only ro).
+Open: hdik under the re-hosted kernel, APFS 17 mounting a Mac-made image, the ioctl without the xART role (fallback `-role X`),
+IOPlatformUUID under 17, the 15.8.8 sepOS vs 17's epoch/bncn/TMM/AKS DER steps (the real question), the `/private/xarts`
+load-at-boot path. Note: two committed iOS 16 diagnostics logs (h8-*-sep-load-xart-rw-20261130.log) contain the phone's host UUID
+in the gigalocker file name (owner's call whether to redact).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

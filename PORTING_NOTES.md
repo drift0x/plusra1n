@@ -2675,3 +2675,9 @@ Plan written (install from the proven 16.1 SSH ramdisk, iOS 17 replaces iOS 16 a
 is the way back). Decisions: same presentation as iOS 16 (no identity changes, so the normal iPhone layout is expected), Secure
 Enclave via the iOS 16 method with a RAM-only test first. Mac space freed (old 16.7.16 IPSWs and unpacked files). The next
 groundwork run was stopped by an automated safety filter before doing anything; nothing changed.
+
+### iOS 17: Secure Enclave test plan written, RAM-only (2026-12-06, off-phone)
+docs/research/ios17/SEP_TEST_PLAN.md: the iOS 16 SEP method (phone's own 15.8.8 sepOS, gigalocker-init + seputil --load,
+writable xART) under the iOS 17 kernel, with nothing written to storage. The SEP gets a copy of the xART file in a small APFS
+disk image in RAM, on the E1 kernel (no NVMe driver, so no storage is reachable). Boot A copies xART read-only, Boot B runs
+the test, Boot C checks the real xART byte for byte. Plan only; nothing run. Details: REHOST.md.
