@@ -2442,6 +2442,18 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### iOS 17 install: owner decisions and status (2026-12-06)
+- **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
+  changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
+  (The plan's "present as iPad" wording means only "no identity changes"; to be corrected in plan.md.)
+- **Secure Enclave:** the iOS 16 method (the phone's own 15.8.8 sepOS via seputil --load, xART read-write when the time comes);
+  an early RAM-only SEP test with the iOS 17 kernel comes before any install.
+- **Mac space:** the 16.7.16 IPSWs (11.6 GB) and the unpacked 20H392 IPSW tree (13.7 GB) were deleted with the owner's approval; both
+  can be re-fetched from the pinned sources. The decoded donor kernels used by the display stages are kept. ~22 GB free.
+- **Groundwork workflow blocked:** the multi-agent run for the plan revision, trust-cache v2 support and the H6 storage-hold design was
+  stopped before any work by an automated safety filter (false positive on this owner-device port); nothing was changed. Pending the
+  owner's choice (verification program / feedback / narrower retry).
+
 ### iOS 17 on-storage install: plan (2026-12-06, off-phone, nothing run)
 Research `2026-12-06-install-plan/plan.md` (3 investigations + synthesis + skeptical review). Approach A: install from the proven
 iOS 16.1 SSH ramdisk (it already wrote 16.1 and 16.7.16 to this phone), reusing `install rootfs` / cryptex steps; iOS 17 replaces the

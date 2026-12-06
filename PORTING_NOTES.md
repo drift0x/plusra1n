@@ -2669,3 +2669,9 @@ takes over the backlight at the same level iOS 16 uses (1526/2047, 163 nits). Pa
 ### iOS 17 shows a splash screen, and frame completion reaches the app (2026-12-06, RAM-only)
 A test program drew a plusra1n / iOS 17 splash and handed it to iOS 17's display driver; the "frame shown" confirmation came back
 to the program (wait mode 1), confirming end-to-end frame completion on the A9.
+
+### iOS 17 install planning: decisions (2026-12-06, off-phone)
+Plan written (install from the proven 16.1 SSH ramdisk, iOS 17 replaces iOS 16 at disk1s8 after a typed DELETE approval; DFU restore
+is the way back). Decisions: same presentation as iOS 16 (no identity changes, so the normal iPhone layout is expected), Secure
+Enclave via the iOS 16 method with a RAM-only test first. Mac space freed (old 16.7.16 IPSWs and unpacked files). The next
+groundwork run was stopped by an automated safety filter before doing anything; nothing changed.
