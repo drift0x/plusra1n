@@ -2431,7 +2431,7 @@ the per-swap ADP+0x1030 active-size word and the layer rectangles 0x4040/0x4048/
 "differently shaded" green stripes mean brightness survives and chroma is lost (a luma/CSC/back-end packing stage), not a plain R/B
 kill; and the frame did show, so the missing flag bits cannot be "frame never takes effect". The swap abort is a 1 s timeout (no
 frame-done + swap-ID match), not a power refusal; the console was never redirected because the swap never completed.
-Next test (B6, same kernel, only pixels change): colourbars `-p bands` (8 horizontal bands black/white/red/green/blue/greys),
+Next test (B5b, same kernel, only pixels change; the original B6-B8 ladder — Pinot, touch, backlight — is unchanged): colourbars `-p bands` (8 horizontal bands black/white/red/green/blue/greys),
 then `-p solid:RRGGBB` frames; owner describes each band. colourbars rebuilt with `-p` (cdhash ed97cc33…).
 
 ### Display B4 retry: iOS 17's display driver runs on the phone (2026-12-05, RAM-only)
