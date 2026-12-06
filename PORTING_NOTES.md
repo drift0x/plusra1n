@@ -2661,3 +2661,7 @@ Next: B7 touch power, B8 backlight; the swap-completion study is in progress.
 ### iOS 17 display: frame completion works; the timeout was the test (2026-12-06, off-phone)
 The kernel trace shows the frame completes and the waiting program is woken within ~13 ms. The test asked SwapWait to wait until
 the frame was replaced by a newer one (mode 0), which never happens with a single frame; iOS 16 behaves the same. No kernel change.
+
+### iOS 17 display B8b: the backlight driver runs (2026-12-06, RAM-only)
+With one word changed (it no longer waits for the NVRAM service that stays off by design), iOS 17's AppleARMBacklight starts and
+takes over the backlight at the same level iOS 16 uses (1526/2047, 163 nits). Panel, display and backlight drivers all run now.
