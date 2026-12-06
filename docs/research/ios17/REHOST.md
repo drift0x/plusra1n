@@ -2442,6 +2442,21 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### iOS 17 on-storage install: plan (2026-12-06, off-phone, nothing run)
+Research `2026-12-06-install-plan/plan.md` (3 investigations + synthesis + skeptical review). Approach A: install from the proven
+iOS 16.1 SSH ramdisk (it already wrote 16.1 and 16.7.16 to this phone), reusing `install rootfs` / cryptex steps; iOS 17 replaces the
+16.7.16 system volume at disk1s8 (rd=disk1s8 guards kept); Data, xART, Preboot, Baseband, Hardware, Update and the placeholder stay.
+Space: 21H461 OS volume ~5.7-6.2 GB + SystemOS cryptex ~4 GB unpacked (~0.6 GB less without .symbols) ≈ 10.6 GB steady state in a
+15.97 GB container, ~4 GB free after (minus Data growth); the Mac needs ~15 GB free to prepare. Single approval point: the typed
+`DELETE disk1s8`. First storage boot = console only, container read-only (new H6 hold), mount/data-protection/keybag/fsck/obliterator
+boot tasks disabled. Blocker ladder to the UI: (1) one merged loaded trust cache (OS v2 + SystemOS + AppOS + patched files; today's
+augment_trustcache only handles v1), (2) Data volume + SEP via the iOS 16 method (phone's own 15.8.8 sepOS, seputil --load; untested
+with a 17 kernel), (3) backboardd/SpringBoard on our GPU/display (MTLCompilerService, swap waits), (4) daemon crash loops; touch not
+needed to see the UI. Review (fix before approval): P1 as written would mount xART/Preboot read-write and run gigalocker-init (must be
+strictly read-only); every 16.1 SSHRD boot checkpoints the APFS container (so before/after checks are coarse); the 17 APFS attach
+steps (E3/E4) must come after the baseline and get their own approval; NVRAM is written by iBoot on every boot. Open owner decisions:
+Mac space, present the phone as iPad or iPhone to the UI, and accepting the replacement of iOS 16.
+
 ### Display demo: splash screen from iOS 17, swap completes end to end (2026-12-06, RAM-only)
 Kernel 11150e2609c3 (`--display d3`, Pinot held — the proven swap configuration), colourbars `swap -p splash -M 1` (new pattern:
 gradient, PLUSRA1N / IOS 17 / IPHONE 6S PLUS in a 5x7 bitmap font, rainbow bar; log
