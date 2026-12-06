@@ -2316,6 +2316,15 @@ the buttons node's properties (an earlier note said so; wrong).
 B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
 GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
 
+### Display B4: H9P start panics (null+8 read) — under diagnosis (2026-12-05, RAM-only)
+Kernel 622e067624f0 (`--display d3` = d2 with the ADBE hold released), booted RAM-only. No SSH; the panic stayed on the iBoot
+framebuffer (photo + transcript `2026-12-05-display-b4/`): Kernel data abort, ESR 0x96000005, FAR 0x8; unslid pc 0xfffffff00774c26c
+(XNU core text), lr 0xfffffff005d0c784 (H9P); bt H9P 0x5d0c784 ← 0x5d07b00 ← 0x5d07028 ← 0x5cc9f04 ← 0x5cf3560 ← XNU 0x77bf610 ….
+So the personality matched, the carrier and H9P loaded, AppleMobileADBE0 was created and its start ran into H9P 0x5d0c5dc: a loop
+over block types 0..0x12 (x22 = this->vt[0xd08](i)); when x22 equals [this+0xac90] (0xac90 = sizeof AppleCLCD, i.e. AppleMobileADBE0's
+first own field) it calls x22->vt[0x178], then ([this+0xac90]+0x40)->vtable[1], which lands in XNU and reads [null+8].
+Nothing beyond this start path ran; storage untouched. Root cause and fix: route2/b4-panic/ (in progress).
+
 ### Display B3: graft loads cleanly, display driver still held (2026-12-05, RAM-only)
 Kernel 6a8a6755ad90 (`--display d2`: d1 + the H8 leaf graft in the carrier `com.plusra1n.driver.H8DisplayLeaves`, 95 pinned H9P
 words, ADBE held `adbe0-hold0`), booted RAM-only without a panic (`2026-12-05-display-b3/`). The CarrierLoad personality loaded the
