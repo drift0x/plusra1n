@@ -2276,6 +2276,12 @@ Known d3 side paths (safety review, 2026-12-05; none writes hardware before inte
 - The `lcd_fun_search` thread_call blocks forever waiting for IOFunctionParent0000005B (Pinot held), so lcd_enable is never
   called.
 
+- **Build-chain input pin (fixed 2026-12-05):** the real chain runs the display stages before the fb-ladder/trailer patches,
+  so the graft input there is 77e76058f485 (pre-display da551e83b679), not the tests' 1d8b27cdf0aa (stages run on the finished
+  GPU kernel 32ff35b28d00). The first real build refused at the input pin. derive_display_graft.py gives an identical profile on
+  both inputs; display-graft.json now pins the chain input and lists the test input under `also_derived_on`. The real `--display
+  d2` build output equals the reviewed d2: **6a8a6755ad90**.
+
 ### Display D1: Chestnut + Pinot re-hosted, Pinot/touch held (2026-12-05, off-phone, not booted)
 Names: the code's d0/d1a/d1 are not decision.md's. decision.md's "D0" is this Chestnut/Pinot stage (ladder B1/B2) and it
 has no name for the backlight hold; here d0 = the backlight hold (B0'), `d1a` = decision.md B1, `d1` = decision.md B2.

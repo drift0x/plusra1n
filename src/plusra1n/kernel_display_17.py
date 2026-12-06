@@ -448,7 +448,7 @@ def _graft(project: Project, data: bytes, work: Path) -> tuple[bytes, dict]:
     from .kc import KC
     from .kernel_display_graft_17 import PROFILE as GRAFT_PROFILE, apply_graft
     spec = load_json(project.profile_path(GRAFT_PROFILE))
-    require(hashlib.sha256(data).hexdigest() == spec['input_raw_sha256'],
+    require(hashlib.sha256(data).hexdigest() in (spec['input_raw_sha256'], *spec.get('also_derived_on', {})),
             f'Display graft: the stage output is not the kernel {GRAFT_PROFILE} was derived on.')
     staged = work / 'display-graft-in.raw'
     staged.write_bytes(data)

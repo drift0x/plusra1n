@@ -34,7 +34,9 @@ class ProfileTests(unittest.TestCase):
     def test_donor_is_the_ipad_pin_and_the_input_is_the_d1_stage_output(self):
         from plusra1n.kernel_rehost import DONOR_SHA256
         self.assertEqual(self.spec['donor']['raw_sha256'], DONOR_SHA256)
-        self.assertEqual(self.spec['input_raw_sha256'], '1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031')
+        # the real chain runs the display stages before the fb-ladder/trailer patches; tests run them on the finished kernel
+        self.assertEqual(self.spec['input_raw_sha256'], '77e76058f485a910ae5422f5c1b2719f6b453897187162e2b38fa0b626258cb4')
+        self.assertEqual(list(self.spec['also_derived_on']), ['1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031'])
         self.assertEqual(self.spec['checks']['input_kext_sha256'][H9P][:12], '434301d14a8b')     # = stock k17
         self.assertEqual(self.spec['checks']['input_kext_sha256'][SLOT][:12], '46103a4c1e51')
 
@@ -210,7 +212,7 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(self.d1).hexdigest(), D1_SHA)                 # d1 unchanged by this work
         self.assertEqual(hashlib.sha256(self.d2).hexdigest(), D2_SHA)
         self.assertEqual(hashlib.sha256(self.d3).hexdigest(), D3_SHA)
-        self.assertEqual(hashlib.sha256(self.staged).hexdigest(), self.spec['input_raw_sha256'])
+        self.assertIn(hashlib.sha256(self.staged).hexdigest(), self.spec['also_derived_on'])
         self.assertEqual(self.left, [])
 
     def test_d2_record(self):
