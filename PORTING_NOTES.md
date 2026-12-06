@@ -2641,3 +2641,7 @@ channel only). Next: the colour stage. Details: REHOST.md "Display B5".
 Eight test bands appear sharp and in place; only the colours are off, and the grey ramp cycles through green, cyan, white and
 red as it gets brighter. That is a colour lookup table overflowing, most likely iOS 17 writing 14-bit values into the A9's
 13-bit tables. Next: confirm off-phone, then a 2-word fix.
+
+### iOS 17 display B5c: the screen shows true colours (2026-12-06, RAM-only)
+With the colour-manager fix (iOS 17 now loads all five colour tables, as iOS 16 does), black, white, red, green and blue show
+correctly through iOS 17's display driver. Greys are still too bright; a 2-word precision fix is next.
