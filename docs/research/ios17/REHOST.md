@@ -2459,17 +2459,30 @@ IOPlatformUUID under 17, the 15.8.8 sepOS vs 17's epoch/bncn/TMM/AKS DER steps (
 load-at-boot path. Note: two committed iOS 16 diagnostics logs (h8-*-sep-load-xart-rw-20261130.log) contain the phone's host UUID
 in the gigalocker file name (owner's call whether to redact).
 
+### iOS 17 install plan revised with the owner decisions (2026-12-06, off-phone, nothing run)
+`INSTALL_PLAN.md` (repo copy of `2026-12-06-install-plan/plan.md`; written + independent check + fixes, then aligned with
+`SEP_TEST_PLAN.md`). Changes: decisions (a)-(d) in the header; every "present as iPad / B10 / T3 decision" replaced by "no identity
+changes, iPhone layout expected, a different layout is a finding"; M0 done (~22 GB free; checked: the 20H392 install media
+root.dmg 5,083,496,448 B + both cryptex archives + media.json, 5.7 GB, and install-patches 338 MB are still on the Mac; new M0b
+= sha256/size check against media.json; a 20H392 rebuild and the 21H461 media (~15 GB) would not both fit); new P0 (read-only
+capture before the SEP test); new T2 SEP (RAM-only per SEP_TEST_PLAN, gates the write: pass, or the owner picks path B);
+P1 compared with P0; E3/E4 each their own approval; section 3 lists only what the write needs (the GPU/display ladder and touch
+are not prerequisites); M6 and F0 share one hold list (H2, H3, H4a-d only with H6, H5a-c, H7, NVMe refusals); M3 marked done
+(trust-cache v2) with the merge wiring still to do; risk 7 (Mac space) resolved. Open owner decisions now: accepting the
+replacement of iOS 16 at `DELETE disk1s8`; path B only if T2 fails; a go per phone step; each later hold release; the 2 GiB
+margin only if P1 is short.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.
-  (The plan's "present as iPad" wording means only "no identity changes"; to be corrected in plan.md.)
+  (The plan's "present as iPad" wording meant only "no identity changes"; corrected in INSTALL_PLAN.md.)
 - **Secure Enclave:** the iOS 16 method (the phone's own 15.8.8 sepOS via seputil --load, xART read-write when the time comes);
   an early RAM-only SEP test with the iOS 17 kernel comes before any install.
 - **Mac space:** the 16.7.16 IPSWs (11.6 GB) and the unpacked 20H392 IPSW tree (13.7 GB) were deleted with the owner's approval; both
   can be re-fetched from the pinned sources. The decoded donor kernels used by the display stages are kept. ~22 GB free.
 - **Groundwork workflow blocked:** the multi-agent run for the plan revision, trust-cache v2 support and the H6 storage-hold design was
-  stopped before any work by an automated safety filter (false positive on this owner-device port); nothing was changed. Pending the
-  owner's choice (verification program / feedback / narrower retry).
+  stopped before any work by an automated safety filter (false positive on this owner-device port); nothing was changed. Redone 2026-12-06
+  as four separate tasks (see the entries above).
 
 ### iOS 17 on-storage install: plan (2026-12-06, off-phone, nothing run)
 Research `2026-12-06-install-plan/plan.md` (3 investigations + synthesis + skeptical review). Approach A: install from the proven

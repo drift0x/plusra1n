@@ -2681,3 +2681,10 @@ docs/research/ios17/SEP_TEST_PLAN.md: the iOS 16 SEP method (phone's own 15.8.8 
 writable xART) under the iOS 17 kernel, with nothing written to storage. The SEP gets a copy of the xART file in a small APFS
 disk image in RAM, on the E1 kernel (no NVMe driver, so no storage is reachable). Boot A copies xART read-only, Boot B runs
 the test, Boot C checks the real xART byte for byte. Plan only; nothing run. Details: REHOST.md.
+
+### iOS 17 install plan updated with the owner decisions (2026-12-06, off-phone)
+The install plan now lives in the repo (docs/research/ios17/INSTALL_PLAN.md). Folded in: no identity changes (iOS 17 expected to
+show the normal iPhone layout like iOS 16; T3 is a check, not a choice), Secure Enclave via the iOS 16 method with the RAM-only
+SEP test (T2) before any write and gating it, Mac space done, a read-only P0 capture before T2, the review points (strictly
+read-only P1, coarse before/after checks, E3/E4 own approvals, iBoot writes NVRAM), and links to the SEP plan, the storage-hold
+design and the trust-cache v2 code. The 16.7.16 install media is still on the Mac (no-loss way back kept). Details: REHOST.md.
