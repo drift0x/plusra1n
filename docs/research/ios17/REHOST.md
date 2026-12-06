@@ -2169,8 +2169,10 @@ Design: `plusra1n-research/ios17/2026-12-05-display/route2/d2-design.md` (checks
 `display-graft.json` (derived by `tools/derive_display_graft.py` on the d1 stage output 1d8b27cdf0aa..., a test re-derives it),
 `kernel_display_17.py` variants `d2` / `d3` (`--display d2|d3`, still needs `--gpu --gpu-shims`). Builds on k32ff35b2:
 - `d2` (B3) = d1 stages + graft + holds D0, PINOT, TOUCH, **ADBE** (`adbe0,s8000` → `adbe0-hold0`). Raw **6a8a6755ad90**
-  (6a8a6755ad9013acbe86d761007bd971416e29294f330a56cd311dc5ed82ad49).
+  (6a8a6755ad9013acbe86d761007bd971416e29294f330a56cd311dc5ed82ad49). *Superseded by the B4 fix: now be7543394e92, see
+  "Display D3 fix (not booted)".*
 - `d3` (B4) = d2 with the ADBE hold released. Raw **622e067624f0** (622e067624f0f6d87856dffd27d6aa1c58a7bc315a79091a97b6830fa7ad223d).
+  *Panicked at B4; superseded by the fix: now 2c560b480f20.*
 - d2 vs d1 (a986d9c415b3): only the AppleANXDPTX slot, 95 H9P words and the prelink XML differ (tested); d3 vs d2: 5 bytes of
   the XML (`adbe0-hold0` → `adbe0,s8000`: `-hold` vs `,s800`). d0/d1a/d1 outputs unchanged.
 
@@ -2280,7 +2282,8 @@ Known d3 side paths (safety review, 2026-12-05; none writes hardware before inte
   so the graft input there is 77e76058f485 (pre-display da551e83b679), not the tests' 1d8b27cdf0aa (stages run on the finished
   GPU kernel 32ff35b28d00). The first real build refused at the input pin. derive_display_graft.py gives an identical profile on
   both inputs; display-graft.json now pins the chain input and lists the test input under `also_derived_on`. The real `--display
-  d2` build output equals the reviewed d2: **6a8a6755ad90**.
+  d2` build output equals the reviewed d2: **6a8a6755ad90** (before the B4 fix; now be7543394e92, not yet confirmed on the
+  real chain).
 
 ### Display D1: Chestnut + Pinot re-hosted, Pinot/touch held (2026-12-05, off-phone, not booted)
 Names: the code's d0/d1a/d1 are not decision.md's. decision.md's "D0" is this Chestnut/Pinot stage (ladder B1/B2) and it
@@ -2316,7 +2319,94 @@ the buttons node's properties (an earlier note said so; wrong).
 B1 checklist (`d1a`): AppleChestnutDisplayPMU on display-pmu@27; 1 read of register 0x05; 0 writes; console, backlight (B0') and
 GPU test unchanged. B2 checklist (`d1`, only after B1 passes): the same, plus no ApplePinotLCD object.
 
-### Display B4: H9P start panics (null+8 read) — under diagnosis (2026-12-05, RAM-only)
+### Display D3 fix (not booted): DPBDriverV1 keeps H9P's secondary vtable group (2026-12-05, off-phone)
+Implements route2/b4-panic/diagnosis.md exactly. One variable against B4: 4 carrier instructions.
+- **Change (pinned old→new):** new profile array `graft.carrier_words`, applied in `build_carrier` after each function's
+  branch/fold rewrite, each word checked against the donor and the copied body before it is replaced:
+  donor 0x5d4bf64 `add x8,x8,#0x278` (0x9109e108) and 0x5d4bf68 `str x8,[x0,#0x40]` (0xf9002008) in the MetaClass
+  alloc+ctor copy, 0x5d4bfc0/0x5d4bfc4 (same words) in the constructor → `nop` (0xd503201f). Carrier sites 0x67ce4e8,
+  0x67ce4ec, 0x67ce544, 0x67ce548. The primary vptr store before each (`str x8,[x0]`) stays. H9P DPBDriver_Impl's
+  constructor 0x5d120dc (bound, called first) has already stored 0x6d62508 at +0x40, so the +0x40 subobject keeps H9P's
+  group: offset-to-top -0x40, RTTI 0, slots 0x5d12a60/a68 (`mov w0,#0 ; ret`), 0x5d12a70/a7c/a88 (`mov w0,#0xe00002c7 ;
+  ret`), word for word stock DPBDriverV2's answers. No new store, no layout change: sizes, meta vtable, the 95 H9P words
+  and computed_words are unchanged (the closure hashes donor functions, G-C1 unchanged).
+- **Profile record:** `graft.leaves.DPBDriverV1.secondary` = {offset 0x40, vt_add 0x278, offset_to_top -0x40, slots 5,
+  policy inherit_h9p, h9p_group 0x6d62508}. Both are written by tools/derive_display_graft.py (`SECONDARY`,
+  `CARRIER_WORDS`); the re-derivation on the chain input 77e76058 and on the tests input 1d8b27cd gives the identical
+  profile (test `test_profile_matches_its_derivation`).
+- **Gates added:**
+  - **G-C6** (`check_offset_to_top`, on the output): every carrier store of a value formed from a leaf (MetaClass)
+    vtable by a folded ADRP+ADD, optionally moved on by ADD/SUB immediates and MOV copies (`vptr_stores`; every 64-bit
+    store form: STR unsigned/STUR/pre/post-index, STP/STNP offset/pre/post-index). At +0 it must be a leaf primary
+    or MetaClass vptr (12 such stores); at +off≠0, [v-0x10] must be -off and [v-8] 0, and the leaf must have a secondary
+    record for off whose group the carrier emits (none does, so every such store is refused). For an inherit_h9p record:
+    the H9P group header is -off,0, its 5 slots are H9P code, and the bound H9P parent constructor stores it at +off.
+    Proven by test: the B4 layout (this d3 with the 4 old words written back) is refused with `G-C6: carrier
+    0xfffffff0067ce4ec stores 0xfffffff006f30cb8 (DPBDriverV1 vtable derived) at +0x40: offset-to-top
+    [0xfffffff006f30ca8] = 0x0`; the actual kd3 (622e067624f0) and kd2 (6a8a6755ad90) are refused with the same message
+    (checked off-test); with a forged -0x40 header it is still refused (group not emitted).
+  - **G-C2 extension:** the 16 bytes after each primary vtable, donor vs carrier. A non-zero donor header that differs in
+    the carrier is refused unless the leaf's record is inherit_h9p with that header. AAP/ADBE0/Dither: 0,0 both sides.
+  - **G-D1** (derive): a donor leaf whose primary vtable is followed by a secondary group (offset-to-top < 0, RTTI 0) is
+    refused unless `SECONDARY` lists it (inherit_h9p gated on the H9P group's header, slot count 5 = 5 and the parent
+    constructor's store); every ADD/SUB on a folded leaf-vtable register and every such store at +off≠0 in the closure
+    must be a pinned carrier word, and every pinned carrier word must be such a site (set equality, so a stale or extra
+    `CARRIER_WORDS` row cannot NOP an unrelated instruction). The closure has exactly those 4 sites (2 ADD, 2 STR).
+    Tested: without the policy, with only 2 of the 4 carrier words, or with an extra row (the kept primary store
+    0x5d4bf60), the derivation stops.
+  - G-IN3: each carrier word's `old` is checked against the donor (tested by mutation).
+- **Builds:** `d2` = **be7543394e92** (be7543394e92949a32a91923825c39afc420169d0cf468a6d97cc286aa55c1e4), `d3` =
+  **2c560b480f20** (2c560b480f20658fd600951a021c0d6198d660c7912dc4cbe55ad6ca15354f05). Each differs from the old
+  6a8a6755ad90 / 622e067624f0 in exactly 30 bytes: the 4 carrier words (16 bytes, 14 of which change) and the 16-byte
+  carrier LC_UUID. The graft on the chain input 77e76058 and on the tests input 1d8b27cd writes byte-identical carrier and
+  H9P segments (compared by VA), as before the fix, so the real `--display d2|d3` build should give these hashes
+  (the real chain build itself was not run here).
+- **Functional cost:** interface slot 0 of DPB now returns 0 (donor returned 1), so H9P 0x5d0a130 never selects DPB as the
+  active modulator: dynamic pixel backlight stays off; backlight stays under its normal control. The donor interface
+  overrides (0x5d4c8f0 setter; 0x5d4cd38/0x5d4cc40 → primary slots 75/76, which build 0x620-byte command buffers) are
+  no longer reachable from H9P.
+
+**Review (off-phone, static forward walk on 2c560b480f20, unslid):** no next fault and no out-of-scope write found on the
+walked paths. The crash site now calls 0x5d12a68 (returns 0, stored as a byte at 0x5d0c784); the rest of the 0x5d0c5dc loop
+is compares/strb only; 0x5d0a130 skips PRC (null: profile slot 14 nulled) and DPB (+0x40 slot 0 returns 0). AppleCLCD
+0x5d05214 calls DPB slots 41-44 (constants, stored only). AAP: slot 28 sets the initialized flag before own slot 33 writes
+AAP 0x0-0x430 and 0x480/484/488 x33 (inside extent 0x7a59ed8), so the AAP slot-35 guard is satisfied. ADBE0H8Driver own
+slots 28/29/30/33/34/41/42/45/61 write only its ADBE window via Block::write; its extra fields 0x60-0xb4 are u32/byte state,
+zero-filled. Dither: save/restore buffers exist before the loop; slot-23 consumer 0x5d229a4 null-checks; setBitReduction
+gets BitDepth 3 (the phone's devicetree has no `display-panel-bit-depth`). Every leaf write goes to `[this+0x10]`, window
+index ≤ 5 of the phone's 6; no Chestnut, Pinot, backlight, PMU/charger or storage write; ADBE reg 0x4 bit 30 (DPB enable)
+is set only when DPB is selected, which no longer happens.
+- **Known latent hang (not on the B4 path, not fixed):** the DPB turn-on (AppleMobileADBE0 vt+0xcd0 = 0x5d0a02c, type 11)
+  → H9P 0x5d124b8 → carrier slot 70 (0x67ce624) polls DPB register 0x1c with `IOSleep(1)` and no timeout. Its only caller
+  is AppleDisplayPipe::kernel_test_dpb (0x5cf9668 from 0x5cf8df4), userland-triggered. Left as is (capping the loop would be
+  a second variable); revisit if DPB is ever enabled.
+- **Not walked:** the IOMGF continuation after vt+0x900 (0x5cc9f20, vt+0x958, 0x5cca5c0, registerService and the matching
+  it starts, 0x5cca5dc, 0x5cca6bc); the interrupt event sources (0x5d0cb7c/cd1c/ce68/cf58) against disp0's interrupts; the
+  return of CM `[this+0x1a70]+0x60` slot 0 (stock H9P IOMFBColorManagerDriverH7, not grafted); timer action 0x5d0c914; the
+  H9P APB class on the 0x6500000/0x1c window.
+
+UNVERIFIED: the paths listed under "Not walked"; whether donor slots 75/76 would program DPB/backlight hardware (now
+unreachable); the real chain build hash (argued above, not run).
+
+**B4 retry checklist** (`--display d3`, kernel 2c560b480f20, RAM-only; first confirm the real build prints d2 be7543394e92 /
+d3 2c560b480f20, else stop): everything in the B4 checklist of "Display D2/D3" still applies. Expected now: no data abort
+at pc 0x774c26c / lr 0x5d0c784 (the DPB interface call lands in H9P stub 0x5d12a68); the 0x5d0c5dc loop completes (blocks
+12-18); AppleMobileADBE0 on disp0 with ADBEParamFIFO, ADPParamFIFO, IOMobileFramebuffer and one instance of each leaf;
+"backlight matching timed out, proceeding"; no lcd_enable provider; no ApplePinotLCD; Chestnut 0 writes; the console may
+blank. Stop on: any panic (photo it; a new pc/lr is a new finding, compare with the "Not covered" list in diagnosis.md), an
+SError/hang (bisect the S-fixes, then the route (b) trigger), a PipeUnitList error, any Pinot, Chestnut, backlight or touch
+activity. Never set `iomfb_RuntimeProperty_registerTraceEnable`. Known guard panics, report which one appears:
+"AAP turn on requested without initializing", "DitherDriverH6::setBitReduction called with", "no ADP parameter FIFO!"
+(ADBE0Driver_Impl::init_adp_param_fifo: ADPParamFIFO missing; only on the swap/timing path). A silent hang after
+AppleMobileADBE0 starts is unlikely to be the DPB poll (DPB stays inert).
+
+- **Forward-walk review (not blocking B4):** no next fault and no write outside the disp0 windows or to Chestnut/Pinot/backlight/PMU/
+  storage on the walked start path. Known side paths: (1) a DPB turn-on (only via AppleDisplayPipe::kernel_test_dpb, userland-triggered)
+  reaches carrier slot 70, which polls DPB register 0x1c with IOSleep(1) and no timeout: a hang if DPB is ever enabled; (2) a panic
+  "no ADP parameter FIFO!" (carrier init_adp_param_fifo, swap/timing path) means ADPParamFIFO is missing. Not walked: the IOMGF
+  continuation after vt+0x900, interrupt event-source indices, the CM +0x60 slot 0 return, timer 0x5d0c914.
+
+### Display B4: H9P start panics (null+8 read) — diagnosed, fix built (2026-12-05, RAM-only)
 Kernel 622e067624f0 (`--display d3` = d2 with the ADBE hold released), booted RAM-only. No SSH; the panic stayed on the iBoot
 framebuffer (photo + transcript `2026-12-05-display-b4/`): Kernel data abort, ESR 0x96000005, FAR 0x8; unslid pc 0xfffffff00774c26c
 (XNU core text), lr 0xfffffff005d0c784 (H9P); bt H9P 0x5d0c784 ← 0x5d07b00 ← 0x5d07028 ← 0x5cc9f04 ← 0x5cf3560 ← XNU 0x77bf610 ….
@@ -2331,7 +2421,7 @@ the MetaClass vtable right after, so +0x40 pointed into the MetaClass vtable: sl
 (`b 0x774c248`, OSMetaClass::~OSMetaClass), which loaded [obj+0x48]=0 and read [0+8]. H9P's own DPBDriver_Impl constructor
 (0x5d120dc) had already stored the correct group 0x6d62508 there. Fix: NOP the 4 carrier words of the secondary-vptr store, keeping
 H9P's group (stubs `mov w0,#0; ret` / kIOReturnUnsupported, identical to stock DPBDriverV2's), plus gates for secondary vtable groups.
-Effect: dynamic pixel backlight stays off. kd2 had the same layout (unreached in B3).
+Effect: dynamic pixel backlight stays off. kd2 had the same layout (unreached in B3). Built: "Display D3 fix (not booted)".
 
 ### Display B3: graft loads cleanly, display driver still held (2026-12-05, RAM-only)
 Kernel 6a8a6755ad90 (`--display d2`: d1 + the H8 leaf graft in the carrier `com.plusra1n.driver.H8DisplayLeaves`, 95 pinned H9P

@@ -18,7 +18,14 @@ What it derives, and the rule it uses for each part:
 - parent_vtables: whole donor vtable objects (address point - 0x10, 2 + slots words) of every non-leaf class the leaves
   name, bound to the H9P vtable object of the same class (slot counts and class sizes equal, gated);
 - iomgf: the two IOMobileGraphicsFamily functions and one data word (route2/d2-design.md §3.5);
-- extents: data objects whose size the code fixes (the indexed tables), pinned with the instruction that bounds them.
+- extents: data objects whose size the code fixes (the indexed tables), pinned with the instruction that bounds them;
+- secondary (per leaf, B4 diagnosis route2/b4-panic/diagnosis.md): a donor leaf whose primary vtable is followed by a
+  secondary-base vtable group (offset-to-top < 0, RTTI 0, then code slots) must be listed in SECONDARY with a policy;
+  `inherit_h9p` keeps the H9P parent constructor's group (gated: same header and slot count, stored by the bound H9P
+  parent constructor at +offset);
+- carrier_words: pinned old -> new donor words rewritten in the carrier copy (CARRIER_WORDS; old read from the donor).
+  G-D1: every vtable-derived ADD (an `add xR,xR,#imm` on the register of a folded leaf vtable ADRP+ADD) and every store
+  of a leaf-vtable-derived value at +off != 0 in the closure must be a carrier word of a leaf with a secondary record.
 Then the module's analysis (kernel_display_graft_17.Graft) runs on it and the closure it finds (functions with their
 donor sha256, data objects) is written as `derived`, so the builder can refuse any drift.
 
@@ -62,6 +69,16 @@ EXTENTS = {  # sizes fixed by the code that indexes them
     '0xfffffff006dc07b8': {'size': 0x50, 'why': 'LUT 0x5d4af24: cmp w1,#9 ; b.hi ; ldr x8,[x8,w1,sxtw #3] (10 transfer '
                                                'functions)'},
 }
+SECONDARY = {  # route2/b4-panic/diagnosis.md: the leaf adds no fields (size 152 = H9P DPBDriver_Impl 152), so its +0x40
+    # subobject is exactly H9P DPBDriver_Impl's, whose constructor 0x5d120dc already installs this group
+    'DPBDriverV1': {'policy': 'inherit_h9p', 'h9p_group': '0xfffffff006d62508'},
+}
+CARRIER_WORDS = [  # (donor, old, new, why): NOP the leaf's secondary-vptr store (the group is not grafted)
+    ('0xfffffff005d4bf64', '0x9109e108', '0xd503201f', 'DPBDriverV1 alloc-ctor: add x8,x8,#0x278 (2nd vptr; group not grafted)'),
+    ('0xfffffff005d4bf68', '0xf9002008', '0xd503201f', 'DPBDriverV1 alloc-ctor: str x8,[x0,#0x40] -> keep H9P DPBDriver_Impl 0x6d62508'),
+    ('0xfffffff005d4bfc0', '0x9109e108', '0xd503201f', 'DPBDriverV1 ctor: add x8,x8,#0x278'),
+    ('0xfffffff005d4bfc4', '0xf9002008', '0xd503201f', 'DPBDriverV1 ctor: str x8,[x0,#0x40] -> keep H9P 0x6d62508'),
+]
 
 
 def h(v):
@@ -103,6 +120,9 @@ def derive(donor, kernel, c16: dict, c17: dict, spec: dict) -> dict:
         require(v17[parent]['slots'] == v16[parent]['slots'], f'{parent}: slot counts differ.')
         # The leaf lays its own fields after the parent's: the H9P parent must have the donor parent's size.
         require(int(m17[parent]['size'], 16) == int(m16[parent]['size'], 16), f'{parent}: class sizes differ.')
+        sec = _secondary(dn, kernel, c, int(v['vtable'], 16), v['slots'], CTORS[parent][1])
+        if sec:
+            leaves[c]['secondary'] = sec
     bind_code, bind_data, parents = {}, {}, {}
     for cls, (a, b) in CTORS.items():
         require(_stores(dn, a, int(v16[cls]['vtable'], 16)), f'R-ctor: donor {a:#x} does not store {cls} vtable.')
@@ -117,8 +137,13 @@ def derive(donor, kernel, c16: dict, c17: dict, spec: dict) -> dict:
         parents[cls] = {'donor': h(int(v16[cls]['vtable'], 16) - 0x10), 'h9p': h(int(v17[cls]['vtable'], 16) - 0x10),
                         'bytes': 0x10 + 8 * v16[cls]['slots']}
     g = spec.setdefault('graft', {})
+    carrier_words = []
+    for a, old, new, why in CARRIER_WORDS:
+        require(u(donor, int(a, 16)) == int(old, 16), f'carrier word {a}: donor is {u(donor, int(a, 16)):#010x}, not {old}.')
+        carrier_words.append({'donor': a, 'old': old, 'new': new, 'why': why})
     g.update(leaves=leaves, bind_code=bind_code, bind_data=bind_data, parent_vtables=parents, iomgf=IOMGF_MAP,
-             extents=EXTENTS, donor_vtables=sorted(v['vtable'] for v in c16[H8]['vtables']), lut_private=LUT)
+             extents=EXTENTS, donor_vtables=sorted(v['vtable'] for v in c16[H8]['vtables']), lut_private=LUT,
+             carrier_words=carrier_words)
     for a, r in bind_code.items():
         if r['rule'].startswith('R-ctor'):
             r['donor_head'] = donor.read(int(a, 16), 16).hex()
@@ -126,6 +151,7 @@ def derive(donor, kernel, c16: dict, c17: dict, spec: dict) -> dict:
     for a, r in g['iomgf'].items():
         r['k17_head'] = kernel.read(int(r['k17'], 16), 16).hex()
     graft = Graft(dn, kernel, spec)
+    _gate_d1(dn, graft, leaves, carrier_words)
     spec['derived'] = {'functions': graft.function_list(), 'objects': graft.object_list(),
                        'code_bytes': graft.code_bytes()}
     _h9p(spec, kernel, donor)
@@ -204,6 +230,66 @@ def _h9p(spec, kernel, donor):
     }
     for f in spec['h9p']['fixes']:
         require(u(kernel, f['va']) == int(f['old'], 16), f"fix {f['va']}")
+
+
+def _secondary(dn, kernel, c, vt, slots, h9p_ctor):
+    """The leaf's `secondary` record, or None. A donor secondary group follows the primary slots: offset-to-top (a small
+    negative), RTTI 0, then donor code pointers. Refused unless SECONDARY lists the leaf (and refused if it lists a leaf
+    without one); inherit_h9p is gated on the H9P group: same header, same slot count, stored at +offset by the bound
+    H9P parent constructor."""
+    from plusra1n.kernel_display_graft_17 import _q_signed, vptr_stores
+    from plusra1n.kernel_transplant import owner, owner_ranges
+    ott, rtti = _q_signed(dn.q(vt + 8 * slots)), dn.q(vt + 8 * slots + 8)
+    if not -0x10000 < ott < 0:
+        require(ott == 0 and c not in SECONDARY, f'{c}: header after the primary vtable is {ott:#x} (SECONDARY lists it: '
+                                                 f'{c in SECONDARY}).')
+        return None
+    require(rtti == 0, f'{c}: secondary group RTTI word {rtti:#x}.')
+    require(c in SECONDARY, f'G-D1: {c} has a secondary vtable group (offset-to-top {ott:#x}) that the graft does not '
+                            f'model; add a SECONDARY policy.')
+    n, at = 0, vt + 8 * slots + 0x10
+    while at + 8 * n in dn.relocs and dn.T0 <= dn.q(at + 8 * n) < dn.T1:
+        n += 1
+    pol = SECONDARY[c]
+    require(pol['policy'] == 'inherit_h9p', f'{c}: secondary policy {pol["policy"]} is not implemented.')
+    g = int(pol['h9p_group'], 16)
+    q = lambda a: struct.unpack('<Q', kernel.read(a, 8))[0]
+    ranges = owner_ranges(kernel)
+    require(_q_signed(q(g - 0x10)) == ott and q(g - 8) == 0, f'{c}: H9P group {g:#x} header differs from the donor.')
+    m = 0
+    while owner(ranges, q(g + 8 * m))[0] == H9P:
+        m += 1
+    require(m == n, f'{c}: H9P group {g:#x} has {m} slots, the donor group {n}.')
+    st, _ = vptr_stores(lambda p: struct.unpack('<I', kernel.read(p, 4))[0], h9p_ctor, h9p_ctor + 0x40, lambda x: True)
+    require(any(s['value'] == g and s['off'] == -ott for s in st), f'{c}: H9P {h9p_ctor:#x} does not store {g:#x} at +{-ott:#x}.')
+    return {'offset': h(-ott), 'vt_add': h(8 * slots + 0x10), 'offset_to_top': h(ott), 'slots': n,
+            'policy': pol['policy'], 'h9p_group': pol['h9p_group']}
+
+
+def _gate_d1(dn, graft, leaves, carrier_words):
+    """G-D1: in the copied closure, every ADD/SUB on a register holding a folded leaf (MetaClass) vtable address, and
+    every store of such a value at +off != 0, is a pinned carrier word of a leaf with a secondary record; and every
+    pinned carrier word is such a site (no stale or extra CARRIER_WORDS row may rewrite an unrelated instruction)."""
+    from plusra1n.kernel_display_graft_17 import vptr_stores
+    rng = []
+    for c, lf in leaves.items():
+        for key, n in (('vtable', lf['slots']), ('meta_vtable', 14)):
+            vt = int(lf[key], 16)
+            rng.append((vt - 0x10, vt + 8 * n, c))
+    cls = lambda x: next((c for a, b, c in rng if a <= x < b), None)
+    pinned = {int(r['donor'], 16) for r in carrier_words}
+    seen = set()
+    for f, e in sorted(graft.fns.items()):
+        stores, adds = vptr_stores(dn.w, f, e, lambda x: cls(x) is not None)
+        sites = [(a['pc'], a['origin'], 'add') for a in adds] + [(s['pc'], s['origin'], f"store +{s['off']:#x}")
+                                                                 for s in stores if s['off']]
+        for pc, o, what in sites:
+            c = cls(o)
+            require('secondary' in leaves[c] and pc in pinned,
+                    f'G-D1: {pc:#x} ({what}) derives an address from the {c} vtable {o:#x}: unmodelled secondary group.')
+            seen.add(pc)
+    require(seen == pinned, f'G-D1: pinned carrier words {sorted(hex(x) for x in pinned - seen)} are not secondary-vptr '
+                            f'sites (stale CARRIER_WORDS rows).')
 
 
 def _names(dn, f, target):

@@ -22,8 +22,12 @@ PROFILE = ROOT / 'profiles/targets/n66ap-21H461/display-graft.json'
 CARRIER, H9P = 'com.plusra1n.driver.H8DisplayLeaves', 'com.apple.driver.AppleMobileDispH9P'
 SLOT = 'com.apple.driver.AppleANXDPTX'
 D1_SHA = 'a986d9c415b3d7840fa40569f1cb68c65025086ed7456c9259c26ff9067762a0'
-D2_SHA = '6a8a6755ad9013acbe86d761007bd971416e29294f330a56cd311dc5ed82ad49'
-D3_SHA = '622e067624f0f6d87856dffd27d6aa1c58a7bc315a79091a97b6830fa7ad223d'
+# B4 fix (route2/b4-panic/diagnosis.md): DPBDriverV1's secondary-vptr store NOPed. Before it: d2 6a8a6755ad90 (B3),
+# d3 622e067624f0 (B4, panicked). The new outputs differ from those only in the 4 carrier words and the carrier LC_UUID.
+D2_SHA = 'be7543394e92949a32a91923825c39afc420169d0cf468a6d97cc286aa55c1e4'
+D3_SHA = '2c560b480f20658fd600951a021c0d6198d660c7912dc4cbe55ad6ca15354f05'
+B4_WORDS = {0xfffffff005d4bf64: 0x9109e108, 0xfffffff005d4bf68: 0xf9002008,      # donor -> old word (add #0x278 ;
+            0xfffffff005d4bfc0: 0x9109e108, 0xfffffff005d4bfc4: 0xf9002008}      # str x8,[x0,#0x40]), both ctors
 HAVE_XCRUN = shutil.which('xcrun') is not None
 
 
@@ -72,6 +76,40 @@ class ProfileTests(unittest.TestCase):
         w = self.spec['h9p']['computed_words']
         self.assertEqual((w['0xfffffff005cec514'], w['0xfffffff005cec760'], w['0xfffffff005cec570'], w['0xfffffff005cec4fc']),
                          ('0x52801700', '0x52800b00', '0x52801300', '0x52800900'))
+
+    def test_dpb_secondary_group_is_inherited_and_its_store_nopped(self):
+        # B4 (route2/b4-panic/diagnosis.md): the donor DPBDriverV1 has a secondary group at vt+0x268 (-0x40, 0, 5 slots);
+        # the carrier keeps H9P DPBDriver_Impl's group 0x6d62508 and NOPs the leaf's own +0x40 store in both constructors
+        leaves = self.spec['graft']['leaves']
+        self.assertEqual(leaves['DPBDriverV1']['secondary'], {
+            'offset': '0x40', 'vt_add': '0x278', 'offset_to_top': '-0x40', 'slots': 5, 'policy': 'inherit_h9p',
+            'h9p_group': '0xfffffff006d62508'})
+        self.assertEqual([c for c, r in leaves.items() if 'secondary' in r], ['DPBDriverV1'])
+        cw = self.spec['graft']['carrier_words']
+        self.assertEqual({int(r['donor'], 16): int(r['old'], 16) for r in cw}, B4_WORDS)
+        self.assertTrue(all(r['new'] == '0xd503201f' for r in cw))
+
+    def test_vptr_stores_tracks_the_derived_secondary_vptr(self):
+        from plusra1n.kernel_display_graft_17 import vptr_stores
+        # adrp x8,#0 ; add x8,x8,#0x100 ; str x8,[x0] ; add x8,x8,#0x278 ; str x8,[x0,#0x40] ; bl ; str x8,[x0,#8]
+        words = [0x90000008, 0x91040108, 0xf9000008, 0x9109e108, 0xf9002008, 0x94000000, 0xf9000408]
+        blob = struct.pack(f'<{len(words)}I', *words)
+        st, adds = vptr_stores(lambda pc: struct.unpack_from('<I', blob, pc)[0], 0, len(blob), lambda v: v == 0x100)
+        self.assertEqual([(s['pc'], s['value'], s['off'], s['origin']) for s in st], [(8, 0x100, 0, 0x100), (16, 0x378, 0x40, 0x100)])
+        self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0x378)])
+
+    def test_vptr_stores_follows_mov_sub_and_every_store_form(self):
+        from plusra1n.kernel_display_graft_17 import vptr_stores
+        # adrp x8,#0 ; add x8,x8,#0x100 ; mov x9,x8 ; sub x10,x9,#0x10 ; stur x10,[x0,#-8] ; str x9,[x1,#16]!
+        # ; stp x8,x9,[x2],#16 ; stnp x10,x8,[x3,#32] ; mov x9,x4 ; str x9,[x5]
+        words = [0x90000008, 0x91040108, 0xaa0803e9, 0xd100412a, 0xf81f800a, 0xf8010c29, 0xa8812448, 0xa802206a,
+                 0xaa0403e9, 0xf90000a9]
+        blob = struct.pack(f'<{len(words)}I', *words)
+        st, adds = vptr_stores(lambda pc: struct.unpack_from('<I', blob, pc)[0], 0, len(blob), lambda v: v == 0x100)
+        self.assertEqual([(s['pc'], s['value'], s['base'], s['off']) for s in st],
+                         [(16, 0xf0, 0, -8), (20, 0x100, 1, 16), (24, 0x100, 2, 0), (24, 0x100, 2, 8),
+                          (28, 0xf0, 3, 32), (28, 0x100, 3, 40)])
+        self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0xf0)])
 
     def test_dither_slot_23_list_is_nulled(self):
         # DitherDriverH6 inherits slot 31 (0x5d229a4, the slot-23 list writer): safe only with profile slot 23 null
@@ -227,7 +265,11 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(g['carrier']['calls'], {'xnu': 73, 'iomgf': 12, 'bound': 16, 'code': 35})
         self.assertLessEqual(g['carrier']['fit']['__DATA']['used'], 0x698)                  # d2-design.md §8 item 2
         self.assertEqual(g['h9p_words'], 95)
+        self.assertEqual(g['carrier']['carrier_words'], 4)
+        self.assertEqual(g['input_gates']['carrier_words'], 4)
         rg = g['result_gates']
+        self.assertEqual(rg['offset_to_top'], {'vptr_stores': 12, 'inherited_groups': {'DPBDriverV1': '0xfffffff006d62508'}})
+        self.assertEqual(rg['secondary_inherited'], ['DPBDriverV1'])
         self.assertEqual(rg['own_slots'], {'AAPDriverH8': 12, 'ADBE0H8Driver': 33, 'DitherDriverH6': 12, 'DPBDriverV1': 48})
         self.assertEqual(set(rg['external_branches']), {'XNU', H9P, 'com.apple.iokit.IOMobileGraphicsFamily'})
         self.assertEqual(rg['adp_1054_stores'], ['0xfffffff005cfdbf0'])
@@ -370,6 +412,73 @@ class BuildTests(unittest.TestCase):
         with self.assertRaisesRegex(PortError, 'G-REL'):
             result_gates(self.kc2, self.kc1, built['layout'], graft, self.spec, built['relocs'][:-1])
 
+    def _built(self, spec=None):
+        from plusra1n.kernel_display_graft_17 import Donor, Graft, Layout
+        graft = Graft(Donor(self.donor), self.kstaged, spec or self.spec)
+        return graft, Layout(self.kstaged, graft)
+
+    def test_b4_dpb_secondary_store_is_nopped_and_h9p_group_kept(self):
+        from plusra1n.kernel_display_graft_17 import NOP
+        graft, L = self._built()
+        sites = {a: L.new(a) for a in B4_WORDS}
+        self.assertEqual(sorted(sites.values()), [0xfffffff0067ce4e8, 0xfffffff0067ce4ec, 0xfffffff0067ce544, 0xfffffff0067ce548])
+        for a, c in sites.items():
+            self.assertEqual(struct.unpack('<I', self.kc2.read(c, 4))[0], NOP)
+            self.assertEqual(struct.unpack('<I', self.donor.read(a, 4))[0], B4_WORDS[a])
+        # the primary vptr store before each (str x8,[x0]) is kept; the slot-12 thunk still lands on the carrier ctor
+        for c in (0xfffffff0067ce4e4, 0xfffffff0067ce540):
+            self.assertEqual(struct.unpack('<I', self.kc2.read(c, 4))[0], 0xf9000008)
+        # H9P DPBDriver_Impl's group: offset-to-top -0x40, RTTI 0, 5 H9P stubs (mov w0,#0 / kIOReturnUnsupported ; ret)
+        q = lambda a: struct.unpack('<Q', self.kc2.read(a, 8))[0]
+        self.assertEqual((q(0xfffffff006d62508 - 0x10), q(0xfffffff006d62508 - 8)), ((-0x40) & (1 << 64) - 1, 0))
+        self.assertEqual([q(0xfffffff006d62508 + 8 * i) for i in range(5)],
+                         [0xfffffff005d12a60, 0xfffffff005d12a68, 0xfffffff005d12a70, 0xfffffff005d12a7c, 0xfffffff005d12a88])
+
+    def test_g_c6_refuses_the_b4_layout(self):
+        # the B4 kernel (622e067624f0) = this d3 with the 4 old words back (same layout): its +0x40 store points at
+        # vt+0x278 = the MetaClass vtable header (0, 0), not an offset-to-top -0x40 group
+        from plusra1n.kernel_display_graft_17 import check_offset_to_top
+        from plusra1n.kc import KC
+        graft, L = self._built()
+        self.assertEqual(check_offset_to_top(self.kc3, L, graft),
+                         {'vptr_stores': 12, 'inherited_groups': {'DPBDriverV1': '0xfffffff006d62508'}})
+        bad = bytearray(self.d3)
+        for a, old in B4_WORDS.items():
+            o = self.kc3.offset(L.new(a))
+            bad[o:o + 4] = struct.pack('<I', old)
+        (self.temp / 'b4.raw').write_bytes(bad)
+        with self.assertRaisesRegex(PortError, r'G-C6: carrier 0xfffffff0067ce4ec stores 0xfffffff006f30cb8 .* at \+0x40: '
+                                               r'offset-to-top \[0xfffffff006f30ca8\] = 0x0'):
+            check_offset_to_top(KC(self.temp / 'b4.raw'), L, graft)
+        # with a proper -0x40, 0 header there the store is still refused: the profile does not emit the group
+        hdr = self.kc3.offset(0xfffffff006f30ca8)
+        bad[hdr:hdr + 8] = ((-0x40) & (1 << 64) - 1).to_bytes(8, 'little')
+        (self.temp / 'b4h.raw').write_bytes(bad)
+        with self.assertRaisesRegex(PortError, 'whose group is not emitted'):
+            check_offset_to_top(KC(self.temp / 'b4h.raw'), L, graft)
+
+    def test_secondary_and_carrier_word_drift_is_refused(self):
+        from plusra1n.kernel_display_graft_17 import apply_graft, result_gates
+        bad = copy.deepcopy(self.spec)
+        bad['graft']['carrier_words'][1]['old'] = '0xf9000008'
+        with self.assertRaisesRegex(PortError, 'G-IN3: donor carrier word'):
+            apply_graft(self.staged, self.kstaged, self.donor, bad, self.temp)
+        # G-C2 extension: without the secondary record the donor header -0x40,0 after DPBDriverV1's slots is refused
+        bad = copy.deepcopy(self.spec)
+        del bad['graft']['leaves']['DPBDriverV1']['secondary']
+        graft, L = self._built(bad)
+        from plusra1n.kernel_display_graft_17 import build_carrier
+        built = build_carrier(self.staged, self.kstaged, graft, bad)
+        with self.assertRaisesRegex(PortError, 'G-C2: DPBDriverV1 donor header'):
+            result_gates(self.kc2, self.kc1, built['layout'], graft, bad, built['relocs'])
+        # a wrong H9P group is refused by G-C6
+        bad = copy.deepcopy(self.spec)
+        bad['graft']['leaves']['DPBDriverV1']['secondary']['h9p_group'] = '0xfffffff006d622b8'
+        graft, L = self._built(bad)
+        from plusra1n.kernel_display_graft_17 import check_offset_to_top
+        with self.assertRaisesRegex(PortError, 'G-C6: DPBDriverV1 H9P group'):
+            check_offset_to_top(self.kc2, L, graft)
+
     def test_carrier_reparses_with_classes_views_and_kaslr(self):
         from plusra1n.kernel_chestnut import relocations
         from plusra1n.kernel_pcie_17 import class_name_owners
@@ -394,6 +503,29 @@ class BuildTests(unittest.TestCase):
         derive_display_graft.derive(self.donor, self.kstaged, json.loads((PIPE / 'c16.json').read_text()),
                                     json.loads((PIPE / 'c17.json').read_text()), fresh)
         self.assertEqual(fresh, self.spec)
+
+    @unittest.skipUnless(PIPE.is_dir(), 'route2 pipe/ class tables not present')
+    def test_derive_refuses_an_unmodelled_secondary_group(self):
+        # G-D1: without the SECONDARY policy, or without the pinned carrier words, the derivation stops
+        sys.path.insert(0, str(ROOT / 'tools'))
+        import derive_display_graft as dd
+        c16, c17 = (json.loads((PIPE / n).read_text()) for n in ('c16.json', 'c17.json'))
+        saved = dd.SECONDARY, dd.CARRIER_WORDS
+        try:
+            dd.SECONDARY = {}
+            with self.assertRaisesRegex(PortError, 'G-D1: DPBDriverV1 has a secondary vtable group'):
+                dd.derive(self.donor, self.kstaged, c16, c17, copy.deepcopy(self.spec))
+            dd.SECONDARY, dd.CARRIER_WORDS = saved[0], saved[1][:2]
+            with self.assertRaisesRegex(PortError, r'G-D1: 0xfffffff005d4bfc0 \(add\) derives an address from the DPBDriverV1'):
+                dd.derive(self.donor, self.kstaged, c16, c17, copy.deepcopy(self.spec))
+            # an extra row (here the kept primary vptr store 0x5d4bf60, old word read from the donor) is refused
+            old = struct.unpack('<I', self.donor.read(0xfffffff005d4bf60, 4))[0]
+            self.assertEqual(old, 0xf9000008)
+            dd.CARRIER_WORDS = saved[1] + [('0xfffffff005d4bf60', f'{old:#010x}', '0xd503201f', 'stale row')]
+            with self.assertRaisesRegex(PortError, r"G-D1: pinned carrier words \['0xfffffff005d4bf60'\] are not"):
+                dd.derive(self.donor, self.kstaged, c16, c17, copy.deepcopy(self.spec))
+        finally:
+            dd.SECONDARY, dd.CARRIER_WORDS = saved
 
 
 if __name__ == '__main__':

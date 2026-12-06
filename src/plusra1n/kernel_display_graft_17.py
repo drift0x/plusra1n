@@ -34,6 +34,11 @@ What the builder does (every step refuses on any mismatch):
    register fixes S1-S5 of route2/b-regs with the reviewers' corrections (S4: only 0x5cfd958 is NOPed; 0x5cfdbf0 is
    H8's formula and stays; S3c bit 12 is NOPed on the pinned equivalence of 0x5cfdb88..0x5cfdbe0 with H8 0x5d20498..
    0x5d204d0 and the two vector tables).
+B4 fix (route2/b4-panic/diagnosis.md): DPBDriverV1's donor constructors also store vt+0x278, the donor's secondary-base
+vtable group, at obj+0x40; the carrier emits only primary slots (the MetaClass vtable follows), so that store is NOPed
+through the pinned `graft.carrier_words` and the subobject keeps H9P DPBDriver_Impl's group (the leaf's `secondary`
+record, policy inherit_h9p). Gates: G-C6 (check_offset_to_top) on every carrier vtable-derived store, the G-C2 header
+check after each primary vtable, and G-D1 in tools/derive_display_graft.py.
 A built kernel is not a tested one: B3 (d2) then B4 (d3), RAM-only, one variable per boot.
 """
 import base64
@@ -286,6 +291,82 @@ def encode_fold(w: int, nxt: int, kind: str, pc: int, target: int) -> tuple[int,
     return encode_adrp(w, pc, target & ~0xfff), use
 
 
+def _q_signed(v: int) -> int:
+    return v - (1 << 64) if v >> 63 else v
+
+
+def vptr_stores(word, f: int, e: int, origin) -> tuple[list[dict], list[dict]]:
+    """Vtable-pointer stores in the code [f, e) (G-D1 on the donor, G-C6 on the output; B4 diagnosis).
+
+    Tracks every value formed by an ADRP xR ; ADD xR,xR,#lo12 pair whose target `origin(v)` accepts, moved on by
+    ADD / SUB (immediate, unshifted or lsl 12) on a tracked register (the derived address of a secondary vtable group:
+    `add x8,x8,#0x278` after the folded leaf vtable) and copied by MOV (ORR xD,xzr,xM). Returns (stores, adds):
+    stores = every 64-bit store of a tracked value, as {'pc', 'value', 'origin' (the ADRP+ADD target), 'base', 'off',
+    'adds' (the ADD/SUB pcs)}, for STR (unsigned offset, STUR, pre-index at +imm, post-index at +0) and STP (signed
+    offset, pre-index, post-index at +0); a store with base writeback ends a tracked base. adds = every such ADD/SUB as
+    {'pc', 'value', 'origin'}. Straight-line scan: B/RET/BR end every tracked value, BL/BLR end x0..x18, a conditional
+    branch keeps them (fall-through); any other instruction whose destination field names a tracked register (except a
+    store, whose low field is a source) ends that register."""
+    from .kernel_chestnut import adrp_page
+    tracked, stores, adds = {}, [], []
+    pc = f
+    while pc < e:
+        w = word(pc)
+        t, k = btarget(w, pc)
+        if is_adrp(w) and pc + 4 < e:
+            n = word(pc + 4)
+            rd = w & 31
+            if is_add_imm64(n) and (n >> 22) & 1 == 0 and (n >> 5) & 31 == rd and n & 31 == rd:
+                v = adrp_page(w, pc) + ((n >> 10) & 0xfff)
+                if origin(v):
+                    tracked[rd] = (v, [], v)
+                else:
+                    tracked.pop(rd, None)
+                pc += 8
+                continue
+            tracked.pop(rd, None)
+        elif w & 0xbf800000 == 0x91000000 and (w >> 5) & 31 in tracked and (w >> 5) & 31 != 31 and w & 31 != 31:
+            # add / sub xD, xN, #imm (64-bit, no flags)
+            v, path, o = tracked[(w >> 5) & 31]
+            imm = ((w >> 10) & 0xfff) << (12 if (w >> 22) & 1 else 0)
+            v = v - imm if (w >> 30) & 1 else v + imm
+            tracked[w & 31] = (v, path + [pc], o)
+            adds.append({'pc': pc, 'value': v, 'origin': o})
+        elif w & 0xffe0ffe0 == 0xaa0003e0:                                   # mov xD, xM (orr xD, xzr, xM)
+            if (w >> 16) & 31 in tracked:
+                tracked[w & 31] = tracked[(w >> 16) & 31]
+            else:
+                tracked.pop(w & 31, None)
+        elif w & 0xffc00000 == 0xf9000000 or w & 0xffe00000 == 0xf8000000 and (w >> 10) & 3 != 2:
+            if w & 0xffc00000 == 0xf9000000:                                 # str xT, [xN, #imm]
+                off = ((w >> 10) & 0xfff) * 8
+            else:                                                            # stur / str pre-index / str post-index
+                off = 0 if (w >> 10) & 3 == 1 else _signed((w >> 12) & 0x1ff, 9)
+            if w & 31 in tracked:
+                v, path, o = tracked[w & 31]
+                stores.append({'pc': pc, 'value': v, 'origin': o, 'base': (w >> 5) & 31, 'off': off, 'adds': path})
+            if w & 0xffe00000 == 0xf8000000 and (w >> 10) & 1:              # writeback
+                tracked.pop((w >> 5) & 31, None)
+        elif w & 0xfe400000 == 0xa8000000:                                   # stp / stnp xT, xT2, [xN, #imm] (any mode)
+            off = 0 if (w >> 23) & 3 == 1 else _signed((w >> 15) & 0x7f, 7) * 8
+            for j, r in enumerate((w & 31, (w >> 10) & 31)):
+                if r in tracked:
+                    v, path, o = tracked[r]
+                    stores.append({'pc': pc, 'value': v, 'origin': o, 'base': (w >> 5) & 31, 'off': off + 8 * j, 'adds': path})
+            if (w >> 23) & 3 in (1, 3):                                      # writeback
+                tracked.pop((w >> 5) & 31, None)
+        elif k in ('b',) or is_ret_or_br(w):
+            tracked.clear()
+        elif k == 'bl' or w & 0xfffffc1f == 0xd63f0000:
+            tracked = {r: x for r, x in tracked.items() if r >= 19}
+        elif k == 'cond':
+            pass
+        elif w & 31 in tracked and not (w & 0x0a000000 == 0x08000000 and not (w >> 22) & 1):
+            tracked.pop(w & 31)                       # written (any destination use; stores excepted)
+        pc += 4
+    return stores, adds
+
+
 class Graft:
     """The analysis of the donor closure (step 1-2). `spec` is display-graft.json."""
 
@@ -301,6 +382,8 @@ class Graft:
         self.parent_vtables = {h(r['donor']): (h(r['h9p']), r['bytes'], c) for c, r in g['parent_vtables'].items()}
         self.iomgf = {h(a): h(b['k17']) for a, b in g['iomgf'].items()}
         self.extents = {h(a): r['size'] for a, r in g['extents'].items()}
+        # pinned old -> new donor words rewritten in the carrier copy (B4 fix: DPBDriverV1's secondary-vptr store)
+        self.carrier_words = {h(r['donor']): (h(r['old']), h(r['new']), r['why']) for r in g.get('carrier_words', [])}
         self.boundaries = self._boundaries()
         self.fns = {}            # donor start -> end
         self.objects = {}        # donor addr -> (kind, size, info)
@@ -734,7 +817,9 @@ def build_carrier(kernel: bytes, k, graft: Graft, spec: dict) -> dict:
         write(slot[name]['addr'], bytes(slot[name]['size']))
     write(L.head, k.read(L.head, L.header_len))                    # the slot's own header, rewritten below
     # code
-    record = {'calls': {'xnu': 0, 'iomgf': 0, 'bound': 0, 'code': 0}, 'folds': {}}
+    record = {'calls': {'xnu': 0, 'iomgf': 0, 'bound': 0, 'code': 0}, 'folds': {}, 'carrier_words': 0}
+    for pc in graft.carrier_words:
+        require(any(f <= pc < e for f, e in graft.fns.items()), f'Graft: carrier word {pc:#x} is not in a copied function.')
     for f, e in sorted(graft.fns.items()):
         np0 = L.fn[f]
         body = bytearray(d.read(f, e - f))
@@ -753,6 +838,14 @@ def build_carrier(kernel: bytes, k, graft: Graft, spec: dict) -> dict:
                 new = L.new(a)
                 struct.pack_into('<II', body, i, *encode_fold(w, nxt, fk, npc, new))
                 record['folds'][fk] = record['folds'].get(fk, 0) + 1
+        for pc in range(f, e, 4):                                  # pinned carrier words, after the branch/fold rewrite
+            if pc in graft.carrier_words:
+                old, new, _ = graft.carrier_words[pc]
+                i = pc - f
+                w = struct.unpack_from('<I', body, i)[0]
+                require(w == old and dn.w(pc) == old, f'Graft: carrier word {pc:#x} is {w:#010x}, not {old:#010x}.')
+                struct.pack_into('<I', body, i, new)
+                record['carrier_words'] += 1
         write(np0, bytes(body))
     write(L.kmod_start, struct.pack('<4I', MOV_W0_0, RET, MOV_W0_0, RET))
     back = int(spec['h9p']['s5']['back'], 16)
@@ -964,7 +1057,12 @@ def input_gates(k, d, spec: dict) -> dict:
         va = int(row['va'], 16)
         require(_word(d, va) == int(row['old'], 16), f'Graft G-IN3: donor word {va:#x} is not {row["old"]}.')
         words += 1
-    return {'kexts': len(g['input_kext_sha256']), 'keep_words': words}
+    cw = 0
+    for row in spec['graft'].get('carrier_words', []):
+        va = int(row['donor'], 16)
+        require(_word(d, va) == int(row['old'], 16), f'Graft G-IN3: donor carrier word {va:#x} is not {row["old"]}.')
+        cw += 1
+    return {'kexts': len(g['input_kext_sha256']), 'keep_words': words, 'carrier_words': cw}
 
 
 def binding_gates(k, d, graft: Graft, spec: dict) -> dict:
@@ -1142,6 +1240,18 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
                 continue
             require(L.slot['__TEXT_EXEC']['addr'] <= word < L.end_exec, f'Graft G-C2: {c} slot {i} is neither inherited nor carrier.')
             own += 1
+        # G-C2 (B4 extension): the 16 bytes after the primary slots. In the donor a non-zero pair there is a secondary
+        # vtable group's header (offset-to-top, RTTI); the carrier packs the next object there, so a differing header is
+        # refused unless the leaf's secondary record says the group is inherited from H9P (no carrier store uses it).
+        dvt, n = int(lf['vtable'], 16), lf['slots']
+        dh = (_word(graft.dn.d, dvt + 8 * n, 8), _word(graft.dn.d, dvt + 8 * n + 8, 8))
+        ch = (_word(v, vt + 8 * n, 8), _word(v, vt + 8 * n + 8, 8))
+        if dh != ch:
+            sec = lf.get('secondary')
+            require(sec is not None and sec['policy'] == 'inherit_h9p' and dh == (int(sec['offset_to_top'], 16) & (1 << 64) - 1, 0),
+                    f'Graft G-C2: {c} donor header after the primary vtable is {dh[0]:#x},{dh[1]:#x} (a secondary group), '
+                    f'the carrier has {ch[0]:#x},{ch[1]:#x}, and no inherit_h9p secondary record covers it.')
+            rec.setdefault('secondary_inherited', []).append(c)
         view = L.obj[int(lf['view'], 16)]
         require(_word(v, view + 0x28) == _word(graft.dn.d, int(lf['view'], 16) + 0x28),
                 f'Graft G-C3: {c} view flags changed.')
@@ -1184,6 +1294,7 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
         x1 = _reg_value(v, nf, size, 1)
         require(v.read(x1, len(c) + 1) == c.encode() + b'\0', f'Graft G-C4: {c} init passes another class name.')
     rec['init_term'] = len(graft.leaves)
+    rec['offset_to_top'] = check_offset_to_top(v, L, graft)
     # G-H1..H3, G-S5
     null = int(spec['h9p']['null_slot'], 16)
     for va in spec['h9p']['null_vtable_words']:
@@ -1206,6 +1317,65 @@ def result_gates(v, k, L: Layout, graft: Graft, spec: dict, relocs: list[int]) -
     rec['adp_1054_stores'] = [hex(x) for x in st[0x1054]]
     rec['generic_adp_writer'] = check_unreachable(v, int(spec['h9p']['generic_writer'], 16))
     return rec
+
+
+def check_offset_to_top(v, L: Layout, graft: Graft) -> dict:
+    """G-C6 (B4 diagnosis, on the output `v`): every carrier store of a value formed from a leaf vtable or MetaClass
+    vtable object (folded ADRP+ADD, optionally moved on by ADD immediates; vptr_stores) is checked. At +0 the value is
+    a leaf primary or MetaClass vptr. At +off != 0 (a secondary-base vptr) [value-0x10] must be -off (offset-to-top),
+    [value-8] 0 (RTTI) and the leaf must carry a secondary record for off whose group the carrier emits, so any such
+    store is refused today (the only record, DPBDriverV1 +0x40, is inherit_h9p). For an inherit_h9p record the H9P
+    group must have that header, its slots must be H9P code, and the bound H9P parent constructor must store it at
+    +off (so the subobject keeps H9P's group)."""
+    from .kernel_transplant import owner_ranges, owner
+    objs = {}
+    primary, metas = {}, {}
+    for a, (kind, size, c) in graft.objects.items():
+        if kind in ('vtable', 'meta_vtable'):
+            objs[L.obj[a]] = (size, c)
+            (primary if kind == 'vtable' else metas)[L.obj[a] + 0x10] = c
+    origin = lambda x: any(o <= x < o + s for o, (s, _) in objs.items())
+    owner_of = lambda x: next(c for o, (s, c) in objs.items() if o <= x < o + s)
+    q = lambda a: _word(v, a, 8)
+    ranges = owner_ranges(v)
+    code = lambda x: owner(ranges, x)[0] in ('XNU', H9P) or L.slot['__TEXT_EXEC']['addr'] <= x < L.end_exec
+    n0 = 0
+    for f, e in sorted(graft.fns.items()):
+        nf = L.fn[f]
+        stores, _ = vptr_stores(lambda p: _word(v, p), nf, nf + e - f, origin)
+        for s in stores:
+            pc, val, off = s['pc'], s['value'], s['off']
+            src = owner_of(s['origin'])
+            if off == 0:
+                require(val in primary or val in metas, f'Graft G-C6: carrier {pc:#x} stores {val:#x} at +0, not a leaf vptr.')
+                n0 += 1
+                continue
+            ott, rtti = _q_signed(q(val - 0x10)), q(val - 8)
+            require(ott == -off and rtti == 0,
+                    f'Graft G-C6: carrier {pc:#x} stores {val:#x} ({src} vtable derived) at +{off:#x}: offset-to-top '
+                    f'[{val - 0x10:#x}] = {ott:#x}, RTTI {rtti:#x}; a secondary group needs {-off:#x}, 0.')
+            sec = graft.leaves[src].get('secondary')
+            require(sec is not None and int(sec['offset'], 16) == off and sec['policy'] != 'inherit_h9p',
+                    f'Graft G-C6: carrier {pc:#x} stores a secondary vptr at +{off:#x} for {src}, whose group is not emitted.')
+            for i in range(sec['slots']):
+                require(code(q(val + 8 * i)), f'Graft G-C6: {src} secondary slot {i} is not code.')
+    inherited = {}
+    for c, lf in graft.leaves.items():
+        sec = lf.get('secondary')
+        if not sec:
+            continue
+        require(sec['policy'] == 'inherit_h9p', f'Graft G-C6: {c} secondary policy {sec["policy"]} is not implemented.')
+        g, off = int(sec['h9p_group'], 16), int(sec['offset'], 16)
+        require(owner(ranges, g)[0] == H9P and _q_signed(q(g - 0x10)) == -off and q(g - 8) == 0,
+                f'Graft G-C6: {c} H9P group {g:#x} has no offset-to-top {-off:#x} header.')
+        for i in range(sec['slots']):
+            require(owner(ranges, q(g + 8 * i))[0] == H9P, f'Graft G-C6: {c} H9P group slot {i} is not H9P code.')
+        ctor = next(int(r['target'], 16) for r in graft.spec['graft']['bind_code'].values() if r['rule'] == f'R-ctor {lf["parent"]}')
+        st, _ = vptr_stores(lambda p: _word(v, p), ctor, ctor + 0x40, lambda x: True)
+        require(any(s['value'] == g and s['off'] == off for s in st),
+                f'Graft G-C6: the bound {lf["parent"]} constructor {ctor:#x} does not store {g:#x} at +{off:#x}.')
+        inherited[c] = f'{g:#x}'
+    return {'vptr_stores': n0, 'inherited_groups': inherited}
 
 
 def _reg_value(k, f, size, reg):

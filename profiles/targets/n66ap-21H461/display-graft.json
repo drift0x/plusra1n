@@ -8,7 +8,7 @@
  "input_raw_sha256_note": "the d1 stage output (display-rehost.json DP1+DP2 on route2/k32ff35b2.raw, before the holds)",
  "input_raw_sha256": "77e76058f485a910ae5422f5c1b2719f6b453897187162e2b38fa0b626258cb4",
  "also_derived_on": {
-  "1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031": "the same stages run on the finished GPU kernel 32ff35b28d00 (tests); derive_display_graft.py gives an identical profile on both, and the real chain d2 output equals the tests d2 6a8a6755ad90"
+  "1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031": "the same stages run on the finished GPU kernel 32ff35b28d00 (tests); derive_display_graft.py gives an identical profile on both, and the graft writes byte-identical carrier and H9P segments on both (the real chain d2 output equalled the tests d2 6a8a6755ad90 before the B4 fix; after it the tests d2 is be7543394e92)"
  },
  "graft": {
   "leaves": {
@@ -86,7 +86,15 @@
     "h9p_parent_vtable": "0xfffffff006d622b8",
     "h9p_parent_meta": "0xfffffff007b207c8",
     "h9p_parent_size": 152,
-    "name": "0xfffffff0053ab4c3"
+    "name": "0xfffffff0053ab4c3",
+    "secondary": {
+     "offset": "0x40",
+     "vt_add": "0x278",
+     "offset_to_top": "-0x40",
+     "slots": 5,
+     "policy": "inherit_h9p",
+     "h9p_group": "0xfffffff006d62508"
+    }
    }
   },
   "bind_code": {
@@ -421,7 +429,33 @@
     "0xfffffff006dc0758",
     "0xfffffff006dc07b8"
    ]
-  }
+  },
+  "carrier_words": [
+   {
+    "donor": "0xfffffff005d4bf64",
+    "old": "0x9109e108",
+    "new": "0xd503201f",
+    "why": "DPBDriverV1 alloc-ctor: add x8,x8,#0x278 (2nd vptr; group not grafted)"
+   },
+   {
+    "donor": "0xfffffff005d4bf68",
+    "old": "0xf9002008",
+    "new": "0xd503201f",
+    "why": "DPBDriverV1 alloc-ctor: str x8,[x0,#0x40] -> keep H9P DPBDriver_Impl 0x6d62508"
+   },
+   {
+    "donor": "0xfffffff005d4bfc0",
+    "old": "0x9109e108",
+    "new": "0xd503201f",
+    "why": "DPBDriverV1 ctor: add x8,x8,#0x278"
+   },
+   {
+    "donor": "0xfffffff005d4bfc4",
+    "old": "0xf9002008",
+    "new": "0xd503201f",
+    "why": "DPBDriverV1 ctor: str x8,[x0,#0x40] -> keep H9P 0x6d62508"
+   }
+  ]
  },
  "derived": {
   "functions": [
