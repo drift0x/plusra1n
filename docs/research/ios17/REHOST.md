@@ -2414,6 +2414,11 @@ DPBDriverV1 1. AppleMobileADBE0 publishes the IOMFB property set (DisplayPipeStr
 DisplayPipePlaneBaseAlignment, IOMFBDisplayRefresh, IOMFBMaxSrcPixels, scaling limits, enableDither Yes, enableADBEColorManager No).
 AppleARMBacklight 0 (D0), Chestnut 1, Pinot and touch held. Kernel log: no display errors. GPU test 30/0. The restore ramdisk has
 IOMobileFramebuffer.framework and IOSurface.framework (no CoreGraphics/QuartzCore), enough for a colour-bar program (B5).
+Screen (owner's photo `screen-photo.jpg`): not blanked. The iBoot console framebuffer is still scanned out and the console keeps
+updating, so AppleMobileADBE0 took over without reprogramming the scan-out source. A band of red/white stripes overwrites part of
+the console text: something later wrote into the framebuffer's physical pages (likely those pages being reused by the kernel or the
+GPU test's buffers once the display driver owns the pipe). Harmless (RAM-only), and it shows memory writes there reach the panel.
+UNVERIFIED: which allocation wrote there; whether the boot framebuffer carve-out is still reserved after the driver starts.
 
 ### Display B4: H9P start panics (null+8 read) — diagnosed, fix built (2026-12-05, RAM-only)
 Kernel 622e067624f0 (`--display d3` = d2 with the ADBE hold released), booted RAM-only. No SSH; the panic stayed on the iBoot
