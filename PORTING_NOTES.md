@@ -2657,3 +2657,7 @@ accepts it within 5 ms. The missing piece is higher up: the completion never rea
 ### iOS 17 display B6: the panel driver runs (2026-12-06, RAM-only)
 Pinot (the panel driver from the iPhone 8 16.7.x kernel) attaches to the panel and starts with no panic and no change on screen.
 Next: B7 touch power, B8 backlight; the swap-completion study is in progress.
+
+### iOS 17 display: frame completion works; the timeout was the test (2026-12-06, off-phone)
+The kernel trace shows the frame completes and the waiting program is woken within ~13 ms. The test asked SwapWait to wait until
+the frame was replaced by a newer one (mode 0), which never happens with a single frame; iOS 16 behaves the same. No kernel change.

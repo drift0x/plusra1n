@@ -2442,6 +2442,17 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display swap "never completes" was a test artifact: SwapWait mode 0 (2026-12-06, off-phone)
+`2026-12-05-display/swapwake/synthesis.md` (+ verifier, not refuted). Every debugid in the B5g trace maps to its emitter: SwapBegin
+(IOMGF 0x5cd0518), SwapEnd (vt+0x590, scope 0x318001e0), H9P makes the swap current (0x5cf4128), the interrupt at +7.3 ms, bit 10
++ compare ok (0x3180004c at +12.8 ms), then vt+0x938 → the family's swap-displayed handler 0x5ccc96c (0x318001e9 … 0x318001ea),
+which sets fDisplaySwapID [fam+0x16bc] = 1 (0x5ccce7c), clears the current swap and calls commandWakeup on the waiter's event
+(0x5cccfd0). colourbars called SwapWaitWithTimeout(fb, token, 0, t): mode 0 returns success only when the token is neither queued,
+current, nor the swap now on screen (swap_wait_gated 0x5ccde48-0x5ccdebc), i.e. only once a later swap replaced it. With one swap
+the woken waiter sleeps again and the family's 5 s cancel returns 0xe00002eb. The phone's own 16.1 family has the same rule
+(0x5d85750, 0x5d85914), so this fails on any kernel. **The iOS 17 display path completes swaps correctly on the A9.** Next: colourbars
+`-M 1` (mode 1: return once the swap is no longer queued/current; expect 0 within ~13 ms and event 0x3180003c a2=3).
+
 ### Display B6: the Pinot panel driver runs (2026-12-06, RAM-only)
 Kernel 9986fe2f0164 (`--display d4`), booted RAM-only (`2026-12-05-display-b6/ioreg.txt`): ApplePinotLCD registered/matched/active
 under lcd (AppleARMMIPIDSIDevice), IONameMatched lcd,pinot, IOFunctionParent0000005B published; AppleMobileADBE0, Chestnut
