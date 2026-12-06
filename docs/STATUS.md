@@ -94,6 +94,12 @@ grew out of is paused in-tree.
   on the A9 under iOS 17 (30/0: blits, shader compile + compute, textures, events; in-process compiler). Display (2026-12-06, RAM-only): iOS 17's display driver (H9P with grafted A9 blocks)
   runs and shows userland images with correct colours; swaps complete; the panel driver (Pinot) and the backlight
   driver (AppleARMBacklight) run (2026-12-06). Touch (the N66 personality iOS 17 dropped) is next.
+  **On-storage install: planned, nothing written** (2026-12-06). iOS 17 would replace iOS 16 at disk1s8, written by the
+  proven iOS 16.1 SSH ramdisk after a typed `DELETE disk1s8` ([research/ios17/INSTALL_PLAN.md](research/ios17/INSTALL_PLAN.md)).
+  Owner decisions: no identity changes; Secure Enclave via the iOS 16 method; a RAM-only SEP test first. Ready, not run: the
+  SEP test (iOS 17 kernel that cannot see storage, xART copy in RAM; [SEP_TEST_PLAN.md](research/ios17/SEP_TEST_PLAN.md)).
+  Done off-phone: trust-cache v2 support (merged OS trust cache) and the storage-hold design
+  ([STORAGE_HOLD.md](research/ios17/STORAGE_HOLD.md)).
   See [research/ios17/REHOST.md](research/ios17/REHOST.md).
 - Camera, Siri/dictation, VPN configuration, standby power — not qualified on
   this device; see [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
