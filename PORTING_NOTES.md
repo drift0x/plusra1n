@@ -2759,3 +2759,8 @@ protection, fsck, obliteration, the NVRAM auto-boot write, accessory and softwar
 program; the first data mount runs our early-boot program instead (RAM /private/var with the system's 0.6 MB skeleton, then
 SSH on port 22). Tested on the real launchd: same length, only those 11 tasks change, entitlements kept. iOS 17 starts its
 services from a signed list, so SSH is started by the early-boot program. Nothing installed or booted yet.
+
+### iOS 17 installer: first-boot changes step (W3 part 2, 2026-12-06, off-phone, not run)
+`install17 patches` adds the SSH tools, dropbear (prepared the same way as on the iOS 17 ramdisk) and the two boot
+programs to disk1s8 without overwriting anything iOS 17 already has, and swaps in the patched launchd (original kept as
+launchd.orig). Built and checked on the Mac (39.7 MB payload; builds reproduce the same hashes). Not run on the phone.

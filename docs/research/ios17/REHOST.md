@@ -2616,6 +2616,16 @@ opened before the mount, skip staged_system_apps, spawn /usr/local/bin/dropbear 
 entitlements platform-application / no container / no-sandbox; test cdhashes noop 26cb257b…, earlyboot 3b3af002…. These three
 cdhashes + dropbear join the merged trust cache when the storage-boot bundle is built (next). 3 unit tests.
 
+### W3 part 2: `install17 patches` (2026-12-06, off-phone, not run)
+`install17.build_storage_payload`: SSH payload (resources/sshrd/ssh.tar.gz) extracted on the Mac; usr/local/bin/dropbear
+re-stamped with the ramdisk-extra.json recipe (vtool LC_BUILD_VERSION ios 12.0/16.0, rebind _syslog→_getpid, ldid -S):
+cdhash cdab2605…; plusra1n-noop 26cb257b…, plusra1n-earlyboot 3b3af002…, F0 launchd 9f3d4960… (all reproduce the earlier
+builds). Files already present in the 17 root are left out (sbin/umount, usr/bin/vm_stat, usr/sbin/ioreg: Apple's kept).
+storage17-payload.tar 39,731,200 B, owner 0:0. On the phone (verify_target17 first): upload, `tar -xpf` into /mnt8, launchd
+size-checked, original moved to /sbin/launchd.orig, root:wheel 755. Record `install17-patches` carries the four cdhashes for
+the storage-boot trust cache. Runtime ~/Plusra1n got tools/ios17-boot copied for the build (repo = runtime once the app is
+reinstalled).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

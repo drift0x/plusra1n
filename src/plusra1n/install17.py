@@ -21,7 +21,7 @@ from .install_media17 import media_folder17
 from .sshrd import forward
 
 WRITER_BUILDS = ('20H392', '20B82')        # iOS 16 ramdisks that have written this phone's system volume
-RECORDS17 = ('install17-rootfs', 'install17-cryptex')
+RECORDS17 = ('install17-rootfs', 'install17-cryptex', 'install17-patches')
 MARGIN = 1024**3                           # room kept free after the install (the plan's trims start below this)
 
 
@@ -215,6 +215,67 @@ def install_cryptex17(project: Project, ssh, writer: Project, media: dict):
     say('Both iOS 17 Cryptex archives installed.', 'success')
 
 
+def build_storage_payload(project: Project, media: dict) -> dict:
+    """Mac side of W3: the SSH payload (re-stamped dropbear as on the iOS 17 ramdisk) plus plusra1n-noop and
+    plusra1n-earlyboot as one root-owned tar that only ADDS files (anything the iOS 17 system already has is left out),
+    and launchd with the F0 boot-task list. Returns paths and the cdhashes the storage-boot trust cache needs."""
+    import shutil
+    import tarfile
+    import tempfile
+    from .boot17 import build_launchd, build_programs
+    from .sshrd import attached, restamp_binary, ssh_archive
+    out = project.work / 'storage-boot'
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    extra = load_json(project.profile_path('ramdisk-extra.json'))
+    dropbear_spec = next(item for item in extra['restamp'] if item['id'] == 'dropbear')
+    with tempfile.TemporaryDirectory(dir=project.work) as tmp:
+        tree = Path(tmp) / 'payload'
+        tree.mkdir()
+        with tarfile.open(ssh_archive(project)) as archive:
+            archive.extractall(tree, filter='tar')
+        dropbear = tree / dropbear_spec['path']
+        require(dropbear.is_file(), 'The SSH payload has no dropbear.')
+        cdhashes = {'dropbear': restamp_binary(project, dropbear, dropbear_spec)}
+        for name, (binary, cdhash) in build_programs(project, out / 'programs').items():
+            shutil.copy2(binary, tree / 'usr/local/bin' / name)
+            cdhashes[name] = cdhash
+        with attached(project, media_folder17(project) / 'root.dmg', Path(tmp) / 'root', readonly=True) as root:
+            launchd, cdhashes['launchd'] = build_launchd(project, root / 'sbin/launchd', out)
+            skipped = sorted(str(path.relative_to(tree)) for path in tree.rglob('*')
+                             if not path.is_dir() and (root / path.relative_to(tree)).exists())
+        for name in skipped:
+            (tree / name).unlink()
+        payload = out / 'storage17-payload.tar'
+        project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
+                     '--numeric-owner', '-cf', payload, '-C', tree, '.'], timeout=600)
+    say(f'Storage-boot payload built (left out, already in iOS 17: {", ".join(skipped) or "nothing"}).', 'info')
+    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped}
+
+
+def install_patches17(project: Project, ssh, writer: Project, media: dict):
+    """W3 on the phone: add the SSH payload and the two boot programs to /mnt8 and put the F0 launchd in place (the
+    original is kept as /sbin/launchd.orig). Only disk1s8 is written."""
+    stage = verify_target17(project, writer, ssh)
+    built = build_storage_payload(project, media)
+    remote_tar = TARGET + '/plusra1n-payload.tar'
+    ssh.upload(built['payload'], remote_tar)
+    ssh.script(f'cd {TARGET}\n/usr/bin/tar -xpf {remote_tar} -C {TARGET}\nrm {remote_tar}\nsync\n', timeout=600,
+               label='ssh: add the SSH payload and boot programs to /mnt8')
+    size = built['launchd'].stat().st_size
+    ssh.upload(built['launchd'], TARGET + '/sbin/launchd.plusra1n')
+    ssh.script(f"""[ "$(wc -c < {TARGET}/sbin/launchd.plusra1n | tr -d ' ')" = "{size}" ]
+[ -e {TARGET}/sbin/launchd.orig ] || mv {TARGET}/sbin/launchd {TARGET}/sbin/launchd.orig
+mv {TARGET}/sbin/launchd.plusra1n {TARGET}/sbin/launchd
+chown root:wheel {TARGET}/sbin/launchd {TARGET}/usr/local/bin/plusra1n-noop {TARGET}/usr/local/bin/plusra1n-earlyboot
+chmod 755 {TARGET}/sbin/launchd {TARGET}/usr/local/bin/plusra1n-noop {TARGET}/usr/local/bin/plusra1n-earlyboot
+sync
+""", label='ssh: put the F0 launchd in place (original kept as launchd.orig)')
+    project.record('install17-patches', {'installation_id': stage['installation_id'], 'cdhashes': built['cdhashes'],
+                                         'skipped': built['skipped']})
+    say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, F0 launchd.', 'success')
+
+
 def check17(project: Project, ssh, writer: Project):
     """Read-only: the installed iOS 17 system, its marker, Cryptex presence and Preboot's /Cryptexes links (W4/W5)."""
     stage = verify_target17(project, writer, ssh)
@@ -233,9 +294,12 @@ def run(project: Project, step: str, port=2222):
             install_rootfs17(project, ssh, writer, media)
         elif step == 'cryptex':
             install_cryptex17(project, ssh, writer, media)
+        elif step == 'patches':
+            install_patches17(project, ssh, writer, media)
         elif step == 'check':
             check17(project, ssh, writer)
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)
+            install_patches17(project, ssh, writer, media)
             check17(project, ssh, writer)
