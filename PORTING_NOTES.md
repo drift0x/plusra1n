@@ -2645,3 +2645,7 @@ red as it gets brighter. That is a colour lookup table overflowing, most likely 
 ### iOS 17 display B5c: the screen shows true colours (2026-12-06, RAM-only)
 With the colour-manager fix (iOS 17 now loads all five colour tables, as iOS 16 does), black, white, red, green and blue show
 correctly through iOS 17's display driver. Greys are still too bright; a 2-word precision fix is next.
+
+### iOS 17 display B5d: correct colours on the phone's screen (2026-12-06, RAM-only)
+With the 13-bit colour tables the test bands show true colours and a proper grey ramp: iOS 17 draws correctly on the iPhone 6s
+Plus. Next for the display: frame-completion signals (the swap wait still times out), then panel driver, touch power, backlight.

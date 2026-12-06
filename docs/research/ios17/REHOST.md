@@ -2442,6 +2442,14 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B5d: correct colours and grey ramp — iOS 17 draws correctly on the phone (2026-12-06, RAM-only)
+Kernel 9c0ebac656bf (d3 + CM78 + CM13), booted RAM-only, colourbars `swap -p bands` (`2026-12-05-display-b5d/`, photo
+`screen-bands.jpg`): black, white, red, green, blue correct; 404040 → dark/mid grey, 808080 → light grey, c0c0c0 → near-white, a
+monotonic neutral ramp (normal display gamma). **The iOS 17 display pipeline (iOS 17 IOMobileFramebuffer → H9P with the grafted A9
+blocks) now shows a userland image with correct colour on the iPhone 6s Plus.** Still open: SwapWaitWithTimeout aborts after 1 s
+(0xe00002eb; frame-done / swap-ID never reported), so swap completion (needed for a real compositor, and for console handover)
+is the next display item, then the original ladder B6 Pinot, B7 touch power, B8 backlight.
+
 ### Display CM13: colour LUT precision 13 bits (2026-12-06, off-phone, not booted)
 display-graft.json `h9p.cm13` (derive tool `CM13`): H9P 0x5ceb6dc and 0x5ceb7c0 `mov w3,#14` (0x528001c3) → `mov w3,#13`
 (0x528001a3), as H8 0x5d18964/0x5d18a38 and the phone's own 16.1. Gate G-H4 checks them. d2 58d6f8ca4c4b, d3 9c0ebac656bf (test
