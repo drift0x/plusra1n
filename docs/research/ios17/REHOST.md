@@ -2670,6 +2670,17 @@ SSHRD again): layout JSON identical (UUIDs, names, roles), free 4.784 GiB (Δ 0.
 -p` identical, block 0 still xid 3263 with the same features. Result: with H6 the 17 APFS attach is read-only on hardware and
 leaves no detectable change. Next per plan: install (W1-W3) after the owner's typed `DELETE disk1s8`.
 
+### W1-W3 done on hardware: iOS 17.7.11 on disk1s8 (2026-12-06, owner go)
+`install17 all` (writer n66ap-20H392 SSHRD): free before 4.8 GB, needed ≈ 11.0 GB; DELETE /dev/disk1s8 Xystem role 4; post-delete
+space check passed; newfs_apfs role r Xystem → disk1s8; root.dmg (6,169,821,184 B) upload ≈ 22 MB/s; apfs_invert -s 8; /mnt8
+SystemVersion 17.7.11 / 21H461; marker written (install17-rootfs, installation 88fc0bcd…). Cryptex: system + app archives
+extracted (link-preserving: Cryptex directory links in the root kept as .bak, as on 16.x). W3 first run stopped at
+`tr: command not found` in the launchd size check (set -eu, before any mv): replaced with `[ "$(wc -c < f)" -eq N ]`,
+`install17 patches` re-run: payload re-extracted, launchd moved to /sbin/launchd.orig and the F0 launchd put in place.
+install17-patches cdhashes: dropbear cdab2605…, noop 26cb257b…, earlyboot 3b3af002…, launchd 9f3d4960…. `install17 check`
+(read-only): /System/Cryptexes/{OS,App} → ../../private/preboot/Cryptexes/{OS,App}, dyld_shared_cache_arm64(.01-…) present.
+`build ios17`: kernel 50be2978 (e3, no GPU), trust cache 2587 entries (2583 + 4), iBEC rd=disk1s8 + IB17-1/2.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

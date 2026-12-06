@@ -2789,3 +2789,10 @@ P0 (16.7.16 ramdisk, read-only): layout as expected (disk1s1-s8), 4.78 GB free, 
 margin) fits after replacing it. E3 (iOS 17 e3 kernel, RAM-only): APFS attached the container with H6 ("hibernate-lock mount,
 mount r/o"), listed all 8 volumes, mounted none, no write/TRIM/cleanup lines. Back on the 16.7.16 ramdisk: layout, free space,
 xART, Preboot, NVRAM and the container header all identical to P0. Next: the install (typed DELETE disk1s8).
+
+### iOS 17.7.11 installed on the phone, replacing iOS 16 (2026-12-06)
+With the owner's go, `install17 all` from the 16.7.16 SSH ramdisk: deleted the 16.7.16 system (disk1s8), re-checked space,
+created disk1s8, wrote and verified iOS 17.7.11 (21H461), added both Cryptexes and the first-boot changes. One stop on the
+way: the 16.7.16 ramdisk has no `tr`, used by a size check; fixed and the last step re-run (launchd had not been touched).
+Read-only check passed (install 88fc0bcd). Storage-boot bundle built (e3 kernel 50be2978, 2587 trust-cache entries). Data,
+xART, Preboot and the other volumes were not written. Next: the first iOS 17 boot from storage (text only, SSH).

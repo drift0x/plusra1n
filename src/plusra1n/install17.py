@@ -264,7 +264,7 @@ def install_patches17(project: Project, ssh, writer: Project, media: dict):
                label='ssh: add the SSH payload and boot programs to /mnt8')
     size = built['launchd'].stat().st_size
     ssh.upload(built['launchd'], TARGET + '/sbin/launchd.plusra1n')
-    ssh.script(f"""[ "$(wc -c < {TARGET}/sbin/launchd.plusra1n | tr -d ' ')" = "{size}" ]
+    ssh.script(f"""[ "$(wc -c < {TARGET}/sbin/launchd.plusra1n)" -eq {size} ]
 [ -e {TARGET}/sbin/launchd.orig ] || mv {TARGET}/sbin/launchd {TARGET}/sbin/launchd.orig
 mv {TARGET}/sbin/launchd.plusra1n {TARGET}/sbin/launchd
 chown root:wheel {TARGET}/sbin/launchd {TARGET}/usr/local/bin/plusra1n-noop {TARGET}/usr/local/bin/plusra1n-earlyboot
