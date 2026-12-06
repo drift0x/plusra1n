@@ -167,6 +167,23 @@ class ProfileTests(unittest.TestCase):
                           (28, 0xf0, 3, 32), (28, 0x100, 3, 40)])
         self.assertEqual([(a['pc'], a['value']) for a in adds], [(12, 0xf0)])
 
+    def test_d5_and_d5b_release_the_backlight(self):
+        from plusra1n.kernel_display_17 import VARIANTS, VARIANT_STAGES, GRAFTED, VARIANT_WORDS, WORDS, variant_spec
+        self.assertEqual(VARIANTS['d5'], ('TOUCH',))
+        self.assertEqual(VARIANTS['d5b'], ('TOUCH',))
+        self.assertEqual(VARIANT_WORDS, {'d5b': ('NVWAIT',)})
+        self.assertTrue({'d5', 'd5b'} <= GRAFTED)
+        self.assertEqual(VARIANT_STAGES['d5b'], VARIANT_STAGES['d4'])
+        bundle, va, old, new, gate, strings = WORDS['NVWAIT']
+        self.assertEqual((bundle, va, old, new), ('com.apple.driver.AppleARMPlatform', 0xfffffff005a6f020, 0x94003cb8, 0xd503201f))
+        self.assertEqual(gate[va], old)
+        self.assertEqual(gate[0xfffffff005a6f03c], 0x94003cb1)                    # the IODTNVRAM wait stays
+        rehost = json.loads((ROOT / 'profiles/targets/n66ap-21H461/display-rehost.json').read_text())
+        nm = variant_spec(rehost, 'd5')['checks']['name_match']
+        self.assertEqual(nm['backlight'], [['com.apple.driver.AppleARMPlatform', 'AppleARMBacklight']])
+        self.assertEqual(nm['bklt-hold'], [])
+        self.assertEqual(nm['lcd,pinot'], [['com.apple.driver.ApplePinotLCD', 'ApplePinotLCD']])
+
     def test_d4_releases_only_the_pinot_hold(self):
         from plusra1n.kernel_display_17 import VARIANTS, VARIANT_STAGES, GRAFTED, variant_spec
         self.assertEqual(VARIANTS['d4'], ('D0', 'TOUCH'))

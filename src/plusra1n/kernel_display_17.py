@@ -66,12 +66,28 @@ LIST_HOLDS = {
 }
 VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH'),
             'd2': ('D0', 'PINOT', 'TOUCH', 'ADBE'), 'd3': ('D0', 'PINOT', 'TOUCH'),
-            'd4': ('D0', 'TOUCH')}             # B6: d3 with the Pinot panel driver released (b6-check: no patch needed)
+            'd4': ('D0', 'TOUCH'),             # B6: d3 with the Pinot panel driver released (b6-check: no patch needed)
+            'd5': ('TOUCH',),                  # B8: d4 with AppleARMBacklight released (it waits for IONVRAM forever)
+            'd5b': ('TOUCH',)}                 # B8b: d5 + NVWAIT (b7b8-2 study; quiet boot, no framebuffer client)
+# Pinned code words applied after the holds and after check_result, per variant: (bundle, va, old, new, gate {va: word},
+# gate strings {va: bytes}). Each is refused unless every gate word/string and the old word match.
+WORDS = {
+    'NVWAIT': ('com.apple.driver.AppleARMPlatform', 0xfffffff005a6f020, 0x94003cb8, 0xd503201f,
+               dict(zip(range(0xfffffff005a6f00c, 0xfffffff005a6f044, 4),
+                        (0xf0ffc840, 0x91290c00, 0xd2800001, 0x94003ccc, 0xd2800001, 0x94003cb8, 0xb4000d00, 0xb0ffc840,
+                         0x91332000, 0xd2800001, 0x94003cbf, 0xd2800001, 0x94003cb1, 0xf9005e60))),
+               {0xfffffff00537aa43: b'IONVRAM\0', 0xfffffff005378cc8: b'IODTNVRAM\0', 0xfffffff005378cd2: b'backlight-level\0'}),
+}
+# NVWAIT: AppleARMBacklight::start's waitForService(resourceMatching("IONVRAM")) (bl 0x5a7e300, NULL timeout = forever)
+# becomes a nop; x0 stays the non-null matching dict, so it falls through to the IODTNVRAM wait (0x5a6f03c, kept), which
+# returns at once. IONVRAM is never published here because hold H5a keeps NVRAM RAM-only (never release H5a for this).
+VARIANT_WORDS = {'d5b': ('NVWAIT',)}
 # variants that run display-rehost.json's stages (only these, in profile order) before their holds
-VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'), 'd4': ('DP1', 'DP2')}
+VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'), 'd4': ('DP1', 'DP2'),
+                  'd5': ('DP1', 'DP2'), 'd5b': ('DP1', 'DP2')}
 STAGED = set(VARIANT_STAGES)
 # variants that graft the H8 leaves (kernel_display_graft_17, display-graft.json) after the stages, before the holds
-GRAFTED = {'d2', 'd3', 'd4'}
+GRAFTED = {'d2', 'd3', 'd4', 'd5', 'd5b'}
 CARRIER = 'com.plusra1n.driver.H8DisplayLeaves'
 # d2 holds the carrier's AppleADBE0-S8000 personality (the only one naming the phone's disp0); d3 releases it
 HOLDS['ADBE'] = (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0')
@@ -316,6 +332,12 @@ def variant_spec(spec: dict, variant: str) -> dict:
         require(c['name_match'].get(p[3]) == [] and c['name_match'].get(p[4]) == [[p[0], p[1]]], 'Unexpected Pinot name checks.')
         c['name_match'][p[3]] = [[p[0], p[1]]]
         c['name_match'][p[4]] = []
+    if 'D0' not in VARIANTS[variant]:
+        c = out['checks']          # backlight released: only AppleARMBacklight matches the backlight node
+        b = HOLDS['D0']
+        require(c['name_match'].get(b[3]) == [] and c['name_match'].get(b[4]) == [[b[0], b[1]]], 'Unexpected backlight name checks.')
+        c['name_match'][b[3]] = [[b[0], b[1]]]
+        c['name_match'][b[4]] = []
     if variant in GRAFTED:
         c = out['checks']
         c['unchanged_kexts'].remove(H9P)
@@ -465,6 +487,24 @@ def _graft(project: Project, data: bytes, work: Path) -> tuple[bytes, dict]:
         staged.unlink(missing_ok=True)
 
 
+def apply_word(data: bytes, kc, wid: str) -> bytes:
+    """One pinned code word (WORDS[wid]) after its gate; the output differs from the input in exactly those 4 bytes."""
+    bundle, va, old, new, gate, strings = WORDS[wid]
+    seg = next(s for s in kc.ksegments(bundle) if s['name'] == '__TEXT_EXEC')
+    require(seg['addr'] <= va < seg['addr'] + seg['size'], f'{wid}: {va:#x} is not in {bundle} __TEXT_EXEC.')
+    word = lambda a: struct.unpack_from('<I', data, kc.offset(a))[0]
+    for a, w in gate.items():
+        require(word(a) == w, f'{wid} gate: {a:#x} is {word(a):#010x}, not {w:#010x}.')
+    for a, b in strings.items():
+        o = kc.offset(a)
+        require(data[o:o + len(b)] == b, f'{wid} gate: string at {a:#x} is not {b!r}.')
+    require(word(va) == old, f'{wid}: {va:#x} is {word(va):#010x}, not {old:#010x}.')
+    out = bytearray(data)
+    struct.pack_into('<I', out, kc.offset(va), new)
+    require(sum(x != y for x, y in zip(out, data)) <= 4 and len(out) == len(data), f'{wid}: more than one word changed.')
+    return bytes(out)
+
+
 def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str = 'd0') -> tuple[bytes, dict]:
     from .kc import KC, plist
     from .kernel_d2255_17 import hold_personality
@@ -500,10 +540,16 @@ def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str =
             return m if isinstance(m, list) else [m]
         left = sorted(f"{e['CFBundleIdentifier']}:{n}" for e in info for n, p in (e.get('IOKitPersonalities') or {}).items()
                       if 'backlight' in names(p))
-        require(not left, f'Still matching name "backlight" after D0: {left}.')
+        if 'D0' in VARIANTS[variant]:
+            require(not left, f'Still matching name "backlight" after D0: {left}.')
+        else:
+            require(left == [f'{HOLDS["D0"][0]}:{HOLDS["D0"][1]}'], f'Backlight released: unexpected matchers {left}.')
         if spec is None:
             return data, {'variant': variant, 'holds': holds}
         record['checks'] = check_result(KC(out), input_kc, spec, variant in GRAFTED)
+        for wid in VARIANT_WORDS.get(variant, ()):
+            data = apply_word(data, kc, wid)
+            record.setdefault('words', []).append(wid)
         adbe = ('ADBE AppleMobileDispH9P unchanged (not grafted)' if variant not in GRAFTED else
                 None if 'ADBE' in VARIANTS[variant] else 'ADBE released: carrier AppleADBE0-S8000 matches adbe0,s8000')
         record.update(variant=variant, holds=[f'{hid} {" ".join((HOLDS.get(hid) or LIST_HOLDS[hid])[:3])} '

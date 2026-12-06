@@ -2442,6 +2442,24 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B7/B8 follow-up and D5/D5b built (2026-12-06, off-phone, not booted)
+`2026-12-05-display/b7b8-2/` (+ skeptic, refuted in part). Corrections: the IOMGF power setter 0x5ccd858(x1,x2) sets fSoft when
+x2==0 and fHard otherwise (request layout in 0x5cd90cc; vt+0xb10 is not overridden), so the normal-close call (1,0) at 0x5ccd5d0 is a
+no-op with fSoft==1; the only exit path that changes power is the soft-off at 0x5ccd6f4 (needs ADBE reg 8 bit 30 [+0x1cd1] and a
+missed 34 ms exit dummy swap), and the next close then runs Pinot's full enable. ESD/TCON handlers are not registered here. Also
+live with Pinot: the shutdown priority handler (0x5cd40e0, hard off on reboot/halt), user-client selector 12 (request_power_change
+→ vt+0xac0 → 0x5cca130 → soft set) and the kernel-test power paths. Swaps with Pinot therefore need a colourbars that never exits
+(current build exits from its 90 s watchdog) and a forced restart to end the boot; or a pinned W2 (H9P 0x5d09228 `cbz` → `b`,
+dpsc does nothing) as its own boot. B8b: AppleARMBacklight setPowerState (0x5a712d4) only logs; start reads NVRAM backlight-level
+"1527" (B6 ioreg) and makes no direct backlight write; first real write would come from H9P's 0xe0014001 "on" message (not in a quiet
+boot). B7: re-adding 16.1's 'AppleMultitouchSPI - C1,N66' with SurrenderPowerControl still makes the D2255 LDO 0x19 init write
+(register 0x319 bit 0 clear) and GPIO/SPI wake-ups; B7a0 = same personality under a dry name (no hardware) first.
+Built: `--display d5` (B8) = d4 with D0 released (8 bytes vs d4); `--display d5b` (B8b) = d5 + NVWAIT (AppleARMPlatform 0x5a6f020
+`bl` waitForService(IONVRAM) → nop; gate: 14 words 0x5a6f00c..0x5a6f040 incl. the kept IODTNVRAM wait 0x94003cb1, strings IONVRAM /
+IODTNVRAM / backlight-level; 4 bytes vs d5). Test-input hashes d5 51c4bf7a590b, d5b 010a25b4d0c5. 580 tests pass. Both are quiet
+boots: no framebuffer client, ioreg only. B8 expect AppleARMBacklight busy 1, no change; B8b expect it registered, busy 0,
+backlight-control Yes, rawBrightness ~1527, screen unchanged.
+
 ### Display B7/B8 safety study (2026-12-06, off-phone)
 `2026-12-05-display/b7b8/` (3 investigations, synthesis, hardware-safety skeptic — the skeptic refuted part of the plan):
 - **Swaps with Pinot running: NO-GO until more analysis.** Pinot makes H9P's do_power_state_change_gated (0x5d091c0) live (it is a
