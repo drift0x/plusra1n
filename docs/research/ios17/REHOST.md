@@ -2637,6 +2637,25 @@ section, so it was added to `also_derived_on`. Not booted. Open (STORAGE_HOLD.md
 that nothing on the nx_mount path writes before nx+0x12b is set (0x679c8d8; e.g. `bl 0x67a26d0` at 0x679c868); H7/H8 sites
 still TO LOCATE (F0 would run with the same NVMe exposure as the e2 GPU/display boots).
 
+### Owner decision (f): H6 alone, empirical E3 (2026-12-06)
+STORAGE_HOLD.md open item 1 / plan M5 "trace nx_mount before 0x679c8d8" waived by the owner. E3 = P0 capture → e3 kernel RAM-only,
+APFS attaches with H6, nothing mounted, dmesg stop rules (checkpoint, TRIM, nx_destroy_incompletely_restored_volumes, spaceman
+upgrade, feature-flag set) → 16.x SSHRD comparison against P0 (coarse: the 16.x SSHRD checkpoints the container itself).
+
+### M6: storage-boot bundle `build ios17` / `boot ios17` (2026-12-06, off-phone, never booted)
+`boot17.build_storage17` (on <board>-20B82): requires the 21H461 kernel stage userland 17 + pcie variant e3 and an
+`install17-patches` record; rebuilds the kernel-swap bundle if its kernel_raw differs; iBSS, devicetree (P1 holds: baseband,
+mesa, isp, stockholm), sep and kernelcache from it; iBEC = the phone's decrypted stock 15.8.8 iBEC (retained copy found by the
+recorded plaintext sha256, today under n66ap-20H392) + iBoot64Patcher `-b system_boot_args` (rd=disk1s8 debug=0x2014e
+cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1) + ibec-patches.json
+(IB17-1 no SoC watchdog, IB17-2 `keepsyms=1 panic=0` → `cpus=1 wfi=0`, so the effective args carry cpus=1 wfi=0); trust cache
+= trustcache-merged.bin + the four install17-patches cdhashes (category 0) as v2 `rtsc`. check_images accepts stage `ios17`
+like `ios16` (no ramdisk, exactly rd=disk1s8). `boot_storage17`: requires build-ios17 and install17-rootfs, typed
+`BOOT IOS17`, gaster pwn/reset, a9_boot_sequence(ramdisk=False, sep=True): iBSS, iBEC, Recovery, devicetree, trustcache
+(firmware), sep (rsepfirmware), kernelcache, bootx; then SSH on 2222→22. Dry build (placeholder cdhashes, kernel 785f4d8b = e3 +
+GPU + display d5b): 2587 entries, 62,112 B, `added 4`; bundle moved aside as ios17-storage.dryrun-placeholder-cdhashes and its
+state record removed, so it cannot be booted. Tests: display-graft and GPU pin tests updated for the e3 input / e2|e3; 613 OK.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

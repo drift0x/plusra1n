@@ -336,11 +336,11 @@ def build_ios16(project: Project, *, replace=False):
 
 def check_images(folder: Path) -> dict:
     record = load_json(folder / "receipt.json")
-    require(record.get("stage") in {"bootstrap", "ios16-sshrd", "ios16"}, "Unrecognized boot bundle stage.")
+    require(record.get("stage") in {"bootstrap", "ios16-sshrd", "ios16", "ios17"}, "Unrecognized boot bundle stage.")
     expected_names = {"iBSS.img4", "iBEC.img4", "devicetree.img4", "kernelcache.img4", "trustcache.img4", "ramdisk.img4"}
     if record["stage"] != "bootstrap":
         expected_names.add("sep.img4")
-    if record['stage'] == 'ios16':
+    if record['stage'] in ('ios16', 'ios17'):
         expected_names.remove('ramdisk.img4')
         require(record.get('boot_args', '').split().count('rd=disk1s8') == 1 and
                 not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8'

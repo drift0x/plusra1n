@@ -17,6 +17,10 @@ Owner decisions folded in (2026-12-06):
   Secure Enclave: F0 console boot from storage (already SEP-free), then a UI attempt **F3-noSEP** with /var on a RAM tmpfs (the
   iOS 16 Data volume is SEP-encrypted and stays unmounted and untouched, so nothing is saved between boots; no passcode,
   Keychain or Touch ID). The SEP returns at F1 after T2 passes. The app lists the target as "iOS 17.7.11 full system (SEP-less)".
+- (f) **H6 alone (2026-12-06):** no paper trace of the APFS attach path before E3. Instead: P0 read-only capture, then E3 on the
+  e3 kernel (H6 on, nothing mounted) watched for any checkpoint / TRIM / destroy / upgrade line (stop on the first), then a
+  container comparison from the iOS 16 ramdisk. Worst case accepted by the owner: the iOS 16 ramdisk refuses the container
+  and a DFU restore (erasing Data) is needed.
 
 Related repo documents (committed 2026-12-06):
 - `docs/research/ios17/SEP_TEST_PLAN.md`: exact steps for the T2 SEP test (RAM-only: E1 kernel, xART copy in a RAM disk image).

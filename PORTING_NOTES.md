@@ -2771,3 +2771,15 @@ APFS container read-only (it reports "hibernate unlock", so APFS refuses read-wr
 Builds: e3 power/storage kernel 50be2978, and e3 with GPU + display (all drivers) 785f4d8b (the display graft re-derived
 on the e3 input gives an identical profile, so that input was approved). Not booted. Still open before E3 on the phone:
 the plan's trace that APFS writes nothing before it marks the container read-only.
+
+### Owner decision: go ahead on H6 alone (2026-12-06)
+No paper trace of iOS 17's APFS attach before the first on-phone storage test. Instead: read-only backup (P0), the RAM-only E3
+boot watched for any write line (stop on the first), and a comparison from the iOS 16 ramdisk. Accepted worst case: a DFU
+restore that erases the data area. INSTALL_PLAN.md decision (f).
+
+### iOS 17 boot-from-storage bundle (M6, 2026-12-06, off-phone, never booted)
+`build ios17` makes the bundle that starts iOS 17 from disk1s8: the e3 kernel (APFS read-only) with its devicetree and SEP
+from the iOS 17 kernel-swap bundle, an iBEC with the full-system arguments (rd=disk1s8) plus the two iOS 17 iBEC patches, and
+a trust cache of the merged system caches plus the four first-boot programs. `boot ios17` sends it (no ramdisk) and waits for
+SSH. A Mac-only dry build worked end to end (2587 trust-cache entries); it used placeholder program hashes, so it was set aside
+unbooted. The real bundle can only be built after the install. Also: two pin tests updated for e3; full suite OK.

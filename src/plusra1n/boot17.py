@@ -120,3 +120,144 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
     patched.write_bytes(patch_launchd(original.read_bytes()))
     patched.chmod(0o755)
     return patched, sign(project, patched, 'com.apple.xpc.launchd', preserve=True)
+
+
+# ------------------------------------------------------------------------------------------- storage-boot bundle (M6)
+
+STAGE = 'ios17'
+OUTPUT = 'ios17-storage'
+
+
+def kernel_project(project: Project) -> Project:
+    return Project(project.root, project.target.split('-')[0] + '-21H461')
+
+
+def storage_boot_args(project: Project) -> str:
+    arguments = project.profile['system_boot_args']
+    require(arguments.split().count('rd=disk1s8') == 1 and
+            not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
+            'Storage-boot arguments must select disk1s8 only.')
+    return arguments
+
+
+def stock_ibec(project: Project) -> Path:
+    """The phone's decrypted stock 15.8.8 iBEC: this target's retained copy, or any board target's copy whose sha256 is
+    the plaintext hash this target's stock chain recorded (it is the same phone's same iBEC)."""
+    from .core import PortError, digest_file, load_json
+    from .sshrd import retained_stock_ibec
+    try:
+        return retained_stock_ibec(project)
+    except PortError:
+        expected = load_json(project.output / 'stock-sshrd-chain' / 'receipt.json')['plaintext']['iBEC']
+        board = project.target.split('-')[0]
+        for candidate in sorted(project.root.glob(f'work/targets/{board}-*/build/stock-sshrd-chain-*/iBEC.dec')):
+            if digest_file(candidate, ('sha256',))['sha256'] == expected:
+                return candidate
+        raise
+
+
+def build_storage17(project: Project, *, replace=False) -> dict:
+    """INSTALL_PLAN.md M6: boot iOS 17 from disk1s8. Kernel, devicetree, SEP and iBSS come from the iOS 17 kernel-swap
+    bundle built with the current e3 kernel (the same builder the RAM-only iOS 17 tests use); the iBEC gets the
+    full-system arguments (rd=disk1s8) plus the iOS 17 iBEC patches; the trust cache is the merged OS + SystemOS + AppOS
+    cache plus the first-boot programs' cdhashes. Mac only."""
+    import shutil
+    import tempfile
+    from .install_media17 import media_folder17
+    from .sshrd import (apply_ibec_patches, build_kernel_swap_sshrd, check_images, kernel_swap_folder, make_image,
+                        receipt, retained_stock_ibec)
+    from .core import load_json, publish_replacing
+    from .trustcache import merge_trustcaches
+    from .img4 import split_image
+    other = kernel_project(project)
+    kstage = other.stage('kernel')
+    require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
+    require((kstage.get('pcie') or {}).get('variant') == 'e3',
+            'The storage boot needs an e3 kernel (H6: every APFS container read-only). Build it with --pcie e3 first.')
+    installed = other.read_state()['stages'].get('install17-patches')
+    require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
+    swap = kernel_swap_folder(project, other.target)
+    swap_ok = swap.is_dir() and load_json(swap / 'receipt.json').get('kernel_raw_sha256') == kstage['raw_sha256']
+    if not swap_ok:
+        build_kernel_swap_sshrd(project, other.target, replace=True)
+    source = check_images(swap)
+    identity = project.stage('device')['identity']
+    _, ticket = split_image((swap / 'sep.img4').read_bytes())
+    arguments = storage_boot_args(project)
+    destination = project.output / OUTPUT
+    if destination.exists():
+        require(replace, f'Output already exists: {destination}. Use --replace to rebuild.')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='ios17-storage-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    try:
+        ibec = work / 'iBEC.disk1s8'
+        project.run([project.tool('iBoot64Patcher'), stock_ibec(project), ibec, '-b', arguments, '-n'])
+        spec = load_json(other.target_dir / 'ibec-patches.json')
+        ibec.write_bytes(apply_ibec_patches(ibec.read_bytes(), spec['patches']))
+        make_image(project, ibec, images / 'iBEC.img4', ticket, 'ibec', raw=True)
+        for name in ('iBSS.img4', 'devicetree.img4', 'sep.img4', 'kernelcache.img4'):
+            shutil.copyfile(swap / name, images / name)
+        extra = [{'id': name, 'cdhash': cdhash, 'hash_type': 2, 'flags': 0, 'category': 0}
+                 for name, cdhash in installed['cdhashes'].items()]
+        merged, report = merge_trustcaches([(media_folder17(other) / 'trustcache-merged.bin').read_bytes()], extra,
+                                           version=2)
+        tc = work / 'trustcache.bin'
+        tc.write_bytes(merged)
+        make_image(project, tc, images / 'trustcache.img4', ticket, 'rtsc', raw=True)
+        (images / 'build.im4m').unlink(missing_ok=True)
+        record = receipt(project, images, STAGE, ticket, identity,
+                         {'version': other.profile['target']['version'], 'build': other.profile['target']['build'],
+                          'boot_args': arguments, 'root_volume': '/dev/disk1s8',
+                          'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
+                          'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
+                          'ibec_patches': [p['id'] for p in spec['patches']],
+                          'devicetree_patches': source.get('devicetree_patches', []), 'research_unverified': True})
+        check_images(images)
+        publish_replacing(images, destination)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    project.record('build-ios17', {'folder': str(destination), 'receipt': record})
+    from .console import say
+    say(f"iOS 17 storage-boot bundle built: disk1s8, e3 kernel {kstage['raw_sha256'][:12]}, trust cache "
+        f"{report['entries']} entries. RESEARCH, never booted.", 'success')
+    return record
+
+
+def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
+    """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only)."""
+    from .confirm import confirm_action
+    from .console import say
+    from .device import query_device
+    from .sshrd import a9_boot_sequence, check_images, forward, run_boot_steps, wait_for_ssh
+    folder = Path(project.stage('build-ios17')['folder'])
+    record = check_images(folder)
+    require(record['stage'] == STAGE, 'Not an iOS 17 storage-boot bundle.')
+    other = kernel_project(project)
+    installed = other.read_state()['stages'].get('install17-rootfs')
+    require(installed is not None, 'iOS 17 is not installed on this phone (install17 rootfs).')
+    cpid = project.profile['device']['cpid']
+    steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
+    say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, no SEP start):', 'title')
+    for number, (kind, value) in enumerate(steps, 1):
+        say(f'  {number:2}. {kind} {value if kind != "send" else Path(value).name}', 'info')
+    if plan:
+        say('Plan only: nothing was sent to the phone.', 'success')
+        return steps
+    confirm_action('Boot iOS 17 from the phone\'s storage (disk1s8). Its kernel keeps every APFS container read-only and '
+                   'never mounts Data; the first boot is text-only with SSH. A panic stays on screen.', 'BOOT IOS17')
+    identity = query_device(project, require_dfu=True)
+    require(identity['ECID'] == record['ecid'], 'Boot artifacts were created for another phone.')
+    project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
+    project.run([project.tool('gaster'), 'reset'], private=True)
+    run_boot_steps(project, identity['ECID'], steps)
+    project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': False})
+    say('Boot commands sent. Watch the phone: verbose text should scroll.', 'success')
+    if wait_ssh:
+        with forward(project, port):
+            output = wait_for_ssh(project, port)
+        project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:]})
+        say(f'SSH over USB works on iOS 17 from storage: {output.strip()}', 'success')
+    return steps

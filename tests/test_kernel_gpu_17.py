@@ -73,7 +73,7 @@ class ProfileTests(unittest.TestCase):
         from plusra1n.kernel_ios17 import build_ios17_kernel
         self.assertIs(inspect.signature(build_ios17_kernel).parameters['gpu'].default, False)
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
-        self.assertIn("require(pcie == 'e2', '--gpu is profiled on the PCIe e2 kernel", src)
+        self.assertIn("require(pcie in ('e2', 'e3'), '--gpu is profiled on the PCIe e2 kernel", src)
         self.assertLess(src.index('apply_pcie_17(project'), src.index('apply_gpu_17(project'))
         self.assertLess(src.index('apply_gpu_17(project'), src.index('apply_fb_ladder(patched'))
         self.assertIn("gpu=args.gpu", (ROOT / 'src/plusra1n/cli.py').read_text())
