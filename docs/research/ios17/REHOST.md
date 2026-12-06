@@ -2507,6 +2507,27 @@ ramdisk + OS -> 2810 entries, 67,464 B (40 shared cdhashes, categories from the 
 tests, real-file tests skip cleanly when the research files are absent. Full suite 600 OK (skipped=2). Not wired: the merged
 cache build inside an install/full-boot builder, its IM4P tag, its uuid, and whether iBoot accepts ~62-67 KB (T1).
 
+### iOS 17 SEP test (T2) run 1: RAM xART image mounts read-only only; stopped before the SEP load (2026-12-06, RAM-only)
+Capture `~/Developer/plusra1n-research/ios17/2026-12-06-sep17/` (private). E1 kernel rebuilt with the plan's flags gives raw
+**70dde81a7d25** (not 6d3a52ce): cause = the 2026-12-04 R2 slot move (99e0e14, rehost.json/d2255-bindings), proven on every
+GPU/display boot since; bundle receipt userland 17. Boot A (16.1 SSHRD): disk1s3 xART / disk1s6 Preboot, both mounted `-o ro`; one
+`<host-uuid>.gl`, 6,291,456 B, root:wheel 0600, no flags, two copies sha256 identical; Preboot sep-firmware.img4 = 354e1723…;
+`nvram -p` 13 vars (history entries `obliteration` "Obliteration Complete" and `oblit-begins` "EACS-Settings" from an old erase;
+no oblit-inprogress, no sep.art), NVRAM Generation 2135. RAM image: `hdiutil … -fs APFS -layout NONE -format UDRW`, NXSB at 32,
+nx incompat 0x2, volume features 0x2 / ro_compat 0 / incompat 0x1 (case-insensitive), role 0, formatted by newfs_apfs 3288.1.3.
+Boot B (iOS 17.7.11): no AppleEmbeddedNVMeController, no /dev/disk*, only ramdisk + devfs; AppleSEPManager registered,
+sep-booted No, AppleSEPARTService, NVMeSEPNotifier !registered; DT xART node present, protected-data-access and
+sepfw-load-at-boot = 1; IOPlatformUUID = the .gl name. `hdik -nomount` works (IOHDIXHDDrive; "Apple disk image Media" ->
+AppleAPFSContainer -> xART@1 = disk1s1; APFS identifies it as removable disk image; root-hash import fails harmlessly, no
+system-volume-auth-blob). **`mount_apfs /dev/disk1s1 /mnt7` -> "Permission denied"**; `-o rdonly` mounts fine (files show as
+mobile:staff, i.e. no owners); `mount -u -w` -> Permission denied (rc 66); `umount` / `umount -f` -> EPERM with
+`System Policy: umount deny(1) file-unmount /mnt7`; a second attach (disk3s1) also refuses rw at /mnt6 and /mnt2 (no System
+Policy line for the rw refusals). The plusra1n-battery helper is SIGKILLed in this bundle (not in its trust cache) and the gauge
+shows nothing in ioreg; owner touch checks instead. Abort rule "/mnt7 read-only" hit: gigalocker-init and --load NOT run; no SEP
+start, no NVMe/NAND/Effaceable/format line in dmesg. Boot C skipped (nothing could reach storage). Next, off-phone: who refuses a
+read-write mount of a disk-image APFS volume on iOS 17 (APFS mount path for removable/disk-image volumes, the Sandbox platform
+profile's file-mount rules, or an entitlement mount_apfs/restored has), then the cheapest RAM-only fix.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

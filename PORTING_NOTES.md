@@ -2703,3 +2703,11 @@ The iOS 17 system's trust caches are version 2 (24-byte entries with a launch-co
 version 1. New src/plusra1n/trustcache.py reads v0/v1/v2, adds entries and merges several caches into one (the install needs
 one merged cache). Existing v1 output is unchanged. The real 21H461 OS, SystemOS and AppOS caches merge with no conflicts into
 2583 entries. 600 tests pass (2 skipped). Not yet wired into an install build. Details: REHOST.md.
+
+### iOS 17 SEP test, run 1: stopped before the load — RAM xART image only mounts read-only (2026-12-06)
+Boot A (16.1 SSH ramdisk, read-only): xART copied twice (hashes match, 6 MiB), Preboot sepOS = capture (354e1723…), NVRAM saved
+(old obliteration history entries only, no oblit-inprogress, no sep.art). Boot B (iOS 17, E1 kernel, now raw 70dde81a: the R2
+slot move of 2026-12-04 changed the E1 hash): no NVMe, no storage; sep-booted No; host UUID matches; hdik attaches the RAM image.
+But iOS 17 refuses to mount it read-write (Permission denied at /mnt7, /mnt6, /mnt2); read-only works, and System Policy denies
+unmounting it. Abort rule hit before gigalocker-init / --load: the SEP was never started. Nothing on storage was reachable.
+Next (off-phone): find what refuses the read-write disk-image mount on iOS 17. Details: REHOST.md.
