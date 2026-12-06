@@ -2442,6 +2442,18 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display swap completion: study (2026-12-06, off-phone)
+`2026-12-05-display/swapdone/synthesis.md` (+ verifier, not refuted). The completion software path in H9P is instruction-
+equivalent to H8 and the phone's own 16.1 (offsets aside): swap-ID bump 0x5d02608, the ID travels in the ADPParamFIFO packet header
+pushed by PIO to ADP 0x10c0 (0x5cecde0; nothing writes 0x1034 to "commit"), ADP interrupt on disp0 index 0 (AIC 0x8c) with filter
+0x5cfc7c0 / action 0x5cfc1f0, bit 10 (frame done) enabled and acknowledged as in H8, completion when u16(ADP 0x1034) ≥ swap ID →
+vt+0x938. Since frames are displayed, the A9 ADP is not raising a matching frame-done under H9P's register state. Remaining
+differences: interrupt-enable mask 0x1e0e4a vs H8 0xe4a (0x5cfd55c; bits 17-20 cannot block bit 10 in software, so only a hardware
+side effect would matter), the missing 0x80008000 bits on 0x1030 / layer rects, 0x1038 bits kept from iBoot, and a possible gate:
+resetInterrupts (0x5cfd52c) runs only if ADBE register 8 bit 30 is clear. Abort-limit panic after 5 aborted swaps → one timed wait
+per boot. Next (no kernel change): read the disp0 "Interrupt Statistics (by index)" counters via libIOReport (present on the
+ramdisk) around one swap (colourbars `-I`, test B5e) to tell "interrupt never arrives" from "ID never matches".
+
 ### Display B5d: correct colours and grey ramp — iOS 17 draws correctly on the phone (2026-12-06, RAM-only)
 Kernel 9c0ebac656bf (d3 + CM78 + CM13), booted RAM-only, colourbars `swap -p bands` (`2026-12-05-display-b5d/`, photo
 `screen-bands.jpg`): black, white, red, green, blue correct; 404040 → dark/mid grey, 808080 → light grey, c0c0c0 → near-white, a
