@@ -2,17 +2,26 @@
 
 All notable changes to Plusra1n are documented in this file.
 
-## Unreleased
-
-### Changed
-- **A real progress bar for "Install to disk1s8":** instead of a bar sweeping back and forth for most of the install,
-  the engine reports overall progress: each part owns a share weighted by how long it takes, the system-image and
-  Cryptex uploads show live percentages (read from the file's size on the phone; the transfer itself is unchanged), and
-  the bar holds its position between steps instead of falling back to the animation.
+## v0.1.4 (Beta) — 2026-12-06
 
 ### Added
-- The Install screen warns up front when the phone is on iOS 15 with a passcode (the install can't write to its data
-  while it's locked), instead of failing partway.
+- **iOS 17.7.11 experiments (Boot → Experiments, RAM only, Samsung A9 only).** Every iOS 17 kernel configuration that
+  runs on the phone — SSH, power + charging, storage (read-only), GPU/Metal, and the display brought up one driver at a
+  time — plus an **iOS 17.7.11 SSH ramdisk** in the main Boot list, each building its own kernel and boot files first.
+- **iOS 17 test cards** that boot the right kernel and then run a test over SSH by themselves: the GPU Metal test
+  (blit and compile), display probe / colour bands / splash screen, a battery reading, the attended charging monitor,
+  and a RAM-only Secure Enclave test (capture → run → check). None of them writes the phone's storage.
+- **iOS 17 on-storage install groundwork (engine):** `prepare-install17` (fetches and prepares the iOS 17 system files
+  from Apple), a merged system trust cache, `install17` (installs iOS 17 into disk1s8 from the iOS 16 ramdisk, replacing
+  iOS 16, behind a single typed confirmation), the storage hold H6 (every APFS container read-only), and `build ios17` /
+  `boot ios17` for the first text-only boot from storage. Marked "iOS 17.7.11 full system (SEP-less)" in the app, planned.
+
+### Changed
+- **A real progress bar for "Install to disk1s8":** each part owns a weighted share, the system-image and Cryptex
+  uploads show live percentages, and the bar holds its position between steps.
+
+### Added (earlier)
+- The Install screen warns up front when the phone is on iOS 15 with a passcode.
 
 ## v0.1.3 (Beta) — 2026-12-02
 
