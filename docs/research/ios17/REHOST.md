@@ -2491,6 +2491,22 @@ userland (nothing in those ramdisks is known to call them; E2 and later before/a
 display/HID boots on `e2n` (H1 is an equal-length XML rename; the gpu-rehost.json gates don't hash IONVMeFamily, so they should
 still pass — inferred, not built) until e2r exists. PMU/charger/gauge are out of scope here (their own studies).
 
+### iOS 17 install: trust-cache v2 support, M3/B1 (2026-12-06, off-phone)
+Need confirmed on disk (unsigned IM4Ps): the 21H461 restore ramdisk cache (`rtsc`, 044-75545-038) is v1, 267 x 22 B; the OS
+static `trst` (044-75473-038) is **v2**, 2477 x 24 B; SystemOS `trcs` (044-75414-038) v2, 76; AppOS `trca` (044-75188-038) v2,
+30; all sorted, no duplicates. v2 record = cdhash(20), hash_type, flags, constraint category, reserved (observed: hash_type 2
+except two `trst` records with 1; flags 0 except one `trst` record with 1; categories 0-5, 10, 11, 12, 14, 15, 16, 18; reserved
+always 0). New `src/plusra1n/trustcache.py` (stdlib): `parse_trustcache` (v0/v1/v2), `serialize_trustcache`, `extra_entry`,
+`augment_trustcache` (keeps the input version and uuid; idempotent; re-exported by sshrd.py, v1 output byte-identical to the old
+code — tested against a verbatim copy), `convert_attrs` (v1->v2 lossless; v2->v1 only if lossless or `allow_lossy`; v0 never),
+`merge_trustcaches(blobs, extra, version, uuid, allow_lossy)` -> (payload, report), `im4p_trustcache_payload`. A v1 record
+converted into a v2 merge has an unknown category: the v2 record's category wins when hash_type/flags agree (reported as
+`category_from_v2`); a hash_type/flags mismatch is a conflict and is refused. Behaviour change: a nonzero `category` in an
+extra for a v1/v0 cache is now refused (no trustcache-extra.json uses one). Real merges: OS three -> 2583 entries, 62,016 B;
+ramdisk + OS -> 2810 entries, 67,464 B (40 shared cdhashes, categories from the v2 side). tests/test_trustcache_v2.py: 20
+tests, real-file tests skip cleanly when the research files are absent. Full suite 600 OK (skipped=2). Not wired: the merged
+cache build inside an install/full-boot builder, its IM4P tag, its uuid, and whether iBoot accepts ~62-67 KB (T1).
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

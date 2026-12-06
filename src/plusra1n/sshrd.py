@@ -24,6 +24,7 @@ from .core import PortError, Project, digest_file, load_json, aside_name, publis
 from .device import parse_query, query_device
 from .firmware import fetch_bootstrap, resource
 from .img4 import im4p_type, reticket, retag, split_image, wrap
+from .trustcache import augment_trustcache
 from .kernel import bootstrap_donor_folder, prepare_bootstrap_donor, reference
 
 
@@ -1144,30 +1145,6 @@ def apply_ibec_patches(data: bytes, patches: list) -> bytes:
         require(actual == expected, f'iBEC word at {offset:#x} is {actual:#010x}, not {expected:#010x}; refusing to patch.')
         struct.pack_into('<I', out, offset, replacement)
     return bytes(out)
-
-
-def augment_trustcache(blob: bytes, extra_cdhashes) -> bytes:
-    """Add cdhash entries to a v1 image4 trust-cache payload and return the new payload.
-
-    Layout (observed on the stock iPad 16.1 RestoreTrustCache this port loads): u32 version, 16-byte uuid,
-    u32 entry-count, then count * 22-byte records of {20-byte cdhash, u8 hash_type, u8 flags}. The kernel
-    binary-searches the array, so it is kept sorted by cdhash. Idempotent: a cdhash already present is replaced,
-    not duplicated. extra_cdhashes items: {'id', 'cdhash' (40 hex = 20 bytes), 'hash_type'?=2, 'flags'?=0}."""
-    version, = struct.unpack_from('<I', blob, 0)
-    require(version == 1, f'Unexpected trust-cache version {version}; augmentation only handles v1.')
-    uuid = blob[4:20]
-    count, = struct.unpack_from('<I', blob, 20)
-    ENTRY = 22
-    require(len(blob) == 24 + count * ENTRY, 'Trust-cache size does not match its entry count (unexpected format).')
-    entries = {blob[24 + i * ENTRY: 24 + i * ENTRY + 20]: blob[24 + i * ENTRY + 20: 24 + i * ENTRY + ENTRY]
-               for i in range(count)}
-    for cd in extra_cdhashes:
-        h = bytes.fromhex(cd['cdhash'])
-        require(len(h) == 20, f"Trust-cache cdhash for {cd.get('id', '?')} must be 20 bytes (40 hex chars).")
-        entries[h] = bytes([int(cd.get('hash_type', 2)), int(cd.get('flags', 0))])
-    ordered = sorted(entries.items())
-    body = b''.join(h + tail for h, tail in ordered)
-    return struct.pack('<I', version) + uuid + struct.pack('<I', len(ordered)) + body
 
 
 def parse_cdhash(codesign_output: str) -> str:

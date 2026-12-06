@@ -2697,3 +2697,9 @@ attach (new H6) at E3, NVRAM reads at S3, writable APFS at S4, Effaceable reads 
 install only the iOS 16.1 SSH ramdisk writes, and only disk1s8. Finding: the GPU/display test kernels use `--pcie e2`, where the
 NVMe driver runs with those irreversible paths not yet blocked; proposed `e2n` (= e2 + H1) for every boot that doesn't need
 storage. Design only, no kernel change. Details: REHOST.md.
+
+### iOS 17 install: trust-cache v2 support (2026-12-06, off-phone)
+The iOS 17 system's trust caches are version 2 (24-byte entries with a launch-constraint category); our tool only handled
+version 1. New src/plusra1n/trustcache.py reads v0/v1/v2, adds entries and merges several caches into one (the install needs
+one merged cache). Existing v1 output is unchanged. The real 21H461 OS, SystemOS and AppOS caches merge with no conflicts into
+2583 entries. 600 tests pass (2 skipped). Not yet wired into an install build. Details: REHOST.md.
