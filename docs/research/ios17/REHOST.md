@@ -2442,6 +2442,11 @@ still there → slot-78 cause refuted, look at the ADBE back end (leaf paths 0x3
 fallback F1 (0x5d1ec68 → b 0x5d1ed04, skip the colour-manager pass); only R wrong → suspect the R bank or the 0x2074 enable.
 Stop on any panic (photo pc/lr). The swap wait abort (0xe00002eb) is a separate issue and is still expected.
 
+### Display B8: AppleARMBacklight released, waits for IONVRAM as predicted (2026-12-06, RAM-only)
+Kernel 51c4bf7a590b (`--display d5`), quiet boot (`2026-12-05-display-b8/ioreg.txt`): AppleARMBacklight under backlight is
+!registered, !matched, active; the backlight nub is busy 1 (12420 ms) — stuck in waitForService(IONVRAM) as analysed. ApplePinotLCD,
+AppleMobileADBE0, Chestnut and both AppleLMBacklight unchanged; multi-touch no driver. Next: B8b (d5b, NVWAIT).
+
 ### Display B7/B8 follow-up and D5/D5b built (2026-12-06, off-phone, not booted)
 `2026-12-05-display/b7b8-2/` (+ skeptic, refuted in part). Corrections: the IOMGF power setter 0x5ccd858(x1,x2) sets fSoft when
 x2==0 and fHard otherwise (request layout in 0x5cd90cc; vt+0xb10 is not overridden), so the normal-close call (1,0) at 0x5ccd5d0 is a
