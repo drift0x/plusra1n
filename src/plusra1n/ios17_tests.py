@@ -610,27 +610,51 @@ LAUNCHD_LOGS = '/private/var/log/com.apple.xpc.launchd/launchd.log*'
 CRASH_DIRS = ('/private/var/mobile/Library/Logs/CrashReporter', '/private/var/mobile/Library/Logs/CrashReporter/Retired')
 CONTAINER_DIRS = ('/private/var/containers/Data/InternalDaemon', '/private/var/containers/Data/PluginKitPlugin',
                   '/private/var/mobile/Containers/Data/System')
+LISTED_DIRS = ('/private/var/containers', '/private/var/containers/Data', '/private/var/mobile/Containers',
+               '/private/var/mobile/Containers/Data')
 # The services whose state decides whether the home screen can come up (docs/ios17-progress-log.md section 1).
 WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd')
+CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard')
+# RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
+RAM_TMP = '/private/var/tmp'
+# The stackshot settings that worked on the 24-stack / 28-gpudisp storage boots (docs/ios17-logs).
+SPINDUMP = ('/usr/sbin/spindump -noIPC -notarget 1 100 -stackshotsOnly -noProcessingWhileSampling -noSymbolicate '
+            '-noBulkSymbolication -noText -o ')
+
+
+def label_service(line: str):
+    """(watched service, pid) a launchd line is about: taken from its label, e.g. `(user/501/com.apple.pluginkit.pkd
+    [214])`, so `sent by backboardd[64]` inside a SpringBoard line is not counted for backboardd."""
+    found = re.search(r'\(([^()\s]+) \[(\d+)\]\)', line)
+    if not found:
+        return None, None
+    parts = found.group(1).split('/')[-1].split('.')
+    for name in WATCHED:
+        if name in parts:
+            return name, found.group(2)
+    return None, None
 
 
 def tally_exits(lines: list) -> dict:
-    """{service: {'exits': n, 'signals': {SIGNAME: n}, 'pids': [..]}} from launchd log lines (format-tolerant)."""
-    found = {name: {'exits': 0, 'signals': {}, 'pids': []} for name in WATCHED}
+    """{service: {'exits', 'signals': {SIG: n}, 'codes': {code: n}, 'pids', 'ran_ms'}} from launchd log lines. One exit
+    is the `exited due to …` / `exited with exit code …` line (not the `service state: exited` echo of it)."""
+    found = {name: {'exits': 0, 'signals': {}, 'codes': {}, 'pids': [], 'ran_ms': []} for name in WATCHED}
     for line in lines:
-        for name in WATCHED:
-            hits = list(re.finditer(r'(?<![\w])' + re.escape(name) + r'(?:\s?\[(\d+)\]|\b)', line))
-            if not hits:
-                continue
-            entry = found[name]
-            for hit in hits:
-                if hit.group(1) and hit.group(1) not in entry['pids']:
-                    entry['pids'].append(hit.group(1))
-            if re.search(r'exited|terminated|crashed', line, re.I):
-                entry['exits'] += 1
-                signal = re.search(r'\b(SIG[A-Z]+)\b', line)
-                if signal:
-                    entry['signals'][signal.group(1)] = entry['signals'].get(signal.group(1), 0) + 1
+        name, pid = label_service(line)
+        if not name:
+            continue
+        entry = found[name]
+        if pid not in entry['pids']:
+            entry['pids'].append(pid)
+        signal = re.search(r'exited due to (SIG[A-Z]+)', line)
+        code = re.search(r'exited with exit code:? (-?\d+)', line)
+        if signal or code:
+            entry['exits'] += 1
+            key, bucket = (signal.group(1), 'signals') if signal else (code.group(1), 'codes')
+            entry[bucket][key] = entry[bucket].get(key, 0) + 1
+            ran = re.search(r'ran for (\d+)ms', line)
+            if ran:
+                entry['ran_ms'].append(int(ran.group(1)))
     return found
 
 
@@ -644,13 +668,72 @@ def tally_crash_reports(names: list) -> dict:
     return counts
 
 
+def crash_reason(text: str, frames=8) -> list:
+    """Short reason from one .ips crash report (a JSON header line, then the JSON body): exception, termination,
+    the application-specific messages (an uncaught NSException's reason lands here) and the crashing thread's top
+    frames. Format-tolerant: anything missing is just left out."""
+    header, _, rest = text.partition('\n')
+    try:
+        body = json.loads(rest)
+    except ValueError:
+        return ['(crash report not readable as JSON)']
+    out = []
+    exc = body.get('exception') or {}
+    if exc:
+        out.append('exception: ' + ' '.join(str(exc[k]) for k in ('type', 'signal', 'subtype') if exc.get(k)))
+    term = body.get('termination') or {}
+    if term:
+        reasons = term.get('reasons') or []
+        out.append('termination: ' + ' '.join(str(x) for x in [term.get('namespace'), term.get('indicator')] if x)
+                   + (' | ' + ' | '.join(map(str, reasons))[:300] if reasons else ''))
+    for image, messages in (body.get('asi') or {}).items():
+        for message in (messages if isinstance(messages, list) else [messages]):
+            out.append(f'message ({image}): {str(message)[:400]}')
+    images = [i.get('name') or i.get('path', '?').rsplit('/', 1)[-1] for i in body.get('usedImages') or []]
+    trace = body.get('lastExceptionBacktrace')
+    if not trace:
+        threads = body.get('threads') or []
+        index = body.get('faultingThread', 0)
+        thread = threads[index] if isinstance(index, int) and index < len(threads) else {}
+        trace = thread.get('frames') or []
+        if thread.get('queue'):
+            out.append(f'crashing queue: {thread["queue"]}')
+    for frame in trace[:frames]:
+        image = images[frame['imageIndex']] if isinstance(frame.get('imageIndex'), int) and frame['imageIndex'] < len(images) else '?'
+        out.append(f'  at {image} ' + (frame.get('symbol') or f'+{frame.get("imageOffset", "?")}'))
+    return out or ['(no reason fields in the crash report)']
+
+
+def spindump_process(text: str, name='SpringBoard', limit=60) -> list:
+    """From a decoded spindump: the named process's threads, their queue names, and what each waits on / is blocked
+    by (the lines that say where it is stuck)."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if re.match(r'Process:\s+' + re.escape(name) + r'\b', line)), None)
+    if start is None:
+        return [f'({name} not in the snapshot)']
+    out = []
+    for line in lines[start:]:
+        if out and re.match(r'Process:\s+', line):
+            break
+        if re.search(r'^Process:|^\s*Thread 0x|DispatchQueue|[Bb]locked by|waiting on|[Ww]aiting for|turnstile|mach_msg|'
+                     r'__psynch|semaphore|ulock|workq_kernreturn', line):
+            out.append(line.rstrip()[:220])
+        if len(out) >= limit:
+            out.append('  …')
+            break
+    return out
+
+
 def system_check(project: Project, port=2222, wait=180):
-    """Read-only, after the iOS 17 storage boot: which home-screen services are crash-looping (launchd log and crash
-    reports), whether SpringBoard is still running, and whether the F4 container directories exist. Waits until the boot
-    has had `wait` seconds so ~40 s crash loops show up, and retries through the known SSH gap (+40..+64 s)."""
+    """After the iOS 17 storage boot: which home-screen services are crash-looping (launchd log), why pkd / lsd /
+    SpringBoard crashed (their newest crash reports), which container directories exist and whether
+    plusra1n-earlyboot created them (its own console lines), and what SpringBoard's threads are waiting on (a stackshot,
+    decoded on the Mac). Reads the phone; the only things it writes are a log helper and the stackshot file, both in
+    the RAM /private/var/tmp, and only when /private/var is the earlyboot tmpfs. Waits `wait` seconds after the boot
+    so ~40 s crash loops show up, and retries through the known SSH gap (+40..+64 s)."""
     say(f'System check: letting iOS 17 run for {wait} s first (the crash loops repeat about every 40 s)…', 'info')
     time.sleep(wait)
-    lines = []
+    report, saved = [], {}
     with connect(project, port):
         phone = Phone(project, port)
         for attempt in range(6):
@@ -660,45 +743,107 @@ def system_check(project: Project, port=2222, wait=180):
             time.sleep(10)
         require(rc == 0 and text.strip().split('.')[0] == '23',
                 f'The phone did not answer as iOS 17 over SSH (got {text.strip()[:60]!r}).')
-        report = []
         _, boot = phone.sh('sysctl -n kern.boottime; date +%s', 20)
         started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
         if started and now:
             report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
+        ram = phone.sh('mount | grep -q " /private/var (tmpfs" && mkdir -p ' + RAM_TMP + ' && echo RAM', 20)[1].strip() == 'RAM'
+
+        # 1. The F4 folders, and earlyboot's own console lines (needs the kernel-log helper, copied into RAM).
         _, dirs = phone.sh('; '.join(f'if [ -d {d} ]; then echo "OK {d}"; else echo "MISSING {d}"; fi'
                                      for d in CONTAINER_DIRS), 20)
-        missing = [line for line in dirs.splitlines() if line.startswith('MISSING')]
-        report.append('F4 container directories: ' + ('all present.' if dirs.strip() and not missing
-                                                       else 'MISSING ' + ', '.join(l.split()[-1] for l in missing)
-                                                       if missing else 'could not check.'))
+        missing = [line.split()[-1] for line in dirs.splitlines() if line.startswith('MISSING')]
+        report.append('F4 container directories: ' + ('MISSING ' + ', '.join(missing) if missing
+                                                       else 'all present.' if dirs.strip() else 'could not check.'))
+        _, listing = phone.sh(' '.join(['ls', '-la'] + list(LISTED_DIRS)) + ' 2>&1 | head -n 80', 20)
+        saved['folders'] = listing
+        report.append('Folders:')
+        report += ['  ' + line[:160] for line in listing.splitlines() if line.strip()][:40]
+        earlyboot = []
+        if ram:
+            try:
+                from .phone_console import helper_binary
+                helper = RAM_TMP + '/plusra1n-check-dmesg'
+                phone.push(helper_binary(project), f'cat > {helper}.tmp && chmod 755 {helper}.tmp && mv {helper}.tmp {helper}')
+                _, kernel_log = phone.sh(f'{helper} 2>/dev/null', 60)
+                saved['kernel-log'] = kernel_log
+                earlyboot = [line for line in kernel_log.splitlines() if 'plusra1n-earlyboot' in line]
+            except (PortError, OSError, subprocess.TimeoutExpired) as error:
+                earlyboot = [f'(could not read the kernel log: {error})']
+        report.append('plusra1n-earlyboot said: ' + ('' if earlyboot else 'nothing found in the kernel log '
+                                                       '(it may have scrolled out of the buffer).'))
+        report += ['  ' + line.strip()[:160] for line in earlyboot[:10]]
+
+        # 2. Crash loops from launchd's own log.
         pattern = '|'.join(WATCHED)
-        rc, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 3000", 60)
+        _, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 4000", 60)
         lines = [line for line in log.splitlines() if line.strip()]
-        _, crashes = phone.sh('ls -1 ' + ' '.join(CRASH_DIRS) + ' 2>/dev/null | head -n 500', 30)
-        springboard = None
+        saved['launchd'] = '\n'.join(lines)
         exits = tally_exits(lines)
+
+        # 3. Why pkd / lsd / SpringBoard crashed: their newest crash report each.
+        _, crash_names = phone.sh('ls -1t ' + ' '.join(CRASH_DIRS) + ' 2>/dev/null | head -n 500', 30)
+        saved['crash-reports'] = crash_names
+        reasons = {}
+        for name in CRASH_DETAIL:
+            newest = next((n.strip() for n in crash_names.splitlines() if n.strip().startswith(name + '-')
+                           and n.strip().endswith('.ips')), None)
+            if newest:
+                rc, body = phone.sh(f'cat {CRASH_DIRS[0]}/{newest} 2>/dev/null || cat {CRASH_DIRS[1]}/{newest}', 30)
+                saved[f'crash-{newest}'] = body
+                reasons[name] = (newest, crash_reason(body))
+
+        # 4. SpringBoard: still running? And a stackshot of what its threads wait on.
+        springboard = None
         if exits['SpringBoard']['pids']:
             pid = exits['SpringBoard']['pids'][-1]
             rc, ps = phone.sh(f'ps -p {pid} -o pid=,etime=,comm=', 15)
             springboard = (pid, ps.strip() if rc == 0 and ps.strip() else '')
+        stack = []
+        if ram:
+            shot = RAM_TMP + '/plusra1n-check.spindump'
+            rc, out = phone.sh(f'rm -f {shot}; {SPINDUMP}{shot} >/dev/null 2>&1; ls -l {shot}', 90)
+            local = runs_dir(project) / f'system-check-{stamp()}.spindump'
+            if rc == 0 and shot in out:
+                try:
+                    phone.pull(shot, local)
+                    decoded = subprocess.run(['/usr/sbin/spindump', '-i', str(local)], capture_output=True, text=True,
+                                             errors='replace', timeout=180, stdin=subprocess.DEVNULL)
+                    if decoded.returncode == 0 and decoded.stdout.strip():
+                        saved['spindump'] = decoded.stdout
+                        stack = spindump_process(decoded.stdout)
+                    else:
+                        stack = [f'(the Mac could not decode the snapshot: {(decoded.stderr or decoded.stdout).strip()[:200]}; '
+                                 f'raw file kept: {local})']
+                except (PortError, OSError, subprocess.TimeoutExpired) as error:
+                    stack = [f'(could not fetch or decode the snapshot: {error})']
+            else:
+                stack = ['(the snapshot was not taken on the phone)']
+
     report.append(f'launchd log: {len(lines)} lines about the watched services.')
     for name in WATCHED:
         entry = exits[name]
-        signals = ', '.join(f'{signal} {n}' for signal, n in sorted(entry['signals'].items()))
-        verdict = 'no exits' if not entry['exits'] else f'exited {entry["exits"]}x' + (f' ({signals})' if signals else '')
+        detail = ', '.join([f'{k} {v}' for k, v in sorted(entry['signals'].items())]
+                           + [f'exit code {k} x{v}' for k, v in sorted(entry['codes'].items())])
+        ran = f'; ran {min(entry["ran_ms"]) // 1000}-{max(entry["ran_ms"]) // 1000} s each' if entry['ran_ms'] else ''
+        verdict = 'no exits' if not entry['exits'] else f'exited {entry["exits"]}x ({detail}){ran}'
         report.append(f'  {name}: {verdict}' + (f'; pids {", ".join(entry["pids"][-6:])}' if entry['pids'] else ''))
     if springboard:
         pid, ps = springboard
         report.append(f'SpringBoard newest pid {pid}: ' + (f'running ({ps})' if ps else 'not running (or ps unavailable)'))
-    counts = tally_crash_reports(crashes.splitlines())
-    report.append('Crash reports: ' + (', '.join(f'{name} {n}' for name, n in sorted(counts.items(), key=lambda x: -x[1]))
-                                       or 'none'))
-    report.append('Last launchd lines about these services:')
-    report += ['  ' + line[:200] for line in lines[-25:]]
+    counts = tally_crash_reports(crash_names.splitlines())
+    report.append('Crash reports: ' + (', '.join(f'{n} {c}' for n, c in sorted(counts.items(), key=lambda x: -x[1])) or 'none'))
+    for name in CRASH_DETAIL:
+        if name in reasons:
+            newest, why = reasons[name]
+            report.append(f'Why {name} crashed ({newest}):')
+            report += ['  ' + line for line in why]
+    report.append('What SpringBoard is waiting on (stackshot):')
+    report += ['  ' + line for line in stack]
     text = '\n'.join(report)
-    path = save_run(project, 'system-check', text + '\n\n--- all matching launchd lines ---\n' + '\n'.join(lines)
-                    + '\n\n--- crash reports ---\n' + crashes)
+    extra = ''.join(f'\n\n--- {key} ---\n{value}' for key, value in saved.items())
+    path = save_run(project, 'system-check', text + extra)
     for line in report:
-        say(line, 'warning' if re.search(r'exited \d+x|MISSING|not running', line) else 'info')
+        say(line, 'warning' if re.search(r'exited \d+x|MISSING|not running|could not', line) else 'info')
     say(f'System check saved: {path}', 'success')
     return text

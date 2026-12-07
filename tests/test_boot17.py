@@ -162,36 +162,69 @@ class Boot17Tests(unittest.TestCase):
         prompts = root.joinpath('app/Sources/Plusra1n/Views/PromptSheet.swift').read_text()
         self.assertIn('case "INSTALL IOS17 BOOT PROGRAMS"', prompts)
 
-    def test_system_check_reads_crash_loops_from_launchd_lines_and_crash_reports(self):
+    def test_system_check_counts_real_exits_per_service_label(self):
         from plusra1n import ios17_tests as t
-        lines = [
-            '2026-12-07 13:36:01 (com.apple.pluginkit.pkd [91]): exited due to SIGABRT | sent by pkd[91], ran for 40ms',
-            '2026-12-07 13:36:41 (com.apple.pluginkit.pkd [140]): exited due to SIGABRT | sent by pkd[140]',
-            '2026-12-07 13:36:05 (com.apple.lsd [95]): exited due to SIGABRT',
-            '2026-12-07 13:36:10 (com.apple.SpringBoard [176]): Successfully spawned SpringBoard[176] because ipc',
-            '2026-12-07 13:36:12 (com.apple.backboardd [67]): service state: running',
-            '2026-12-07 13:36:15 (com.apple.containermanagerd [50]): exited with exit code: 0',
+        lines = [  # real 2026-12-07 storage-boot launchd lines
+            '2026-12-07 13:48:02.381629 (user/501/com.apple.pluginkit.pkd [214]) <Notice>: exited due to SIGABRT | sent by pkd[214], ran for 65529ms',
+            '2026-12-07 13:48:02.381701 (user/501/com.apple.pluginkit.pkd [214]) <Notice>: service state: exited',
+            '2026-12-07 13:48:02.807551 (user/501/com.apple.pluginkit.pkd [237]) <Notice>: Successfully spawned pkd[237] because ipc (mach)',
+            '2026-12-07 13:46:05 (user/501/com.apple.lsd [125]) <Notice>: exited due to SIGABRT | sent by lsd[125], ran for 40100ms',
+            '2026-12-07 13:45:30 (system/com.apple.SpringBoard [32]) <Notice>: exited due to SIGKILL | sent by backboardd[64], ran for 50000ms',
+            '2026-12-07 13:48:02.343222 (user/501/com.apple.bluetoothd [236]) <Notice>: internal event: SPAWNED, code = 0',
+            '2026-12-07 13:47:00 (user/501/com.apple.bluetoothd [233]) <Notice>: exited with exit code: 1, ran for 300ms',
+            '2026-12-07 13:48:02.735794 (pid/214 [pkd]) <Notice>: shutting down',
+            '2026-12-07 13:48:03.512700 (user/501) <Warning>: failed lookup: name = com.apple.accessibility.AXSpringBoardServer',
         ]
         found = t.tally_exits(lines)
-        self.assertEqual(found['pkd']['exits'], 2)
-        self.assertEqual(found['pkd']['signals'], {'SIGABRT': 2})
+        self.assertEqual((found['pkd']['exits'], found['pkd']['signals']), (1, {'SIGABRT': 1}))   # not the state echo
+        self.assertEqual(found['pkd']['pids'], ['214', '237'])
+        self.assertEqual(found['pkd']['ran_ms'], [65529])
         self.assertEqual(found['lsd']['exits'], 1)
-        self.assertEqual(found['SpringBoard']['exits'], 0)
-        self.assertEqual(found['SpringBoard']['pids'], ['176'])
-        self.assertEqual(found['backboardd']['exits'], 0)
-        self.assertEqual(found['containermanagerd']['exits'], 1)
-        self.assertNotIn('91', found['lsd']['pids'])
+        self.assertEqual((found['SpringBoard']['exits'], found['SpringBoard']['pids']), (1, ['32']))
+        self.assertEqual(found['backboardd']['exits'], 0)       # "sent by backboardd" is SpringBoard's exit
+        self.assertEqual(found['bluetoothd']['codes'], {'1': 1})
         counts = t.tally_crash_reports(['pkd-2026-12-07-133601.ips', 'pkd-2026-12-07-133641.ips',
                                         'lsd-2026-12-07-133605.ips', 'Retired', 'notes.txt'])
         self.assertEqual(counts, {'pkd': 2, 'lsd': 1})
 
-    def test_system_check_is_read_only_and_runs_after_the_storage_boot(self):
+    def test_system_check_reads_a_crash_reason_and_springboard_waits(self):
+        import json
+        from plusra1n import ios17_tests as t
+        body = {'exception': {'type': 'EXC_CRASH', 'signal': 'SIGABRT'},
+                'termination': {'namespace': 'SIGNAL', 'indicator': 'Abort trap: 6'},
+                'asi': {'CoreFoundation': ['*** Terminating app due to uncaught exception: no container']},
+                'usedImages': [{'name': 'CoreFoundation'}, {'name': 'PlugInKit'}],
+                'lastExceptionBacktrace': [{'imageIndex': 0, 'symbol': '__exceptionPreprocess'},
+                                           {'imageIndex': 1, 'imageOffset': 4096}]}
+        reason = t.crash_reason(json.dumps({'app_name': 'pkd'}) + '\n' + json.dumps(body))
+        self.assertIn('exception: EXC_CRASH SIGABRT', reason)
+        self.assertTrue(any('no container' in line for line in reason))
+        self.assertIn('  at CoreFoundation __exceptionPreprocess', reason)
+        self.assertIn('  at PlugInKit +4096', reason)
+        self.assertEqual(t.crash_reason('{}\nnot json'), ['(crash report not readable as JSON)'])
+        text = '\n'.join(['Process:          backboardd [64]', '  Thread 0x1 DispatchQueue "main"',
+                          'Process:          SpringBoard [145]', '  Thread 0x2a  DispatchQueue "com.apple.main-thread"',
+                          '    *10  mach_msg2_trap', '  Thread 0x2b  Thread name "ControlCenter.ModuleRepository"',
+                          '    *10  __psynch_mutexwait  blocked by turnstile waiting for containermanagerd [71]',
+                          'Process:          lsd [220]', '  Thread 0x3'])
+        sb = t.spindump_process(text)
+        self.assertEqual(sb[0].split()[0:2], ['Process:', 'SpringBoard'])
+        self.assertTrue(any('blocked by turnstile waiting for containermanagerd' in line for line in sb))
+        self.assertFalse(any('lsd' in line or 'backboardd' in line for line in sb))
+
+    def test_system_check_writes_only_to_ram_and_runs_after_the_storage_boot(self):
+        import re
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         source = root.joinpath('src/plusra1n/ios17_tests.py').read_text()
         body = source[source.index('def system_check'):]
-        for forbidden in ('rm ', 'mv ', 'mount', 'nvram', '>', 'tmpfs', 'push(', 'kill'):
-            self.assertNotIn(forbidden, body.replace('2>/dev/null', ''), forbidden)   # only errors are discarded
+        self.assertIn("RAM_TMP = '/private/var/tmp'", source)
+        self.assertIn('mount | grep -q " /private/var (tmpfs"', body)          # RAM writes only on the earlyboot tmpfs
+        for line in body.splitlines():
+            if re.search(r'\brm |\bmv |[^2]> |cat > ', line):
+                self.assertTrue(re.search(r'\{helper\}|\{shot\}', line), line)  # only the RAM helper and stackshot
+        for forbidden in ('mount_', 'nvram', 'kill', 'launchctl', 'tmpfs ', '/mnt'):
+            self.assertNotIn(forbidden, body, forbidden)
         models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
         full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
         self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
