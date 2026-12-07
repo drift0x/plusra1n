@@ -78,6 +78,15 @@ class Boot17Tests(unittest.TestCase):
         self.assertIn('panic_text', src)
         self.assertIn('post_boot_usb_mode', src)
 
+    def test_storage_boot_requires_gpu_and_display(self):
+        # 28-gpudisp: the storage-boot kernel must carry the GPU (with shims) and display d5b stacks.
+        from plusra1n import boot17
+        from pathlib import Path
+        src = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/boot17.py').read_text()
+        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5b')
+        self.assertIn("(kstage.get('gpu') or {}).get('shims')", src)
+        self.assertIn("(kstage.get('display') or {}).get('variant') == STORAGE_DISPLAY", src)
+
     # F2 (2026-12-07): the storage boot never appeared on USB. The kernel only enumerates once userspace sets a USB
     # description; on stock iOS 17 configd does that after lockdownd, guarded by an entitlement only configd has.
     def test_usb_program_is_built_with_the_setdescription_entitlement(self):

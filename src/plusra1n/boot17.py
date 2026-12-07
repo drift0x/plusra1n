@@ -171,6 +171,8 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
 # (the stock cache.sig cdhash is in Apple's trust cache the same way). `Disabled: true` is the stock mechanism (29 stock
 # entries use it). The originals stay on disk as launchd.plist.orig / launchd.plist.sig.orig.
 LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
+# 28-gpudisp: display stage the storage-boot kernel must carry (route (c), d5b = B8b, proven RAM-only).
+STORAGE_DISPLAY = 'd5b'
 HOLDBACK_SERVICES = (
     # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
     # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
@@ -293,6 +295,14 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(kstage.get('trailer') == 'monitor16',
             f"The storage boot needs the kernel built with --trailer monitor16 (this one: {kstage.get('trailer')!r}); "
             'iBEC refuses an lzss kernel without it. Rebuild with --pcie e3 (monitor16 is now automatic for e3).')
+    # 28-gpudisp (2026-12-07, UNPROVEN on the storage boot): the UI needs the A9 GPU and display kernel stacks that passed
+    # RAM-only (GPU metaltest 30/0; display d5b: AppleMobileADBE0 on disp0, splash swap, AppleARMBacklight). 27-bbd (no GPU,
+    # no display) left disp0 and sgx without drivers and SpringBoard in a SIGABRT loop. Kernel only; the A9 Metal userland
+    # is NOT installed on disk1s8 by this change.
+    require((kstage.get('gpu') or {}).get('shims') and (kstage.get('display') or {}).get('variant') == STORAGE_DISPLAY,
+            f'The storage boot needs the GPU + display kernel: rebuild with --pcie e3 --gpu --gpu-shims --display '
+            f'{STORAGE_DISPLAY} (this one: gpu={bool(kstage.get("gpu"))}, '
+            f'display={(kstage.get("display") or {}).get("variant")!r}).')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
