@@ -33,7 +33,8 @@ MARK = '@@PLUSRA1N-CONSOLE@@'
 # while the console loop runs it made the console go silent (2026-11-30).
 OWN_COPY = '/mnt9/plusra1n-console-dmesg'
 # iOS 17 storage boot: the system volume is read-only and has no /mnt9 to mount over, but /private/var is a RAM tmpfs
-# (plusra1n-earlyboot), so the helper goes there. Only used when /private/var really is tmpfs, never on a Data volume.
+# (plusra1n-earlyboot), so the helper goes there. Only on that boot (aks-endpoint=0 in its boot args), never on a Data
+# volume.
 RAM_VAR_COPY = '/private/var/tmp/plusra1n-console-dmesg'
 HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY, RAM_VAR_COPY)
 SNAPSHOT_LINES = 300
@@ -41,10 +42,10 @@ ANSI = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def push_script() -> str:
-    """Copy the helper (stdin) to /mnt9 on a ramdisk, else to the RAM /private/var of an iOS 17 storage boot; prints
-    `PUSHED <path>`. Writes nothing when neither is RAM."""
+    """Copy the helper (stdin) to /mnt9 on a ramdisk, else to the RAM /private/var of the iOS 17 storage boot (told by
+    aks-endpoint=0 in its boot args); prints `PUSHED <path>`. Writes nothing anywhere else."""
     return ('if mount | grep -q " /mnt9 " || mount_tmpfs /mnt9 2>/dev/null; then D=' + OWN_COPY + '; '
-            'elif mount | grep -q " /private/var (tmpfs"; then mkdir -p /private/var/tmp; D=' + RAM_VAR_COPY + '; '
+            'elif sysctl -n kern.bootargs | grep -q "aks-endpoint=0"; then mkdir -p /private/var/tmp; D=' + RAM_VAR_COPY + '; '
             'else echo NOWHERE; exit 0; fi; '
             'cat > "$D.tmp" && chmod 755 "$D.tmp" && mv "$D.tmp" "$D" && echo "PUSHED $D"')
 

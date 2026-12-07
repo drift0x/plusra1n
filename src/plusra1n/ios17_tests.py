@@ -617,6 +617,10 @@ WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfpr
 CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard')
 # RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
 RAM_TMP = '/private/var/tmp'
+# The iOS 17 storage boot (and only it) carries aks-endpoint=0 in its boot args (ios17_storage_extra_boot_args), and its
+# /private/var is always plusra1n-earlyboot's RAM tmpfs (APFS is held read-only, Data is never mounted). `mount | grep`
+# said no on the 2026-12-07 16:56 boot, so the boot args are the test; sysctl answered on that boot.
+RAM_TEST = 'sysctl -n kern.bootargs | grep -q "aks-endpoint=0"'
 # The stackshot settings that worked on the 24-stack / 28-gpudisp storage boots (docs/ios17-logs).
 SPINDUMP = ('/usr/sbin/spindump -noIPC -notarget 1 100 -stackshotsOnly -noProcessingWhileSampling -noSymbolicate '
             '-noBulkSymbolication -noText -o ')
@@ -747,7 +751,11 @@ def system_check(project: Project, port=2222, wait=180):
         started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
         if started and now:
             report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
-        ram = phone.sh('mount | grep -q " /private/var (tmpfs" && mkdir -p ' + RAM_TMP + ' && echo RAM', 20)[1].strip() == 'RAM'
+        ram = phone.sh(RAM_TEST + ' && mkdir -p ' + RAM_TMP + ' && echo RAM', 20)[1].strip() == 'RAM'
+        saved['mount'] = phone.sh('mount', 10)[1]          # for the record only; `mount` answered no on 16:56
+        if not ram:
+            report.append('Not the iOS 17 storage boot (no aks-endpoint=0 in the boot args): nothing written, '
+                          'so no stackshot or earlyboot lines.')
 
         # 1. The F4 folders, and earlyboot's own console lines (needs the kernel-log helper, copied into RAM).
         _, dirs = phone.sh('; '.join(f'if [ -d {d} ]; then echo "OK {d}"; else echo "MISSING {d}"; fi'
