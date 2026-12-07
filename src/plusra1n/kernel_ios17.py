@@ -213,6 +213,19 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             require(sn2400 and charging, '--pcie is profiled on the P5 charging kernel: add --pmu --sn2400 --charging.')
             from .kernel_pcie_17 import apply_pcie_17
             patched, pcie_record = apply_pcie_17(project, patched, work, pcie)
+        # F0 blocker B2 (2026-12-06): sealed-root auth in bsd_init. Same three sites as iOS 16 kernel_base.rootful();
+        # only on e3 (storage boot), after H6. XNU + APFS code is untouched by the PCIe re-host; KC is rebuilt from the
+        # current bytes so file offsets match any earlier same-size edits.
+        rootful_record = None
+        if pcie == 'e3':
+            from .kernel_rootful_17 import apply_rootful_17, PROFILE as ROOTFUL_PROFILE
+            rootful_path = work / 'rootful-input.raw'
+            rootful_path.write_bytes(patched)
+            patched, rootful_record = apply_rootful_17(patched, KC(rootful_path),
+                                                      load_json(project.profile_path(ROOTFUL_PROFILE)))
+            rootful_path.unlink(missing_ok=True)
+            say(f"e3 rootful (sealed-root): {len(rootful_record['sites'])} sites "
+                f"({', '.join(s['id'] for s in rootful_record['sites'])}).", 'info')
         # Research (GPU plan, REHOST.md): the phone's 16.7.16 GPU kernel stack (G1-G3, gpu-rehost.json), after the PCIe stage.
         gpu_record = None
         if gpu:
@@ -258,7 +271,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'gpu': gpu_record, 'display': display_record,
                 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

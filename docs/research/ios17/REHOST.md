@@ -2695,6 +2695,12 @@ NB/NT stages); kernel_ios17.py applies a10-cpu/ctrr/a9-errata/rehost/pmu/sn2400/
 root-auth hold there (or a new a9-errata-style word) for the iOS 17 XNU, rebuild e3, re-boot. Note: the disassembler step
 (llvm-objdump) tripped the automated cyber safeguard twice; the byte-level KC read did not.
 
+### F0 B2 fix (host-side, 2026-12-06): rootful-17 on e3
+`kernel_rootful_17` + `profiles/targets/n66ap-21H461/rootful-17.json` now apply the three iOS 16 rootful sites on
+`--pcie e3` (after H6): XNU `blr x8` at 0xfffffff0075eb9a4 → `mov x0,#0`; APFS cmp at 0xfffffff006728800 → cmp x0,x0;
+APFS tbnz at 0xfffffff0067338f8 → mov w0,#0. Finder anchors match derive_base_sites_chained.rootful_sites. Next: rebuild
+e3, rebuild the storage-boot bundle, boot ios17; expect to clear B2 and hit B3/B4.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

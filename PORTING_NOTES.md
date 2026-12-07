@@ -2804,3 +2804,20 @@ read it, then stopped at Apple's sealed-root check with a held panic: "rootvp no
 worked (APFS mounted root read-only, no SEP, RAM /var not reached yet). The phone is fine (force reset recovers; DFU restore
 always available). Fix (next): the iOS 16 port already neutralises this same check in kernel_base.rootful(); the iOS 17 kernel
 doesn't carry it yet, so add the iOS 17 equivalent to the e3 kernel and boot again.
+
+### iOS 17 e3: sealed-root (rootvp) neutralisation added (B2/F0 fix, 2026-12-06)
+Host-side only: `kernel_rootful_17` ports the three iOS 16 `kernel_base.rootful()` sites to the 21H461
+kernel and applies them on `--pcie e3` (after H6). Pattern-matched finder anchors on the same unique
+error strings as `tools/derive_base_sites_chained.rootful_sites`; pins live in
+`profiles/targets/n66ap-21H461/rootful-17.json` (shared with n66map).
+
+Disassembly evidence (k17.raw / kc17.raw, sha256 5c0822a78a10…):
+* XNU bsd_init: string "rootvp not authenticated after mounting" at 0xfffffff007077432; panic `bl` at
+  0xfffffff0075ebc30 (F0 photo). The auth call is `blr x8` at **0xfffffff0075eb9a4** (inline VNOP_IOCTL,
+  w10 = 0x80046833) followed by `cbnz w0` at +4 into that panic block → patched to `mov x0, #0`.
+* APFS "not allowed to mount as root": `cmp x0, x8` at **0xfffffff006728800** / `b.eq` at +4 → `cmp x0, x0`.
+* APFS "Updating mount to read/write mode is not allowed": `tbnz w0, #14` at **0xfffffff0067338f8** → `mov w0, #0`.
+
+`boot ios17` now requires the kernel stage to carry the three-site rootful record. Next on phone: rebuild
+the e3 kernel (`build ios17 --pcie e3 …`), rebuild the storage-boot bundle, `boot ios17`. Expect to pass
+B2 and stop at the next planned blocker (B3 launchd / B4 libignition / RAM /var), still with H6 on.

@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "iOS 17.7.11 (21H461) sealed-root / rootful neutralisation for the e3 storage-boot kernel. Same three sites as iOS 16 kernel_base.rootful() (stage H), located by the unique error-string anchors in tools/derive_base_sites_chained.rootful_sites / plusra1n.kernel_rootful_17.find_sites. F0 (2026-12-06) paniced at bsd_init 'rootvp not authenticated after mounting'; this turns the APFSIOC root-auth VNOP_IOCTL into mov x0,#0 and relaxes the two APFS mount-privilege checks.",
+ "reference_kernel": {
+  "member": "kernelcache.release.ipad7b",
+  "build": "21H461",
+  "raw_sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
+ },
+ "sites": [
+  {
+   "id": "root_auth_call",
+   "va": "0xfffffff0075eb9a4",
+   "expected": "0xd63f0100",
+   "replacement": "0xd2800000",
+   "kind": "mov_x0_zero",
+   "owner": null,
+   "guards": {
+    "4": "0x35001380"
+   },
+   "why": "blr x8 (inline APFSIOC root-auth VNOP_IOCTL 0x80046833) -> mov x0, #0; cbnz w0 at +4 into the rootvp panic falls through"
+  },
+  {
+   "id": "apfs_root_cmp",
+   "va": "0xfffffff006728800",
+   "expected": "0xeb08001f",
+   "replacement": "0xeb00001f",
+   "kind": "cmp_x0_x0",
+   "owner": "com.apple.filesystems.apfs",
+   "guards": {
+    "4": "0x54000a80"
+   },
+   "why": "cmp x0, x8 before 'not allowed to mount as root' -> cmp x0, x0 so the following b.eq always succeeds"
+  },
+  {
+   "id": "apfs_rw_tbnz",
+   "va": "0xfffffff0067338f8",
+   "expected": "0x37700060",
+   "replacement": "0x52800000",
+   "kind": "mov_w0_zero",
+   "owner": "com.apple.filesystems.apfs",
+   "guards": {
+    "4": "0x52800000"
+   },
+   "why": "tbnz w0, #14 into 'Updating mount to read/write mode is not allowed' -> mov w0, #0 (success fallthrough)"
+  }
+ ]
+}

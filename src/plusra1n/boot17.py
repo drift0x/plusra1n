@@ -174,6 +174,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
             'The storage boot needs an e3 kernel (H6: every APFS container read-only). Build it with --pcie e3 first.')
+    require(kstage.get('rootful') and len((kstage.get('rootful') or {}).get('sites') or []) == 3,
+            'The storage boot needs the e3 rootful (sealed-root) patch. Rebuild the kernel with --pcie e3.')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
