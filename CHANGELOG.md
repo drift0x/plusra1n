@@ -2,6 +2,14 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## v0.1.5 (Beta) — 2026-12-07
+
+### Added
+- **Experimental Updates switch** (app menu, under Check for Updates…; off by default). When turned on, the app also
+  offers test builds from the separate `drift0x/plusra1n-experimental` repo, marked "experimental" in the update banner.
+  Those builds are unproven (for example the iOS 17 work) and never reach anyone who leaves the switch off. Turning the
+  switch off on an experimental build offers the normal build again. Built on v0.1.4; nothing else changed.
+
 ## v0.1.4 (Beta) — 2026-12-06
 
 ### Added

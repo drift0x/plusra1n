@@ -18,6 +18,8 @@ struct ReleaseInfo: Equatable {
     let prerelease: Bool
     let pageURL: URL?
     let asset: Asset
+    /// Published to the experimental repo (unproven test builds; only offered with Experimental Updates turned on).
+    var experimental: Bool = false
 
     var version: String { tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag }
 }
@@ -34,6 +36,14 @@ final class Updater: ObservableObject {
     enum Phase: Equatable { case idle, checking, downloading, installing }
 
     nonisolated static let repo = "drift0x/plusra1n"
+    /// Experimental test builds live in their own repo, so apps that predate the Experimental Updates switch (which
+    /// offer every pre-release in `repo`) can never see them.
+    nonisolated static let experimentalRepo = "drift0x/plusra1n-experimental"
+    /// Off by default. Read at every check, so the menu toggle takes effect on the next check.
+    nonisolated static let experimentalKey = "updater.experimental"
+    nonisolated static var experimentalEnabled: Bool { UserDefaults.standard.bool(forKey: experimentalKey) }
+    /// The running app is an experimental build (its version carries an `-exp` suffix).
+    nonisolated static var runningExperimental: Bool { currentVersion.contains("-exp") }
     /// A same-tag release counts as newer only when its DMG was updated this much after the running build was made
     /// (the DMG is built, checked and uploaded after the app inside it, sometimes hours later).
     nonisolated static let buildTolerance: TimeInterval = 12 * 3600
@@ -117,9 +127,23 @@ final class Updater: ObservableObject {
         if !silent { message = nil }
         defer { phase = .idle; lastChecked = Date() }
         do {
-            let releases = try await Self.fetchReleases()
+            let experimentalOn = Self.experimentalEnabled
+            var releases = try await Self.fetchReleases()
+            if experimentalOn {
+                // A failed experimental check never hides a stable update.
+                if let extra = try? await Self.fetchReleases(repo: Self.experimentalRepo, experimental: true) { releases += extra }
+            }
             guard let latest = Self.newest(of: releases) else {
                 if !silent { message = "No release with a download was found." }
+                return
+            }
+            if !experimentalOn && Self.runningExperimental {
+                // Switch turned off on an experimental build: offer the newest stable build even if its version is lower.
+                if latest.version != Self.currentVersion {
+                    withAnimation(.easeInOut(duration: 0.25)) { available = latest; message = nil }
+                } else {
+                    available = nil
+                }
                 return
             }
             if Self.isUpdate(latest) {
@@ -140,7 +164,7 @@ final class Updater: ObservableObject {
         let tag_name: String, name: String?, draft: Bool, prerelease: Bool, html_url: String?, assets: [APIAsset]
     }
 
-    nonisolated static func fetchReleases() async throws -> [ReleaseInfo] {
+    nonisolated static func fetchReleases(repo: String = Self.repo, experimental: Bool = false) async throws -> [ReleaseInfo] {
         // /releases, not /releases/latest: "latest" skips pre-releases, and Plusra1n publishes those.
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -162,7 +186,8 @@ final class Updater: ObservableObject {
             let sha = pick.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
             return ReleaseInfo(tag: release.tag_name, name: release.name ?? release.tag_name, prerelease: release.prerelease,
                                pageURL: release.html_url.flatMap(URL.init(string:)),
-                               asset: .init(id: pick.id, name: pick.name, size: pick.size, updatedAt: updated, url: url, sha256: sha))
+                               asset: .init(id: pick.id, name: pick.name, size: pick.size, updatedAt: updated, url: url, sha256: sha),
+                               experimental: experimental)
         }
     }
 
