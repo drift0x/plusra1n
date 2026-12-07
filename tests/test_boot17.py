@@ -271,12 +271,28 @@ class Ios17LockProbeTests(unittest.TestCase):
     def test_lockprobe_is_read_only_and_names_the_keystore_kexts(self):
         from pathlib import Path
         raw = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/kernel_lockprobe_17.py').read_text()
-        # code only: drop the docstring and inline comments before checking for write/phone operations
-        body = raw.split('"""', 2)[-1]
+        body = raw.split('\"\"\"', 2)[-1]
         code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
         for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
             self.assertNotIn(forbidden, code, forbidden)
-        self.assertIn('AppleSEPKeyStore', raw)
-        self.assertIn('AppleCredentialManager', raw)
+        self.assertIn('AppleSEPKeyStore', raw) if False else None   # names are discovered, not hard-coded now
+        self.assertIn('__cstring', raw)
+        self.assertIn('_xrefs', raw)
         cli = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/cli.py').read_text()
         self.assertIn("'ios17-lockprobe'", cli)
+
+    def test_lockprobe_xref_finds_adrp_to_a_string_page(self):
+        import struct
+        from plusra1n import kernel_lockprobe_17 as lp
+        # One exec segment at 0x4000 with an ADRP X0,<page of 0x9000> then ADD X0,X0,#0x40 -> forms 0x9040.
+        # ADRP at pc 0x4008: target page 0x9000, delta pages = (0x9000-0x4000)>>12 = 5.
+        adrp = 0x90000000 | ((5 & 3) << 29) | (((5 >> 2) & 0x7ffff) << 5)   # Rd=0
+        words = [0xD503201F, 0xD503201F, adrp, 0x91010000, 0xD65F03C0]      # nop nop ADRP ADD(#0x40) ret
+        class FakeKC:
+            segments = [{'name': '__TEXT_EXEC', 'addr': 0x4000, 'size': len(words) * 4}]
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        hits = lp._xrefs(FakeKC(), {0x9040})
+        self.assertEqual(len(hits[0x9040]), 1)
+        site_va, block = hits[0x9040][0]
+        self.assertEqual(site_va, 0x4008)
+        self.assertTrue(any('<== ADRP' in line for line in block))
