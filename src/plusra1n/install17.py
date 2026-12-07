@@ -273,32 +273,44 @@ chown root:wheel {TARGET}/sbin/launchd {programs}
 chmod 755 {TARGET}/sbin/launchd {programs}
 sync
 """, label='ssh: put the F0 launchd in place (original kept as launchd.orig)')
-    # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig). Built from
-    # the phone's own cache (the installed one, which the Cryptex install replaced; root.dmg's is a different, smaller
-    # cache), preferring launchd.plist.orig so a re-run always starts from the untouched original.
-    from .boot17 import build_launchd_cache
+    from .boot17 import HOLDBACK_SERVICES
     xpc = f'{TARGET}/System/Library/xpc'
-    source = ssh.run(f'if [ -f {xpc}/launchd.plist.orig ]; then echo launchd.plist.orig; else echo launchd.plist; fi').strip()
-    require(source in ('launchd.plist', 'launchd.plist.orig'), f'Unexpected answer: {source!r}')
-    device = project.work / 'storage-boot' / 'xpc-device'
-    device.mkdir(parents=True, exist_ok=True)
-    ssh.transfer(f'root@127.0.0.1:{xpc}/{source}', device / 'launchd.plist')
-    built['cache'], built['cache_sig'], built['cdhashes']['launchd-cache'] = build_launchd_cache(
-        project, device / 'launchd.plist', project.work / 'storage-boot' / 'xpc')
-    say(f'Hold-back cache built from the phone\'s {source} ({(device / "launchd.plist").stat().st_size} bytes).', 'info')
-    sizes = {name: built[key].stat().st_size for name, key in (('launchd.plist', 'cache'), ('launchd.plist.sig', 'cache_sig'))}
-    ssh.upload(built['cache'], f'{xpc}/launchd.plist.plusra1n')
-    ssh.upload(built['cache_sig'], f'{xpc}/launchd.plist.sig.plusra1n')
-    ssh.script(f"""[ "$(wc -c < {xpc}/launchd.plist.plusra1n)" -eq {sizes['launchd.plist']} ]
-[ "$(wc -c < {xpc}/launchd.plist.sig.plusra1n)" -eq {sizes['launchd.plist.sig']} ]
-[ -e {xpc}/launchd.plist.orig ] || cp -p {xpc}/launchd.plist {xpc}/launchd.plist.orig
-[ -e {xpc}/launchd.plist.sig.orig ] || cp -p {xpc}/launchd.plist.sig {xpc}/launchd.plist.sig.orig
-mv {xpc}/launchd.plist.plusra1n {xpc}/launchd.plist
-mv {xpc}/launchd.plist.sig.plusra1n {xpc}/launchd.plist.sig
-chown root:wheel {xpc}/launchd.plist {xpc}/launchd.plist.sig
-chmod 644 {xpc}/launchd.plist {xpc}/launchd.plist.sig
+    if HOLDBACK_SERVICES:
+        # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig). Built from
+        # the phone's own cache (the installed one, which the Cryptex install replaced; root.dmg's is a different, smaller
+        # cache), preferring launchd.plist.orig so a re-run always starts from the untouched original.
+        from .boot17 import build_launchd_cache
+        xpc = f'{TARGET}/System/Library/xpc'
+        source = ssh.run(f'if [ -f {xpc}/launchd.plist.orig ]; then echo launchd.plist.orig; else echo launchd.plist; fi').strip()
+        require(source in ('launchd.plist', 'launchd.plist.orig'), f'Unexpected answer: {source!r}')
+        device = project.work / 'storage-boot' / 'xpc-device'
+        device.mkdir(parents=True, exist_ok=True)
+        ssh.transfer(f'root@127.0.0.1:{xpc}/{source}', device / 'launchd.plist')
+        built['cache'], built['cache_sig'], built['cdhashes']['launchd-cache'] = build_launchd_cache(
+            project, device / 'launchd.plist', project.work / 'storage-boot' / 'xpc')
+        say(f'Hold-back cache built from the phone\'s {source} ({(device / "launchd.plist").stat().st_size} bytes).', 'info')
+        sizes = {name: built[key].stat().st_size for name, key in (('launchd.plist', 'cache'), ('launchd.plist.sig', 'cache_sig'))}
+        ssh.upload(built['cache'], f'{xpc}/launchd.plist.plusra1n')
+        ssh.upload(built['cache_sig'], f'{xpc}/launchd.plist.sig.plusra1n')
+        ssh.script(f"""[ "$(wc -c < {xpc}/launchd.plist.plusra1n)" -eq {sizes['launchd.plist']} ]
+    [ "$(wc -c < {xpc}/launchd.plist.sig.plusra1n)" -eq {sizes['launchd.plist.sig']} ]
+    [ -e {xpc}/launchd.plist.orig ] || cp -p {xpc}/launchd.plist {xpc}/launchd.plist.orig
+    [ -e {xpc}/launchd.plist.sig.orig ] || cp -p {xpc}/launchd.plist.sig {xpc}/launchd.plist.sig.orig
+    mv {xpc}/launchd.plist.plusra1n {xpc}/launchd.plist
+    mv {xpc}/launchd.plist.sig.plusra1n {xpc}/launchd.plist.sig
+    chown root:wheel {xpc}/launchd.plist {xpc}/launchd.plist.sig
+    chmod 644 {xpc}/launchd.plist {xpc}/launchd.plist.sig
+    sync
+    """, label='ssh: put the hold-back launchd service cache in place (originals kept as *.orig)')
+    else:
+        # Stock cache: restore the phone's own original cache and Apple's signature if a hold-back run replaced them.
+        built['cdhashes'].pop('launchd-cache', None)
+        ssh.script(f"""if [ -e {xpc}/launchd.plist.orig ]; then cp -p {xpc}/launchd.plist.orig {xpc}/launchd.plist; fi
+if [ -e {xpc}/launchd.plist.sig.orig ]; then cp -p {xpc}/launchd.plist.sig.orig {xpc}/launchd.plist.sig; fi
 sync
-""", label='ssh: put the hold-back launchd service cache in place (originals kept as *.orig)')
+""", label='ssh: stock launchd service cache (restore launchd.plist/.sig from *.orig if present)')
+        sizes = {name: int(ssh.run(f'wc -c < {xpc}/{name}').strip()) for name in ('launchd.plist', 'launchd.plist.sig')}
+        say(f'Stock launchd service cache in place ({sizes}).', 'info')
     project.record('install17-patches', {'installation_id': stage['installation_id'], 'cdhashes': built['cdhashes'],
                                          'skipped': built['skipped'], 'launchd_cache_sizes': sizes})
     say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, USB device-mode program, '

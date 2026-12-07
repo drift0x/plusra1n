@@ -172,8 +172,8 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
 # entries use it). The originals stay on disk as launchd.plist.orig / launchd.plist.sig.orig.
 LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
 HOLDBACK_SERVICES = (
-    '/System/Library/LaunchDaemons/com.apple.backboardd.plist',
-    # 26-var512: both cfprefsd re-enabled (stock entries) to test the full-/var theory with a 512m /private/var tmpfs.
+    # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
+    # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
 )
 
 
