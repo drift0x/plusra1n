@@ -219,8 +219,9 @@ class Boot17Tests(unittest.TestCase):
         source = root.joinpath('src/plusra1n/ios17_tests.py').read_text()
         body = source[source.index('def system_check'):]
         self.assertIn("RAM_TMP = '/private/var/tmp'", source)
-        self.assertIn("RAM_TEST = 'sysctl -n kern.bootargs | grep -q \"aks-endpoint=0\"'", source)
-        self.assertIn("ram = phone.sh(RAM_TEST + ' && mkdir -p ' + RAM_TMP", body)   # RAM writes only on that boot
+        # Writes only after Darwin 23 (iOS 17, storage read-only) is required, and only into RAM_TMP.
+        self.assertLess(body.index("== '23'"), body.index("'mkdir -p ' + RAM_TMP"))
+        self.assertLess(body.index("'mkdir -p ' + RAM_TMP"), body.index('phone.push('))
         for line in body.splitlines():
             if re.search(r'\brm |\bmv |[^2]> |cat > ', line):
                 self.assertTrue(re.search(r'\{helper\}|\{shot\}', line), line)  # only the RAM helper and stackshot
@@ -237,7 +238,7 @@ class Boot17Tests(unittest.TestCase):
         self.assertTrue(c.RAM_VAR_COPY.startswith('/private/var/'))
         # /mnt9 first (ramdisks), then /private/var only if it is a tmpfs (iOS 17 storage boot), else nothing at all.
         self.assertLess(script.index(c.OWN_COPY), script.index(c.RAM_VAR_COPY))
-        self.assertIn('elif sysctl -n kern.bootargs | grep -q "aks-endpoint=0"', script)
+        self.assertIn('elif [ "$(uname -r | sed -e "s/[.].*//")" = 23 ]', script)
         self.assertIn('else echo NOWHERE; exit 0; fi', script)
 
     def test_install_sets_owner_and_mode_on_every_program(self):

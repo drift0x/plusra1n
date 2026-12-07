@@ -617,10 +617,10 @@ WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfpr
 CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard')
 # RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
 RAM_TMP = '/private/var/tmp'
-# The iOS 17 storage boot (and only it) carries aks-endpoint=0 in its boot args (ios17_storage_extra_boot_args), and its
-# /private/var is always plusra1n-earlyboot's RAM tmpfs (APFS is held read-only, Data is never mounted). `mount | grep`
-# said no on the 2026-12-07 16:56 boot, so the boot args are the test; sysctl answered on that boot.
-RAM_TEST = 'sysctl -n kern.bootargs | grep -q "aks-endpoint=0"'
+# Where the check may write (the log helper and the stackshot): every iOS 17 (Darwin 23) boot in this project keeps the
+# phone's storage read-only (the e3 kernel's H6 hold on the storage boot; a ramdisk on the RAM-only tests), so its
+# /private/var is RAM. The check has already required Darwin 23 before it writes anything. (A boot-args test and a
+# `mount | grep` test both answered no on the 2026-12-07 storage boots, so neither is used.)
 # The stackshot settings that worked on the 24-stack / 28-gpudisp storage boots (docs/ios17-logs).
 SPINDUMP = ('/usr/sbin/spindump -noIPC -notarget 1 100 -stackshotsOnly -noProcessingWhileSampling -noSymbolicate '
             '-noBulkSymbolication -noText -o ')
@@ -751,11 +751,14 @@ def system_check(project: Project, port=2222, wait=180):
         started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
         if started and now:
             report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
-        ram = phone.sh(RAM_TEST + ' && mkdir -p ' + RAM_TMP + ' && echo RAM', 20)[1].strip() == 'RAM'
-        saved['mount'] = phone.sh('mount', 10)[1]          # for the record only; `mount` answered no on 16:56
+        rc_tmp, out_tmp = phone.sh('mkdir -p ' + RAM_TMP + ' && ls -ld ' + RAM_TMP, 20)
+        ram = rc_tmp == 0
+        bootargs = phone.sh('sysctl -n kern.bootargs', 10)[1].strip()
+        saved['bootargs'], saved['mount'] = bootargs, phone.sh('mount', 10)[1]
+        report.append('Boot args: ' + (bootargs[:220] or '(empty answer)'))
         if not ram:
-            report.append('Not the iOS 17 storage boot (no aks-endpoint=0 in the boot args): nothing written, '
-                          'so no stackshot or earlyboot lines.')
+            report.append(f'Could not use {RAM_TMP} (exit {rc_tmp}): {out_tmp.strip()[:200] or "no output"}. '
+                          'So no stackshot and no earlyboot lines this time.')
 
         # 1. The F4 folders, and earlyboot's own console lines (needs the kernel-log helper, copied into RAM).
         _, dirs = phone.sh('; '.join(f'if [ -d {d} ]; then echo "OK {d}"; else echo "MISSING {d}"; fi'
@@ -776,6 +779,7 @@ def system_check(project: Project, port=2222, wait=180):
                 _, kernel_log = phone.sh(f'{helper} 2>/dev/null', 60)
                 saved['kernel-log'] = kernel_log
                 earlyboot = [line for line in kernel_log.splitlines() if 'plusra1n-earlyboot' in line]
+                report.append(f'Kernel log read: {len(kernel_log.splitlines())} lines.')
             except (PortError, OSError, subprocess.TimeoutExpired) as error:
                 earlyboot = [f'(could not read the kernel log: {error})']
         report.append('plusra1n-earlyboot said: ' + ('' if earlyboot else 'nothing found in the kernel log '
@@ -826,7 +830,7 @@ def system_check(project: Project, port=2222, wait=180):
                 except (PortError, OSError, subprocess.TimeoutExpired) as error:
                     stack = [f'(could not fetch or decode the snapshot: {error})']
             else:
-                stack = ['(the snapshot was not taken on the phone)']
+                stack = [f'(the snapshot was not taken on the phone: exit {rc}, {out.strip()[:200] or "no output"})']
 
     report.append(f'launchd log: {len(lines)} lines about the watched services.')
     for name in WATCHED:
