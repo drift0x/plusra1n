@@ -125,6 +125,24 @@ class Boot17Tests(unittest.TestCase):
         self.assertLess(dropbear, usb)                      # SSH listens before the phone shows up on USB
         self.assertIn('POSIX_SPAWN_SETSID', source)
 
+    def test_earlyboot_creates_the_container_directories_pkd_and_lsd_need(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        for path in ('"containers"', '"containers/Data"', '"containers/Data/InternalDaemon"',
+                     '"containers/Data/PluginKitPlugin"', '"mobile"', '"mobile/Containers"', '"mobile/Containers/Data"',
+                     '"mobile/Containers/Data/System"'):
+            self.assertIn(path, source)                     # F4: pkd/lsd abort without these on a RAM /private/var
+        # Parents before children: mkdirat only makes the last component.
+        self.assertLess(source.index('"containers/Data"'), source.index('"containers/Data/InternalDaemon"'))
+        self.assertLess(source.index('{"mobile",'), source.index('"mobile/Containers"'))
+        self.assertLess(source.index('"mobile/Containers"'), source.index('"mobile/Containers/Data/System"'))
+        # The mobile/ rows take the owner of the skeleton's own /private/var/mobile rather than a guessed uid.
+        self.assertIn('fstatat(var, "mobile", &mobile, AT_SYMLINK_NOFOLLOW)', source)
+        # The owner/mode is applied only to a directory this program created, so the skeleton's own /var/mobile stands.
+        self.assertIn('if (mkdirat(var, containers[i].path, containers[i].mode) != 0) continue;', source)
+        # Created after the tmpfs skeleton copy, while the /private/var handle is open.
+        self.assertLess(source.index('made_containers = make_containers(var)'), source.index('close(var)'))
+
     def test_install_sets_owner_and_mode_on_every_program(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()
