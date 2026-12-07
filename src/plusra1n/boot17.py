@@ -176,7 +176,11 @@ def kernel_project(project: Project) -> Project:
 
 
 def storage_boot_args(project: Project) -> str:
-    arguments = project.profile['system_boot_args']
+    # iOS 17 storage boot only (F3-noSEP): extra args such as aks-endpoint=0 (AppleSEPKeyStore's "SEP not expected" path, so AKS
+    # requests fail fast instead of waiting forever for sep-endpoint,sks). Kept out of system_boot_args, which the iOS 16.1
+    # full boot also uses with a real SEP.
+    arguments = ' '.join(filter(None, [project.profile['system_boot_args'],
+                                       project.profile.get('ios17_storage_extra_boot_args', '')]))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')

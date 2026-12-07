@@ -93,6 +93,13 @@ int main(void) {
     }
     int var = open("/private/var", O_RDONLY | O_DIRECTORY);
     if (skeleton >= 0 && var >= 0) copy_tree(skeleton, var, 0);
+    if (var >= 0) {
+        /* F3-noSEP: keybagd's boot task needs the SEP to create /private/var/keybags; without it usermanagerd cannot write
+           persona.kb/usersession.kb, aborts, and containermanagerd (and every sandboxed daemon behind it) waits forever. */
+        mkdirat(var, "keybags", 0700);
+        fchownat(var, "keybags", 0, 0, AT_SYMLINK_NOFOLLOW);
+        fchmodat(var, "keybags", 0700, 0);
+    }
     if (skeleton >= 0) close(skeleton);
     if (var >= 0) close(var);
     console("plusra1n-earlyboot: RAM /private/var ready\n");
