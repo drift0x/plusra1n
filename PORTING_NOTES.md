@@ -2889,3 +2889,37 @@ Next boot F2 (exact commands and the outcome table are in
 2. `build ios17 --replace`
 3. `boot ios17 --plan`
 4. `boot ios17`, filming the screen.
+
+### iOS 17 userspace review: launchd would panic on the first replaced boot task; fixed in the build (2026-12-06, host-side only)
+Overnight adversarial pass over the userspace chain after the root mount (launchd F0 list, cryptex/ignition, dyld cache,
+trust cache, first-boot programs). Each claim was attacked first and kept only after two independent checks. Nothing was
+booted or written. Evidence and the on-phone plan: `/workspace/ios17-probe/OVERNIGHT-2026-12-06-userspace.md`.
+* **Blocker found (fixed in code, not yet on disk1s8).** iOS 17 launchd spawns each boot task suspended, requires
+  CS_PLATFORM_BINARY, then compares the task's code-signing identifier with `CSIdentityOverride` or else
+  `com.apple.<program basename>`. A mismatch calls reboot(RB_PANIC) ("code signing identity mismatch for a boot-task").
+  Our programs are signed `com.plusra1n.plusra1n-noop` / `com.plusra1n.plusra1n-earlyboot`, so all 11 replaced tasks
+  mismatched. The first one to run is `fsck` (the root is read-only), so the boot would have panicked before SSH.
+  Check 1: the task runner in the 17.7.11 launchd. Check 2: all 20 Apple boot-task binaries in the 17.7.11 root are signed
+  exactly as the rule predicts, including the two overrides (init_data_protection = com.apple.seputil, xpcroleaccountd =
+  com.apple.xpc.roleaccountd). Fix: `patch_config` sets `CSIdentityOverride` on every replaced task to the identifier
+  `build_programs` signs with (`program_identifier`). The patched list now pads with spaces instead of an XML comment,
+  keeps the stock `</plist>\n` ending, and fits with 628 bytes spare. Simulating the check against the real signed binaries
+  gives 0 mismatches (the deployed F0 launchd has 11). Tests: `tests/test_boot17.py`.
+* **To deploy** (owner go needed: it writes disk1s8 from the iOS 16 SSH ramdisk): run `install17 patches`, then
+  `build ios17 --replace`. The bundle takes launchd's cdhash from the install17-patches record. The programs' cdhashes do
+  not change; launchd's does.
+* Survived two checks:
+  * The trust cache covers dyld, launchd (stock and F0), every boot-task binary, mount_tmpfs, xpcproxy, the two programs,
+    dropbear, launchd.plist.sig and all 55 dyld-cache files.
+  * The dyld and launchd on disk1s8 are the very binaries (same cdhash) that ran on the A9 in the RAM userland-17 boots.
+  * No reachable A10-only (CRC32, RDMA) userland code. The 17.7.11 cache scanned per image (`__text`, 3351 images)
+    against the A9-proven 16.1 cache: every CRC32/RDMA/FCMLA hit is data or dead bytes after a `br`. LSE appears only in
+    libSystem's runtime-selected variants, at the same counts as 16.1, and in A12+-only frameworks.
+  * Cryptex/ignition failure is not fatal for pid 1. dyld halts only on EIDRM/EBADEXEC, and the cache is on the root.
+  * sysstatuscheck exits 1 with an empty /var (no `sysstatuscheck_should_check`), so RebootOnSuccess does not fire.
+  * libxpc's plist tokenizer skips whitespace and comments between tags.
+* Open (each needs the phone):
+  * fips (cc_fips_test, RequireSuccess) has never run on A9 under 17.
+  * launchd_cache_loader (RequireSuccess) has never run under 17 here.
+  * usermanagerd --init (synchronous) could block with no SEP. SSH would already be up by then.
+  * A detached dropbear started by a boot task has not been tested.

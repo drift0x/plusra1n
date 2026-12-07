@@ -6,6 +6,11 @@ disk1s8 without the Secure Enclave and without ever mounting the Data volume.
   early-boot steps point at /usr/local/bin/plusra1n-noop (exits 0); `mount-phase-1` points at plusra1n-earlyboot
   (RAM /private/var + SSH on port 22).
 - The patched launchd and the two small programs are signed ad hoc; their cdhashes join the merged trust cache.
+- launchd checks every spawned boot task's code-signing identifier before resuming it: it must equal the task's
+  `CSIdentityOverride`, else `com.apple.<program basename>`; a mismatch is a userspace panic (reboot RB_PANIC, "code
+  signing identity mismatch for a boot-task"). Each replaced task therefore gets `CSIdentityOverride` set to the
+  identifier its replacement program is signed with (program_identifier), replacing e.g. data-protection's
+  com.apple.seputil.
 Mac-side only; writing them to disk1s8 is an install step."""
 
 import plistlib
@@ -19,6 +24,24 @@ from .sshrd import parse_cdhash
 
 NOOP = '/usr/local/bin/plusra1n-noop'
 EARLYBOOT = '/usr/local/bin/plusra1n-earlyboot'
+IDENTIFIER_PREFIX = 'com.plusra1n.'
+
+
+def program_identifier(program: str) -> str:
+    """Code-signing identifier of one of our boot programs (path or basename); build_programs signs with it and
+    patch_config tells launchd to expect it."""
+    return IDENTIFIER_PREFIX + program.rsplit('/', 1)[-1]
+
+
+def expected_identity(task: dict) -> str:
+    """The identifier launchd 17 requires of a boot task's program: CSIdentityOverride if set, else com.apple.<basename
+    of Program, or of ProgramArguments[0] when there is no Program>."""
+    if 'CSIdentityOverride' in task:
+        return task['CSIdentityOverride']
+    program = task.get('Program') or task['ProgramArguments'][0]
+    return 'com.apple.' + program.rsplit('/', 1)[-1]
+
+
 # task -> program (ProgramArguments are replaced by [basename] so nothing is passed through)
 F0_TASKS = {
     'mount-phase-1': EARLYBOOT,       # data-volume mount -> RAM /private/var + SSH
@@ -55,7 +78,7 @@ def macho_section(data: bytes, segment: bytes, section: bytes):
 
 def patch_config(config: bytes, tasks: dict = F0_TASKS) -> bytes:
     """Rewrite the boot-task plist so each listed task runs its replacement program, keeping the exact byte length
-    (the plist is re-serialised smaller and padded with an XML comment before </plist>)."""
+    (the plist is re-serialised smaller and padded with spaces before </plist>)."""
     plist = plistlib.loads(config)
     boot = plist.get('Boot', {})
     missing = sorted(set(tasks) - set(boot))
@@ -65,17 +88,23 @@ def patch_config(config: bytes, tasks: dict = F0_TASKS) -> bytes:
         require('Block' not in task, f'Boot task {name} is a built-in block, not a program.')
         task['Program'] = program
         task['ProgramArguments'] = [program.rsplit('/', 1)[1]]
+        task['CSIdentityOverride'] = program_identifier(program)   # else launchd panics on the identity check
     body = plistlib.dumps(plist, fmt=plistlib.FMT_XML)
     body = re.sub(rb'\n\s*', b'', body)                   # compact: launchd's parser ignores whitespace between tags
     end = b'</plist>'
     require(body.endswith(end), 'Unexpected plist serialisation.')
-    pad = len(config) - len(body) - len('<!---->')
+    require(config.rstrip().endswith(end), 'launchd __config does not end with </plist>.')
+    pad = len(config) - len(body) - 1                     # -1: keep the stock tail, '</plist>\n'
     require(pad >= 0, 'The patched boot-task list does not fit in launchd\'s __config section.')
-    out = body[:-len(end)] + b'<!--' + b' ' * pad + b'-->' + end
+    # Pad with spaces between </dict> and </plist>: the stock list has whitespace there, so this stays on a path
+    # libxpc's xpc_create_from_plist tokenizer is known to take (it skips space/tab/CR/LF between tags).
+    out = body[:-len(end)] + b' ' * pad + end + b'\n'
     require(len(out) == len(config), 'Patched config length mismatch.')
     check = plistlib.loads(out)
     for name, program in tasks.items():
         require(check['Boot'][name]['Program'] == program, f'Patch of {name} did not round-trip.')
+        require(expected_identity(check['Boot'][name]) == program_identifier(program),
+                f'launchd would expect another code-signing identity for {name}.')
     return out
 
 
@@ -109,7 +138,7 @@ def build_programs(project: Project, out: Path) -> dict:
         binary = out / name
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=17.0', '-Os',
                      '-isysroot', sdk, '-o', binary, source / f'{name}.c'], timeout=300)
-        built[name] = (binary, sign(project, binary, f'com.plusra1n.{name}', source / 'entitlements.plist'))
+        built[name] = (binary, sign(project, binary, program_identifier(name), source / 'entitlements.plist'))
     return built
 
 
