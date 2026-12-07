@@ -191,6 +191,16 @@ def detached_cdhash(signature: bytes) -> str:
     raise AssertionError('No SHA-256 CodeDirectory in the detached signature.')
 
 
+def detached_page_shifts(signature: bytes) -> list:
+    _, _, count = struct.unpack_from('>III', signature, 0)
+    shifts = []
+    for index in range(count):
+        _, offset = struct.unpack_from('>II', signature, 12 + 8 * index)
+        if struct.unpack_from('>I', signature, offset)[0] == 0xfade0c02:
+            shifts.append(signature[offset + 39])
+    return shifts
+
+
 def build_launchd_cache(project: Project, original: Path, out: Path, services=HOLDBACK_SERVICES) -> tuple:
     """The system's launchd service cache with `services` set Disabled, plus its ad hoc detached signature.
     Returns (plist path, signature path, cdhash)."""
@@ -208,8 +218,10 @@ def build_launchd_cache(project: Project, original: Path, out: Path, services=HO
     require(all(check[path].get('Disabled') is True for path in services), 'Hold-back did not round-trip.')
     sig.unlink(missing_ok=True)
     identifier = 'launchd-' + hashlib.sha1(plist.read_bytes()).hexdigest()     # the stock cache's identifier scheme
-    project.run(['codesign', '-f', '-s', '-', '-i', identifier, '--detached', sig, plist], timeout=120)
-    cdhash = detached_cdhash(sig.read_bytes())
+    project.run(['codesign', '-f', '-s', '-', '-i', identifier, '--pagesize', '4096', '--detached', sig, plist], timeout=120)
+    signature = sig.read_bytes()
+    cdhash = detached_cdhash(signature)
+    require(all(page == 12 for page in detached_page_shifts(signature)), 'The cache signature must hash 4 KiB pages like the stock one.')
     result = subprocess.run(['codesign', '-dvvv', '--detached', str(sig), str(plist)], capture_output=True, text=True)
     require(parse_cdhash(result.stderr + result.stdout) == cdhash, 'codesign and the parsed CodeDirectory disagree on the cdhash.')
     return plist, sig, cdhash
