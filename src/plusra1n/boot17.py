@@ -173,8 +173,7 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
 LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
 HOLDBACK_SERVICES = (
     '/System/Library/LaunchDaemons/com.apple.backboardd.plist',
-    '/System/Library/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.plist',          # user/501 cfprefsd
-    '/System/Library/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.system.plist',   # system cfprefsd
+    # 26-var512: both cfprefsd re-enabled (stock entries) to test the full-/var theory with a 512m /private/var tmpfs.
 )
 
 

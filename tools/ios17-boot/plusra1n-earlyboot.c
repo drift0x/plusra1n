@@ -86,7 +86,7 @@ static void copy_tree(int src_fd, int dst_fd, int depth) {
 int main(void) {
     /* Keep a handle on the system volume's /private/var before the tmpfs hides it. */
     int skeleton = open("/private/var", O_RDONLY | O_DIRECTORY);
-    char *mount_argv[] = {"mount_tmpfs", "-s", "128m", "/private/var", NULL};
+    char *mount_argv[] = {"mount_tmpfs", "-s", "512m", "/private/var", NULL};
     if (run("/sbin/mount_tmpfs", mount_argv) != 0) {
         fprintf(stderr, "plusra1n-earlyboot: tmpfs on /private/var failed (errno %d)\n", errno);
         return 0;                              /* keep booting: launchd shows what fails next */
