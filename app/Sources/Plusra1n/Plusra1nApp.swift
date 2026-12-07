@@ -1,8 +1,27 @@
+import AppKit
 import SwiftUI
 
 @main
 struct Plusra1nApp: App {
     @StateObject private var model = AppModel()
+    @AppStorage(Updater.experimentalKey) private var experimentalUpdates = false
+
+    /// Experimental Updates: off by default. Turning it on explains what it means first; either way the next check runs.
+    private var experimentalBinding: Binding<Bool> {
+        Binding(get: { experimentalUpdates }, set: { on in
+            if on {
+                let alert = NSAlert()
+                alert.messageText = "Turn on experimental updates?"
+                alert.informativeText = "Experimental builds are unproven test builds (for example the iOS 17 work). They may not boot "
+                    + "and are not for everyday use. You can turn this off any time and update back to the normal build."
+                alert.addButton(withTitle: "Turn On")
+                alert.addButton(withTitle: "Cancel")
+                guard alert.runModal() == .alertFirstButtonReturn else { return }
+            }
+            experimentalUpdates = on
+            Task { await model.updater.check() }
+        })
+    }
 
     var body: some Scene {
         WindowGroup("Plusra1n") {
@@ -14,6 +33,8 @@ struct Plusra1nApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Task { await model.updater.check() } }
+                    .disabled(model.updater.phase != .idle)
+                Toggle("Experimental Updates", isOn: experimentalBinding)
                     .disabled(model.updater.phase != .idle)
             }
         }

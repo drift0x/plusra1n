@@ -30,7 +30,11 @@ struct UpdateBanner: View {
                         HStack(spacing: 6) {
                             Text("Update available").fontWeight(.semibold)
                             Pill(text: release.tag, color: Theme.accent)
-                            if release.prerelease { Pill(text: "pre-release", color: Theme.warn) }
+                            if release.experimental {
+                                Pill(text: "experimental", color: Theme.warn)
+                            } else if release.prerelease {
+                                Pill(text: "pre-release", color: Theme.warn)
+                            }
                         }
                         Text(subtitle(release)).font(.caption).foregroundStyle(.secondary)
                     }
