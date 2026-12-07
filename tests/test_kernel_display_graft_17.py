@@ -98,7 +98,9 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(self.spec['input_raw_sha256'], '77e76058f485a910ae5422f5c1b2719f6b453897187162e2b38fa0b626258cb4')
         self.assertEqual(list(self.spec['also_derived_on']), ['1d8b27cdf0aab30bd0e0f69bcb2a7c5ab1313abfed23ac71a753240c87e4f031',
                                                             # e3 chain d1 output (H4a-d released, H6), re-derived identical
-                                                            '7fbaf4beb156f870924ba857b2a140761363839808fed551b3f4da6f3c79dbca'])
+                                                            '7fbaf4beb156f870924ba857b2a140761363839808fed551b3f4da6f3c79dbca',
+                                                            # e3 chain + rootful (28-gpudisp), re-derived identical
+                                                            'c65c04d5a0b077ebb7704e6cf488f874b67e4fea944d2aa7449ed07dcfd50929'])
         self.assertEqual(self.spec['checks']['input_kext_sha256'][H9P][:12], '434301d14a8b')     # = stock k17
         self.assertEqual(self.spec['checks']['input_kext_sha256'][SLOT][:12], '46103a4c1e51')
 
