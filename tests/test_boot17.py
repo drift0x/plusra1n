@@ -41,5 +41,14 @@ class Boot17Tests(unittest.TestCase):
             boot17.patch_config(tight)
 
 
+    def test_storage_boot_requires_rootful_and_fb_ladder(self):
+        from pathlib import Path
+        src = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/boot17.py').read_text()
+        self.assertIn("kstage.get('rootful')", src)
+        self.assertIn("kstage.get('fb_marker')", src)
+        self.assertIn('panic_text', src)
+        self.assertIn('post_boot_usb_mode', src)
+
+
 if __name__ == '__main__':
     unittest.main()

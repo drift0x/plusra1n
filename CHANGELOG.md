@@ -5,6 +5,7 @@ All notable changes to Plusra1n are documented in this file.
 ## v0.1.4 (Beta) — 2026-12-06
 
 ### Added
+- **iOS 17 e3 storage visibility (F1 overnight):** e3 kernels auto-enable `--fb-ladder` (panic text + checkpoint bands). `build ios17` refuses a kernel without it; `boot ios17` logs post-boot USB mode after an SSH timeout.
 - **iOS 17 e3 sealed-root (rootvp) patch (B2/F0):** the storage-boot kernel now neutralises the same three rootful sites as iOS 16 (`blr x8` APFSIOC root-auth → `mov x0,#0`, plus the two APFS mount-privilege checks). Applied automatically on `--pcie e3`; `boot ios17` refuses a kernel without it.
 - **iOS 17.7.11 experiments (Boot → Experiments, RAM only, Samsung A9 only).** Every iOS 17 kernel configuration that
   runs on the phone — SSH, power + charging, storage (read-only), GPU/Metal, and the display brought up one driver at a

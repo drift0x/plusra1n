@@ -61,8 +61,13 @@ class ProfileShapeTests(unittest.TestCase):
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
         self.assertIn("if pcie == 'e3':", src)
         self.assertIn('apply_rootful_17', src)
+        # F1 overnight: e3 without fb-ladder was blank; storage boot must carry the panic-text ladder.
+        self.assertIn("pcie == 'e3' and not fb_ladder", src)
+        self.assertIn('enabling --fb-ladder', src)
         boot = (ROOT / 'src/plusra1n/boot17.py').read_text()
         self.assertIn("kstage.get('rootful')", boot)
+        self.assertIn("kstage.get('fb_marker')", boot)
+        self.assertIn('post_boot_usb_mode', boot)
 
 
 class ApplyTests(unittest.TestCase):

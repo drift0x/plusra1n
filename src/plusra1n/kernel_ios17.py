@@ -238,6 +238,14 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         if display:
             from .kernel_display_17 import apply_display_17
             patched, display_record = apply_display_17(project, patched, work, display)
+        # F1 (2026-12-06 overnight): e3 storage boot without --fb-ladder was blank after bootx (SSH timeout).
+        # F0 (same e3, no rootful) had all 36 ladder hooks including io_panic and painted the rootvp panic.
+        # Auto-enable the ladder on e3 so the next stop is visible (bands and/or held panic text). GPU/display
+        # are still optional; F0 proved panic text does not need them when the ladder is present.
+        if pcie == 'e3' and not fb_ladder:
+            fb_ladder = True
+            say('e3 storage kernel: enabling --fb-ladder (panic text + checkpoint bands; F1 was blind without it).',
+                'info')
         marker = None
         if fb_ladder:
             from .kernel_fbmark import apply_fb_ladder

@@ -2821,3 +2821,36 @@ Disassembly evidence (k17.raw / kc17.raw, sha256 5c0822a78a10…):
 `boot ios17` now requires the kernel stage to carry the three-site rootful record. Next on phone: rebuild
 the e3 kernel (`build ios17 --pcie e3 …`), rebuild the storage-boot bundle, `boot ios17`. Expect to pass
 B2 and stop at the next planned blocker (B3 launchd / B4 libignition / RAM /var), still with H6 on.
+
+### iOS 17 F1 overnight adversarial review (2026-12-06 → 2026-12-07, host-side only)
+F1 boot (e3 + rootful, no GPU/display): DFU→bootx completed, SSH timed out at 180 s, phone **blank**.
+No phone writes overnight. Full write-up: `/workspace/ios17-probe/OVERNIGHT-2026-12-06.md`
+(mirrored under `~/Developer/plusra1n-research/ios17/overnight/`).
+
+**What the artifacts actually say**
+* F0 kernel `50be2978…` (prev-32/34) vs F1 `26b3145bc333…`: **only the kernel** changed in the
+  storage bundle (iBSS/iBEC/DT/SEP/trustcache sha256s identical).
+* F0 had **36/36** fb-ladder hooks including `io_panic` and painted the held rootvp panic. F1 had
+  **0/36** (`fb_marker: null`) — diagnostically blind.
+* Decoded F1 *booted* `kernelcache.img4` raw: all three rootful sites **PATCHED** at the pinned VAs;
+  H6 still `mov w0,#1; ret`. So "patches missing from the image that was sent" is false.
+* `apfs_rw_tbnz` does **not** fight H6 (different APFS paths; confirmed by disasm).
+
+**Hypotheses pressure-tested**
+* "Blank = still at B2 / need display graft to see panics" — **disproved** as primary (F0 painted
+  without GPU/display via fb-ladder; stock `-v` + `panic-wait-forever=1` should also paint if the
+  same panic hit with vinfo up, which F0's full text proved).
+* "F1 cleared B2 and hung later" — **survives** as leading theory; needs a visible on-phone boot.
+* "Mac still Recovery after F1" — **unresolved** (not in the boot log); do not treat as fact.
+
+**Host fixes that survived (committed)**
+* e3 builds auto-enable `--fb-ladder` (panic text + checkpoint bands).
+* `build ios17` refuses a kernel without `fb_marker.panic_text`.
+* `boot ios17` SSH timeout soft-probes `irecovery -q` and records `post_boot_usb_mode`.
+
+**Not done (speculative):** forcing GPU/display on the next diagnostic boot, releasing H6,
+changing rootful sites, 16.7.16 Setup patches.
+
+**Best next on-phone boot:** rebuild e3 (`--pcie e3 --pmu --sn2400 --charging --userland 17`;
+ladder is automatic) → rebuild storage bundle → `boot ios17`. Interpret rootvp text (H2 dies) vs a
+new panic vs bands-then-blank vs SSH.

@@ -176,6 +176,11 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             'The storage boot needs an e3 kernel (H6: every APFS container read-only). Build it with --pcie e3 first.')
     require(kstage.get('rootful') and len((kstage.get('rootful') or {}).get('sites') or []) == 3,
             'The storage boot needs the e3 rootful (sealed-root) patch. Rebuild the kernel with --pcie e3.')
+    # F1 overnight: without the framebuffer ladder the phone stayed blank and the stop was unreadable.
+    # e3 builds now auto-enable it; refuse an older kernel that was built without it.
+    require(kstage.get('fb_marker') and (kstage.get('fb_marker') or {}).get('panic_text'),
+            'The storage boot needs an e3 kernel with --fb-ladder (panic text + checkpoint bands). '
+            'Rebuild with --pcie e3 (fb-ladder is enabled automatically for e3).')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
@@ -258,8 +263,33 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': False})
     say('Boot commands sent. Watch the phone: verbose text should scroll.', 'success')
     if wait_ssh:
-        with forward(project, port):
-            output = wait_for_ssh(project, port)
+        from .core import PortError
+        try:
+            with forward(project, port):
+                output = wait_for_ssh(project, port)
+        except PortError as exc:
+            # Soft USB-mode probe: after bootx, Recovery should be gone. Logging MODE (or "no-usb") stops us
+            # guessing from an unlogged manual check (F1 overnight: "still Recovery" was unverified).
+            mode = 'unreachable'
+            detail = ''
+            try:
+                probed = project.run([project.tool('irecovery'), '-q'], private=True, timeout=15)
+                detail = (probed.stdout or '').strip()
+                for line in detail.splitlines():
+                    if line.upper().startswith('MODE:'):
+                        mode = line.split(':', 1)[1].strip()
+                        break
+                else:
+                    mode = 'responded-without-MODE'
+            except Exception as probe_exc:  # noqa: BLE001 — best-effort diagnostics only
+                detail = str(probe_exc)
+                mode = f'unreachable ({probe_exc.__class__.__name__})'
+            project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': False,
+                                          'ssh_timeout': True, 'post_boot_usb_mode': mode,
+                                          'post_boot_irecovery': detail[-800:]})
+            say(f'SSH timed out. Post-boot USB mode: {mode}. '
+                f'Read the phone screen (fb-ladder bands / held panic text).', 'error')
+            raise PortError(f'{exc} Post-boot USB mode: {mode}.') from exc
         project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:]})
         say(f'SSH over USB works on iOS 17 from storage: {output.strip()}', 'success')
     return steps
