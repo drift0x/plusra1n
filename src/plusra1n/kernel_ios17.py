@@ -1,4 +1,9 @@
-"""Build the iOS 17 kernel for an A9 kernel-test boot: CTRR disabled, packaged WITHOUT a KPP monitor.
+"""Build the iOS 17 kernel for an A9 kernel-test boot: CTRR disabled.
+
+CORRECTION (hardware 2026-12-02, confirmed again by F1 2026-12-06): the "no monitor" packaging described below does not
+boot. iBEC refuses an lzss kernelcache unless an arm64 Mach-O follows the LZSS stream; use `--trailer monitor16` (the app
+always does; `--pcie e3` turns it on automatically, and the storage boot refuses anything else). The paragraph below is
+kept as the original hypothesis.
 
 Why no monitor (docs/research/ios17/IBEC_NO_KPP.md): the 6s Plus iBEC (iBoot-7459.140.15) looks for a KPP monitor
 appended to the kernelcache and, when there is none, skips all monitor/TZ0 setup and enters the kernel directly. The
@@ -94,6 +99,35 @@ def complzss_layout(payload_field: bytes, expected_trailer: int = 0, trailer_byt
     return {'adler32': adler, 'size': size, 'packed': packed, 'trailer': trailer}
 
 
+MACHO_ARM64 = bytes.fromhex('cffaedfe')
+
+
+def monitor_trailer_report(image: bytes) -> dict:
+    """What follows the LZSS stream of a packaged kernel (IM4P or IMG4). iBEC 7459.140.15 on the 6s Plus boots an lzss
+    kernelcache only when an arm64 Mach-O (the 0xC000 KPP monitor) follows the stream; with none, or a zero block, it
+    drops straight back to Recovery with a blank screen (hardware 2026-12-02, IBEC_NO_KPP.md; again F1 2026-12-06)."""
+    from .img4 import children, split_image
+    if children(image)[0][1] == b'IMG4':
+        image = split_image(image)[0]
+    field = payload_field(image)
+    if not field.startswith(b'complzss') or len(field) < LZSS_HEADER:
+        return {'format': 'other', 'trailer': 0, 'macho': False, 'sha256': None}
+    packed = struct.unpack('>I', field[16:20])[0]
+    tail = field[LZSS_HEADER + packed:]
+    return {'format': 'complzss', 'trailer': len(tail), 'macho': tail[:4] == MACHO_ARM64,
+            'sha256': hashlib.sha256(tail).hexdigest() if tail else None}
+
+
+def require_monitor_trailer(image: bytes, what: str = 'The kernelcache') -> dict:
+    """Refuse a kernel image iBEC is known to reject (see monitor_trailer_report)."""
+    report = monitor_trailer_report(image)
+    require(report['format'] == 'complzss' and report['trailer'] == TRAILERS['monitor16'] and report['macho'],
+            f"{what} has no KPP monitor trailer after its LZSS stream (format {report['format']}, trailer "
+            f"{report['trailer']} bytes): iBEC refuses it and the phone drops back to Recovery with a blank screen "
+            "(F1, 2026-12-06). Rebuild the kernel with --trailer monitor16 (automatic for --pcie e3).")
+    return report
+
+
 def append_trailer(im4p: bytes, trailer: bytes) -> bytes:
     """The same IM4P with `trailer` appended to its payload field (everything else byte-identical)."""
     from .img4 import children, pack
@@ -157,6 +191,13 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                 '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
+    # F1 (2026-12-06): an e3 kernel built with the CLI default `--trailer none` was refused by iBEC (no monitor after the
+    # LZSS stream -> straight back to Recovery, blank screen, kernel never ran). Every kernel that ever booted on the
+    # phone carried monitor16 (the app always passes it), so the storage (e3) kernel gets it automatically.
+    if pcie == 'e3' and fmt == 'lzss' and trailer == 'none':
+        trailer = 'monitor16'
+        say('e3 storage kernel: using --trailer monitor16 (iBEC refuses an lzss kernel without the monitor; F1 was '
+            'never started).', 'info')
     profile = load_json(project.profile_path('ctrr-disable.json'))
     source_im4p = fetch_kernel(project)
     img4 = project.tool('img4')

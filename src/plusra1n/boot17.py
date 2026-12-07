@@ -181,6 +181,10 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(kstage.get('fb_marker') and (kstage.get('fb_marker') or {}).get('panic_text'),
             'The storage boot needs an e3 kernel with --fb-ladder (panic text + checkpoint bands). '
             'Rebuild with --pcie e3 (fb-ladder is enabled automatically for e3).')
+    # F1 (2026-12-06): a kernel without the KPP monitor trailer is refused by iBEC (blank, back to Recovery).
+    require(kstage.get('trailer') == 'monitor16',
+            f"The storage boot needs the kernel built with --trailer monitor16 (this one: {kstage.get('trailer')!r}); "
+            'iBEC refuses an lzss kernel without it. Rebuild with --pcie e3 (monitor16 is now automatic for e3).')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
@@ -207,6 +211,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         make_image(project, ibec, images / 'iBEC.img4', ticket, 'ibec', raw=True)
         for name in ('iBSS.img4', 'devicetree.img4', 'sep.img4', 'kernelcache.img4'):
             shutil.copyfile(swap / name, images / name)
+        from .kernel_ios17 import require_monitor_trailer
+        require_monitor_trailer((images / 'kernelcache.img4').read_bytes(), 'The storage-boot kernelcache.img4')
         extra = [{'id': name, 'cdhash': cdhash, 'hash_type': 2, 'flags': 0, 'category': 0}
                  for name, cdhash in installed['cdhashes'].items()]
         merged, report = merge_trustcaches([(media_folder17(other) / 'trustcache-merged.bin').read_bytes()], extra,
@@ -239,8 +245,12 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     from .console import say
     from .device import query_device
     from .sshrd import a9_boot_sequence, check_images, forward, run_boot_steps, wait_for_ssh
+    from .kernel_ios17 import require_monitor_trailer
+    from .usb_timeline import UsbTimeline, label
     folder = Path(project.stage('build-ios17')['folder'])
     record = check_images(folder)
+    # Checked on the bytes that will be sent, so a bundle built before this guard (F1's) is refused too.
+    require_monitor_trailer((folder / 'kernelcache.img4').read_bytes(), f'{folder.name}/kernelcache.img4')
     require(record['stage'] == STAGE, 'Not an iOS 17 storage-boot bundle.')
     other = kernel_project(project)
     installed = other.read_state()['stages'].get('install17-rootfs')
@@ -264,8 +274,12 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     say('Boot commands sent. Watch the phone: verbose text should scroll.', 'success')
     if wait_ssh:
         from .core import PortError
+        # USB timeline from bootx on (read-only ioreg, 1/s): tells "bootx refused" (Recovery throughout) from "kernel ran,
+        # stopped before USB" (off USB) from "kernel + USB up, userspace silent" (normal device, no SSH). An SSH
+        # "Connection reset by peer" cannot: the Mac's own iproxy produces it when nothing answers.
+        timeline = UsbTimeline(on_change=lambda at, modes: say(f'USB +{at:.0f} s: {label(modes)}', 'info'))
         try:
-            with forward(project, port):
+            with timeline, forward(project, port):
                 output = wait_for_ssh(project, port)
         except PortError as exc:
             # Soft USB-mode probe: after bootx, Recovery should be gone. Logging MODE (or "no-usb") stops us
@@ -284,12 +298,14 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
             except Exception as probe_exc:  # noqa: BLE001 — best-effort diagnostics only
                 detail = str(probe_exc)
                 mode = f'unreachable ({probe_exc.__class__.__name__})'
+            usb = timeline.record()
             project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': False,
                                           'ssh_timeout': True, 'post_boot_usb_mode': mode,
-                                          'post_boot_irecovery': detail[-800:]})
-            say(f'SSH timed out. Post-boot USB mode: {mode}. '
+                                          'post_boot_irecovery': detail[-800:], 'usb_timeline': usb})
+            say(f'SSH timed out. Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}. '
                 f'Read the phone screen (fb-ladder bands / held panic text).', 'error')
-            raise PortError(f'{exc} Post-boot USB mode: {mode}.') from exc
-        project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:]})
+            raise PortError(f'{exc} Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}') from exc
+        project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:],
+                                      'usb_timeline': timeline.record()})
         say(f'SSH over USB works on iOS 17 from storage: {output.strip()}', 'success')
     return steps

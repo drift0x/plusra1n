@@ -2854,3 +2854,38 @@ changing rootful sites, 16.7.16 Setup patches.
 **Best next on-phone boot:** rebuild e3 (`--pcie e3 --pmu --sn2400 --charging --userland 17`;
 ladder is automatic) → rebuild storage bundle → `boot ios17`. Interpret rootvp text (H2 dies) vs a
 new panic vs bands-then-blank vs SSH.
+
+### iOS 17 F1 visibility review, second pass (2026-12-07, host-side only): F1's kernel never ran
+Corrects the first-pass entry above. **F1's `kernelcache.img4` has no KPP monitor trailer after its LZSS stream**
+(F0's has the 49,152-byte patched 16.7.16 monitor). The F1 kernel was built with the CLI defaults
+(`ios17-kernel --pcie e3 --pmu --sn2400 --charging --userland 17`, so `--trailer none` and no ladder). The build log
+says "kernel ready (lzss, trailer none, …)". The iBoot-7459.140.15 iBEC refuses such an image and drops straight back
+to Recovery with a blank screen (hardware 2026-12-02, IBEC_NO_KPP.md). Census: every one of the 28 kernel-swap bundles
+since 12-04, plus F0, carries the trailer; only the 12-06 21:57/21:59 builds do not. Everything else in the img4 matches
+F0 (tag `rkrn`, IM4M, adler32 valid, same decompressed size).
+* "F1 cleared B2 and hung later" is **not supported**: F1 tested nothing past iBoot. B2 (rootful-17) is still untested.
+* `kex_exchange_identification: read: Connection reset by peer` is produced by the Mac's own iproxy. It accepts the
+  connection, finds no usbmux device or listener, and closes. Reproduced on the Mac with a throw-away iproxy while the
+  phone was in DFU. All 62 F1 probes hit it, starting 0.25 s after bootx. It carries no information about the phone.
+* No port mismatch: `boot ios17` uses its own `iproxy 2222 22`, and dropbear listens on 22. The 2223/2244/2299 iproxys
+  are separate listeners.
+* The first-pass claim that stock `-v` + `panic-wait-forever=1` would paint a panic is wrong. With `debug=0x2014e` a held
+  panic is backlit-blank (2026-11-30 H7). Only the fb-ladder `io_panic` renderer paints, so the ladder is required.
+* The ladder and the rootful words are byte-disjoint (F0↔F1 diff). Predicted e3+ladder+rootful raw: `2b46d857…` (unpinned).
+* SSH payload on disk1s8 checked read-only: dropbear host keys, `/bin/sh`, and the alpine root hash in the 17 root, plus
+  `/private/var/{run,root,tmp}`. Open: standalone `dropbear -E -p 22` from a boot task has never run on 17.
+
+Host fixes (tests: `tests/test_f1_visibility.py`):
+* `--pcie e3` (lzss) turns on `--trailer monitor16` automatically.
+* `build ios17` refuses a kernel stage without monitor16, then checks the bundled image bytes.
+* `boot ios17` checks the bytes it will send before DFU or `--plan` (F1's bundle is refused).
+* `boot ios17` records a once-per-second `ioreg -p IOUSB` timeline from bootx (`usb_timeline`, with a verdict):
+  Recovery throughout = bootx refused; off USB and never back = the kernel ran and stopped before USB (or holds a panic);
+  a normal Apple device without SSH = userspace.
+
+Next boot F2 (exact commands and the outcome table are in
+`/workspace/ios17-probe/OVERNIGHT-2026-12-06-visibility.md`):
+1. `ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400 --charging --pcie e3`
+2. `build ios17 --replace`
+3. `boot ios17 --plan`
+4. `boot ios17`, filming the screen.
