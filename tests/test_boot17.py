@@ -143,6 +143,25 @@ class Boot17Tests(unittest.TestCase):
         # Created after the tmpfs skeleton copy, while the /private/var handle is open.
         self.assertLess(source.index('made_containers = make_containers(var)'), source.index('close(var)'))
 
+    def test_install_patches_asks_before_writing_and_the_app_has_both_ios17_steps(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = root.joinpath('src/plusra1n/install17.py').read_text()
+        body = source[source.index('def install_patches17'):source.index('def check17')]
+        # The question comes before anything is built or uploaded to the phone.
+        self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('build_storage_payload('))
+        self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('ssh.upload('))
+        models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
+        install = models[models.index('id: "21H461-full-install"'):models.index('id: "21H461-full",')]
+        self.assertIn('engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"]', install)
+        self.assertLess(install.index('["install17", "check"]'), install.index('["install17", "patches"]'))
+        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
+        self.assertIn('status: .testing', full)
+        self.assertIn('bootCommand: ["boot", "ios17"]', full)
+        self.assertLess(full.index('["build", "ios17", "--replace"]'), full.index('["boot", "ios17", "--plan"]'))
+        prompts = root.joinpath('app/Sources/Plusra1n/Views/PromptSheet.swift').read_text()
+        self.assertIn('case "INSTALL IOS17 BOOT PROGRAMS"', prompts)
+
     def test_install_sets_owner_and_mode_on_every_program(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()

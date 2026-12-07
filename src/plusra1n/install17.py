@@ -257,6 +257,8 @@ def install_patches17(project: Project, ssh, writer: Project, media: dict):
     """W3 on the phone: add the SSH payload and the boot programs (noop, earlyboot, usb) to /mnt8 and put the F0 launchd in place (the
     original is kept as /sbin/launchd.orig). Only disk1s8 is written."""
     stage = verify_target17(project, writer, ssh)
+    confirm_action('Install the iOS 17 boot programs (SSH, early boot, USB) and the boot-task launchd onto the iOS 17 system '
+                   '(disk1s8). Originals are kept as *.orig. Data, xART and Preboot are not touched.', 'INSTALL IOS17 BOOT PROGRAMS')
     built = build_storage_payload(project, media)
     remote_tar = TARGET + '/plusra1n-payload.tar'
     ssh.upload(built['payload'], remote_tar)

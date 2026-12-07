@@ -42,9 +42,19 @@ struct PortTarget: Identifiable, Hashable {
         PortTarget(id: "20H392-sshrd", version: "iOS 16.7.16", kind: "SSH ramdisk", donor: "iPad 5 (iPad6,11)", status: .testing,
                    engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"],
                    note: "SSH ramdisk with the ported iOS 16.7.16 kernel. RAM only."),
-        PortTarget(id: "21H461-full", version: "iOS 17.7.11", kind: "Full system (SEP-less)", donor: "iPad 6 (iPad7,5)", status: .planned,
+        // iOS 17 from storage, in two presses: step 1 puts the current boot programs on the installed iOS 17 system (from
+        // the iOS 16.7.16 SSH ramdisk), step 2 builds the storage-boot bundle and boots it. Run step 1 again whenever the
+        // boot programs change (for example a new app version with an iOS 17 fix).
+        PortTarget(id: "21H461-full-install", version: "iOS 17.7.11", kind: "Full system · step 1: install boot programs", donor: "iPad 6 (iPad7,5)", status: .testing,
+                   engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"],
+                   note: "Boots the iOS 16.7.16 SSH ramdisk, checks the installed iOS 17 system (read-only), then installs the current iOS 17 boot programs onto it (asks first; originals are kept). Data, xART and Preboot are not touched. Then use step 2.",
+                   after: [EngineCall(build: "21H461", arguments: ["install17", "check"]),
+                           EngineCall(build: "21H461", arguments: ["install17", "patches"])]),
+        PortTarget(id: "21H461-full", version: "iOS 17.7.11", kind: "Full system · step 2: boot (SEP-less)", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios17"],
-                   note: "iOS 17 installed on the phone (replacing iOS 16) and booted without the Secure Enclave: no passcode, Keychain or Touch ID, and nothing saved between boots at first. Not installed yet: the install is being prepared (docs/research/ios17/INSTALL_PLAN.md)."),
+                   note: "Builds the iOS 17 storage boot on the Mac, then boots the installed iOS 17 from the phone's storage. Storage stays read-only and Data is never mounted; no Secure Enclave, nothing saved between boots. Not booting to the home screen yet: run step 1 first after any fix.",
+                   prepare: [EngineCall(build: "20B82", arguments: ["build", "ios17", "--replace"]),
+                             EngineCall(build: "20B82", arguments: ["boot", "ios17", "--plan"])]),
         PortTarget(id: "21H461-sshrd", version: "iOS 17.7.11", kind: "SSH ramdisk", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios16-sshrd", "--kernel-from", "n66ap-21H461"],
                    note: "iOS 17's own userland with SSH, and every driver that works so far: power, charging, storage (read-only), GPU/Metal, display, panel and backlight. No touch, no Secure Enclave. RAM only. Builds its kernel and boot files on the Mac first (3–5 minutes).",

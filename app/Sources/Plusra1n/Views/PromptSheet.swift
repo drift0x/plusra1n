@@ -91,7 +91,8 @@ struct ConfirmAction {
     var attestation: Bool { ConfirmAction.attestations.contains(where: { $0.phrase == phrase }) }
     private(set) var phrase = ""
 
-    static let automaticPhrases: Set<String> = ["BOOT IOS16", "BOOT IOS16 RAMDISK", "BOOT STOCK RAMDISK", "BOOT RAMDISK", "CAPTURE STOCK SEP"]
+    static let automaticPhrases: Set<String> = ["BOOT IOS16", "BOOT IOS16 RAMDISK", "BOOT STOCK RAMDISK", "BOOT RAMDISK", "CAPTURE STOCK SEP",
+                                                "BOOT IOS17"]
     static let attestations: [(phrase: String, text: String)] = [
         ("iPhone8,2", "The phone is an iPhone 6s Plus (iPhone8,2)"),
         ("15.8.8", "It was just fully restored to iOS 15.8.8"),
@@ -112,6 +113,8 @@ struct ConfirmAction {
         case "CAPTURE STOCK SEP": (title, button, destructive) = ("Capture device files", "Capture", false)
         case "MOUNT FILESYSTEMS": (title, button, destructive) = ("Mount the phone's volumes", "Mount", false)
         case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16", "Install", true)
+        case "BOOT IOS17": (title, button, destructive) = ("Boot iOS 17 from storage", "Boot", false)
+        case "INSTALL IOS17 BOOT PROGRAMS": (title, button, destructive) = ("Install the iOS 17 boot programs", "Install", false)
         case "DELETE STOCK SYSTEM DISK1S1": (title, button, destructive) = ("Delete the stock iOS 15 system", "Delete", true)
         case "CREATE SYSTEM PLACEHOLDER": (title, button, destructive) = ("Create the System placeholder volume", "Create", false)
         case "PATCH BACKBOARDD-PROXIMITY": (title, button, destructive) = ("Install the display fix", "Install", false)
