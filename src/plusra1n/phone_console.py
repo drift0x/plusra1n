@@ -35,19 +35,22 @@ OWN_COPY = '/mnt9/plusra1n-console-dmesg'
 # iOS 17 storage boot: the system volume is read-only and has no /mnt9 to mount over, but /private/var is a RAM tmpfs
 # (plusra1n-earlyboot), so the helper goes there. Only on iOS 17 (Darwin 23), which in this project never mounts a Data
 # volume.
-RAM_VAR_COPY = '/private/var/tmp/plusra1n-console-dmesg'
+RAM_VAR_COPY = '/private/var/plusra1n-console-dmesg'
 HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY, RAM_VAR_COPY)
 SNAPSHOT_LINES = 300
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
 
 
 def push_script() -> str:
-    """Copy the helper (stdin) to /mnt9 on a ramdisk, else to the RAM /private/var of the iOS 17 storage boot (any Darwin
-    23 boot here: storage read-only, /private/var in RAM); prints `PUSHED <path>`. Writes nothing anywhere else."""
-    return ('if mount | grep -q " /mnt9 " || mount_tmpfs /mnt9 2>/dev/null; then D=' + OWN_COPY + '; '
-            'elif [ "$(uname -r | sed -e "s/[.].*//")" = 23 ]; then mkdir -p /private/var/tmp; D=' + RAM_VAR_COPY + '; '
-            'else echo NOWHERE; exit 0; fi; '
-            'cat > "$D.tmp" && chmod 755 "$D.tmp" && mv "$D.tmp" "$D" && echo "PUSHED $D"')
+    """Copy the helper (stdin) onto the phone; prints `PUSHED <path>`. iOS 17 (Darwin 23, storage read-only, /private/var
+    in RAM): straight into /private/var with cat + chmod only, because that system has no mkdir, mv or rm. Ramdisks:
+    /mnt9 (a tmpfs) with the copy-then-rename that keeps a running copy intact. Writes nothing anywhere else."""
+    return ('if [ "$(uname -r | sed -e "s/[.].*//")" = 23 ]; then '
+            'cat > ' + RAM_VAR_COPY + ' && chmod 755 ' + RAM_VAR_COPY + ' && echo "PUSHED ' + RAM_VAR_COPY + '"; '
+            'elif mount | grep -q " /mnt9 " || mount_tmpfs /mnt9 2>/dev/null; then '
+            'cat > ' + OWN_COPY + '.tmp && chmod 755 ' + OWN_COPY + '.tmp && mv ' + OWN_COPY + '.tmp ' + OWN_COPY
+            + ' && echo "PUSHED ' + OWN_COPY + '"; '
+            'else echo NOWHERE; fi')
 
 
 class ConsoleDiff:

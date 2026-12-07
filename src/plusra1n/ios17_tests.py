@@ -616,7 +616,7 @@ LISTED_DIRS = ('/private/var/containers', '/private/var/containers/Data', '/priv
 WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd')
 CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard')
 # RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
-RAM_TMP = '/private/var/tmp'
+RAM_TMP = '/private/var'   # the earlyboot tmpfs root: always there (the phone has no mkdir, mv or rm)
 # Where the check may write (the log helper and the stackshot): every iOS 17 (Darwin 23) boot in this project keeps the
 # phone's storage read-only (the e3 kernel's H6 hold on the storage boot; a ramdisk on the RAM-only tests), so its
 # /private/var is RAM. The check has already required Darwin 23 before it writes anything. (A boot-args test and a
@@ -751,7 +751,7 @@ def system_check(project: Project, port=2222, wait=180):
         started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
         if started and now:
             report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
-        rc_tmp, out_tmp = phone.sh('mkdir -p ' + RAM_TMP + ' && ls -ld ' + RAM_TMP, 20)
+        rc_tmp, out_tmp = phone.sh('ls -ld ' + RAM_TMP, 20)
         ram = rc_tmp == 0
         bootargs = phone.sh('sysctl -n kern.bootargs', 10)[1].strip()
         saved['bootargs'], saved['mount'] = bootargs, phone.sh('mount', 10)[1]
@@ -761,11 +761,14 @@ def system_check(project: Project, port=2222, wait=180):
                           'So no stackshot and no earlyboot lines this time.')
 
         # 1. The F4 folders, and earlyboot's own console lines (needs the kernel-log helper, copied into RAM).
-        _, dirs = phone.sh('; '.join(f'if [ -d {d} ]; then echo "OK {d}"; else echo "MISSING {d}"; fi'
-                                     for d in CONTAINER_DIRS), 20)
-        missing = [line.split()[-1] for line in dirs.splitlines() if line.startswith('MISSING')]
-        report.append('F4 container directories: ' + ('MISSING ' + ', '.join(missing) if missing
-                                                       else 'all present.' if dirs.strip() else 'could not check.'))
+        states = []
+        for d in CONTAINER_DIRS:
+            _, answer = phone.sh(f'ls -ld {d} 2>&1', 20)
+            state = ('present' if answer.lstrip().startswith('d') else 'blocked by iOS (cannot look inside)'
+                     if 'not permitted' in answer else 'MISSING' if 'No such file' in answer
+                     else 'unknown: ' + answer.strip()[:80])
+            states.append(f'{d.split("/private/var/", 1)[-1]}: {state}')
+        report.append('F4 container directories: ' + '; '.join(states))
         _, listing = phone.sh(' '.join(['ls', '-la'] + list(LISTED_DIRS)) + ' 2>&1 | head -n 80', 20)
         saved['folders'] = listing
         report.append('Folders:')
@@ -775,7 +778,7 @@ def system_check(project: Project, port=2222, wait=180):
             try:
                 from .phone_console import helper_binary
                 helper = RAM_TMP + '/plusra1n-check-dmesg'
-                phone.push(helper_binary(project), f'cat > {helper}.tmp && chmod 755 {helper}.tmp && mv {helper}.tmp {helper}')
+                phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
                 _, kernel_log = phone.sh(f'{helper} 2>/dev/null', 60)
                 saved['kernel-log'] = kernel_log
                 earlyboot = [line for line in kernel_log.splitlines() if 'plusra1n-earlyboot' in line]
@@ -814,7 +817,7 @@ def system_check(project: Project, port=2222, wait=180):
         stack = []
         if ram:
             shot = RAM_TMP + '/plusra1n-check.spindump'
-            rc, out = phone.sh(f'rm -f {shot}; {SPINDUMP}{shot} >/dev/null 2>&1; ls -l {shot}', 90)
+            rc, out = phone.sh(f'{SPINDUMP}{shot} >/dev/null 2>&1; ls -l {shot}', 90)
             local = runs_dir(project) / f'system-check-{stamp()}.spindump'
             if rc == 0 and shot in out:
                 try:

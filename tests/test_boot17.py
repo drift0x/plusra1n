@@ -218,12 +218,14 @@ class Boot17Tests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         source = root.joinpath('src/plusra1n/ios17_tests.py').read_text()
         body = source[source.index('def system_check'):]
-        self.assertIn("RAM_TMP = '/private/var/tmp'", source)
+        self.assertIn("RAM_TMP = '/private/var'", source)
         # Writes only after Darwin 23 (iOS 17, storage read-only) is required, and only into RAM_TMP.
-        self.assertLess(body.index("== '23'"), body.index("'mkdir -p ' + RAM_TMP"))
-        self.assertLess(body.index("'mkdir -p ' + RAM_TMP"), body.index('phone.push('))
+        self.assertLess(body.index("== '23'"), body.index("phone.sh('ls -ld ' + RAM_TMP"))
+        self.assertLess(body.index("phone.sh('ls -ld ' + RAM_TMP"), body.index('phone.push('))
+        for missing in ('mkdir', 'mv ', 'rm '):                          # the iOS 17 system has none of these
+            self.assertNotIn(missing, body, missing)
         for line in body.splitlines():
-            if re.search(r'\brm |\bmv |[^2]> |cat > ', line):
+            if re.search(r'[^2]> |cat > ', line):
                 self.assertTrue(re.search(r'\{helper\}|\{shot\}', line), line)  # only the RAM helper and stackshot
         for forbidden in ('mount_', 'nvram', 'kill', 'launchctl', 'tmpfs ', '/mnt'):
             self.assertNotIn(forbidden, body, forbidden)
@@ -231,15 +233,16 @@ class Boot17Tests(unittest.TestCase):
         full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
         self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
 
-    def test_console_helper_falls_back_to_ram_var_only_when_it_is_tmpfs(self):
+    def test_console_helper_uses_only_commands_the_ios17_system_has(self):
         from plusra1n import phone_console as c
         script = c.push_script()
+        ios17 = script[:script.index('elif ')]
+        self.assertIn('= 23 ]', ios17)                                   # iOS 17 first: never its /mnt9
+        self.assertIn('cat > /private/var/plusra1n-console-dmesg', ios17)
+        for missing in ('mkdir', 'mv ', 'rm '):                          # not on the iOS 17 storage boot (2026-12-07)
+            self.assertNotIn(missing, ios17, missing)
         self.assertIn(c.RAM_VAR_COPY, c.HELPER_PATHS)
-        self.assertTrue(c.RAM_VAR_COPY.startswith('/private/var/'))
-        # /mnt9 first (ramdisks), then /private/var only if it is a tmpfs (iOS 17 storage boot), else nothing at all.
-        self.assertLess(script.index(c.OWN_COPY), script.index(c.RAM_VAR_COPY))
-        self.assertIn('elif [ "$(uname -r | sed -e "s/[.].*//")" = 23 ]', script)
-        self.assertIn('else echo NOWHERE; exit 0; fi', script)
+        self.assertTrue(script.rstrip().endswith('else echo NOWHERE; fi'))
 
     def test_install_sets_owner_and_mode_on_every_program(self):
         from pathlib import Path
