@@ -222,7 +222,7 @@ def build_storage_payload(project: Project, media: dict) -> dict:
     import shutil
     import tarfile
     import tempfile
-    from .boot17 import build_launchd, build_programs
+    from .boot17 import LAUNCHD_CACHE, build_launchd, build_launchd_cache, build_programs
     from .sshrd import attached, restamp_binary, ssh_archive
     out = project.work / 'storage-boot'
     shutil.rmtree(out, ignore_errors=True)
@@ -242,6 +242,7 @@ def build_storage_payload(project: Project, media: dict) -> dict:
             cdhashes[name] = cdhash
         with attached(project, media_folder17(project) / 'root.dmg', Path(tmp) / 'root', readonly=True) as root:
             launchd, cdhashes['launchd'] = build_launchd(project, root / 'sbin/launchd', out)
+            cache, cache_sig, cdhashes['launchd-cache'] = build_launchd_cache(project, root / LAUNCHD_CACHE, out / 'xpc')
             skipped = sorted(str(path.relative_to(tree)) for path in tree.rglob('*')
                              if not path.is_dir() and (root / path.relative_to(tree)).exists())
         for name in skipped:
@@ -250,7 +251,8 @@ def build_storage_payload(project: Project, media: dict) -> dict:
         project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
                      '--numeric-owner', '-cf', payload, '-C', tree, '.'], timeout=600)
     say(f'Storage-boot payload built (left out, already in iOS 17: {", ".join(skipped) or "nothing"}).', 'info')
-    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped}
+    return {'payload': payload, 'launchd': launchd, 'cache': cache, 'cache_sig': cache_sig, 'cdhashes': cdhashes,
+            'skipped': skipped}
 
 
 def install_patches17(project: Project, ssh, writer: Project, media: dict):
@@ -273,8 +275,23 @@ chown root:wheel {TARGET}/sbin/launchd {programs}
 chmod 755 {TARGET}/sbin/launchd {programs}
 sync
 """, label='ssh: put the F0 launchd in place (original kept as launchd.orig)')
+    # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig).
+    xpc = f'{TARGET}/System/Library/xpc'
+    sizes = {name: built[key].stat().st_size for name, key in (('launchd.plist', 'cache'), ('launchd.plist.sig', 'cache_sig'))}
+    ssh.upload(built['cache'], f'{xpc}/launchd.plist.plusra1n')
+    ssh.upload(built['cache_sig'], f'{xpc}/launchd.plist.sig.plusra1n')
+    ssh.script(f"""[ "$(wc -c < {xpc}/launchd.plist.plusra1n)" -eq {sizes['launchd.plist']} ]
+[ "$(wc -c < {xpc}/launchd.plist.sig.plusra1n)" -eq {sizes['launchd.plist.sig']} ]
+[ -e {xpc}/launchd.plist.orig ] || cp -p {xpc}/launchd.plist {xpc}/launchd.plist.orig
+[ -e {xpc}/launchd.plist.sig.orig ] || cp -p {xpc}/launchd.plist.sig {xpc}/launchd.plist.sig.orig
+mv {xpc}/launchd.plist.plusra1n {xpc}/launchd.plist
+mv {xpc}/launchd.plist.sig.plusra1n {xpc}/launchd.plist.sig
+chown root:wheel {xpc}/launchd.plist {xpc}/launchd.plist.sig
+chmod 644 {xpc}/launchd.plist {xpc}/launchd.plist.sig
+sync
+""", label='ssh: put the hold-back launchd service cache in place (originals kept as *.orig)')
     project.record('install17-patches', {'installation_id': stage['installation_id'], 'cdhashes': built['cdhashes'],
-                                         'skipped': built['skipped']})
+                                         'skipped': built['skipped'], 'launchd_cache_sizes': sizes})
     say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, USB device-mode program, '
         'F0 launchd.', 'success')
 
@@ -285,6 +302,15 @@ def check17(project: Project, ssh, writer: Project):
     report = ssh.run('ls -ld /mnt8/System/Cryptexes/OS /mnt8/System/Cryptexes/App 2>&1; '
                      'ls /mnt8/System/Library/Caches/com.apple.dyld/ 2>&1 | head -5; df -k /mnt8 | tail -1')
     say(report.strip())
+    patches = project.read_state()['stages'].get('install17-patches') or {}
+    sizes = patches.get('launchd_cache_sizes')
+    if sizes:   # F3 hold-back: the edited launchd service cache and signature are the ones install17 patches put there
+        xpc = '/mnt8/System/Library/xpc'
+        for name, size in sizes.items():
+            remote = ssh.run(f'wc -c < {xpc}/{name}').strip()
+            require(remote == str(size), f'{xpc}/{name} is {remote} bytes, expected {size} (hold-back cache).')
+        say(ssh.run(f'ls -l {xpc}/').strip())
+        say('Hold-back launchd service cache in place (originals kept as *.orig).', 'success')
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 

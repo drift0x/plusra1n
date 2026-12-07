@@ -165,6 +165,56 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
     return patched, sign(project, patched, 'com.apple.xpc.launchd', preserve=True)
 
 
+# F3 hold-back test: launchd services that must not start on these boots. Set via the signed launchd service cache
+# (/System/Library/xpc/launchd.plist): launchd_cache_loader only hands launchd a cache whose detached signature's cdhash is in
+# the trust cache, so the edited cache gets an ad hoc detached signature whose cdhash joins the storage-boot trust cache
+# (the stock cache.sig cdhash is in Apple's trust cache the same way). `Disabled: true` is the stock mechanism (29 stock
+# entries use it). The originals stay on disk as launchd.plist.orig / launchd.plist.sig.orig.
+LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
+HOLDBACK_SERVICES = (
+    '/System/Library/LaunchDaemons/com.apple.backboardd.plist',
+    '/System/Library/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.plist',          # user/501 cfprefsd
+    '/System/Library/LaunchDaemons/com.apple.cfprefsd.xpc.daemon.system.plist',   # system cfprefsd
+)
+
+
+def detached_cdhash(signature: bytes) -> str:
+    """cdhash the kernel uses for a detached signature: SHA-256 of the SHA-256 CodeDirectory, first 20 bytes."""
+    import hashlib
+    magic, _, count = struct.unpack_from('>III', signature, 0)
+    require(magic == 0xfade0cc0, 'Not a code-signing superblob.')
+    for index in range(count):
+        _, offset = struct.unpack_from('>II', signature, 12 + 8 * index)
+        blob_magic, length = struct.unpack_from('>II', signature, offset)
+        if blob_magic == 0xfade0c02 and signature[offset + 37] == 2:      # CodeDirectory, hashType SHA-256
+            return hashlib.sha256(signature[offset:offset + length]).digest()[:20].hex()
+    raise AssertionError('No SHA-256 CodeDirectory in the detached signature.')
+
+
+def build_launchd_cache(project: Project, original: Path, out: Path, services=HOLDBACK_SERVICES) -> tuple:
+    """The system's launchd service cache with `services` set Disabled, plus its ad hoc detached signature.
+    Returns (plist path, signature path, cdhash)."""
+    import hashlib
+    cache = plistlib.loads(original.read_bytes())
+    daemons = cache.get('LaunchDaemons', {})
+    missing = [path for path in services if path not in daemons]
+    require(not missing, f'launchd cache has no {missing}; refusing to guess.')
+    for path in services:
+        daemons[path]['Disabled'] = True
+    out.mkdir(parents=True, exist_ok=True)
+    plist, sig = out / 'launchd.plist', out / 'launchd.plist.sig'
+    plist.write_bytes(plistlib.dumps(cache, fmt=plistlib.FMT_BINARY))
+    check = plistlib.loads(plist.read_bytes())['LaunchDaemons']
+    require(all(check[path].get('Disabled') is True for path in services), 'Hold-back did not round-trip.')
+    sig.unlink(missing_ok=True)
+    identifier = 'launchd-' + hashlib.sha1(plist.read_bytes()).hexdigest()     # the stock cache's identifier scheme
+    project.run(['codesign', '-f', '-s', '-', '-i', identifier, '--detached', sig, plist], timeout=120)
+    cdhash = detached_cdhash(sig.read_bytes())
+    result = subprocess.run(['codesign', '-dvvv', '--detached', str(sig), str(plist)], capture_output=True, text=True)
+    require(parse_cdhash(result.stderr + result.stdout) == cdhash, 'codesign and the parsed CodeDirectory disagree on the cdhash.')
+    return plist, sig, cdhash
+
+
 # ------------------------------------------------------------------------------------------- storage-boot bundle (M6)
 
 STAGE = 'ios17'
