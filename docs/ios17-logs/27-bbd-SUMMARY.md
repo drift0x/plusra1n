@@ -1,0 +1,11 @@
+# 27-bbd boot (stock launchd cache, 512m /var, cfprefsd + backboardd on) - 2026-12-07 ET
+- DFU 13:36:45; boot rc=0 13:37:26; USB +0 Recovery, +2 none, +25 iOS.
+- SSH: alive +0..~+32s; dead +39..+171s; alive +175s (captures); dead +283..+325s (2 of them "Permission denied"); alive +332..+423s and later probes.
+- /var: 1% -> 25% (+18s) -> 36% (+176s) -> 43% (+340s) -> 42-43% to +416s. Never full.
+- backboardd pid 74: xpcproxy 10:37:49 -> running 10:38:18 (29 s); never exited. Threads: CA render-server, display.wireless0-4, HID, main - all waiting. No local display thread.
+- No more failed lookups for CARenderServer / backboard.system-app-server after backboardd runs.
+- SpringBoard: SIGABRT loop (16+), each 230-1764 ms; no SpringBoard crash report written.
+- ioreg: disp0@6200000 (compatible adbe0,s8000) and sgx@1000000 (gpu,s8000) have NO driver attached; backlight !matched.
+- kc17 personalities: AppleMobileDispH9P IONameMatch disp0,t8010/disp1,t8010; AGXG9P IONameMatch gpu,t8010. No s8000 match.
+- iomfb_fdr_loader exit(1) after 68.8 s. cryptexd SIGSEGV in libimage4 img4_chip_select_personalized_ap. lsd SIGABRT (CoreServices abort). bluetoothd exit(1) + stacks reports ("LeSecurityManager hit a keychain problem"). DumpPanic itself SIGTRAP (not a kernel panic).
+- Screen (owner, ~13:40): verbose text with red/white bands, unchanged.
