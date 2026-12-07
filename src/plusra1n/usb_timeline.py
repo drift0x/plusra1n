@@ -8,11 +8,17 @@ the phone. What does tell the boot stages apart without touching the phone is wh
 - iBoot (DFU / Recovery) presents Apple PIDs 0x1227 / 0x1280-0x1283;
 - when iBoot jumps to the kernel it drops off USB (iOS 16 precedent in PORTING_NOTES: "Recovery at +9 s -> off USB at
   +13 s (kernel)");
-- a running kernel whose USB device stack is up comes back as a normal Apple device (usbmux), before any userspace.
+- a running kernel comes back as a normal Apple device (usbmux) only once USERSPACE gives its USB device controller a
+  description (IOUSBDeviceControllerSetDescription). Correction (F2, 2026-12-07): the kernel never does this by
+  itself. On a stock iOS 17 boot configd's USBDeviceConfiguration plugin does it after lockdownd is up; on the SSH
+  ramdisks restored_external does it; on the plusra1n storage boots plusra1n-usb does it, with USB serial
+  "plusra1n-ios17" (recorded below as ios_serials, so the Mac shows who brought USB up).
 
 So "Recovery the whole time" = the kernel was never started (bootx refused); "off USB and never back" = the kernel ran
-and stopped before its USB stack (or holds a panic: read the screen); "normal device but no SSH" = kernel + IOKit up,
-userspace did not answer. Sampling is read-only (`ioreg -p IOUSB`), one call per second, not logged per call.
+but nothing in userspace set a USB description (or the kernel stopped / holds a panic: read the screen, including the
+plusra1n-usb lines); "normal device but no SSH" = kernel + IOKit + the description are up, SSH did not answer.
+F2's screen (2026-12-07) showed the kernel and launchd well past early boot while the Mac saw no device at all.
+Sampling is read-only (`ioreg -p IOUSB`), one call per second, not logged per call.
 """
 import re
 import subprocess
@@ -26,6 +32,7 @@ RECOVERY_PIDS = {0x1280, 0x1281, 0x1282, 0x1283}
 _DEVICE = re.compile(r'\+-o ')
 _VID = re.compile(r'"idVendor" = (\d+)')
 _PID = re.compile(r'"idProduct" = (\d+)')
+_SERIAL = re.compile(r'"USB Serial Number" = "([^"]*)"')
 
 
 def apple_modes(ioreg_text: str) -> tuple:
@@ -45,6 +52,18 @@ def apple_modes(ioreg_text: str) -> tuple:
     return tuple(sorted(modes))
 
 
+def ios_serials(ioreg_text: str) -> tuple:
+    """Sorted USB serial numbers of Apple devices in normal (iOS) mode: 'plusra1n-ios17' = plusra1n-usb set the
+    description; a 40-hex UDID = configd did (stock path); an 'SSHRD_Script ...' string = the SSH ramdisk shim."""
+    serials = set()
+    for block in _DEVICE.split(ioreg_text)[1:]:
+        vid, pid, serial = _VID.search(block), _PID.search(block), _SERIAL.search(block)
+        if vid and pid and serial and int(vid.group(1)) == APPLE_VID and 0x1200 <= int(pid.group(1)) <= 0x12FF \
+                and int(pid.group(1)) not in DFU_PIDS | RECOVERY_PIDS:
+            serials.add(serial.group(1))
+    return tuple(sorted(serials))
+
+
 def label(modes: tuple) -> str:
     return '+'.join(modes) if modes else 'none'
 
@@ -59,6 +78,7 @@ class UsbTimeline:
     def __init__(self, reader=read_ioreg, interval: float = 1.0, clock=time.monotonic, on_change=None):
         self.reader, self.interval, self.clock, self.on_change = reader, interval, clock, on_change
         self.events: list[tuple[float, tuple]] = []
+        self.serials: set = set()
         self.errors = 0
         self._stop = threading.Event()
         self._thread = None
@@ -66,7 +86,9 @@ class UsbTimeline:
 
     def sample(self):
         try:
-            modes = apple_modes(self.reader())
+            text = self.reader()
+            modes = apple_modes(text)
+            self.serials.update(ios_serials(text))
         except Exception:  # noqa: BLE001 -- diagnostics only; never break the boot flow
             self.errors += 1
             return
@@ -95,7 +117,7 @@ class UsbTimeline:
 
     def record(self) -> dict:
         return {'events': [[at, label(modes)] for at, modes in self.events], 'sample_errors': self.errors,
-                'verdict': verdict(self.events)}
+                'ios_serials': sorted(self.serials), 'verdict': verdict(self.events)}
 
 
 def verdict(events: list) -> str:
@@ -112,8 +134,9 @@ def verdict(events: list) -> str:
     if states[-1] == 'none':
         last_iboot = max((index for index, state in enumerate(states) if state in ('Recovery', 'DFU')), default=-1)
         gone = events[last_iboot + 1][0]
-        return (f'iBoot handed off (off USB from +{gone:.0f} s) and no USB device came back: the kernel ran and '
-                'stopped before its USB stack, or holds a panic on screen (read the screen / fb-ladder bands)')
+        return (f'iBoot handed off (off USB from +{gone:.0f} s) and no USB device came back: the kernel ran, but '
+                'nothing in userspace set a USB description (plusra1n-usb / configd), or the kernel stopped or holds '
+                'a panic (read the screen: plusra1n-usb lines, fb-ladder bands)')
     if states[-1] == 'Recovery' and 'none' in states:
         return ('back in Recovery after a USB gap: with panic-wait-forever + debug= a kernel panic holds instead of '
                 'rebooting, so this most likely means bootx was refused and iBEC re-enumerated; compare SRTG/NONC in '

@@ -2701,6 +2701,65 @@ root-auth hold there (or a new a9-errata-style word) for the iOS 17 XNU, rebuild
 APFS tbnz at 0xfffffff0067338f8 → mov w0,#0. Finder anchors match derive_base_sites_chained.rootful_sites. Next: rebuild
 e3, rebuild the storage-boot bundle, boot ios17; expect to clear B2 and hit B3/B4.
 
+### F2 follow-up: why the storage boot never appears on USB, and plusra1n-usb (2026-12-07, off-phone, not booted)
+F2 (2026-12-07 ~9:00, owner's photos, Mac log): kernel 2b46d8576d53 + e744586 launchd got past fsck to launchd's
+"(boot) Early boot complete. Continuing system boot.", then DriverKit/trust-cache/TriStar lines, no panic. Mac: Recovery
+until bootx, off USB at +2 s, no Apple device for 180 s, SSH timeout. Off-phone analysis (17.7.11 iPad root, its dyld
+cache and k17, read-only; scratch in the research folder `ios17-probe/usbdev/`):
+
+**Proven (bytes, two independent lines):**
+- The kernel does not put the device port on the bus by itself. `IOUSBDeviceFamily`'s only automatic `IOUSBDeviceConfigurator`
+  personalities match `ConfigurationType` = ncmBringup / iBridgeBringup / ncmAuxBringup / standardBringup; the phone's controller
+  reports `stdMuxPTPEthValIDA` (16.1 full-boot ioreg) and no personality matches it. A description has to come from userspace via
+  `IOUSBDeviceControllerSetDescription` (= `IOUSBDeviceControllerSendCommand("SetDeviceDescription")` →
+  `IORegistryEntrySetCFProperties`, iOS 17 IOKit 0x1900130d0 → 0x190012f80).
+- k17 IOUSBDeviceFamily 0xfffffff006220054 (only reference to the string) checks
+  `com.apple.private.usbdevice.setdescription` on the calling task (kernel_task exempt) and otherwise returns
+  0xe00002c1 kIOReturnNotPrivileged (unless a controller flag at +0x1bc bit 0 is set; not traced).
+- On the 17.7.11 root only `/usr/libexec/configd` carries that entitlement (rg over usr, sbin, bin, System/Library,
+  Applications). configd's plugin `System/Library/SystemConfiguration/USBDeviceConfiguration.bundle` (disassembled):
+  `start` registers notify "com.apple.mobile.lockdown"; state 0 → "DevUSB: Waiting for lockdownd" and waits; non-zero →
+  `IOUSBDeviceControllerRegisterArrivalCallback` → `IOUSBDeviceControllerCreate` →
+  `IOUSBDeviceDescriptionCreateFromDefaultsAndController` → `MGCopyAnswer("UniqueDeviceID")` (NULL → "Can't get UDID"
+  and the description is **not** set) → serial/UDID strings → `IOUSBDeviceControllerSetDescription`.
+- lockdownd `main` (0x10000e748): "Starting Up" → lockstart_local (mkdir /var/root/Library/Lockdown, data ark) → …
+  → `local_worker` (launchd socket MyUnixSocket /var/run/lockdown.sock, `_os_crash` on failure) → `remote_worker`
+  0x1000231b8 (IPv4 + IPv6 62078 listeners, then `notify_configd` 0x10000612c: `notify_set_state(1)` +
+  `notify_post("com.apple.mobile.lockdown")` + `IOUSBDeviceControllerForceOffBus(ctrl, 0)` "allow_usb_on_bus"). Any
+  earlier failure ends in `_os_crash` before configd is told.
+- The SSH ramdisks reached the Mac only because restored_external made the call itself (REHOST "restored_external is
+  the SSHRD micro_inetd launcher": `IOUSBDeviceDescriptionCreateWithType("standardMuxOnly")`, Mac serial "SSHRD_Script …").
+  The storage boot has no such shim, so USB depends on configd + lockdownd + MobileGestalt all working without SEP/Data.
+- iOS 17 IOKit `IOUSBDeviceControllerCreate` (0x190012dc8) polls `IOUSBDeviceController` 60 × 0.5 s, then 0xe00002f0;
+  `IOUSBDeviceDescriptionCreateWithType(alloc, type)` (0x190012034) = Create + build from USBDeviceConfiguration.plist
+  (17.7.11 has `standardMuxOnly` = [AppleUSBMux] "Apple Mobile Device").
+- usermanagerd's only `ForceOffBus(1)` is on its user-switch reboot path (feature UserManagement/USBSurvivesUserSwitch),
+  not on a normal boot.
+
+**Inferred, not proven:** which link of configd → lockdownd → MobileGestalt failed on F2 (no console line names it;
+lockdownd crash, configd not loading the plugin, or no UDID would each look the same from the Mac). The TriStar
+`checkPinVoltage` / voltage-detect measurement lines are not a USB blocker: the 16.1 full boot that reached the hello
+screen with SSH logs the same cycle every ~30 s (`fullboot-16.1-first-run/syslog-boot3-hello-screen.txt` lines 9946,
+78860); on stock a timeout later prints "_voltageDetectionEnabled 0". The USB kernel path itself is the one that worked
+on the RAM-only e3/--charging SSH ramdisk boots (E3 PASSED, P5 S3).
+
+**Fix (one variable, userspace only; kernel, launchd, trust-cache policy unchanged):** new boot program
+`tools/ios17-boot/plusra1n-usb.c`, started detached by plusra1n-earlyboot right after dropbear. It does what
+restored_external did: `IOUSBDeviceControllerCreate` (up to 10 × ~30 s) → `IOUSBDeviceDescriptionCreateWithType
+("standardMuxOnly")` → `SetSerialString("plusra1n-ios17")` → `IOUSBDeviceControllerSetDescription`. IOKit/CF symbols via
+dlsym (private, not in the SDK's IOKit.tbd). Signed `com.plusra1n.plusra1n-usb` with `usb-entitlements.plist` (the shared
+entitlements + `com.apple.private.usbdevice.setdescription`); its cdhash joins the storage trust cache through the
+install17-patches record like the others. Writes only /dev/console and /private/var/run/plusra1n-usb.log (tmpfs); no
+ForceOffBus (the ramdisks never needed it). Its outcome line repeats every 20 s for 10 min so a photo catches it:
+`OK description 'standardMuxOnly' set, serial plusra1n-ios17` / `FAIL IOUSBDeviceControllerSetDescription 0x…`
+(0xe00002c1 = entitlement refused) / `GAVE UP: no IOUSBDeviceController` (kernel side). plusra1n-earlyboot now also
+prints "RAM /private/var ready", "dropbear started", "plusra1n-usb started". The Mac's USB timeline records the
+iOS-mode serial (`ios_serials`): plusra1n-ios17 = our program, a 40-hex UDID = configd. Its "off USB and never back"
+verdict no longer claims the kernel stopped before its USB stack (that was wrong: userspace must set the description).
+Persistent marker: none is possible on these boots (H6 keeps every APFS container read-only; NVRAM writes are avoided
+on purpose), so the screen and the Mac-side serial are the read-outs. Open risks: dropbear has never run in daemon mode
+(`-E -p 22`, no micro_inetd) under iOS 17; loopback for the mux is assumed to come up as on the iOS 17 ramdisk.
+
 ### iOS 17 install: owner decisions and status (2026-12-06)
 - **Presentation:** like the installed iOS 16 (also an iPad rootfs: iPad 5 16.1 / 16.7.16 with iPhone 8 drivers), no device-identity
   changes. The phone reports itself as iPhone8,2 and iOS 16 shows the normal iPhone layout, so iOS 17 is expected to do the same.

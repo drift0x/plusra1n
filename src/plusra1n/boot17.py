@@ -5,7 +5,9 @@ disk1s8 without the Secure Enclave and without ever mounting the Data volume.
   check the Data volume, start the keybag / data protection, obliterate, write NVRAM or run accessory / software-update
   early-boot steps point at /usr/local/bin/plusra1n-noop (exits 0); `mount-phase-1` points at plusra1n-earlyboot
   (RAM /private/var + SSH on port 22).
-- The patched launchd and the two small programs are signed ad hoc; their cdhashes join the merged trust cache.
+- The patched launchd and the small programs (noop, earlyboot, usb) are signed ad hoc; their cdhashes join the merged
+  trust cache. plusra1n-earlyboot starts dropbear and plusra1n-usb, which sets the usbmux USB description that configd
+  would set on a normal boot (see tools/ios17-boot/plusra1n-usb.c).
 - launchd checks every spawned boot task's code-signing identifier before resuming it: it must equal the task's
   `CSIdentityOverride`, else `com.apple.<program basename>`; a mismatch is a userspace panic (reboot RB_PANIC, "code
   signing identity mismatch for a boot-task"). Each replaced task therefore gets `CSIdentityOverride` set to the
@@ -127,18 +129,30 @@ def sign(project: Project, path: Path, identifier: str, entitlements: Path = Non
     return parse_cdhash(result.stderr + result.stdout)
 
 
+# program -> entitlements file in tools/ios17-boot. plusra1n-usb alone needs com.apple.private.usbdevice.setdescription:
+# IOUSBDeviceFamily refuses IOUSBDeviceControllerSetDescription from any task without it (kIOReturnNotPrivileged), and
+# on stock iOS 17 only configd has it. The other two keep their original entitlements, so plusra1n-noop's cdhash does
+# not change.
+PROGRAMS = {
+    'plusra1n-noop': 'entitlements.plist',
+    'plusra1n-earlyboot': 'entitlements.plist',
+    'plusra1n-usb': 'usb-entitlements.plist',
+}
+
+
 def build_programs(project: Project, out: Path) -> dict:
-    """Compile and sign plusra1n-noop and plusra1n-earlyboot for iOS (tools/ios17-boot). Returns {name: (path, cdhash)}."""
+    """Compile and sign the iOS 17 boot programs (tools/ios17-boot): plusra1n-noop, plusra1n-earlyboot and
+    plusra1n-usb (USB device mode, started by plusra1n-earlyboot). Returns {name: (path, cdhash)}."""
     source = project.root / 'tools/ios17-boot'
     sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip()
     require(bool(sdk), 'The iOS SDK (Xcode) is needed to build the iOS 17 boot programs.')
     out.mkdir(parents=True, exist_ok=True)
     built = {}
-    for name in ('plusra1n-noop', 'plusra1n-earlyboot'):
+    for name, entitlements in PROGRAMS.items():
         binary = out / name
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=17.0', '-Os',
                      '-isysroot', sdk, '-o', binary, source / f'{name}.c'], timeout=300)
-        built[name] = (binary, sign(project, binary, program_identifier(name), source / 'entitlements.plist'))
+        built[name] = (binary, sign(project, binary, program_identifier(name), source / entitlements))
     return built
 
 
@@ -332,7 +346,8 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                                           'ssh_timeout': True, 'post_boot_usb_mode': mode,
                                           'post_boot_irecovery': detail[-800:], 'usb_timeline': usb})
             say(f'SSH timed out. Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}. '
-                f'Read the phone screen (fb-ladder bands / held panic text).', 'error')
+                f'iOS-mode USB serials seen: {", ".join(usb["ios_serials"]) or "none"}. '
+                f'Read the phone screen (plusra1n-usb lines, fb-ladder bands / held panic text).', 'error')
             raise PortError(f'{exc} Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}') from exc
         project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:],
                                       'usb_timeline': timeline.record()})

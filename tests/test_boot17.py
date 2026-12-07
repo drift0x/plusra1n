@@ -78,6 +78,51 @@ class Boot17Tests(unittest.TestCase):
         self.assertIn('panic_text', src)
         self.assertIn('post_boot_usb_mode', src)
 
+    # F2 (2026-12-07): the storage boot never appeared on USB. The kernel only enumerates once userspace sets a USB
+    # description; on stock iOS 17 configd does that after lockdownd, guarded by an entitlement only configd has.
+    def test_usb_program_is_built_with_the_setdescription_entitlement(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(boot17.PROGRAMS['plusra1n-usb'], 'usb-entitlements.plist')
+        self.assertEqual(boot17.PROGRAMS['plusra1n-noop'], 'entitlements.plist')        # noop cdhash unchanged
+        self.assertEqual(boot17.PROGRAMS['plusra1n-earlyboot'], 'entitlements.plist')
+        tools = root / 'tools/ios17-boot'
+        usb = plistlib.loads((tools / 'usb-entitlements.plist').read_bytes())
+        self.assertIs(usb.get('com.apple.private.usbdevice.setdescription'), True)
+        self.assertIs(usb.get('platform-application'), True)
+        shared = plistlib.loads((tools / 'entitlements.plist').read_bytes())
+        self.assertNotIn('com.apple.private.usbdevice.setdescription', shared)
+        for name in boot17.PROGRAMS:
+            self.assertTrue((tools / f'{name}.c').is_file(), name)
+
+    def test_usb_program_does_what_restored_external_did_and_writes_only_ram(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-usb.c').read_text()
+        for symbol in ('"IOUSBDeviceControllerCreate"', '"IOUSBDeviceDescriptionCreateWithType"',
+                       '"IOUSBDeviceDescriptionSetSerialString"', '"IOUSBDeviceControllerSetDescription"'):
+            self.assertIn(symbol, source)
+        self.assertIn('#define DESCRIPTION_TYPE "standardMuxOnly"', source)
+        self.assertIn('#define SERIAL "plusra1n-ios17"', source)
+        self.assertIn('/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', source)
+        self.assertNotIn('ForceOffBus', source)             # one variable: only what the working ramdisks did
+        for forbidden in ('nvram', 'mount', 'unlink', '/private/var/mobile', '/dev/disk', '/dev/rdisk'):
+            self.assertNotIn(forbidden, source.lower().replace('/private/var/run/plusra1n-usb.log', ''))
+
+    def test_earlyboot_starts_dropbear_then_the_usb_program(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        dropbear = source.index('detach("/usr/local/bin/dropbear"')
+        usb = source.index('detach("/usr/local/bin/plusra1n-usb"')
+        self.assertLess(dropbear, usb)                      # SSH listens before the phone shows up on USB
+        self.assertIn('POSIX_SPAWN_SETSID', source)
+
+    def test_install_sets_owner_and_mode_on_every_program(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()
+        self.assertIn("for name in PROGRAMS", source)
+        self.assertIn('chown root:wheel {TARGET}/sbin/launchd {programs}', source)
+        self.assertIn('chmod 755 {TARGET}/sbin/launchd {programs}', source)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,7 +1,8 @@
 /* plusra1n-earlyboot: runs in place of iOS 17's `mount -P 1` boot task on the first storage boots (INSTALL_PLAN.md F0,
    F3-noSEP). It never touches the Data volume: it mounts a RAM tmpfs on /private/var, copies the system volume's own
-   small /private/var skeleton into it (skipping staged_system_apps), then starts dropbear on port 22 for SSH over USB.
-   Everything it writes is in RAM. Exits 0 (launchd requires success). */
+   small /private/var skeleton into it (skipping staged_system_apps), then starts dropbear on port 22 and plusra1n-usb
+   (puts the phone on USB as a usbmux device; on iOS 17 nothing else does that on these boots, see plusra1n-usb.c).
+   Everything it writes is in RAM. Exits 0 (launchd requires success). Progress goes to /dev/console. */
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -13,6 +14,22 @@
 #include <unistd.h>
 
 extern char **environ;
+
+static void console(const char *line) {
+    int fd = open("/dev/console", O_WRONLY | O_NOCTTY);
+    if (fd >= 0) { write(fd, line, strlen(line)); close(fd); }
+}
+
+/* Start a program in its own session; it outlives this boot task. Returns its pid or -1. */
+static pid_t detach(const char *path, char *const argv[]) {
+    pid_t pid = -1;
+    posix_spawnattr_t attr;
+    posix_spawnattr_init(&attr);
+    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+    if (posix_spawn(&pid, path, NULL, &attr, argv, environ) != 0) pid = -1;
+    posix_spawnattr_destroy(&attr);
+    return pid;
+}
 
 static int run(const char *path, char *const argv[]) {
     pid_t pid;
@@ -78,14 +95,20 @@ int main(void) {
     if (skeleton >= 0 && var >= 0) copy_tree(skeleton, var, 0);
     if (skeleton >= 0) close(skeleton);
     if (var >= 0) close(var);
-    /* SSH over USB (usbmuxd forwards the Mac's iproxy). Detached: it outlives this boot task. */
-    pid_t pid;
+    console("plusra1n-earlyboot: RAM /private/var ready\n");
+    /* SSH over USB (usbmuxd forwards the Mac's iproxy). Started first so it listens before the phone is on USB. */
     char *dropbear_argv[] = {"dropbear", "-E", "-p", "22", NULL};
-    posix_spawnattr_t attr;
-    posix_spawnattr_init(&attr);
-    posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
-    if (posix_spawn(&pid, "/usr/local/bin/dropbear", NULL, &attr, dropbear_argv, environ) != 0)
+    if (detach("/usr/local/bin/dropbear", dropbear_argv) < 0) {
         fprintf(stderr, "plusra1n-earlyboot: dropbear did not start\n");
-    posix_spawnattr_destroy(&attr);
+        console("plusra1n-earlyboot: dropbear did not start\n");
+    } else {
+        console("plusra1n-earlyboot: dropbear started\n");
+    }
+    /* USB device mode: sets the usbmux description configd would set after lockdownd (plusra1n-usb.c). */
+    char *usb_argv[] = {"plusra1n-usb", NULL};
+    if (detach("/usr/local/bin/plusra1n-usb", usb_argv) < 0)
+        console("plusra1n-earlyboot: plusra1n-usb did not start\n");
+    else
+        console("plusra1n-earlyboot: plusra1n-usb started\n");
     return 0;
 }
