@@ -602,3 +602,103 @@ def status(project: Project):
     runs = sorted(runs_dir(project).glob('*.txt'))[-5:]
     for run in runs:
         say(f'  run: {run.name}')
+
+
+# -------------------------------------------------------------------------------------------------------- system check
+
+LAUNCHD_LOGS = '/private/var/log/com.apple.xpc.launchd/launchd.log*'
+CRASH_DIRS = ('/private/var/mobile/Library/Logs/CrashReporter', '/private/var/mobile/Library/Logs/CrashReporter/Retired')
+CONTAINER_DIRS = ('/private/var/containers/Data/InternalDaemon', '/private/var/containers/Data/PluginKitPlugin',
+                  '/private/var/mobile/Containers/Data/System')
+# The services whose state decides whether the home screen can come up (docs/ios17-progress-log.md section 1).
+WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd')
+
+
+def tally_exits(lines: list) -> dict:
+    """{service: {'exits': n, 'signals': {SIGNAME: n}, 'pids': [..]}} from launchd log lines (format-tolerant)."""
+    found = {name: {'exits': 0, 'signals': {}, 'pids': []} for name in WATCHED}
+    for line in lines:
+        for name in WATCHED:
+            hits = list(re.finditer(r'(?<![\w])' + re.escape(name) + r'(?:\s?\[(\d+)\]|\b)', line))
+            if not hits:
+                continue
+            entry = found[name]
+            for hit in hits:
+                if hit.group(1) and hit.group(1) not in entry['pids']:
+                    entry['pids'].append(hit.group(1))
+            if re.search(r'exited|terminated|crashed', line, re.I):
+                entry['exits'] += 1
+                signal = re.search(r'\b(SIG[A-Z]+)\b', line)
+                if signal:
+                    entry['signals'][signal.group(1)] = entry['signals'].get(signal.group(1), 0) + 1
+    return found
+
+
+def tally_crash_reports(names: list) -> dict:
+    """{process: count} from crash report file names such as pkd-2026-12-07-133612.ips."""
+    counts = {}
+    for name in names:
+        found = re.match(r'([A-Za-z][\w.]*?)-\d{4}-\d{2}-\d{2}-', name.strip())
+        if found and name.strip().endswith('.ips'):
+            counts[found.group(1)] = counts.get(found.group(1), 0) + 1
+    return counts
+
+
+def system_check(project: Project, port=2222, wait=180):
+    """Read-only, after the iOS 17 storage boot: which home-screen services are crash-looping (launchd log and crash
+    reports), whether SpringBoard is still running, and whether the F4 container directories exist. Waits until the boot
+    has had `wait` seconds so ~40 s crash loops show up, and retries through the known SSH gap (+40..+64 s)."""
+    say(f'System check: letting iOS 17 run for {wait} s first (the crash loops repeat about every 40 s)…', 'info')
+    time.sleep(wait)
+    lines = []
+    with connect(project, port):
+        phone = Phone(project, port)
+        for attempt in range(6):
+            rc, text = phone.sh('uname -r', 20)
+            if rc == 0 and text.strip():
+                break
+            time.sleep(10)
+        require(rc == 0 and text.strip().split('.')[0] == '23',
+                f'The phone did not answer as iOS 17 over SSH (got {text.strip()[:60]!r}).')
+        report = []
+        _, boot = phone.sh('sysctl -n kern.boottime; date +%s', 20)
+        started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
+        if started and now:
+            report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
+        _, dirs = phone.sh('; '.join(f'if [ -d {d} ]; then echo "OK {d}"; else echo "MISSING {d}"; fi'
+                                     for d in CONTAINER_DIRS), 20)
+        missing = [line for line in dirs.splitlines() if line.startswith('MISSING')]
+        report.append('F4 container directories: ' + ('all present.' if dirs.strip() and not missing
+                                                       else 'MISSING ' + ', '.join(l.split()[-1] for l in missing)
+                                                       if missing else 'could not check.'))
+        pattern = '|'.join(WATCHED)
+        rc, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 3000", 60)
+        lines = [line for line in log.splitlines() if line.strip()]
+        _, crashes = phone.sh('ls -1 ' + ' '.join(CRASH_DIRS) + ' 2>/dev/null | head -n 500', 30)
+        springboard = None
+        exits = tally_exits(lines)
+        if exits['SpringBoard']['pids']:
+            pid = exits['SpringBoard']['pids'][-1]
+            rc, ps = phone.sh(f'ps -p {pid} -o pid=,etime=,comm=', 15)
+            springboard = (pid, ps.strip() if rc == 0 and ps.strip() else '')
+    report.append(f'launchd log: {len(lines)} lines about the watched services.')
+    for name in WATCHED:
+        entry = exits[name]
+        signals = ', '.join(f'{signal} {n}' for signal, n in sorted(entry['signals'].items()))
+        verdict = 'no exits' if not entry['exits'] else f'exited {entry["exits"]}x' + (f' ({signals})' if signals else '')
+        report.append(f'  {name}: {verdict}' + (f'; pids {", ".join(entry["pids"][-6:])}' if entry['pids'] else ''))
+    if springboard:
+        pid, ps = springboard
+        report.append(f'SpringBoard newest pid {pid}: ' + (f'running ({ps})' if ps else 'not running (or ps unavailable)'))
+    counts = tally_crash_reports(crashes.splitlines())
+    report.append('Crash reports: ' + (', '.join(f'{name} {n}' for name, n in sorted(counts.items(), key=lambda x: -x[1]))
+                                       or 'none'))
+    report.append('Last launchd lines about these services:')
+    report += ['  ' + line[:200] for line in lines[-25:]]
+    text = '\n'.join(report)
+    path = save_run(project, 'system-check', text + '\n\n--- all matching launchd lines ---\n' + '\n'.join(lines)
+                    + '\n\n--- crash reports ---\n' + crashes)
+    for line in report:
+        say(line, 'warning' if re.search(r'exited \d+x|MISSING|not running', line) else 'info')
+    say(f'System check saved: {path}', 'success')
+    return text

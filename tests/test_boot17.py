@@ -162,6 +162,40 @@ class Boot17Tests(unittest.TestCase):
         prompts = root.joinpath('app/Sources/Plusra1n/Views/PromptSheet.swift').read_text()
         self.assertIn('case "INSTALL IOS17 BOOT PROGRAMS"', prompts)
 
+    def test_system_check_reads_crash_loops_from_launchd_lines_and_crash_reports(self):
+        from plusra1n import ios17_tests as t
+        lines = [
+            '2026-12-07 13:36:01 (com.apple.pluginkit.pkd [91]): exited due to SIGABRT | sent by pkd[91], ran for 40ms',
+            '2026-12-07 13:36:41 (com.apple.pluginkit.pkd [140]): exited due to SIGABRT | sent by pkd[140]',
+            '2026-12-07 13:36:05 (com.apple.lsd [95]): exited due to SIGABRT',
+            '2026-12-07 13:36:10 (com.apple.SpringBoard [176]): Successfully spawned SpringBoard[176] because ipc',
+            '2026-12-07 13:36:12 (com.apple.backboardd [67]): service state: running',
+            '2026-12-07 13:36:15 (com.apple.containermanagerd [50]): exited with exit code: 0',
+        ]
+        found = t.tally_exits(lines)
+        self.assertEqual(found['pkd']['exits'], 2)
+        self.assertEqual(found['pkd']['signals'], {'SIGABRT': 2})
+        self.assertEqual(found['lsd']['exits'], 1)
+        self.assertEqual(found['SpringBoard']['exits'], 0)
+        self.assertEqual(found['SpringBoard']['pids'], ['176'])
+        self.assertEqual(found['backboardd']['exits'], 0)
+        self.assertEqual(found['containermanagerd']['exits'], 1)
+        self.assertNotIn('91', found['lsd']['pids'])
+        counts = t.tally_crash_reports(['pkd-2026-12-07-133601.ips', 'pkd-2026-12-07-133641.ips',
+                                        'lsd-2026-12-07-133605.ips', 'Retired', 'notes.txt'])
+        self.assertEqual(counts, {'pkd': 2, 'lsd': 1})
+
+    def test_system_check_is_read_only_and_runs_after_the_storage_boot(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = root.joinpath('src/plusra1n/ios17_tests.py').read_text()
+        body = source[source.index('def system_check'):]
+        for forbidden in ('rm ', 'mv ', 'mount', 'nvram', '>', 'tmpfs', 'push(', 'kill'):
+            self.assertNotIn(forbidden, body.replace('2>/dev/null', ''), forbidden)   # only errors are discarded
+        models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
+        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
+        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
+
     def test_install_sets_owner_and_mode_on_every_program(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()

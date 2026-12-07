@@ -114,7 +114,7 @@ def parser():
     i17.add_argument('--port', type=int, default=2222)
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk); never writes the phone\'s storage')
-    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify'])
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify', 'system'])
     t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17)')
     t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
     t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
@@ -324,6 +324,8 @@ def main(argv=None):
                 t.sep_capture(project, port=args.port)
             elif args.action == 'sep-run':
                 t.sep_run(project, port=args.port)
+            elif args.action == 'system':
+                t.system_check(project, port=args.port)
             else:
                 t.sep_verify(project, port=args.port)
         elif args.command == 'reset-phone-steps':
