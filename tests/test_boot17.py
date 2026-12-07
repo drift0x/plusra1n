@@ -289,7 +289,9 @@ class Ios17LockProbeTests(unittest.TestCase):
         adrp = 0x90000000 | ((5 & 3) << 29) | (((5 >> 2) & 0x7ffff) << 5)   # Rd=0
         words = [0xD503201F, 0xD503201F, adrp, 0x91010000, 0xD65F03C0]      # nop nop ADRP ADD(#0x40) ret
         class FakeKC:
+            kexts = {}
             segments = [{'name': '__TEXT_EXEC', 'addr': 0x4000, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
             def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
         hits = lp._xrefs(FakeKC(), {0x9040})
         self.assertEqual(len(hits[0x9040]), 1)

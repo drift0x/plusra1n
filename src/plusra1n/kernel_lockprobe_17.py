@@ -49,12 +49,33 @@ def _adrp_add(words, i, base_pc):
     return addr
 
 
+def _all_segments(kc: KC):
+    """Base kernel segments plus every bundle's own segments (a prelinked kernelcache keeps each kext's __cstring and
+    __TEXT_EXEC inside the kext Mach-O, not in the base kernel). Deduplicated by (addr, size)."""
+    seen = set()
+    groups = [kc.segments]
+    for name in kc.kexts:
+        try:
+            groups.append(kc.ksegments(name))
+        except (KeyError, StopIteration, ValueError, AssertionError):
+            continue
+    for segs in groups:
+        for s in segs or []:
+            key = (s['name'], s['addr'], s['size'])
+            if s['size'] and key not in seen:
+                seen.add(key)
+                yield s
+
+
 def _string_sections(kc: KC):
-    """(addr, bytes) for every __cstring section across the whole image."""
-    for s in kc.segments:
+    """(addr, bytes) for every __cstring / __os_log section across the base kernel and all bundles."""
+    for s in _all_segments(kc):
         for sec in s.get('sections', []):
-            if sec['name'] == '__cstring' and sec['size']:
-                yield sec['addr'], kc.read(sec['addr'], sec['size'])
+            if sec['name'] in ('__cstring', '__os_log', '__oslogstring') and sec['size']:
+                try:
+                    yield sec['addr'], kc.read(sec['addr'], sec['size'])
+                except ValueError:
+                    continue
 
 
 def _find_strings(kc: KC) -> list:
@@ -73,10 +94,13 @@ def _find_strings(kc: KC) -> list:
 
 
 def _exec_segments(kc: KC):
-    """(base_pc, [words]) for every __TEXT_EXEC segment in the image."""
-    for s in kc.segments:
+    """(base_pc, [words]) for every __TEXT_EXEC segment in the base kernel and all bundles."""
+    for s in _all_segments(kc):
         if s['name'] == '__TEXT_EXEC' and s['size']:
-            data = kc.read(s['addr'], s['size'])
+            try:
+                data = kc.read(s['addr'], s['size'])
+            except ValueError:
+                continue
             yield s['addr'], list(struct.unpack_from(f'<{len(data) // 4}I', data))
 
 
@@ -116,6 +140,11 @@ def probe(project: Project, out: Path | None = None) -> Path:
     matched = [(va, text) for va, text in strings if any(a.lower() in text.lower() for a in ANCHORS)]
     xrefs = _xrefs(kc, {va for va, _ in matched}) if matched else {}
 
+    # Wording sample: core fragments, so the real on-device wording is visible even when an exact anchor misses.
+    fragments = (b'eybag', b'ndpoint', b'nlock', b'ock state', b'evice state', b'irst unlock', b'sks', b'AKS request',
+                 b'DeviceState', b'LockState')
+    sample = {frag: [text for _, text in strings if frag.lower() in text.lower()][:12] for frag in fragments}
+
     lines = [f'iOS 17 lock-state probe for {project.target}', f'kernel: {source_im4p.name}',
              f'image __cstring entries: {len(strings)}; keystore/keybag/credential bundles: {len(bundles)}', '',
              '== bundles of interest ==']
@@ -129,6 +158,10 @@ def probe(project: Project, out: Path | None = None) -> Path:
             lines += [f'      {b}' for b in block]
         if len(refs) > 6:
             lines.append(f'    … and {len(refs) - 6} more references')
+    lines += ['', '== wording sample (strings containing each fragment) ==']
+    for frag, texts in sample.items():
+        lines.append(f'  "{frag.decode()}" ({len(texts)} shown):')
+        lines += [f'      {t.decode("ascii", "replace")}' for t in texts]
     out = out or (project.work / 'ios17-lockprobe.txt')
     out.write_text('\n'.join(lines) + '\n')
     say(f'iOS 17 lock-state probe written (read-only, no phone, no kernel change): {out}', 'success')
