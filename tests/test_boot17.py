@@ -196,6 +196,16 @@ class Boot17Tests(unittest.TestCase):
         full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
         self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
 
+    def test_console_helper_falls_back_to_ram_var_only_when_it_is_tmpfs(self):
+        from plusra1n import phone_console as c
+        script = c.push_script()
+        self.assertIn(c.RAM_VAR_COPY, c.HELPER_PATHS)
+        self.assertTrue(c.RAM_VAR_COPY.startswith('/private/var/'))
+        # /mnt9 first (ramdisks), then /private/var only if it is a tmpfs (iOS 17 storage boot), else nothing at all.
+        self.assertLess(script.index(c.OWN_COPY), script.index(c.RAM_VAR_COPY))
+        self.assertIn('elif mount | grep -q " /private/var (tmpfs"', script)
+        self.assertIn('else echo NOWHERE; exit 0; fi', script)
+
     def test_install_sets_owner_and_mode_on_every_program(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()

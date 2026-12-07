@@ -32,9 +32,21 @@ MARK = '@@PLUSRA1N-CONSOLE@@'
 # The console's own copy has its own name: research scripts copy /mnt9/plusra1n-dmesg, and overwriting a binary
 # while the console loop runs it made the console go silent (2026-11-30).
 OWN_COPY = '/mnt9/plusra1n-console-dmesg'
-HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY)
+# iOS 17 storage boot: the system volume is read-only and has no /mnt9 to mount over, but /private/var is a RAM tmpfs
+# (plusra1n-earlyboot), so the helper goes there. Only used when /private/var really is tmpfs, never on a Data volume.
+RAM_VAR_COPY = '/private/var/tmp/plusra1n-console-dmesg'
+HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY, RAM_VAR_COPY)
 SNAPSHOT_LINES = 300
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
+
+
+def push_script() -> str:
+    """Copy the helper (stdin) to /mnt9 on a ramdisk, else to the RAM /private/var of an iOS 17 storage boot; prints
+    `PUSHED <path>`. Writes nothing when neither is RAM."""
+    return ('if mount | grep -q " /mnt9 " || mount_tmpfs /mnt9 2>/dev/null; then D=' + OWN_COPY + '; '
+            'elif mount | grep -q " /private/var (tmpfs"; then mkdir -p /private/var/tmp; D=' + RAM_VAR_COPY + '; '
+            'else echo NOWHERE; exit 0; fi; '
+            'cat > "$D.tmp" && chmod 755 "$D.tmp" && mv "$D.tmp" "$D" && echo "PUSHED $D"')
 
 
 class ConsoleDiff:
@@ -150,9 +162,9 @@ class Console:
         if found[-1] != 'NONE':
             return found[-1]
         binary = helper_binary(self.project).read_bytes()
-        push = self.ssh(f'mount | grep -q " /mnt9 " || mount_tmpfs /mnt9; cat > {OWN_COPY}.tmp && '
-                        f'chmod 755 {OWN_COPY}.tmp && mv {OWN_COPY}.tmp {OWN_COPY} && echo PUSHED', stdin=binary, timeout=30)
-        return OWN_COPY if b'PUSHED' in push.stdout else None
+        push = self.ssh(push_script(), stdin=binary, timeout=30)
+        found = re.search(rb'PUSHED (\S+)', push.stdout)
+        return found.group(1).decode() if found else None
 
     def session(self) -> bool:
         """One connected stretch. Returns False if SSH never came up."""
