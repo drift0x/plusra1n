@@ -254,3 +254,29 @@ class Boot17Tests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Ios17LockProbeTests(unittest.TestCase):
+    def test_adrp_add_resolves_known_instructions(self):
+        from plusra1n.kernel_lockprobe_17 import _adrp_add
+        # ADRP X0, +0x5000 at PC 0x1000  ->  page 0x5000
+        self.assertEqual(_adrp_add([0xB0000020], 0, 0x1000), 0x6000)
+        # ADRP X0,#page ; ADD X0,X0,#0x118  ->  0x5000 + 0x118
+        self.assertEqual(_adrp_add([0xB0000020, 0x91046000], 0, 0x1000), 0x6118)
+        # A non-ADRP word resolves to nothing.
+        self.assertIsNone(_adrp_add([0xD503201F], 0, 0x1000))   # nop
+        # Negative page offset sign-extends (ADRP with the field's top bit set goes backwards).
+        self.assertLess(_adrp_add([0x90000000 | (0x7ffff << 5) | (3 << 29)], 0, 0x400000), 0x400000)
+
+    def test_lockprobe_is_read_only_and_names_the_keystore_kexts(self):
+        from pathlib import Path
+        raw = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/kernel_lockprobe_17.py').read_text()
+        # code only: drop the docstring and inline comments before checking for write/phone operations
+        body = raw.split('"""', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn('AppleSEPKeyStore', raw)
+        self.assertIn('AppleCredentialManager', raw)
+        cli = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-lockprobe'", cli)
