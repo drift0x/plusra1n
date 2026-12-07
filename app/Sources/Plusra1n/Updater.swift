@@ -164,7 +164,7 @@ final class Updater: ObservableObject {
         let tag_name: String, name: String?, draft: Bool, prerelease: Bool, html_url: String?, assets: [APIAsset]
     }
 
-    nonisolated static func fetchReleases(repo: String = Self.repo, experimental: Bool = false) async throws -> [ReleaseInfo] {
+    nonisolated static func fetchReleases(repo: String = Updater.repo, experimental: Bool = false) async throws -> [ReleaseInfo] {
         // /releases, not /releases/latest: "latest" skips pre-releases, and Plusra1n publishes those.
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
