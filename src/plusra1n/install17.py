@@ -222,7 +222,7 @@ def build_storage_payload(project: Project, media: dict) -> dict:
     import shutil
     import tarfile
     import tempfile
-    from .boot17 import LAUNCHD_CACHE, build_launchd, build_launchd_cache, build_programs
+    from .boot17 import build_launchd, build_programs
     from .sshrd import attached, restamp_binary, ssh_archive
     out = project.work / 'storage-boot'
     shutil.rmtree(out, ignore_errors=True)
@@ -242,7 +242,6 @@ def build_storage_payload(project: Project, media: dict) -> dict:
             cdhashes[name] = cdhash
         with attached(project, media_folder17(project) / 'root.dmg', Path(tmp) / 'root', readonly=True) as root:
             launchd, cdhashes['launchd'] = build_launchd(project, root / 'sbin/launchd', out)
-            cache, cache_sig, cdhashes['launchd-cache'] = build_launchd_cache(project, root / LAUNCHD_CACHE, out / 'xpc')
             skipped = sorted(str(path.relative_to(tree)) for path in tree.rglob('*')
                              if not path.is_dir() and (root / path.relative_to(tree)).exists())
         for name in skipped:
@@ -251,8 +250,7 @@ def build_storage_payload(project: Project, media: dict) -> dict:
         project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
                      '--numeric-owner', '-cf', payload, '-C', tree, '.'], timeout=600)
     say(f'Storage-boot payload built (left out, already in iOS 17: {", ".join(skipped) or "nothing"}).', 'info')
-    return {'payload': payload, 'launchd': launchd, 'cache': cache, 'cache_sig': cache_sig, 'cdhashes': cdhashes,
-            'skipped': skipped}
+    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped}
 
 
 def install_patches17(project: Project, ssh, writer: Project, media: dict):
@@ -275,8 +273,19 @@ chown root:wheel {TARGET}/sbin/launchd {programs}
 chmod 755 {TARGET}/sbin/launchd {programs}
 sync
 """, label='ssh: put the F0 launchd in place (original kept as launchd.orig)')
-    # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig).
+    # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig). Built from
+    # the phone's own cache (the installed one, which the Cryptex install replaced; root.dmg's is a different, smaller
+    # cache), preferring launchd.plist.orig so a re-run always starts from the untouched original.
+    from .boot17 import build_launchd_cache
     xpc = f'{TARGET}/System/Library/xpc'
+    source = ssh.run(f'if [ -f {xpc}/launchd.plist.orig ]; then echo launchd.plist.orig; else echo launchd.plist; fi').strip()
+    require(source in ('launchd.plist', 'launchd.plist.orig'), f'Unexpected answer: {source!r}')
+    device = project.work / 'storage-boot' / 'xpc-device'
+    device.mkdir(parents=True, exist_ok=True)
+    ssh.transfer(f'root@127.0.0.1:{xpc}/{source}', device / 'launchd.plist')
+    built['cache'], built['cache_sig'], built['cdhashes']['launchd-cache'] = build_launchd_cache(
+        project, device / 'launchd.plist', project.work / 'storage-boot' / 'xpc')
+    say(f'Hold-back cache built from the phone\'s {source} ({(device / "launchd.plist").stat().st_size} bytes).', 'info')
     sizes = {name: built[key].stat().st_size for name, key in (('launchd.plist', 'cache'), ('launchd.plist.sig', 'cache_sig'))}
     ssh.upload(built['cache'], f'{xpc}/launchd.plist.plusra1n')
     ssh.upload(built['cache_sig'], f'{xpc}/launchd.plist.sig.plusra1n')
