@@ -841,6 +841,20 @@ FORENSIC_TREES = ('/private/var/mobile/Containers/Data', '/private/var/container
 # os_log / launchd lines that explain who creates or refuses the System container and whether the device reads as locked.
 FORENSIC_LOG_TERMS = ('containermanagerd', 'mobile_installation', 'installd', 'MCMContainer', 'System container',
                       'deviceLockState', 'lockState', 'keybag', 'launchservices', 'LaunchServices')
+# The decisive question probe v3 left open: when containermanagerd fails to finish a container, WHICH error does it get —
+# the SEP IOReturn 0xe00002d8 (a keystore/keybag call), a plain POSIX errno from the content-protection fcntl
+# (ENOTSUP 45 on tmpfs / EPERM 1 / EROFS 30 / EINVAL 22), or a persona/ownership refusal? The answer picks the patch.
+# These are the words/codes that carry that answer in any log on the device.
+CPROTECT_ERROR_TERMS = ('e00002d8', 'e00002', 'MKBGetDeviceLockState', 'MobileKeyBag', 'AppleKeyStore', 'keystore',
+                        'keybag', 'SEP is not booted', 'protection class', 'SETPROTECTIONCLASS', 'cp_vnode_setclass',
+                        'cprotect', 'set_protection_class', 'class key', 'unwrap', 'Operation not permitted',
+                        'errno', 'ENOTSUP', 'not supported', 'EPERM', 'content protection', 'setProtectionClass')
+# Every place a daemon's own os_log/stderr can land on a SEP-less storage boot (logd may be down, so cast wide).
+CPROTECT_LOG_GLOBS = (LAUNCHD_LOGS, '/private/var/log/*.log', '/private/var/log/asl/*',
+                      '/private/var/mobile/Library/Logs/CrashReporter/*.ips', '/private/var/tmp/*.log')
+# containermanagerd records each container's intended owner/class in this metadata plist; a half-made one often names
+# the step that failed.
+CM_METADATA = '.com.apple.mobile_container_manager.metadata.plist'
 
 
 def system_container_forensics(phone) -> tuple:
@@ -890,6 +904,74 @@ def persona_forensics(phone) -> tuple:
     errors = [ln for ln in lines if re.search(r'invalid persona|no personal persona|persona-less|resolvePersona', ln, re.I)]
     report.append(f'Persona-resolve errors downstream: {len(errors)} found' + (':' if errors else ' (none).'))
     report += ['  ' + ln[:200] for ln in errors[-10:]]
+    return report, saved
+
+
+def cprotect_failure_probe(phone) -> tuple:
+    """Read-only: pin the EXACT error containermanagerd gets at the moment a container fails to complete, so we know which
+    lever is real (probe v3 showed the kernel content-protection layer never emits 0xe00002d8 — that code is only the SEP
+    keystore kext, reached by a separate keybag call). Three independent reads, none of which writes to the phone:
+
+      1. Every log line on the device that carries the error vocabulary (the SEP IOReturn, the keystore/keybag call names,
+         or a plain POSIX errno from the set-protection-class fcntl), with 2 lines of context, correlated so the call and
+         its returned code sit together.
+      2. The half-made System containers themselves: directories owned nobody / mode 000, with their BSD flags, and —
+         where it exists — the container-manager metadata plist that names the owner/class the daemon was trying to set.
+      3. containermanagerd's own recent os_log, via `log show` if logd happens to be up (best-effort, short timeout; skipped
+         cleanly when the logging stack is down, which is common on a SEP-less boot).
+
+    Returns (report lines, saved blobs)."""
+    report, saved = [], {}
+
+    # 1. Error vocabulary with context, across every log location (logd may be down, so read the files directly).
+    pattern = '|'.join(re.escape(t) for t in CPROTECT_ERROR_TERMS)
+    globs = ' '.join(CPROTECT_LOG_GLOBS)
+    _, hits = phone.sh(f"grep -h -iE -B2 -A2 '{pattern}' {globs} 2>/dev/null | tail -n 300", 60)
+    saved['cprotect-error-log'] = hits
+    lines = [ln.rstrip() for ln in hits.splitlines() if ln.strip() and ln.strip() != '--']
+    # Lines that actually carry a return code or errno are the ones that answer the question — surface those first.
+    coded = [ln for ln in lines if re.search(r'0xe0[0-9a-f]{6}|\berrno\b|=\s*-?\d{1,3}\b|ENOTSUP|EPERM|EROFS|EINVAL'
+                                             r'|not permitted|not supported', ln, re.I)]
+    seen_e00002d8 = any('e00002d8' in ln.lower() for ln in lines)
+    report.append(f'Error-vocabulary log lines: {len(lines)} found ({len(coded)} carry a code/errno).')
+    report.append(f'  SEP IOReturn 0xe00002d8 seen in a log: {"YES" if seen_e00002d8 else "no"} '
+                  '(YES => a keystore/keybag call is the blocker, not the content-protection fcntl).')
+    report += ['  ' + ln[:200] for ln in (coded or lines)[-24:]]
+
+    # 2. The half-made System containers: who owns them, their flags, and the metadata plist naming the intended step.
+    failed = []
+    for tree in FORENSIC_TREES:
+        # Depth-2 so we see the per-UUID container dirs, not every file inside them.
+        _, bad = phone.sh(f"find {tree} -maxdepth 2 \\( -user nobody -o -perm 000 \\) -print 2>/dev/null | head -n 40", 40)
+        failed += [ln.strip() for ln in bad.splitlines() if ln.strip()]
+    report.append(f'Half-made containers (owned nobody or mode 000): {len(failed)} found'
+                  + (':' if failed else ' (none — the wall is upstream of container creation).'))
+    for path in failed[:6]:
+        _, attrs = phone.sh(f'ls -ldO {path} 2>&1', 15)
+        report.append('  ' + attrs.strip()[:200])
+        rc, meta = phone.sh(f'cat "{path}/{CM_METADATA}" 2>/dev/null | strings | head -n 40', 20)
+        if rc == 0 and meta.strip():
+            saved[f'meta{path.replace("/", "_")}'] = meta
+            wanted = [m.strip() for m in meta.splitlines()
+                      if re.search(r'class|persona|owner|Identity|uid|gid|Protection', m, re.I)]
+            report += ['      ' + w[:160] for w in wanted[:8]]
+
+    # 3. containermanagerd's own os_log, only if the logging stack is actually up.
+    rc, probe = phone.sh('command -v log >/dev/null 2>&1 && echo yes || echo no', 15)
+    if probe.strip() == 'yes':
+        rc, shown = phone.sh("log show --last 10m --style compact "
+                             "--predicate 'process == \"containermanagerd\" OR process == \"pkd\"' 2>&1 | tail -n 80", 90)
+        if rc == 0 and shown.strip() and 'failed to' not in shown.lower()[:200] and 'error' not in shown.lower()[:40]:
+            saved['containermanagerd-oslog'] = shown
+            picked = [ln.strip() for ln in shown.splitlines()
+                      if re.search(r'|'.join(re.escape(t) for t in CPROTECT_ERROR_TERMS), ln, re.I)]
+            report.append(f'containermanagerd/pkd os_log (logd is up): {len(picked)} relevant lines:')
+            report += ['  ' + ln[:200] for ln in picked[-16:]]
+        else:
+            report.append('containermanagerd os_log: logd did not answer (expected on a SEP-less boot) — '
+                           'relying on the direct log read above.')
+    else:
+        report.append('containermanagerd os_log: no `log` tool on the device — relying on the direct log read above.')
     return report, saved
 
 
@@ -963,6 +1045,12 @@ def system_check(project: Project, port=2222, wait=180):
         pf_report, pf_saved = persona_forensics(phone)
         report += pf_report
         saved.update(pf_saved)
+        # The decisive read: the exact error code at the container-creation failure (0xe00002d8 vs a POSIX errno).
+        report.append('')
+        report.append('== content-protection failure (exact error at the wall) ==')
+        cp_report, cp_saved = cprotect_failure_probe(phone)
+        report += cp_report
+        saved.update(cp_saved)
 
         # 2. Crash loops from launchd's own log.
         pattern = '|'.join(WATCHED)

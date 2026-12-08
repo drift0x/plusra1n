@@ -173,6 +173,32 @@ class PersonaForensicsTests(unittest.TestCase):
         report, _ = t.persona_forensics(phone)
         self.assertTrue(any('id 100 IS present' in ln for ln in report), report)
 
+
+class CprotectFailureProbeTests(unittest.TestCase):
+    def test_sep_ioreturn_is_pinned_as_the_blocker(self):
+        grep = ('containermanagerd: creating System container\n'
+                'AppleKeyStore: SEP is not booted, returning 0xe00002d8\n'
+                'containermanagerd <Error>: MKBGetDeviceLockState = 0xe00002d8, leaving skeleton\n')
+        phone = FakePhone({'grep': grep,
+                           'find': '/private/var/mobile/Containers/Data/System/UUID-1\n',
+                           'ls -ldO': 'd--------- 1 nobody nobody 0 Dec 8 09:00 UUID-1\n',
+                           'metadata.plist': 'ProtectionClass\nNSFileProtectionComplete\nPersonaIdentifier 100\n',
+                           'command -v log': 'no'})
+        report, saved = t.cprotect_failure_probe(phone)
+        joined = '\n'.join(report)
+        self.assertTrue(any('0xe00002d8 seen in a log: YES' in ln for ln in report), joined)
+        self.assertTrue(any('Half-made containers' in ln and 'found' in ln for ln in report), joined)
+        self.assertTrue(any('nobody' in ln for ln in report), joined)
+        self.assertIn('cprotect-error-log', saved)
+
+    def test_posix_errno_path_does_not_claim_sep(self):
+        grep = ('containermanagerd: set protection class\n'
+                'cp_vnode_setclass: returning errno 45 (ENOTSUP) on tmpfs path\n')
+        phone = FakePhone({'grep': grep, 'find': '', 'command -v log': 'no'})
+        report, _ = t.cprotect_failure_probe(phone)
+        self.assertTrue(any('0xe00002d8 seen in a log: no' in ln for ln in report), report)
+        self.assertTrue(any('Half-made containers' in ln and 'none' in ln for ln in report), report)
+
     def test_no_personas_logged(self):
         phone = FakePhone({'ls -l': '(no answer)', 'grep': ''})
         report, _ = t.persona_forensics(phone)
