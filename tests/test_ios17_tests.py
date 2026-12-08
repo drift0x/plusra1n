@@ -149,5 +149,35 @@ class SystemContainerForensicsTests(unittest.TestCase):
         self.assertTrue(any('present in the tree' in ln for ln in report))
 
 
+class PersonaForensicsTests(unittest.TestCase):
+    def test_missing_personal_persona_is_flagged(self):
+        # Kernel allocated System (99) and a couple of service personas, but no personal persona (100).
+        logs = ('usermanagerd: Allocated kernel persona with ID: 99\n'
+                'usermanagerd: Allocated kernel persona with ID: 199\n'
+                'usermanagerd: Loaded persona manifest version: 1, generation: 3, 3 user(s)\n'
+                'installd <Error>: no personal persona, resolvePersona failed\n')
+        phone = FakePhone({'ls -l /private/var/keybags/persona.kb': '-rw------- 1 root wheel 727 persona.kb',
+                           'grep': logs})
+        report, saved = t.persona_forensics(phone)
+        joined = '\n'.join(report)
+        self.assertIn('99', joined)
+        self.assertTrue(any('id 100 is ABSENT' in ln for ln in report), report)
+        self.assertIn('persona-logs', saved)
+        self.assertTrue(any('errors downstream: 1' in ln for ln in report), report)
+
+    def test_present_personal_persona_is_recognised(self):
+        logs = ('usermanagerd: Allocated kernel persona with ID: 99\n'
+                'usermanagerd: Allocated kernel persona with ID: 100\n')
+        phone = FakePhone({'ls -l /private/var/keybags/persona.kb': '-rw------- 1 root wheel 1200 persona.kb',
+                           'grep': logs})
+        report, _ = t.persona_forensics(phone)
+        self.assertTrue(any('id 100 IS present' in ln for ln in report), report)
+
+    def test_no_personas_logged(self):
+        phone = FakePhone({'ls -l': '(no answer)', 'grep': ''})
+        report, _ = t.persona_forensics(phone)
+        self.assertTrue(any('NONE found' in ln for ln in report), report)
+
+
 if __name__ == '__main__':
     unittest.main()

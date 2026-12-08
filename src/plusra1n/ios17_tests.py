@@ -613,8 +613,18 @@ CONTAINER_DIRS = ('/private/var/containers/Data/InternalDaemon', '/private/var/c
 LISTED_DIRS = ('/private/var/containers', '/private/var/containers/Data', '/private/var/mobile/Containers',
                '/private/var/mobile/Containers/Data')
 # The services whose state decides whether the home screen can come up (docs/ios17-progress-log.md section 1).
-WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd')
-CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard')
+# usermanagerd is the persona source: pkd/lsd resolve their data container against a personal persona it must list,
+# and a SEP-less boot that never ran Setup has an empty/incomplete persona table (see the persona findings in the log).
+WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd',
+           'usermanagerd')
+CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard', 'usermanagerd')
+# persona.kb / usersession.kb: written by usermanagerd on the earlyboot keybags tmpfs. The persona IDs that actually
+# exist are logged by the kernel ("Allocated kernel persona with ID: N") and by usermanagerd ("Loaded persona manifest
+# ... N user(s)"); a healthy table has the personal persona id 100 that Setup assigns. Reading the .kb binary directly
+# is unreliable, so the probe reads those log lines plus the persona-resolve errors downstream clients print.
+PERSONA_KB = ('/private/var/keybags/persona.kb', '/private/var/keybags/usersession.kb')
+PERSONA_LOG_TERMS = ('Allocated kernel persona', 'persona manifest', 'personal persona', 'resolvePersona',
+                    'invalid persona', 'persona-less', 'no personal persona', 'PersonaID', 'persona id')
 # RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
 RAM_TMP = '/private/var'   # the earlyboot tmpfs root: always there (the phone has no mkdir, mv or rm)
 # Where the check may write (the log helper and the stackshot): every iOS 17 (Darwin 23) boot in this project keeps the
@@ -854,6 +864,35 @@ def system_container_forensics(phone) -> tuple:
     return report, saved
 
 
+def persona_forensics(phone) -> tuple:
+    """Read-only probe for the persona blocker: a SEP-less boot never runs Setup, so usermanagerd's persona table has
+    no personal persona (id 100) and every client that resolves a container against it (pkd, lsd, installd) fails. Reports
+    the keybag file sizes, which persona IDs the kernel/usermanagerd actually created, and any persona-resolve errors.
+    Returns (report lines, saved blobs). Never writes to the phone."""
+    report, saved = [], {}
+    for kb in PERSONA_KB:
+        _, info = phone.sh(f'ls -l {kb} 2>&1', 15)
+        report.append(f'  {kb}: ' + (info.strip().split("\n")[0] if info.strip() else '(no answer)'))
+    pattern = '|'.join(PERSONA_LOG_TERMS)
+    _, logs = phone.sh(f"grep -h -iE '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | tail -n 80", 40)
+    saved['persona-logs'] = logs
+    lines = [ln.strip() for ln in logs.splitlines() if ln.strip()]
+    # Which persona IDs exist: the kernel logs one line per persona it allocates.
+    ids = sorted({m.group(1) for ln in lines for m in [re.search(r'persona.{0,12}ID[:\s]+(\d+)', ln, re.I)] if m})
+    report.append('Persona IDs the kernel/usermanagerd created: ' + (', '.join(ids) if ids else 'NONE found in the log.'))
+    if ids and '100' not in ids:
+        report.append('  -> personal persona id 100 is ABSENT. This is the SEP-less "never ran Setup" blocker: clients '
+                      'that resolve their data container against the personal persona (pkd, lsd) cannot, and abort.')
+    elif '100' in ids:
+        report.append('  -> personal persona id 100 IS present (table looks more complete than expected — re-read the clients).')
+    manifest = [ln for ln in lines if 'persona manifest' in ln.lower()]
+    report += ['  ' + ln[:200] for ln in manifest[-4:]]
+    errors = [ln for ln in lines if re.search(r'invalid persona|no personal persona|persona-less|resolvePersona', ln, re.I)]
+    report.append(f'Persona-resolve errors downstream: {len(errors)} found' + (':' if errors else ' (none).'))
+    report += ['  ' + ln[:200] for ln in errors[-10:]]
+    return report, saved
+
+
 def system_check(project: Project, port=2222, wait=180):
     """After the iOS 17 storage boot: which home-screen services are crash-looping (launchd log), why pkd / lsd /
     SpringBoard crashed (their newest crash reports), which container directories exist and whether
@@ -920,6 +959,10 @@ def system_check(project: Project, port=2222, wait=180):
         fr_report, fr_saved = system_container_forensics(phone)
         report += fr_report
         saved.update(fr_saved)
+        # The persona blocker upstream of the containers: is the personal persona (id 100) present at all?
+        pf_report, pf_saved = persona_forensics(phone)
+        report += pf_report
+        saved.update(pf_saved)
 
         # 2. Crash loops from launchd's own log.
         pattern = '|'.join(WATCHED)

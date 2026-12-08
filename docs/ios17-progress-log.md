@@ -95,6 +95,11 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
 
 ## 4. Next steps (priority order)
 
+0. **(2026-12-08) Confirm the persona table on the phone (read-only) — do this first.** The system check now dumps the
+   persona IDs the kernel/usermanagerd created, watches usermanagerd, and reports persona-resolve errors (see section 7).
+   One storage boot, no phone changes. Expected: persona id 100 (personal) is ABSENT. If so, the fix is persona injection,
+   not container directories and not the lock-state patch.
+
 1. **Container directories in earlyboot (read-only investigation first).** Confirm which container classes pkd and lsd need
    (PluginKitPlugin, InternalDaemon, ...) and whether containermanagerd is supposed to create them on a RAM `/var`.
    If confirmed, have plusra1n-earlyboot create them after the skeleton copy, the same small pattern as the keybags fix.
@@ -129,3 +134,48 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
   check, USB timeline. Do not strip steps or replace a blocked thorough pass with a thin workaround.
 - **Mac:** never stop, kill or restart anything on the owner's Mac without permission; only own processes by exact PID.
 - **GitHub:** do not publish unproven experimental work as a release; no tags, releases or DMGs.
+
+## 7. Findings 2026-12-08: the persona table is the real container blocker (lock-state was a red herring)
+
+Research session, no phone boot. Summary: the F4 wall (pkd/lsd abort, `mobile/Containers/Data/System` never
+provisioned, SpringBoard hung) is **not** a device-lock-state gate. It is the missing **personal persona (id 100)**.
+
+### What we proved does NOT work
+- `kernel_lockstate_17` forces ACM `_currentDeviceStateFromKeybag` to report Unlocked(0). The 2026-12-07 22:42 boot
+  confirmed the patch is live on the phone (stamp: `sep-unlock 2 sites`; lockstate bytes check: PATCHED; kernel raw
+  `9e01a420`). Crash counts were byte-identical to the unpatched boots. Forcing Unlocked changed nothing because lock
+  state was never the gate. The patch is harmless; keep it available but it is not the lever. Consider defaulting it off.
+
+### Root cause (matches our own F3-FINDINGS chain)
+A SEP-less boot never runs Setup, so usermanagerd's persona table has no **personal persona (id 100)**. Clients that
+resolve their data container against the personal persona (pkd via `-[PKDAnnotationStore containerURL]`, lsd on the
+launchservices.defaults queue, installd via `-[MIAppIdentity resolvePersonaWithError:]`) cannot resolve it and abort.
+containermanagerd creates the root System container (`/var/containers/Data/System`) but not the mobile user's
+(`/var/mobile/Containers/Data/System`), because there is no personal persona to own it. A healthy phone's
+`persona.kb` lists 99 (System), 100 (personal), 199, 200, 1000. Our earlyboot keybags fix lets usermanagerd *write*
+persona.kb, but the table is almost certainly missing id 100.
+
+### Prior art (other SEP-less / wrong-SEP boot projects hit this exact wall)
+- **Liter8** (`github.com/Xplo8E/Liter8`, PRs #6/#14/#15, release v0.1.0): SEP-less full boot on modern iOS. Error
+  observed: `installcoordinationd: no personal persona` / "Client provided invalid persona". Fix = **l8persona**, a
+  dylib that hooks the persona-resolve method (in installd / MobileInstallation) so a persona-less client resolves to a
+  usable personal persona. Dormant unless a root-owned marker file exists. This is the modern, targeted fix for our error.
+  Later (`v0.3.1`) they also added keychain-without-SEP: securityd loads a shim that wraps items with a software key.
+- **pwnerblu/containermanagerdpatcher**: older/simpler (iPhone 5S, iOS 8 on 10.3.3 SEP). Patches one method,
+  `-[MCMFileManager createDirectoryAtURL:withIntermediateDirectories:mode:class:error:]`, so the
+  `fcntl(F_SETPROTECTIONCLASS)` call is skipped — container dirs are created with no data-protection class. Gets
+  containers made without a real SEP key. Side effect: no protection class on those dirs.
+- **Scion-Project/xnu PR #45** (`persona_lax`): kernel patch waiving the "non-root may not request uid/gid 0" rule for
+  an entitled uid-0 caller of an existing persona. Relevant only once the personas exist; not a table-population fix.
+
+### Solution families for next session (all need owner approval + a boot; the diagnostic in step 0 comes first)
+1. **Persona injection (preferred, modern).** Provide a personal persona (id 100) so pkd/lsd/installd resolve. Either a
+   small dylib hooking the resolve method (l8persona shape) or seeding a valid persona.kb/usersession.kb at earlyboot.
+2. **containermanagerd protection-class bypass.** Patch the MCMFileManager create-directory method to skip
+   `F_SETPROTECTIONCLASS`. Simpler, but leaves containers unprotected and may not satisfy the persona-resolve clients.
+3. **Kernel persona_lax + keychain software-key shim.** Deepest; only after the table is populated.
+
+### Diagnostics added this session (read-only, already in `ios17-test system`)
+- usermanagerd added to the watched services and to the detailed crash capture.
+- `persona_forensics`: keybag file sizes, the persona IDs the kernel/usermanagerd actually created (flags id 100
+  absent), the persona-manifest log line, and downstream persona-resolve errors.
