@@ -334,3 +334,60 @@ class Ios17LockProbeTests(unittest.TestCase):
         site_va, block = hits[0x9040][0]
         self.assertEqual(site_va, 0x4008)
         self.assertTrue(any('<== ADRP' in line for line in block))
+
+
+class Ios17LockStatePatchTests(unittest.TestCase):
+    def _kc(self, words, base=0xfffffff007000000):
+        import struct
+        blob = struct.pack(f'<{len(words)}I', *words)
+        class FakeKC:
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4, 'offset': 0}]
+            kexts = {}
+            def ksegments(self, name): return []
+            def read(self, va, size): return blob[va - base: va - base + size]
+            def offset(self, va): return va - base
+        return FakeKC(), blob, base
+
+    def test_finds_both_sites_and_patches_to_unlocked(self):
+        import struct
+        from plusra1n import kernel_lockstate_17 as ls
+        nop = 0xd503201f
+        words = [nop,
+                 0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20,      # operative triple
+                 nop, nop,
+                 ls.IN_CSEL, ls.IN_STRB_W8_X20,                        # inline pair
+                 nop]
+        kc, blob, base = self._kc(words)
+        sites = ls.find_sites(kc)
+        self.assertEqual(len(sites['sites']), 2)
+        out, record = ls.apply_lockstate_17(blob, kc, sites)
+        w = list(struct.unpack(f'<{len(words)}I', out))
+        self.assertEqual(w[1], ls.OP_REPLACEMENT)      # bl -> mov w0,#0
+        self.assertEqual(w[2], ls.OP_MOV_W21_0)        # untouched
+        self.assertEqual(w[3], ls.OP_STRB_W0_X20)      # untouched
+        self.assertEqual(w[6], ls.IN_REPLACEMENT)      # csel -> mov w8,#0
+        self.assertEqual(w[7], ls.IN_STRB_W8_X20)      # untouched
+        self.assertEqual({s['id'] for s in record['sites']},
+                         {'acm_devicestate_operative', 'acm_devicestate_inline'})
+
+    def test_refuses_when_a_site_is_missing(self):
+        from plusra1n import kernel_lockstate_17 as ls
+        from plusra1n.core import PortError
+        nop = 0xd503201f
+        words = [0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20, nop]   # operative only, no inline
+        kc, blob, base = self._kc(words)
+        with self.assertRaises(PortError):
+            ls.find_sites(kc)
+
+    def test_apply_refuses_when_word_does_not_match(self):
+        import struct
+        from plusra1n import kernel_lockstate_17 as ls
+        from plusra1n.core import PortError
+        nop = 0xd503201f
+        words = [0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20, nop, nop, ls.IN_CSEL, ls.IN_STRB_W8_X20]
+        kc, blob, base = self._kc(words)
+        sites = ls.find_sites(kc)
+        tampered = bytearray(blob)
+        struct.pack_into('<I', tampered, 0, nop)        # operative bl no longer there
+        with self.assertRaises(PortError):
+            ls.apply_lockstate_17(bytes(tampered), kc, sites)

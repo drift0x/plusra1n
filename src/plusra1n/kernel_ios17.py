@@ -176,7 +176,8 @@ def monitor16(project: Project) -> bytes:
 def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool = False,
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
-                       pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None) -> dict:
+                       pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
+                       sep_unlock: bool = True) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -267,6 +268,20 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             rootful_path.unlink(missing_ok=True)
             say(f"e3 rootful (sealed-root): {len(rootful_record['sites'])} sites "
                 f"({', '.join(s['id'] for s in rootful_record['sites'])}).", 'info')
+        # F4 (2026-12-07 stackshot): SEP-less boot reports deviceLockState=Locked, so containermanagerd never hands out
+        # data containers and lsd/SpringBoard wait forever. On this boot /var is RAM tmpfs and Data is never mounted, so
+        # only the reported state gates the waiters. Force ACM _currentDeviceStateFromKeybag to report Unlocked (0).
+        # UNPROVEN: whether this reaches the home screen is what the boot test decides. e3 only, after rootful.
+        lockstate_record = None
+        if pcie == 'e3' and sep_unlock:
+            from .kernel_lockstate_17 import apply_lockstate_17, find_sites as lockstate_sites
+            ls_path = work / 'lockstate-input.raw'
+            ls_path.write_bytes(patched)
+            ls_kc = KC(ls_path)
+            patched, lockstate_record = apply_lockstate_17(patched, ls_kc, lockstate_sites(ls_kc))
+            ls_path.unlink(missing_ok=True)
+            say(f"e3 SEP-less device-lock-state: {len(lockstate_record['sites'])} sites forced to Unlocked "
+                f"({', '.join(s['id'] for s in lockstate_record['sites'])}).", 'info')
         # Research (GPU plan, REHOST.md): the phone's 16.7.16 GPU kernel stack (G1-G3, gpu-rehost.json), after the PCIe stage.
         gpu_record = None
         if gpu:
