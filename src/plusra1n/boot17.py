@@ -370,14 +370,58 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     return record
 
 
+# Each row: (module to import to detect the patch in the engine, record key the build writes into the kernel stage,
+# short human description). When any module can be imported but its record key is missing or empty in the kernel
+# stage, the kernel on disk predates that patch and needs to be rebuilt before the next boot.
+STORAGE_KERNEL_PATCH_CHECKS = [
+    ('plusra1n.kernel_lockstate_17', 'lockstate', 'SEP-less device-lock-state override (force Unlocked)'),
+]
+
+
+def _rebuild_if_kernel_is_stale(project: Project) -> None:
+    """If the recorded kernel stage is missing any patch the current engine ships, rebuild the storage boot first.
+    Avoids running step 2 on a stale kernel after a mid-session code sync (the app's prepare cache would otherwise
+    skip the rebuild). No-op when everything is fresh."""
+    import importlib
+    from .console import say
+    other = kernel_project(project)
+    try:
+        kstage = other.read_state().get('stages', {}).get('kernel', {})
+    except Exception:
+        kstage = {}
+    stale = []
+    for module_name, record_key, description in STORAGE_KERNEL_PATCH_CHECKS:
+        try:
+            importlib.import_module(module_name)
+        except ImportError:
+            continue        # the engine does not ship this patch, nothing to check
+        rec = kstage.get(record_key)
+        has_record = isinstance(rec, dict) and rec.get('sites')
+        if not has_record:
+            stale.append(description)
+    if not stale:
+        return
+    say(f"Stale kernel detected: missing {'; '.join(stale)}. Rebuilding iOS 17 storage boot first "
+        "(~1 minute) — safe to repeat.", 'info')
+    build_storage17(project, replace=True)
+
+
 def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
-    """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only)."""
+    """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only).
+
+    Before reading the storage-boot bundle, rebuild it if the kernel on disk is missing a patch the current engine
+    would apply. Needed because the app caches 'already prepared' per session and skips step 2's prepare after the
+    first boot — so when the user syncs a code change mid-session, `boot ios17` runs with a stale kernel. The check
+    below is the thing that stops that: for any patch the engine advertises, require a matching stage record.
+    Extending it: when a new patch lands, add its module->record key below so stale kernels get rebuilt once."""
     from .confirm import confirm_action
     from .console import say
     from .device import query_device
     from .sshrd import a9_boot_sequence, check_images, forward, run_boot_steps, wait_for_ssh
     from .kernel_ios17 import require_monitor_trailer
     from .usb_timeline import UsbTimeline, label
+    if not plan:
+        _rebuild_if_kernel_is_stale(project)
     folder = Path(project.stage('build-ios17')['folder'])
     record = check_images(folder)
     # Checked on the bytes that will be sent, so a bundle built before this guard (F1's) is refused too.
