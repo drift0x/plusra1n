@@ -126,6 +126,65 @@ def _xrefs(kc: KC, target_vas: set, radius=12) -> dict:
     return hits
 
 
+RET = 0xd65f03c0
+
+# The lock-state functions to disassemble in full: their names appear verbatim as strings, and the references to those
+# strings sit inside the functions. _currentDeviceStateFromKeybag maps the keybag to the device state the data-protection
+# / container path reads; the others are the surrounding state machine.
+FUNCS = ('_currentDeviceStateFromKeybag', '_determineDeviceLockState', 'checkInitialLockStateOnce',
+         '_onKeybagStateChanged', '_onDeviceLockStateChanged')
+
+
+def _exec_segment_for(kc: KC, va: int):
+    for base_pc, words in _exec_segments(kc):
+        if base_pc <= va < base_pc + 4 * len(words):
+            return base_pc, words
+    return None, None
+
+
+def _func_range(kc: KC, sites: list, cap=0x1000):
+    """[entry, end) of the function containing the given xref sites: back from the lowest site to just after the previous
+    RET, forward from the highest site to just after the next RET. Capped so a missed boundary can't dump the world."""
+    base_pc, words = _exec_segment_for(kc, min(sites))
+    if words is None:
+        return None
+    lo = (min(sites) - base_pc) // 4
+    hi = (max(sites) - base_pc) // 4
+    start = lo
+    while start > 0 and words[start - 1] != RET and lo - start < cap // 4:
+        start -= 1
+    stop = hi
+    while stop < len(words) - 1 and words[stop] != RET and stop - hi < cap // 4:
+        stop += 1
+    return base_pc + 4 * start, base_pc + 4 * (stop + 1)
+
+
+def _disassemble(raw: Path, entry: int, end: int):
+    """Disassemble [entry, end) of the raw kernel Mach-O with the Mac's llvm-objdump (Xcode tools). Returns text lines,
+    or None when no disassembler is available."""
+    import subprocess
+    for argv in (['xcrun', 'llvm-objdump', '-d', '--macho', f'--start-address={entry:#x}', f'--stop-address={end:#x}',
+                  '--no-show-raw-insn', str(raw)],
+                 ['llvm-objdump', '-d', f'--start-address={entry:#x}', f'--stop-address={end:#x}', str(raw)]):
+        try:
+            out = subprocess.run(argv, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if out.returncode == 0 and out.stdout.strip():
+            return [l.rstrip() for l in out.stdout.splitlines() if l.strip()]
+    return None
+
+
+def _raw_hex(kc: KC, entry: int, end: int) -> list:
+    base_pc, words = _exec_segment_for(kc, entry)
+    if words is None:
+        return ['  (range not in an exec segment)']
+    out = []
+    for va in range(entry, end, 4):
+        out.append(f'  {va:#011x}: {words[(va - base_pc) // 4]:08x}')
+    return out
+
+
 def probe(project: Project, out: Path | None = None) -> Path:
     from .kernel_ios17 import fetch_kernel
     import tempfile
@@ -162,6 +221,35 @@ def probe(project: Project, out: Path | None = None) -> Path:
     for frag, texts in sample.items():
         lines.append(f'  "{frag.decode()}" ({len(texts)} shown):')
         lines += [f'      {t.decode("ascii", "replace")}' for t in texts]
+
+    # Full disassembly of the lock-state functions (name string -> its xref sites -> function range -> disassembly).
+    name_va = {text.decode('ascii', 'replace'): va for va, text in matched}
+    lines += ['', '== lock-state functions (disassembled) ==']
+    disasm_ok = None
+    for func in FUNCS:
+        va = next((v for name, v in name_va.items() if name == func), None)
+        sites = [site for site, _ in xrefs.get(va, [])] if va is not None else []
+        if not sites:
+            lines.append(f'---- {func}: name string not referenced (cannot locate)')
+            continue
+        rng = _func_range(kc, sites)
+        if not rng:
+            lines.append(f'---- {func}: could not bound the function')
+            continue
+        entry, end = rng
+        lines.append(f'---- {func}: {entry:#011x} .. {end:#011x} ({(end - entry) // 4} instructions), '
+                     f'{len(sites)} string ref site(s): ' + ', '.join(f'{s:#x}' for s in sorted(sites)))
+        text = _disassemble(raw, entry, end)
+        if text is not None:
+            disasm_ok = True
+            lines += ['  ' + l for l in text]
+        else:
+            disasm_ok = disasm_ok or False
+            lines.append('  (no llvm-objdump on this Mac; raw words follow)')
+            lines += _raw_hex(kc, entry, end)
+    if disasm_ok is False:
+        lines.insert(len(lines) - 0, '  NOTE: install Xcode command line tools for real disassembly (xcode-select --install).')
+
     out = out or (project.work / 'ios17-lockprobe.txt')
     out.write_text('\n'.join(lines) + '\n')
     say(f'iOS 17 lock-state probe written (read-only, no phone, no kernel change): {out}', 'success')

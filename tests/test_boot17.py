@@ -268,6 +268,25 @@ class Ios17LockProbeTests(unittest.TestCase):
         # Negative page offset sign-extends (ADRP with the field's top bit set goes backwards).
         self.assertLess(_adrp_add([0x90000000 | (0x7ffff << 5) | (3 << 29)], 0, 0x400000), 0x400000)
 
+    def test_lockprobe_func_range_bounds_a_function_between_rets(self):
+        import struct
+        from plusra1n import kernel_lockprobe_17 as lp
+        RET = 0xd65f03c0
+        nop = 0xd503201f
+        # [ret][func: nop nop <site> nop ret][nop] -> range should be the 5 middle instructions incl. the ret.
+        words = [RET, nop, nop, nop, nop, RET, nop]
+        base = 0x4000
+        class FakeKC:
+            kexts = {}
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        site = base + 4 * 3      # the <site> instruction, inside the function
+        entry, end = lp._func_range(FakeKC(), [site])
+        self.assertEqual(entry, base + 4 * 1)        # just after the leading RET
+        self.assertEqual(end, base + 4 * 6)          # just past the function's own RET
+        self.assertEqual((end - entry) // 4, 5)
+
     def test_lockprobe_is_read_only_and_names_the_keystore_kexts(self):
         from pathlib import Path
         raw = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/kernel_lockprobe_17.py').read_text()
