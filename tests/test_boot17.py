@@ -268,6 +268,23 @@ class Ios17LockProbeTests(unittest.TestCase):
         # Negative page offset sign-extends (ADRP with the field's top bit set goes backwards).
         self.assertLess(_adrp_add([0x90000000 | (0x7ffff << 5) | (3 << 29)], 0, 0x400000), 0x400000)
 
+    def test_lockprobe_decoder_reads_the_core_instructions(self):
+        from plusra1n import kernel_lockprobe_17 as lp
+        base = 0xfffffff0068c3de4
+        words = [0xd10303ff, 0xa90b7bfd, 0x9102c3fd, 0x39400308, 0x7100291f, 0x54000128,
+                 0x52800022, 0xd2800000, 0x9400da4b, 0xd63f0100, 0xd65f03c0]
+        text = '\n'.join(lp._decode(words, base))
+        self.assertIn('sub sp, sp, #0xc0', text)
+        self.assertIn('stp x29, x30, [sp, #0xb0]', text)
+        self.assertIn('ldrb w8, [x24, #0x0]', text)
+        self.assertIn('cmp w8, #0xa', text)
+        self.assertIn('b.hi 0xfffffff0068c3e1c', text)      # pc(0x..df8)+0x24
+        self.assertIn('mov w2, #0x1', text)
+        self.assertIn('mov x0, #0x0', text)
+        self.assertIn('bl  0xfffffff0068fa730', text)        # pc(0x..e04)+0xda4b*4
+        self.assertIn('blr x8', text)
+        self.assertIn('ret', text.split(chr(10))[-1])
+
     def test_lockprobe_func_range_bounds_a_function_between_rets(self):
         import struct
         from plusra1n import kernel_lockprobe_17 as lp

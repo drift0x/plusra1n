@@ -159,6 +159,104 @@ def _func_range(kc: KC, site: int, cap=0x1200):
     return base_pc + 4 * start, base_pc + 4 * (stop + 1)
 
 
+def _decode(words, base: int) -> list:
+    """A small built-in AArch64 disassembler, enough to read control flow, immediates and return values (so the probe
+    never depends on the Mac's toolchain). Unknown encodings print as .word. Covers: RET/BR/BLR, B/BL, B.cond,
+    CBZ/CBNZ, TBZ/TBNZ, ADRP, ADD/SUB(imm), MOVZ/MOVN/MOVK, ORR(mov reg), CMP/CMN(imm), CSEL/CSET, LDR/STR(uimm),
+    LDRB/STRB(uimm), NOP."""
+    conds = ['eq', 'ne', 'hs', 'lo', 'mi', 'pl', 'vs', 'vc', 'hi', 'ls', 'ge', 'lt', 'gt', 'le', 'al', 'nv']
+    out = []
+    for i, w in enumerate(words):
+        pc = base + 4 * i
+        d, n, m = w & 31, (w >> 5) & 31, (w >> 16) & 31
+        sf = 'x' if w & 0x80000000 else 'w'
+        s = f'.word {w:#010x}'
+        def sx(v, bits):
+            return v - (1 << bits) if v & (1 << (bits - 1)) else v
+        def rn(r):            # x31 is the stack pointer in add/sub/ldr/str contexts
+            return 'sp' if r == 31 else f'{sf}{r}'
+        if w & 0x3a000000 == 0x28000000 and w & 0x3e000000 in (0x28000000, 0x2c000000):  # LDP/STP
+            scale = 8 if w & 0x80000000 else 4
+            imm = sx((w >> 15) & 0x7f, 7) * scale
+            rt, rt2, rb = 'x' if w & 0x80000000 else 'w', (w >> 10) & 31, 'sp' if n == 31 else f'x{n}'
+            s = f'{"ldp" if (w >> 22) & 1 else "stp"} {rt}{d}, {rt}{rt2}, [{rb}, #{imm:#x}]'
+        elif w == 0xd503201f:
+            s = 'nop'
+        elif w == 0xd65f03c0:
+            s = 'ret'
+        elif w & 0xfffffc1f == 0xd61f0000:
+            s = f'br  x{n}'
+        elif w & 0xfffffc1f == 0xd63f0000:
+            s = f'blr x{n}'
+        elif w & 0x7c000000 == 0x14000000:                       # B / BL
+            off = sx(w & 0x3ffffff, 26) * 4
+            s = f'{"bl" if w & 0x80000000 else "b"}  {pc + off:#x}'
+        elif w & 0xff000010 == 0x54000000:                       # B.cond
+            off = sx((w >> 5) & 0x7ffff, 19) * 4
+            s = f'b.{conds[w & 15]} {pc + off:#x}'
+        elif w & 0x7e000000 == 0x34000000:                       # CBZ/CBNZ
+            off = sx((w >> 5) & 0x7ffff, 19) * 4
+            op = 'cbnz' if w & 0x01000000 else 'cbz'
+            rs = 'x' if w & 0x80000000 else 'w'
+            s = f'{op} {rs}{d}, {pc + off:#x}'
+        elif w & 0x7e000000 == 0x36000000:                       # TBZ/TBNZ
+            off = sx((w >> 5) & 0x3fff, 14) * 4
+            bit = ((w >> 31) << 5) | ((w >> 19) & 31)
+            op = 'tbnz' if w & 0x01000000 else 'tbz'
+            s = f'{op} w{d}, #{bit}, {pc + off:#x}'
+        elif w & 0x9f000000 == 0x90000000:                       # ADRP
+            tgt = _adrp_add([w], 0, pc)
+            s = f'adrp x{d}, {tgt:#x}'
+        elif w & 0x7f800000 == 0x11000000 or w & 0x7f800000 == 0x51000000:   # ADD/SUB imm
+            imm = (w >> 10) & 0xfff
+            if (w >> 22) & 1:
+                imm <<= 12
+            op = 'sub' if w & 0x40000000 else 'add'
+            s = f'{op} {rn(d)}, {rn(n)}, #{imm:#x}'
+        elif w & 0x7f800000 == 0x71000000 or w & 0x7f800000 == 0x31000000:   # SUBS/ADDS imm (CMP/CMN when d==31)
+            imm = (w >> 10) & 0xfff
+            if (w >> 22) & 1:
+                imm <<= 12
+            op = ('cmp' if w & 0x40000000 else 'cmn') if d == 31 else ('subs' if w & 0x40000000 else 'adds')
+            s = f'{op} {sf}{n}, #{imm:#x}' if d == 31 else f'{op} {sf}{d}, {sf}{n}, #{imm:#x}'
+        elif w & 0x7f800000 == 0x52800000 or w & 0x7f800000 == 0x12800000:   # MOVZ / MOVN
+            imm = (w >> 5) & 0xffff
+            shift = ((w >> 21) & 3) * 16
+            val = (imm << shift)
+            if w & 0x40000000 == 0 and (w & 0x20000000):          # MOVZ has bit30..29 = 10; MOVN = 00
+                pass
+            movn = (w & 0x60000000) == 0x00000000
+            val = (~(imm << shift)) & ((1 << (64 if sf == 'x' else 32)) - 1) if movn else val
+            s = f'{"movn" if movn else "mov"} {sf}{d}, #{val:#x}'
+        elif w & 0x7f800000 == 0x72800000:                        # MOVK
+            imm = (w >> 5) & 0xffff
+            shift = ((w >> 21) & 3) * 16
+            s = f'movk {sf}{d}, #{imm:#x}, lsl #{shift}'
+        elif w & 0x7fe00000 == 0x2a000000:                        # ORR (shifted reg) — mov reg when n==31
+            s = f'mov {sf}{d}, {sf}{m}' if n == 31 else f'orr {sf}{d}, {sf}{n}, {sf}{m}'
+        elif w & 0x1fe00000 == 0x1a800000:                        # CSEL/CSINC/CSET family
+            cond = conds[(w >> 12) & 15]
+            if (w >> 10) & 1 and m == 31 and n == 31:
+                s = f'cset {sf}{d}, {conds[((w >> 12) & 15) ^ 1]}'
+            else:
+                op = 'csinc' if (w >> 10) & 1 else 'csel'
+                s = f'{op} {sf}{d}, {sf}{n}, {sf}{m}, {cond}'
+        elif w & 0xbfc00000 == 0xb9400000:                        # LDR (uimm, 32/64)
+            imm = ((w >> 10) & 0xfff) << (3 if w & 0x40000000 else 2)
+            s = f'ldr {sf}{d}, [x{n}, #{imm:#x}]'
+        elif w & 0xbfc00000 == 0xb9000000:                        # STR (uimm)
+            imm = ((w >> 10) & 0xfff) << (3 if w & 0x40000000 else 2)
+            s = f'str {sf}{d}, [x{n}, #{imm:#x}]'
+        elif w & 0xffc00000 == 0x39400000:                        # LDRB
+            imm = (w >> 10) & 0xfff
+            s = f'ldrb w{d}, [x{n}, #{imm:#x}]'
+        elif w & 0xffc00000 == 0x39000000:                        # STRB
+            imm = (w >> 10) & 0xfff
+            s = f'strb w{d}, [x{n}, #{imm:#x}]'
+        out.append(f'  {pc:#011x}: {w:08x}  {s}')
+    return out
+
+
 def _disassemble(kc: KC, entry: int, end: int):
     """Disassemble [entry, end) with the Mac's llvm-objdump. Extracts the raw bytes and disassembles them as a flat
     aarch64 blob (-b binary -m aarch64 --adjust-vma), which sidesteps every Mach-O section/address-filter quirk, so
@@ -258,14 +356,9 @@ def probe(project: Project, out: Path | None = None) -> Path:
             entry, end = rng
             lines.append(f'---- {func} @ {entry:#011x} .. {end:#011x} ({(end - entry) // 4} instructions) '
                          f'[from site {site:#x}]')
-            text = _disassemble(kc, entry, end)
-            if text:
-                disasm_ok = True
-                lines += ['  ' + l for l in text]
-            else:
-                disasm_ok = disasm_ok or False
-                lines.append('  (no llvm-objdump on this Mac; raw words follow)')
-                lines += _raw_hex(kc, entry, end)
+            base_pc, words = _exec_segment_for(kc, entry)
+            disasm_ok = True
+            lines += _decode(words[(entry - base_pc) // 4:(end - base_pc) // 4], entry)
     if disasm_ok is False:
         lines.insert(len(lines) - 0, '  NOTE: install Xcode command line tools for real disassembly (xcode-select --install).')
 
