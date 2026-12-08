@@ -270,7 +270,13 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     """INSTALL_PLAN.md M6: boot iOS 17 from disk1s8. Kernel, devicetree, SEP and iBSS come from the iOS 17 kernel-swap
     bundle built with the current e3 kernel (the same builder the RAM-only iOS 17 tests use); the iBEC gets the
     full-system arguments (rd=disk1s8) plus the iOS 17 iBEC patches; the trust cache is the merged OS + SystemOS + AppOS
-    cache plus the first-boot programs' cdhashes. Mac only."""
+    cache plus the first-boot programs' cdhashes. Mac only.
+
+    With --replace, rebuild the iOS 17 kernel first (under the kernel target) with the storage profile — e3 + PMU +
+    SN2400 + charging + GPU + GPU shims + display d5b, userland 17, sep-unlock on by default. This guarantees that
+    every `build ios17 --replace` on the storage profile tests the current source of the kernel patches; without it,
+    step 2 would silently reuse whatever kernel was last built (which is why three boots on 2026-12-07 ran
+    pre-lockstate kernels)."""
     import shutil
     import tempfile
     from .install_media17 import media_folder17
@@ -280,6 +286,13 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     from .trustcache import merge_trustcaches
     from .img4 import split_image
     other = kernel_project(project)
+    if replace:
+        from .kernel_ios17 import build_ios17_kernel
+        from .console import say
+        say(f"Rebuilding iOS 17 kernel under {other.target} with the storage profile "
+            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5b, userland 17, sep-unlock on)…", 'info')
+        build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
+                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY)
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
