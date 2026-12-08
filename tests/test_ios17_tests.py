@@ -115,7 +115,7 @@ class KernelPatchStampTests(unittest.TestCase):
         self.assertIn('rootful 3 sites', joined)
         self.assertIn('sep-unlock 2 sites', joined)
         self.assertIn('pcie', joined)
-        self.assertTrue(any('every patch above is LIVE' in ln for ln in lines), lines)
+        self.assertTrue(any('Booted kernel matches this build' in ln for ln in lines), lines)
 
     def test_stale_bundle_warns_old_kernel_booted(self):
         rec = {'format': 'lzss', 'trailer': 'monitor16',

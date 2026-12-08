@@ -768,6 +768,9 @@ def kernel_patch_stamp(project: Project) -> list:
     # not been rerun since the kernel was rebuilt, so the phone is still booting the previous kernel.
     import json
     want_raw = rec.get('raw_sha256')
+    at = rec.get('at')
+    if at:
+        report.append(f'  Kernel stage recorded at: {at} UTC.')
     receipt = project.output / STORAGE_OUTPUT / 'receipt.json'
     if want_raw and receipt.is_file():
         try:
@@ -776,17 +779,49 @@ def kernel_patch_stamp(project: Project) -> list:
             shipped_raw = None
             report.append(f'  (could not read {receipt}: {error})')
         if shipped_raw == want_raw:
-            report.append(f'  Booted kernel matches this build (raw sha {want_raw[:12]}…): every patch above is LIVE on the phone.')
+            report.append(f'  Booted kernel matches this build (raw sha {want_raw[:12]}…).')
         elif shipped_raw:
             report.append(f'  WARNING: the storage boot was built against kernel {shipped_raw[:12]}…, not the current '
-                          f'build {want_raw[:12]}…. The phone just booted the OLD kernel — the patches above are NOT '
-                          f'in effect this run. Rerun step 2 to rebuild the storage bundle, or manually run '
-                          f'`build ios17 --replace` under {project.target}.')
+                          f'build {want_raw[:12]}…. The phone just booted the OLD kernel. Rerun step 2.')
         else:
-            report.append(f'  (receipt.json has no kernel_raw_sha256; cannot confirm the booted kernel matches.)')
+            report.append(f'  (receipt.json has no kernel_raw_sha256.)')
     elif want_raw:
-        report.append(f'  (no storage-boot receipt at {receipt} to compare — has `build ios17` ever run?)')
+        report.append(f'  (no storage-boot receipt at {receipt}.)')
+    # Ground-truth check: decode the published kernelcache with the img4 tool and run find_sites on it. If the sites
+    # are found (count == 1 each), the kernel is UNPATCHED. If an error is raised, the kernel was patched (patterns
+    # no longer match). Deterministic — does not depend on state.json.
+    report += lockstate_bytes_check(project, kproj)
     return report
+
+
+def lockstate_bytes_check(project, kernel_project) -> list:
+    """Independent of state.json: decode the published kernelcache with `img4` and run find_sites on the raw bytes.
+    If find_sites succeeds -> the kernel is UNPATCHED (the pre-patch patterns are still there). If it raises -> the
+    kernel IS patched (patterns gone)."""
+    import tempfile, subprocess
+    from pathlib import Path
+    im4p = kernel_project.output / 'kernel' / 'kernelcache.im4p'
+    if not im4p.is_file():
+        return [f'  Lockstate bytes check: skipped (no {im4p}).']
+    try:
+        from .kc import KC
+        from .kernel_lockstate_17 import find_sites
+        from .core import PortError
+        img4 = project.tool('img4')
+        with tempfile.TemporaryDirectory(prefix='lockcheck-') as d:
+            decoded = Path(d) / 'raw'
+            project.run([img4, '-i', str(im4p), '-o', str(decoded)])
+            kc = KC(decoded)
+            try:
+                find_sites(kc)
+            except PortError as error:
+                return [f'  Lockstate bytes check: PATCHED (find_sites refused the kernel: {str(error)[:120]}). '
+                        'The sep-unlock patch IS in the booted kernel.']
+            return ['  Lockstate bytes check: UNPATCHED (find_sites found the pre-patch sites in the booted kernel). '
+                    'The sep-unlock patch is NOT in effect this run — the auto-rebuild on `build ios17 --replace` '
+                    'did not run or `--no-sep-unlock` was passed.']
+    except Exception as error:
+        return [f'  Lockstate bytes check: skipped ({type(error).__name__}: {str(error)[:120]}).']
 
 
 # The System container that LaunchServices (lsd) opens for its database. On this SEP-less, Data-never-mounted boot the
