@@ -336,6 +336,48 @@ class Ios17LockProbeTests(unittest.TestCase):
         self.assertTrue(any('<== ADRP' in line for line in block))
 
 
+class Ios17AksProbeTests(unittest.TestCase):
+    def test_movz_movk_immediate_decoders(self):
+        from plusra1n import kernel_aksprobe_17 as ap
+        movz = 0x52800000 | (0x2d8 << 5) | 8          # movz w8, #0x2d8
+        movk = 0x72800000 | (1 << 21) | (0xe000 << 5) | 8  # movk w8, #0xe000, lsl #16
+        self.assertEqual(ap._movz_imm(movz), (0x2d8, 8))
+        self.assertEqual(ap._movk_imm(movk), (0xe000, 8))
+        self.assertIsNone(ap._movz_imm(movk))          # movk is not movz
+        self.assertIsNone(ap._movk_imm(movz))          # movz is not movk (lsl#16)
+        self.assertIsNone(ap._movz_imm(0xD65F03C0))    # ret
+
+    def test_find_error_code_sites_pairs_movz_then_movk(self):
+        import struct
+        from plusra1n import kernel_aksprobe_17 as ap
+        base = 0xfffffff007100000
+        movz = 0x52800000 | (0x2d8 << 5) | 8
+        movk = 0x72800000 | (1 << 21) | (0xe000 << 5) | 8
+        # One real pair at index 2; a lone movz (wrong imm) that must NOT match at index 5.
+        wrong = 0x52800000 | (0x2d9 << 5) | 8
+        words = [0xD503201F, 0xD503201F, movz, movk, 0xD65F03C0, wrong, 0xD65F03C0]
+
+        class FakeKC:
+            kexts = {}
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        sites = ap._find_error_code_sites(FakeKC())
+        self.assertEqual(sites, [base + 2 * 4])
+
+    def test_aksprobe_is_read_only_and_wired(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        raw = root.joinpath('src/plusra1n/kernel_aksprobe_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn('SEP is not booted', raw)
+        cli = root.joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-aksprobe'", cli)
+
+
 class Ios17LockStatePatchTests(unittest.TestCase):
     def _kc(self, words, base=0xfffffff007000000):
         import struct
