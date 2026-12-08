@@ -728,6 +728,79 @@ def spindump_process(text: str, name='SpringBoard', limit=60) -> list:
     return out
 
 
+def kernel_patch_stamp(project: Project) -> list:
+    """What the last kernel build on this Mac put in the kernelcache, and whether the kernelcache that the boot sends
+    still matches that build. This is the one thing every system check used to leave ambiguous: a boot sends a
+    kernelcache that was built earlier, so identical crash behaviour tells us nothing unless we know the patched
+    kernel is the one that actually ran. Reads the recorded 'kernel' stage (state.json) and re-hashes the published
+    kernelcache.im4p; nothing here touches the phone."""
+    state = project.read_state().get('stages', {})
+    rec = state.get('kernel')
+    if not rec:
+        return ['Kernel build: NO record in state.json — this Mac has not built the iOS 17 kernel, so the booted '
+                'kernel is whatever was there before and the patch state is unknown.']
+    parts = [f"{rec.get('format', '?')}/{rec.get('trailer', '?')}"]
+
+    def _sites(key):
+        sub = rec.get(key)
+        if isinstance(sub, dict) and isinstance(sub.get('sites'), list):
+            return len(sub['sites'])
+        return None
+
+    rootful, lockstate = _sites('rootful'), _sites('lockstate')
+    parts.append(f'rootful {rootful} sites' if rootful is not None else 'rootful OFF')
+    parts.append(f'sep-unlock {lockstate} sites' if lockstate is not None
+                 else 'sep-unlock OFF (built with --no-sep-unlock or an older build)')
+    for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
+        if rec.get(key):
+            parts.append(label)
+    report = ['Kernel build (what the boot sends): ' + ' · '.join(parts) + '.']
+
+    want = rec.get('im4p_sha256')
+    published = project.output / 'kernel' / 'kernelcache.im4p'
+    if want and published.is_file():
+        have = sha256(published)
+        if have == want:
+            report.append(f'  Booted kernelcache matches the recorded build (sha {have[:12]}…): the patch above is live.')
+        else:
+            report.append(f'  WARNING: the published kernelcache.im4p (sha {have[:12]}…) does NOT match the recorded '
+                           f'build (sha {want[:12]}…). The boot may be sending a stale kernel — rebuild before trusting '
+                           'this run.')
+    elif want:
+        report.append('  (could not find the published kernelcache.im4p to confirm it matches the record.)')
+    return report
+
+
+# The System container that LaunchServices (lsd) opens for its database. On this SEP-less, Data-never-mounted boot the
+# container tree lives on the earlyboot RAM tmpfs; the question each run answers is whether this subtree survives past
+# containermanagerd's own first pass (~1 min in) or gets rebuilt without the System container lsd needs.
+FORENSIC_TREES = ('/private/var/mobile/Containers/Data', '/private/var/containers/Data')
+# os_log / launchd lines that explain who creates or refuses the System container and whether the device reads as locked.
+FORENSIC_LOG_TERMS = ('containermanagerd', 'mobile_installation', 'installd', 'MCMContainer', 'System container',
+                      'deviceLockState', 'lockState', 'keybag', 'launchservices', 'LaunchServices')
+
+
+def system_container_forensics(phone) -> tuple:
+    """Read-only capture aimed at the real wall: the full, timestamped container-data trees (not the 80-line head the
+    overview prints) and the log lines about who builds/refuses the System container. Returns (report lines, saved
+    blobs). Never writes to the phone."""
+    report, saved = [], {}
+    for tree in FORENSIC_TREES:
+        _, listing = phone.sh(f'ls -laR {tree} 2>&1 | head -n 200', 30)
+        saved[f'tree{tree.replace("/", "_")}'] = listing
+    data = saved.get('tree_private_var_mobile_Containers_Data', '')
+    has_system = bool(re.search(r'(^|/)System\b', data, re.M)) or '/System:' in data
+    report.append('System container under mobile/Containers/Data: ' + ('present in the tree' if has_system
+                  else 'ABSENT — lsd has no System container to open its LaunchServices database in.'))
+    pattern = '|'.join(FORENSIC_LOG_TERMS)
+    _, logs = phone.sh(f"grep -h -iE '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | tail -n 60", 40)
+    saved['container-logs'] = logs
+    picked = [ln.strip() for ln in logs.splitlines() if ln.strip()]
+    report.append(f'Container / lock-state log lines: {len(picked)} found' + (':' if picked else ' (none).'))
+    report += ['  ' + ln[:200] for ln in picked[-18:]]
+    return report, saved
+
+
 def system_check(project: Project, port=2222, wait=180):
     """After the iOS 17 storage boot: which home-screen services are crash-looping (launchd log), why pkd / lsd /
     SpringBoard crashed (their newest crash reports), which container directories exist and whether
@@ -756,6 +829,7 @@ def system_check(project: Project, port=2222, wait=180):
         bootargs = phone.sh('sysctl -n kern.bootargs', 10)[1].strip()
         saved['bootargs'], saved['mount'] = bootargs, phone.sh('mount', 10)[1]
         report.append('Boot args: ' + (bootargs[:220] or '(empty answer)'))
+        report += kernel_patch_stamp(project)
         if not ram:
             report.append(f'Could not use {RAM_TMP} (exit {rc_tmp}): {out_tmp.strip()[:200] or "no output"}. '
                           'So no stackshot and no earlyboot lines this time.')
@@ -789,6 +863,11 @@ def system_check(project: Project, port=2222, wait=180):
                                                        '(it may have scrolled out of the buffer).'))
         report += ['  ' + line.strip()[:160] for line in earlyboot[:10]]
 
+        # Forensics on the real wall: the full container-data trees and who builds/refuses the System container.
+        fr_report, fr_saved = system_container_forensics(phone)
+        report += fr_report
+        saved.update(fr_saved)
+
         # 2. Crash loops from launchd's own log.
         pattern = '|'.join(WATCHED)
         _, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 4000", 60)
@@ -806,7 +885,7 @@ def system_check(project: Project, port=2222, wait=180):
             if newest:
                 rc, body = phone.sh(f'cat {CRASH_DIRS[0]}/{newest} 2>/dev/null || cat {CRASH_DIRS[1]}/{newest}', 30)
                 saved[f'crash-{newest}'] = body
-                reasons[name] = (newest, crash_reason(body))
+                reasons[name] = (newest, crash_reason(body, frames=14))
 
         # 4. SpringBoard: still running? And a stackshot of what its threads wait on.
         springboard = None
