@@ -268,20 +268,6 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             rootful_path.unlink(missing_ok=True)
             say(f"e3 rootful (sealed-root): {len(rootful_record['sites'])} sites "
                 f"({', '.join(s['id'] for s in rootful_record['sites'])}).", 'info')
-        # F4 (2026-12-07 stackshot): SEP-less boot reports deviceLockState=Locked, so containermanagerd never hands out
-        # data containers and lsd/SpringBoard wait forever. On this boot /var is RAM tmpfs and Data is never mounted, so
-        # only the reported state gates the waiters. Force ACM _currentDeviceStateFromKeybag to report Unlocked (0).
-        # UNPROVEN: whether this reaches the home screen is what the boot test decides. e3 only, after rootful.
-        lockstate_record = None
-        if pcie == 'e3' and sep_unlock:
-            from .kernel_lockstate_17 import apply_lockstate_17, find_sites as lockstate_sites
-            ls_path = work / 'lockstate-input.raw'
-            ls_path.write_bytes(patched)
-            ls_kc = KC(ls_path)
-            patched, lockstate_record = apply_lockstate_17(patched, ls_kc, lockstate_sites(ls_kc))
-            ls_path.unlink(missing_ok=True)
-            say(f"e3 SEP-less device-lock-state: {len(lockstate_record['sites'])} sites forced to Unlocked "
-                f"({', '.join(s['id'] for s in lockstate_record['sites'])}).", 'info')
         # Research (GPU plan, REHOST.md): the phone's 16.7.16 GPU kernel stack (G1-G3, gpu-rehost.json), after the PCIe stage.
         gpu_record = None
         if gpu:
@@ -294,6 +280,22 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         if display:
             from .kernel_display_17 import apply_display_17
             patched, display_record = apply_display_17(project, patched, work, display)
+        # F4 (2026-12-07 stackshot): SEP-less boot reports deviceLockState=Locked, so containermanagerd never hands out
+        # data containers and lsd/SpringBoard wait forever. On this boot /var is RAM tmpfs and Data is never mounted, so
+        # only the reported state gates the waiters. Force ACM _currentDeviceStateFromKeybag to report Unlocked (0).
+        # UNPROVEN: whether this reaches the home screen is what the boot test decides. e3 only. Runs AFTER display so
+        # display-graft.json's input_raw_sha256 check still passes on the pre-lockstate kernel (lockstate only patches
+        # AppleCredentialManager, which the display stages do not touch).
+        lockstate_record = None
+        if pcie == 'e3' and sep_unlock:
+            from .kernel_lockstate_17 import apply_lockstate_17, find_sites as lockstate_sites
+            ls_path = work / 'lockstate-input.raw'
+            ls_path.write_bytes(patched)
+            ls_kc = KC(ls_path)
+            patched, lockstate_record = apply_lockstate_17(patched, ls_kc, lockstate_sites(ls_kc))
+            ls_path.unlink(missing_ok=True)
+            say(f"e3 SEP-less device-lock-state: {len(lockstate_record['sites'])} sites forced to Unlocked "
+                f"({', '.join(s['id'] for s in lockstate_record['sites'])}).", 'info')
         # F1 (2026-12-06 overnight): e3 storage boot without --fb-ladder was blank after bootx (SSH timeout).
         # F0 (same e3, no rootful) had all 36 ladder hooks including io_panic and painted the rootvp panic.
         # Auto-enable the ladder on e3 so the next stop is visible (bands and/or held panic text). GPU/display
