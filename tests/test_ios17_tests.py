@@ -77,41 +77,58 @@ class Ios17TestsTests(unittest.TestCase):
 
 
 class KernelPatchStampTests(unittest.TestCase):
-    def _project(self, state, im4p_bytes=None):
-        tmp = Path(tempfile.mkdtemp())
-        project = FakeProject(tmp, state)
-        if im4p_bytes is not None:
-            (project.output / 'kernel' / 'kernelcache.im4p').write_bytes(im4p_bytes)
-        return project
+    """The stamp bridges two projects: the booting target (20B82) reads the kernel record from the kernel target
+    (21H461) and compares to the storage-boot receipt that the 20B82 side published. These tests stub the two
+    projects and their state/receipt files, without touching core.Project."""
+
+    def _env(self, kernel_rec, receipt_raw_sha=None):
+        root = Path(tempfile.mkdtemp())
+        # The target that runs ios17-test system (the 20B82 side).
+        boot_project = FakeProject(root / 'boot', state={'schema': 1, 'stages': {}})
+        # The target the kernel is recorded under (the 21H461 side).
+        kernel_project = FakeProject(root / 'kernel',
+                                     state={'schema': 1, 'stages': ({'kernel': kernel_rec} if kernel_rec else {})})
+        kernel_project.target = 'n66ap-21H461'
+        boot_project.target = 'n66ap-20B82'
+        # The storage-boot receipt lives on the boot side (STORAGE_OUTPUT = 'ios17-storage').
+        if receipt_raw_sha is not None:
+            folder = boot_project.output / 'ios17-storage'
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / 'receipt.json').write_text(json.dumps({'kernel_raw_sha256': receipt_raw_sha}))
+        # Patch kernel_project() for this call.
+        import plusra1n.boot17 as boot17
+        self._orig_kernel_project = boot17.kernel_project
+        boot17.kernel_project = lambda p, _kp=kernel_project: _kp
+        self.addCleanup(lambda: setattr(boot17, 'kernel_project', self._orig_kernel_project))
+        return boot_project
 
     def test_no_record_is_called_out(self):
-        lines = t.kernel_patch_stamp(self._project({'schema': 1, 'stages': {}}))
-        self.assertTrue(any('NO record' in ln for ln in lines))
+        lines = t.kernel_patch_stamp(self._env(None))
+        self.assertTrue(any('NO record' in ln for ln in lines), lines)
 
-    def test_match_confirms_patch_is_live(self):
-        payload = b'kernelcache-bytes'
-        digest = hashlib.sha256(payload).hexdigest()
-        state = {'stages': {'kernel': {'format': 'lzss', 'trailer': 'monitor16', 'im4p_sha256': digest,
-                                       'rootful': {'sites': [1, 2, 3]}, 'lockstate': {'sites': [1, 2]},
-                                       'pcie': {'mode': 'e3'}}}}
-        lines = t.kernel_patch_stamp(self._project(state, payload))
+    def test_match_confirms_patches_are_live(self):
+        raw = hashlib.sha256(b'the-booted-kernel').hexdigest()
+        rec = {'format': 'lzss', 'trailer': 'monitor16', 'raw_sha256': raw,
+               'rootful': {'sites': [1, 2, 3]}, 'lockstate': {'sites': [1, 2]}, 'pcie': {'variant': 'e3'}}
+        lines = t.kernel_patch_stamp(self._env(rec, receipt_raw_sha=raw))
         joined = '\n'.join(lines)
         self.assertIn('rootful 3 sites', joined)
         self.assertIn('sep-unlock 2 sites', joined)
         self.assertIn('pcie', joined)
-        self.assertTrue(any('matches the recorded build' in ln and 'live' in ln for ln in lines))
+        self.assertTrue(any('every patch above is LIVE' in ln for ln in lines), lines)
 
-    def test_mismatch_warns_of_stale_kernel(self):
-        state = {'stages': {'kernel': {'format': 'lzss', 'trailer': 'monitor16',
-                                       'im4p_sha256': hashlib.sha256(b'the-build').hexdigest(),
-                                       'lockstate': {'sites': [1, 2]}}}}
-        lines = t.kernel_patch_stamp(self._project(state, b'a-different-kernel'))
-        self.assertTrue(any('WARNING' in ln and 'does NOT match' in ln for ln in lines))
+    def test_stale_bundle_warns_old_kernel_booted(self):
+        rec = {'format': 'lzss', 'trailer': 'monitor16',
+               'raw_sha256': hashlib.sha256(b'new').hexdigest(),
+               'lockstate': {'sites': [1, 2]}}
+        lines = t.kernel_patch_stamp(self._env(rec, receipt_raw_sha=hashlib.sha256(b'old').hexdigest()))
+        joined = '\n'.join(lines)
+        self.assertIn('WARNING', joined)
+        self.assertIn('OLD kernel', joined)
 
     def test_sep_unlock_off_is_reported(self):
-        state = {'stages': {'kernel': {'format': 'lzss', 'trailer': 'monitor16',
-                                       'im4p_sha256': hashlib.sha256(b'x').hexdigest()}}}
-        lines = t.kernel_patch_stamp(self._project(state, b'x'))
+        rec = {'format': 'lzss', 'trailer': 'monitor16', 'raw_sha256': hashlib.sha256(b'x').hexdigest()}
+        lines = t.kernel_patch_stamp(self._env(rec, receipt_raw_sha=hashlib.sha256(b'x').hexdigest()))
         self.assertTrue(any('sep-unlock OFF' in ln for ln in lines))
 
 

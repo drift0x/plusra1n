@@ -52,8 +52,11 @@ struct PortTarget: Identifiable, Hashable {
                            EngineCall(build: "21H461", arguments: ["install17", "patches"])]),
         PortTarget(id: "21H461-full", version: "iOS 17.7.11", kind: "Full system · step 2: boot (SEP-less)", donor: "iPad 6 (iPad7,5)", status: .testing,
                    engineBuild: "20B82", bootCommand: ["boot", "ios17"],
-                   note: "Builds the iOS 17 storage boot on the Mac, then boots the installed iOS 17 from the phone's storage. Storage stays read-only and Data is never mounted; no Secure Enclave, nothing saved between boots. Not booting to the home screen yet: run step 1 first after any fix.",
-                   prepare: [EngineCall(build: "20B82", arguments: ["build", "ios17", "--replace"]),
+                   note: "Rebuilds the iOS 17 kernel (with the current patches), then builds the storage boot and boots the installed iOS 17 from the phone's storage. Storage stays read-only and Data is never mounted; no Secure Enclave, nothing saved between boots. Not booting to the home screen yet.",
+                   prepare: [EngineCall(build: "21H461", arguments: ["ios17-kernel", "--userland", "17", "--pcie", "e3",
+                                                                      "--pmu", "--sn2400", "--charging",
+                                                                      "--gpu", "--gpu-shims", "--display", "d5b"]),
+                             EngineCall(build: "20B82", arguments: ["build", "ios17", "--replace"]),
                              EngineCall(build: "20B82", arguments: ["boot", "ios17", "--plan"])],
                    // Read-only: about 3 minutes after the boot, which services are crash-looping and whether SpringBoard
                    // stayed up (shown in the Log; saved under work/).

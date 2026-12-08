@@ -729,16 +729,23 @@ def spindump_process(text: str, name='SpringBoard', limit=60) -> list:
 
 
 def kernel_patch_stamp(project: Project) -> list:
-    """What the last kernel build on this Mac put in the kernelcache, and whether the kernelcache that the boot sends
-    still matches that build. This is the one thing every system check used to leave ambiguous: a boot sends a
-    kernelcache that was built earlier, so identical crash behaviour tells us nothing unless we know the patched
-    kernel is the one that actually ran. Reads the recorded 'kernel' stage (state.json) and re-hashes the published
-    kernelcache.im4p; nothing here touches the phone."""
-    state = project.read_state().get('stages', {})
-    rec = state.get('kernel')
+    """What the last kernel build on this Mac put in the kernelcache, and whether the kernelcache the boot actually
+    shipped to the phone matches that build. This answers the one thing every earlier system check left ambiguous:
+    step 2 doesn't rebuild the kernel (it reuses the one `ios17-kernel` built under the iOS 17 kernel target), so
+    identical crash behaviour tells us nothing unless we know the patched kernel is the one that ran. Reads the
+    recorded 'kernel' stage from the iOS 17 kernel target (not the 20B82 target that runs this check) and compares
+    the kernelcache.img4 that shipped in the storage-boot bundle to that build's hash. Nothing touches the phone."""
+    # The kernel target: the project that `ios17-kernel` writes to. Same mapping build_storage17 uses.
+    from .boot17 import kernel_project, OUTPUT as STORAGE_OUTPUT
+    try:
+        kproj = kernel_project(project)
+    except Exception as error:
+        return [f'Kernel build: (could not resolve kernel target: {error})']
+    rec = kproj.read_state().get('stages', {}).get('kernel')
     if not rec:
-        return ['Kernel build: NO record in state.json — this Mac has not built the iOS 17 kernel, so the booted '
-                'kernel is whatever was there before and the patch state is unknown.']
+        return [f'Kernel build: NO record in {kproj.target}/work/state.json — the iOS 17 kernel has never been built '
+                'on this Mac, so the booted kernelcache is whatever was there before. Run step 2 to rebuild (the '
+                'ios17-kernel step is now part of its prepare).']
     parts = [f"{rec.get('format', '?')}/{rec.get('trailer', '?')}"]
 
     def _sites(key):
@@ -750,24 +757,35 @@ def kernel_patch_stamp(project: Project) -> list:
     rootful, lockstate = _sites('rootful'), _sites('lockstate')
     parts.append(f'rootful {rootful} sites' if rootful is not None else 'rootful OFF')
     parts.append(f'sep-unlock {lockstate} sites' if lockstate is not None
-                 else 'sep-unlock OFF (built with --no-sep-unlock or an older build)')
+                 else 'sep-unlock OFF (built with --no-sep-unlock or before the patch landed)')
     for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
         if rec.get(key):
             parts.append(label)
-    report = ['Kernel build (what the boot sends): ' + ' · '.join(parts) + '.']
+    report = [f'Kernel build ({kproj.target}): ' + ' · '.join(parts) + '.']
 
-    want = rec.get('im4p_sha256')
-    published = project.output / 'kernel' / 'kernelcache.im4p'
-    if want and published.is_file():
-        have = sha256(published)
-        if have == want:
-            report.append(f'  Booted kernelcache matches the recorded build (sha {have[:12]}…): the patch above is live.')
+    # The storage-boot bundle's receipt.json records the kernel_raw_sha256 it was built against. Compare to this
+    # kernel build's raw_sha256: equal -> the booted kernel IS this build; different -> step 2's `build ios17` has
+    # not been rerun since the kernel was rebuilt, so the phone is still booting the previous kernel.
+    import json
+    want_raw = rec.get('raw_sha256')
+    receipt = project.output / STORAGE_OUTPUT / 'receipt.json'
+    if want_raw and receipt.is_file():
+        try:
+            shipped_raw = json.loads(receipt.read_text()).get('kernel_raw_sha256')
+        except Exception as error:
+            shipped_raw = None
+            report.append(f'  (could not read {receipt}: {error})')
+        if shipped_raw == want_raw:
+            report.append(f'  Booted kernel matches this build (raw sha {want_raw[:12]}…): every patch above is LIVE on the phone.')
+        elif shipped_raw:
+            report.append(f'  WARNING: the storage boot was built against kernel {shipped_raw[:12]}…, not the current '
+                          f'build {want_raw[:12]}…. The phone just booted the OLD kernel — the patches above are NOT '
+                          f'in effect this run. Rerun step 2 to rebuild the storage bundle, or manually run '
+                          f'`build ios17 --replace` under {project.target}.')
         else:
-            report.append(f'  WARNING: the published kernelcache.im4p (sha {have[:12]}…) does NOT match the recorded '
-                           f'build (sha {want[:12]}…). The boot may be sending a stale kernel — rebuild before trusting '
-                           'this run.')
-    elif want:
-        report.append('  (could not find the published kernelcache.im4p to confirm it matches the record.)')
+            report.append(f'  (receipt.json has no kernel_raw_sha256; cannot confirm the booted kernel matches.)')
+    elif want_raw:
+        report.append(f'  (no storage-boot receipt at {receipt} to compare — has `build ios17` ever run?)')
     return report
 
 
