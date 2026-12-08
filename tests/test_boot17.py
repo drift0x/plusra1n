@@ -282,7 +282,7 @@ class Ios17LockProbeTests(unittest.TestCase):
             def ksegments(self, name): return []
             def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
         site = base + 4 * 3      # the <site> instruction, inside the function
-        entry, end = lp._func_range(FakeKC(), [site])
+        entry, end = lp._func_range(FakeKC(), site)
         self.assertEqual(entry, base + 4 * 1)        # just after the leading RET
         self.assertEqual(end, base + 4 * 6)          # just past the function's own RET
         self.assertEqual((end - entry) // 4, 5)

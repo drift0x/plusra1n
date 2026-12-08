@@ -142,37 +142,52 @@ def _exec_segment_for(kc: KC, va: int):
     return None, None
 
 
-def _func_range(kc: KC, sites: list, cap=0x1000):
-    """[entry, end) of the function containing the given xref sites: back from the lowest site to just after the previous
-    RET, forward from the highest site to just after the next RET. Capped so a missed boundary can't dump the world."""
-    base_pc, words = _exec_segment_for(kc, min(sites))
+def _func_range(kc: KC, site: int, cap=0x1200):
+    """[entry, end) of the ONE function containing `site`: back from the site to just after the previous RET (the
+    prologue), forward from there to the function's first RET. Capped so a missed boundary can't dump the world. Takes a
+    single site, because a function's name string is often logged from other functions too."""
+    base_pc, words = _exec_segment_for(kc, site)
     if words is None:
         return None
-    lo = (min(sites) - base_pc) // 4
-    hi = (max(sites) - base_pc) // 4
-    start = lo
-    while start > 0 and words[start - 1] != RET and lo - start < cap // 4:
+    i = (site - base_pc) // 4
+    start = i
+    while start > 0 and words[start - 1] != RET and i - start < cap // 4:
         start -= 1
-    stop = hi
-    while stop < len(words) - 1 and words[stop] != RET and stop - hi < cap // 4:
+    stop = start
+    while stop < len(words) - 1 and words[stop] != RET and stop - start < cap // 4:
         stop += 1
     return base_pc + 4 * start, base_pc + 4 * (stop + 1)
 
 
-def _disassemble(raw: Path, entry: int, end: int):
-    """Disassemble [entry, end) of the raw kernel Mach-O with the Mac's llvm-objdump (Xcode tools). Returns text lines,
-    or None when no disassembler is available."""
-    import subprocess
-    for argv in (['xcrun', 'llvm-objdump', '-d', '--macho', f'--start-address={entry:#x}', f'--stop-address={end:#x}',
-                  '--no-show-raw-insn', str(raw)],
-                 ['llvm-objdump', '-d', f'--start-address={entry:#x}', f'--stop-address={end:#x}', str(raw)]):
+def _disassemble(kc: KC, entry: int, end: int):
+    """Disassemble [entry, end) with the Mac's llvm-objdump. Extracts the raw bytes and disassembles them as a flat
+    aarch64 blob (-b binary -m aarch64 --adjust-vma), which sidesteps every Mach-O section/address-filter quirk, so
+    branch targets still read as real kernel addresses. Returns text lines, or None if no disassembler is available."""
+    import subprocess, tempfile, os
+    base_pc, words = _exec_segment_for(kc, entry)
+    if words is None:
+        return ['(range not in an exec segment)']
+    blob = struct.pack(f'<{(end - entry) // 4}I', *words[(entry - base_pc) // 4:(end - base_pc) // 4])
+    fd, path = tempfile.mkstemp(suffix='.bin')
+    try:
+        os.write(fd, blob)
+        os.close(fd)
+        for tool in (['xcrun', 'llvm-objdump'], ['llvm-objdump']):
+            try:
+                out = subprocess.run(tool + ['-D', '-b', 'binary', '-m', 'aarch64', f'--adjust-vma={entry:#x}',
+                                             '--no-show-raw-insn', path],
+                                     capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if out.returncode == 0 and 'ret' in out.stdout:
+                return [l.rstrip() for l in out.stdout.splitlines()
+                        if ':\t' in l or l.strip().endswith('>:')]
+        return None
+    finally:
         try:
-            out = subprocess.run(argv, capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-        if out.returncode == 0 and out.stdout.strip():
-            return [l.rstrip() for l in out.stdout.splitlines() if l.strip()]
-    return None
+            os.unlink(path)
+        except OSError:
+            pass
 
 
 def _raw_hex(kc: KC, entry: int, end: int) -> list:
@@ -228,25 +243,29 @@ def probe(project: Project, out: Path | None = None) -> Path:
     disasm_ok = None
     for func in FUNCS:
         va = next((v for name, v in name_va.items() if name == func), None)
-        sites = [site for site, _ in xrefs.get(va, [])] if va is not None else []
+        sites = sorted(site for site, _ in xrefs.get(va, [])) if va is not None else []
         if not sites:
             lines.append(f'---- {func}: name string not referenced (cannot locate)')
             continue
-        rng = _func_range(kc, sites)
-        if not rng:
-            lines.append(f'---- {func}: could not bound the function')
-            continue
-        entry, end = rng
-        lines.append(f'---- {func}: {entry:#011x} .. {end:#011x} ({(end - entry) // 4} instructions), '
-                     f'{len(sites)} string ref site(s): ' + ', '.join(f'{s:#x}' for s in sorted(sites)))
-        text = _disassemble(raw, entry, end)
-        if text is not None:
-            disasm_ok = True
-            lines += ['  ' + l for l in text]
-        else:
-            disasm_ok = disasm_ok or False
-            lines.append('  (no llvm-objdump on this Mac; raw words follow)')
-            lines += _raw_hex(kc, entry, end)
+        # The name string is logged from several functions; bound each distinct function (sites in different
+        # functions give different ranges) and disassemble each, so the real body is covered wherever it sits.
+        done = set()
+        for site in sites:
+            rng = _func_range(kc, site)
+            if not rng or rng in done:
+                continue
+            done.add(rng)
+            entry, end = rng
+            lines.append(f'---- {func} @ {entry:#011x} .. {end:#011x} ({(end - entry) // 4} instructions) '
+                         f'[from site {site:#x}]')
+            text = _disassemble(kc, entry, end)
+            if text:
+                disasm_ok = True
+                lines += ['  ' + l for l in text]
+            else:
+                disasm_ok = disasm_ok or False
+                lines.append('  (no llvm-objdump on this Mac; raw words follow)')
+                lines += _raw_hex(kc, entry, end)
     if disasm_ok is False:
         lines.insert(len(lines) - 0, '  NOTE: install Xcode command line tools for real disassembly (xcode-select --install).')
 
