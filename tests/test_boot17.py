@@ -377,6 +377,21 @@ class Ios17AksProbeTests(unittest.TestCase):
         cli = root.joinpath('src/plusra1n/cli.py').read_text()
         self.assertIn("'ios17-aksprobe'", cli)
 
+    def test_aksprobe2_is_read_only_and_wired(self):
+        from pathlib import Path
+        from plusra1n import kernel_aksprobe2_17 as ap2
+        self.assertTrue(callable(ap2.probe))
+        root = Path(__file__).resolve().parents[1]
+        raw = root.joinpath('src/plusra1n/kernel_aksprobe2_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn(b'apfs_keybag_load_class_keys', ap2.ANCHORS)
+        self.assertIn(b'aks-cache-device-state', ap2.ANCHORS)
+        cli = root.joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-aksprobe2'", cli)
+
 
 class Ios17LockStatePatchTests(unittest.TestCase):
     def _kc(self, words, base=0xfffffff007000000):

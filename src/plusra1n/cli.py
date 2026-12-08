@@ -115,6 +115,7 @@ def parser():
     i17.add_argument('--port', type=int, default=2222)
     commands.add_parser('ios17-lockprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the keystore lock-state logic (strings + code windows) to work/ios17-lockprobe.txt; no phone, no kernel change')
     commands.add_parser('ios17-aksprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the AppleSEPKeyStore/AKS dispatch, the "SEP not booted" gate and every 0xe00002d8 error-return site to work/ios17-aksprobe.txt; no phone, no kernel change')
+    commands.add_parser('ios17-aksprobe2', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the base-kernel APFS keybag/class-key consumer functions (apfs_keybag_load_class_keys, aks_unwrap_ekwk, ...) and the aks-cache-device-state property to work/ios17-aksprobe2.txt; no phone, no kernel change')
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk); never writes the phone\'s storage')
     t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify', 'system'])
@@ -312,6 +313,9 @@ def main(argv=None):
         elif args.command == 'ios17-aksprobe':
             from .kernel_aksprobe_17 import probe as aksprobe17
             aksprobe17(project)
+        elif args.command == 'ios17-aksprobe2':
+            from .kernel_aksprobe2_17 import probe as aksprobe2_17
+            aksprobe2_17(project)
         elif args.command == 'prepare-install17':
             from .install_media17 import prepare_install17
             prepare_install17(project)
