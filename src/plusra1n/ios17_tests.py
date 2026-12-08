@@ -176,9 +176,9 @@ def build_battery_helper(project: Project) -> Path:
 class Phone:
     """Commands on the booted ramdisk over the USB forward (password login, nothing persistent)."""
 
-    def __init__(self, project: Project, port: int):
+    def __init__(self, project: Project, port: int, *, require_device=True):
         self.project, self.port = project, port
-        self.ssh = SSH(project, port)
+        self.ssh = SSH(project, port, require_device=require_device)
 
     def base(self):
         return [self.project.tool('sshpass'), '-e', 'ssh', *ssh_options(), '-p', str(self.port), 'root@127.0.0.1']
@@ -986,7 +986,9 @@ def system_check(project: Project, port=2222, wait=180):
     time.sleep(wait)
     report, saved = [], {}
     with connect(project, port):
-        phone = Phone(project, port)
+        # Read-only check: skip the DFU device-identity gate so a booted (non-DFU) phone can be read over the open
+        # USB forward without re-entering DFU. The check only reads logs; it never writes storage.
+        phone = Phone(project, port, require_device=False)
         for attempt in range(6):
             rc, text = phone.sh('uname -r', 20)
             if rc == 0 and text.strip():

@@ -75,10 +75,15 @@ def ssh_options():
 
 
 class SSH:
-    def __init__(self, project: Project, port: int, *, system=False):
+    def __init__(self, project: Project, port: int, *, system=False, require_device=True):
         require(1 <= port <= 65535, "Invalid local SSH port.")
         self.project, self.port = project, port
-        project.stage("device")
+        # The device stage records the real phone's identity (ECID/model) and gates every write/boot path.
+        # A read-only diagnostic over an already-open USB forward never writes and never needs that gate, so it may
+        # pass require_device=False to talk to whatever phone is answering on the port (worst case: it reads the
+        # wrong phone's logs — never touches storage). Everything else keeps the strict identity check.
+        if require_device:
+            project.stage("device")
         # All callers address only root@127.0.0.1 through USB forwarding.
         # SSHRD and installed iOS intentionally have different/rebuilt keys.
         # The system argument remains accepted for existing command lines.
