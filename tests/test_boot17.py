@@ -392,6 +392,23 @@ class Ios17AksProbeTests(unittest.TestCase):
         cli = root.joinpath('src/plusra1n/cli.py').read_text()
         self.assertIn("'ios17-aksprobe2'", cli)
 
+    def test_aksprobe3_is_read_only_and_wired(self):
+        from pathlib import Path
+        from plusra1n import kernel_aksprobe3_17 as ap3
+        self.assertTrue(callable(ap3.probe))
+        root = Path(__file__).resolve().parents[1]
+        raw = root.joinpath('src/plusra1n/kernel_aksprobe3_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn(b'set_protection_class', ap3.ANCHORS)
+        self.assertIn(b'cp_new_key', ap3.DISASM_ANCHORS)
+        # v3 flags which cp functions build the AKS error code (the set-class/wrap failure point).
+        self.assertEqual(ap3._code_sites_in(0x1000, 0x1100, [0xfa0, 0x1004, 0x10fc, 0x1100, 0x2000]), [0x1004, 0x10fc])
+        cli = root.joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-aksprobe3'", cli)
+
 
 class Ios17LockStatePatchTests(unittest.TestCase):
     def _kc(self, words, base=0xfffffff007000000):
