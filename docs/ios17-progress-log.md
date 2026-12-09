@@ -165,6 +165,22 @@ Owner "yes, write": earlyboot with SetupVersion 11 installed (check OK, cdhash i
   completes. This is also why `kill -9` of SpringBoard never finished (stuck in the kernel call).
 - Next: kernel patch (boot bundle only, no disk write) so the ACM context call fails fast instead of waiting on the SEP.
 
+## 2026-12-09 — 41-autoboot3 fix (code): force MobileGestalt HasSEP=false so SpringBoard skips the SEP auth model
+Root cause of the ACMContextCreate hang (above): SpringBoardFoundation chooses its user-authentication model on
+`MGGetBoolAnswer("HasSEP")` alone (SBF 0x190071060), not on whether a passcode is set. HasSEP=true -> it builds
+SBFUserAuthenticationModelSEP, which calls ACMContextCreate into the dead SEP and blocks the main thread -> backboardd
+never sees "finished startup" -> boot overlay (verbose console) is never dismissed. HasSEP=false -> it builds
+SBFUserAuthenticationModelJournaledDefaults, which never touches the SEP.
+- libMobileGestalt computes HasSEP from device-tree node IODeviceTree:/arm-io/sep (present on this boot) but first reads
+  the per-user override /var/mobile/Library/Preferences/com.apple.MobileGestalt.plist (the only override file this build
+  reads, xref 0x1a0206018). Obfuscated key for HasSEP = base64(md5("MGCopyAnswer""HasSEP"))[:22] = 7DfjbzhvH/GDkhio1dv8fA,
+  verified byte-for-byte in libMobileGestalt 21H461.
+- earlyboot now writes that override (false, both flat and under CacheExtra) into RAM /var, next to the setup prefs.
+  RAM only, reversible, no disk write. UNPROVEN: the boot test decides whether the lock screen finally draws, and whether
+  a device-wide HasSEP=false disturbs anything that currently works (lsd, persona, containers all run on this boot).
+- Fallbacks if the override does not take: remove/rename the /arm-io/sep node in the boot device tree (HasSEP handler
+  checks node existence; boot-bundle change, risk to iBEC SEP-fw load), or a kernel patch to fail the ACM call fast.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix

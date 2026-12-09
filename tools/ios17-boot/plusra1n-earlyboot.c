@@ -211,6 +211,29 @@ static int mark_setup_done(int var) {
         "\t<key>SetupVersion</key>\n\t<integer>11</integer>\n");
 }
 
+/* No-SEP, so report HasSEP=false to MobileGestalt (41-autoboot3, 2026-12-09). With the setup gate passed, SpringBoard's
+   startup hangs forever in the kernel: its main thread calls ACMContextCreate (AppleCredentialManager) through the SEP
+   user client, which never answers without a live SEP (stackshot spindump.14: SpringBoard -> SpringBoardFoundation
+   +203880 -> ACMContextCreate -> IOKit -> blocked). SpringBoardFoundation chooses SBFUserAuthenticationModelSEP vs
+   ...ModelJournaledDefaults purely on MGGetBoolAnswer("HasSEP") (SBF 0x190071060: adrp "HasSEP"; bl MGGetBoolAnswer;
+   cbz -> JournaledDefaults). libMobileGestalt computes HasSEP from the device-tree node IODeviceTree:/arm-io/sep (which
+   this boot still advertises) but first consults the per-user override plist below (the only override file this build
+   reads, xref 0x1a0206018). The obfuscated question key for "HasSEP" is base64(md5("MGCopyAnswer" "HasSEP"))[:22] =
+   "7DfjbzhvH/GDkhio1dv8fA", verified byte-for-byte in libMobileGestalt 21H461. We publish it both flat and under
+   CacheExtra so whichever shape the reader expects delivers false; the stray key is a question no one asks. Forcing
+   the whole device to "no SEP" matches the truth of a SEP-less boot and keeps SEP-trusting daemons off the dead SEP.
+   RAM /var only; reversible by not writing it. UNPROVEN until a boot draws (or doesn't draw) the lock screen. */
+#define MOBILEGESTALT_PREFS "mobile/Library/Preferences/com.apple.MobileGestalt.plist"
+#define MG_HASSEP_KEY "7DfjbzhvH/GDkhio1dv8fA"
+
+static int mark_no_sep(int var) {
+    return write_mobile_prefs(var, MOBILEGESTALT_PREFS,
+        "\t<key>" MG_HASSEP_KEY "</key>\n\t<false/>\n"
+        "\t<key>CacheExtra</key>\n\t<dict>\n"
+        "\t\t<key>" MG_HASSEP_KEY "</key>\n\t\t<false/>\n"
+        "\t</dict>\n");
+}
+
 int main(void) {
     int made_containers = 0;
     /* Keep a handle on the system volume's /private/var before the tmpfs hides it. */
@@ -237,6 +260,10 @@ int main(void) {
         console(setup == 1 ? "plusra1n-earlyboot: setup assistant marked done (ForceNoBuddy)\n"
                 : setup == 0 ? "plusra1n-earlyboot: setup assistant prefs already present\n"
                 : "plusra1n-earlyboot: setup assistant prefs NOT written\n");
+        int nosep = mark_no_sep(var);
+        console(nosep == 1 ? "plusra1n-earlyboot: MobileGestalt HasSEP forced false (no SEP)\n"
+                : nosep == 0 ? "plusra1n-earlyboot: MobileGestalt override already present\n"
+                : "plusra1n-earlyboot: MobileGestalt override NOT written\n");
     }
     if (skeleton >= 0) close(skeleton);
     if (var >= 0) close(var);

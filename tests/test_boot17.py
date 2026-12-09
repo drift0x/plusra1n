@@ -168,6 +168,34 @@ class Boot17Tests(unittest.TestCase):
             self.assertEqual(run(), '-1')                    # odd build string: write nothing
             self.assertFalse(prefs.exists())
 
+    def test_earlyboot_forces_hassep_false_for_mobilegestalt(self):
+        import plistlib, shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which('clang'):
+            self.skipTest('clang not available')
+        source = Path(__file__).resolve().parents[1] / 'tools/ios17-boot/plusra1n-earlyboot.c'
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            var = tmp / 'var'
+            (var / 'mobile').mkdir(parents=True)
+            driver = tmp / 'driver.c'
+            driver.write_text(f'#define main earlyboot_main\n#include "{source}"\n#undef main\n'
+                              'int main(int c, char **v) { int var = open(v[1], O_RDONLY | O_DIRECTORY);'
+                              ' printf("%d\\n", mark_no_sep(var)); return 0; }\n')
+            binary = tmp / 'driver'
+            built = subprocess.run(['clang', '-o', binary, driver], capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            self.assertEqual(subprocess.run([binary, var], capture_output=True, text=True).stdout.strip(), '1')
+            prefs = var / 'mobile/Library/Preferences/com.apple.MobileGestalt.plist'
+            data = plistlib.loads(prefs.read_bytes())
+            # HasSEP obfuscated key = base64(md5("MGCopyAnswer" + "HasSEP"))[:22]
+            import hashlib, base64
+            key = base64.b64encode(hashlib.md5(b'MGCopyAnswer' + b'HasSEP').digest()).decode()[:22]
+            self.assertEqual(key, '7DfjbzhvH/GDkhio1dv8fA')
+            self.assertIs(data[key], False)
+            self.assertIs(data['CacheExtra'][key], False)
+            self.assertEqual(prefs.stat().st_mode & 0o777, 0o600)
+
     def test_earlyboot_marks_the_setup_assistant_done_once(self):
         import plistlib, shutil, subprocess, tempfile
         from pathlib import Path
