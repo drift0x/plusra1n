@@ -145,12 +145,53 @@ def function_value(target_phandle: int, function: bytes, argument: int = 0) -> b
     return struct.pack('<I', target_phandle) + function + struct.pack('<I', argument)
 
 
+def rename_node(blob: bytes, path: str, old: str, new: str) -> bytes:
+    """Rename one node in place by rewriting its `name` property, same length (iOS 17 SEP-less: hide /arm-io/sep from
+    MobileGestalt's HasSEP probe while every driver keeps matching the node by `compatible`). Only that node's name and
+    the paths below it may change: every node keeps its properties byte for byte apart from that one `name`."""
+    require(len(old) == len(new) and old != new and old and '\0' not in old + new and '/' not in new,
+            'Node rename must keep the length.')
+    nodes = parse(blob)
+    node = find(nodes, path)
+    require(path.rsplit('/', 1)[-1] == old, f'{path} is not named {old!r}.')
+    value = node['props'].get('name')
+    require(value is not None and value.split(b'\0')[0] == old.encode('ascii'), f'{path} name is not {old!r}.')
+    parent = path.rsplit('/', 1)[0]
+    require(not any(n['path'] == parent + '/' + new for n in nodes), f'{parent}/{new} already exists.')
+    cursor = node['header'] + 8
+    while True:
+        prop = blob[cursor:cursor + _NAME].split(b'\0')[0]
+        length = struct.unpack_from('<I', blob, cursor + _NAME)[0] & 0x7fffffff
+        start = cursor + _NAME + 4
+        if prop == b'name':
+            break
+        cursor = start + ((length + 3) & ~3)
+        require(cursor < node['props_end'], f'name record not found in {path}.')
+    patched = blob[:start] + new.encode('ascii') + blob[start + len(old):]
+    after = parse(patched)
+    require(len(after) == len(nodes), 'Devicetree node count changed.')
+    renamed = parent + '/' + new
+    for before, now in zip(nodes, after):
+        expected = renamed + before['path'][len(path):] if (before['path'] == path or before['path'].startswith(path + '/')) \
+            else before['path']
+        require(now['path'] == expected, f'Unexpected node path {now["path"]} (expected {expected}).')
+        props = dict(before['props'])
+        if before['path'] == path:
+            props['name'] = value.replace(old.encode('ascii'), new.encode('ascii'), 1)
+        require(now['props'] == props, f'{now["path"]}: properties changed beyond the rename.')
+    require(len(patched) == len(blob), 'Devicetree size changed.')
+    return patched
+
+
 def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
     """Apply reviewed patches from a target's devicetree-patches.json (add a property, or extend a compatible list)."""
     for patch in patches:
         nodes = parse(blob)
         if patch['kind'] == 'append-compatible':
             blob = append_compatible(blob, patch['node'], patch['entry'])
+            continue
+        if patch['kind'] == 'rename-node':
+            blob = rename_node(blob, patch['node'], patch['old'], patch['new'])
             continue
         if patch['kind'] == 'replace-string-entry':
             blob = replace_string_entry(blob, patch['node'], patch['property'], patch['old'], patch['new'])

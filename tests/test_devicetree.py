@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from plusra1n.core import PortError
-from plusra1n.devicetree import add_property, apply_patches, find, parse
+from plusra1n.devicetree import add_property, apply_patches, find, parse, rename_node
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -47,6 +47,23 @@ class DevicetreeTests(unittest.TestCase):
             if old['path'] != '/device-tree/arm-io/i2c1/tristar':
                 self.assertEqual(old['props'], new['props'])
 
+    def test_rename_node_changes_only_that_name_and_the_paths_below(self):
+        xart = node([('name', b'xART\0')])
+        nub = node([('name', b'iop-sep-nub\0'), ('compatible', b'iop-nub,sep\0')], [xart])
+        sep = node([('name', b'sep\0'), ('compatible', b'iop,s8000\0')], [nub])
+        before = node([('name', b'device-tree\0')], [node([('name', b'arm-io\0')], [sep])])
+        after = rename_node(before, '/device-tree/arm-io/sep', 'sep', 'nsp')
+        self.assertEqual(len(after), len(before))
+        self.assertEqual(sum(a != b for a, b in zip(before, after)), 2)
+        self.assertEqual([n['path'] for n in parse(after)],
+                         ['/device-tree', '/device-tree/arm-io', '/device-tree/arm-io/nsp',
+                          '/device-tree/arm-io/nsp/iop-sep-nub', '/device-tree/arm-io/nsp/iop-sep-nub/xART'])
+        self.assertEqual(find(parse(after), '/device-tree/arm-io/nsp')['props']['compatible'], b'iop,s8000\0')
+        with self.assertRaisesRegex(PortError, 'keep the length'):
+            rename_node(before, '/device-tree/arm-io/sep', 'sep', 'nosep')
+        with self.assertRaisesRegex(PortError, 'not named'):
+            rename_node(before, '/device-tree/arm-io/sep', 'sxp', 'nsp')
+
     def test_existing_property_or_missing_node_is_refused(self):
         tree = add_property(sample_tree(), '/device-tree/charger', 'x-test', b'\1')
         with self.assertRaisesRegex(PortError, 'already has'):
@@ -82,8 +99,11 @@ class AppendCompatibleTests(unittest.TestCase):
         spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
         self.assertEqual([p['entry'] for p in spec['patches'] if p['kind'] == 'append-compatible'],
                          ['arm-io,t8010', 'pmgr1,bring-up'])
+        # The SEP-less boot hides /arm-io/sep from MobileGestalt (HasSEP) with one same-length node rename.
+        self.assertEqual([(p['id'], p['node'], p['old'], p['new']) for p in spec['patches'] if p['kind'] == 'rename-node'],
+                         [('NOSEP-1_hide_sep_from_mobilegestalt', '/device-tree/arm-io/sep', 'sep', 'nsp')])
         # Every other iOS 17 entry is a PMU P1 hold: a same-length rename that only goes with an ios17-kernel --pmu kernel.
-        holds = [p for p in spec['patches'] if p['kind'] != 'append-compatible']
+        holds = [p for p in spec['patches'] if p['kind'] not in ('append-compatible', 'rename-node')]
         self.assertTrue(holds and all(p['kind'] == 'replace-string-entry' and p['requires_pmu'] for p in holds))
 
     @unittest.skipUnless(PHONE_DT.is_file(), "phone's 15.8.8 DeviceTree not extracted on this Mac")

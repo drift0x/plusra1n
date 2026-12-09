@@ -96,6 +96,15 @@
       "enabled": true,
       "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleStockholmControl (NFC) would drive PMU GPIO 0xf and use STAT 0x1b4.",
       "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
+    },
+    {
+      "id": "NOSEP-1_hide_sep_from_mobilegestalt",
+      "kind": "rename-node",
+      "node": "/device-tree/arm-io/sep",
+      "old": "sep",
+      "new": "nsp",
+      "enabled": true,
+      "why": "SEP-less boot: libMobileGestalt answers HasSEP from IODeviceTree:/arm-io/sep, so SpringBoardFoundation builds SBFUserAuthenticationModelSEP and blocks in ACMContextCreate (44-autoboot4: the per-user MobileGestalt override is ignored for HasSEP). Renaming the node hides it from that path probe; AppleA7IOPV2 still matches it by compatible iop,s8000 and AppleSEPManager matches the iop-sep-nub child by iop-nub,sep. iBEC only sets rsepfirmware on arm-io/sep/iop-sep-nub (prints a trace if absent); AMFI and Lockdown Mode treat a missing /arm-io/sep/iop-sep-nub/xART as no xART storage. UNPROVEN on hardware."
     }
   ]
 }

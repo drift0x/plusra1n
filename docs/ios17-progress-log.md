@@ -181,6 +181,19 @@ SBFUserAuthenticationModelJournaledDefaults, which never touches the SEP.
 - Fallbacks if the override does not take: remove/rename the /arm-io/sep node in the boot device tree (HasSEP handler
   checks node existence; boot-bundle change, risk to iBEC SEP-fw load), or a kernel patch to fail the ACM call fast.
 
+## 2026-12-09 — 44-autoboot4: MobileGestalt per-user override ignored for HasSEP; next: rename /arm-io/sep in the boot DT
+Owner "yes, write": earlyboot with the HasSEP override installed (check OK, cdhash in trust cache), boot ios17 rc=0. The
+override file was in place before SpringBoard (`7DfjbzhvH/GDkhio1dv8fA` = false), lsd/SpringBoard 0 exits, but
+SpringBoard still logged `model: <SBFUserAuthenticationModelSEP ...>` and stalled after `_completeStartupAfterMainSceneConnect`
+("we're about to start the workspace", 18:00:26Z); screen verbose. So libMobileGestalt does not take HasSEP from
+/var/mobile/Library/Preferences/com.apple.MobileGestalt.plist (flat or CacheExtra). The earlyboot override stays (harmless).
+- Next (boot bundle only, no disk write, one DFU): device-tree patch NOSEP-1 (new kind `rename-node`) renames
+  /device-tree/arm-io/sep -> nsp (2 bytes). HasSEP's handler probes IODeviceTree:/arm-io/sep by path; AppleA7IOPV2 matches the
+  node by compatible `iop,s8000` and AppleSEPManager the child by `iop-nub,sep`, so drivers still attach. iBEC only sets
+  `rsepfirmware` on arm-io/sep/iop-sep-nub (prints a `%llx:%d` trace if missing); AMFI/Lockdown Mode treat a missing
+  /arm-io/sep/iop-sep-nub/xART as "no xART storage". Bundle diff vs the previous one: only devicetree.img4, 2 bytes.
+- Disk: the Mac had 491 MB free; deleted four of my own parsed logs (29/35/38/41 ul.jsonl, findings recorded here).
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
