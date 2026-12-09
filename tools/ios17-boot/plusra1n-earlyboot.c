@@ -1,6 +1,6 @@
 /* plusra1n-earlyboot: runs in place of iOS 17's `mount -P 1` boot task on the first storage boots (INSTALL_PLAN.md F0,
    F3-noSEP). It never touches the Data volume: it mounts a RAM tmpfs on /private/var, copies the system volume's own
-   small /private/var skeleton into it (skipping staged_system_apps), then starts dropbear on port 22 and plusra1n-usb
+   small /private/var skeleton into it (skipping staged_system_apps), then starts dropbear on port 22, plusra1n-usb and plusra1n-persona
    (puts the phone on USB as a usbmux device; on iOS 17 nothing else does that on these boots, see plusra1n-usb.c).
    Everything it writes is in RAM. Exits 0 (launchd requires success). Progress goes to /dev/console. */
 #include <dirent.h>
@@ -168,5 +168,12 @@ int main(void) {
         console("plusra1n-earlyboot: plusra1n-usb did not start\n");
     else
         console("plusra1n-earlyboot: plusra1n-usb started\n");
+    /* No SEP: usermanagerd writes only the system-session persona set; plusra1n-persona adds the foreground
+       user's set once usermanagerd has written the keybags (plusra1n-persona.c). RAM /private/var only. */
+    char *persona_argv[] = {"plusra1n-persona", NULL};
+    if (detach("/usr/local/bin/plusra1n-persona", persona_argv) < 0)
+        console("plusra1n-earlyboot: plusra1n-persona did not start\n");
+    else
+        console("plusra1n-earlyboot: plusra1n-persona started\n");
     return 0;
 }

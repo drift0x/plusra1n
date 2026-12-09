@@ -137,12 +137,15 @@ PROGRAMS = {
     'plusra1n-noop': 'entitlements.plist',
     'plusra1n-earlyboot': 'entitlements.plist',
     'plusra1n-usb': 'usb-entitlements.plist',
+    'plusra1n-persona': 'entitlements.plist',
 }
+# Extra link flags per program (plusra1n-persona reads and writes the persona keybags with CoreFoundation).
+LINK = {'plusra1n-persona': ['-framework', 'CoreFoundation']}
 
 
 def build_programs(project: Project, out: Path) -> dict:
     """Compile and sign the iOS 17 boot programs (tools/ios17-boot): plusra1n-noop, plusra1n-earlyboot and
-    plusra1n-usb (USB device mode, started by plusra1n-earlyboot). Returns {name: (path, cdhash)}."""
+    plusra1n-usb (USB device mode) and plusra1n-persona (the user persona set), both started by plusra1n-earlyboot. Returns {name: (path, cdhash)}."""
     source = project.root / 'tools/ios17-boot'
     sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip()
     require(bool(sdk), 'The iOS SDK (Xcode) is needed to build the iOS 17 boot programs.')
@@ -151,7 +154,7 @@ def build_programs(project: Project, out: Path) -> dict:
     for name, entitlements in PROGRAMS.items():
         binary = out / name
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=17.0', '-Os',
-                     '-isysroot', sdk, '-o', binary, source / f'{name}.c'], timeout=300)
+                     '-isysroot', sdk, *LINK.get(name, []), '-o', binary, source / f'{name}.c'], timeout=300)
         built[name] = (binary, sign(project, binary, program_identifier(name), source / entitlements))
     return built
 

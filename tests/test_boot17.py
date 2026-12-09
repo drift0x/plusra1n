@@ -125,6 +125,83 @@ class Boot17Tests(unittest.TestCase):
         self.assertLess(dropbear, usb)                      # SSH listens before the phone shows up on USB
         self.assertIn('POSIX_SPAWN_SETSID', source)
 
+    # 30-seed (2026-12-09): with no SEP usermanagerd writes only the system-session persona set; every per-user
+    # persona lookup fails and lsd/pkd abort. plusra1n-persona adds the foreground user's set (RAM /var only).
+    def test_earlyboot_starts_the_persona_program_last(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        usb = source.index('detach("/usr/local/bin/plusra1n-usb"')
+        persona = source.index('detach("/usr/local/bin/plusra1n-persona"')
+        self.assertLess(usb, persona)
+        self.assertEqual(boot17.PROGRAMS['plusra1n-persona'], 'entitlements.plist')
+        self.assertIn('CoreFoundation', boot17.LINK['plusra1n-persona'])
+
+    def test_persona_program_reads_kernel_personas_with_the_21H461_layout(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-persona.c').read_text()
+        for fact in ('#define KPERSONA_INFO_V2 2', '#define KPERSONA_DEFAULT 5', '#define KPERSONA_SYSTEM_PROXY 6',
+                     'info + 0x8', 'info + 0x158', 'info + 0x58', 'info + 0x4', '#define USER_UID 501'):
+            self.assertIn(fact, source)
+
+    def test_persona_program_touches_only_the_ram_keybags(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-persona.c').read_text()
+        self.assertIn('#define KEYBAGS "/private/var/keybags"', source)
+        opens = [line for line in source.splitlines() if 'open(' in line and 'CFDataCreate' not in line]
+        for line in opens:                                  # every file it opens is a keybag path or the console
+            self.assertTrue(any(k in line for k in ('path', 'tmp', '/dev/console')), line)
+        for forbidden in ('nvram', 'mount', '/dev/disk', '/dev/rdisk', '/private/var/mobile', 'reboot', 'unlink(path'):
+            self.assertNotIn(forbidden, source.lower())
+        self.assertIn('find_process("/usr/libexec/usermanagerd")', source)   # the only process it signals
+
+    def test_persona_program_adds_the_user_set_once(self):
+        import plistlib, shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which('clang'):
+            self.skipTest('clang not available')
+        source = Path(__file__).resolve().parents[1] / 'tools/ios17-boot/plusra1n-persona.c'
+        system = [{'UserPersonaType': 3, 'UserPersonaID': 99, 'UserPersonaNickName': 'System'},
+                  {'UserPersonaType': 5, 'UserPersonaID': 199, 'UserPersonaNickName': 'Default'}]
+        sys_key = 'FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF'
+        session = '8FEE7F81-F9E2-4A5E-BFD5-E8400D9C9359'
+        pack = lambda items: plistlib.dumps({'BLOB': plistlib.dumps(items, fmt=plistlib.FMT_BINARY),
+                                             'NUMENT': len(items)}, fmt=plistlib.FMT_BINARY)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            sessions = [{'MKBUserSessionUUID': 'BACKGROUND', 'MKBUserSessionForeground': False},
+                        {'MKBUserSessionUUID': session, 'MKBUserSessionForeground': True, 'MKBUserSessionID': 501}]
+            (tmp / 'usersession.kb').write_bytes(plistlib.dumps(
+                {'BLOB': plistlib.dumps(sessions, fmt=plistlib.FMT_BINARY), 'BOOTEDUSER': 501, 'NUMENT': 2},
+                fmt=plistlib.FMT_BINARY))
+            (tmp / 'persona.kb').write_bytes(plistlib.dumps(
+                {'UsePersonaGenerationID': 1, 'UsePersonaManifestVersion': 1,
+                 'UserPersonaDictionary': {sys_key: pack(system)}}, fmt=plistlib.FMT_BINARY))
+            binary = tmp / 'persona'
+            built = subprocess.run(['clang', f'-DKEYBAGS="{tmp}"', '-DPERSONA_TEST', '-framework', 'CoreFoundation',
+                                    '-o', binary, source], capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            import os
+            run = lambda env: subprocess.run([binary], capture_output=True, text=True, env={**os.environ, **env}).stdout.strip()
+            self.assertEqual(run({}), '-1')                  # waits until uid 501's kernel personas exist
+            kernel = {'PROXY': '200:494CC8EE-A62E-49AF-A1E5-A1B0E4251EC7', 'DEFAULT': '1000:0F4E83F3-AC8F-4C95-8598-2156ADCF37EA'}
+            self.assertEqual(run(kernel), '1')
+            self.assertEqual(run(kernel), '0')
+            manifest = plistlib.loads((tmp / 'persona.kb').read_bytes())
+            self.assertEqual(manifest['UsePersonaManifestVersion'], 1)
+            table = manifest['UserPersonaDictionary']
+            self.assertEqual(plistlib.loads(plistlib.loads(table[sys_key])['BLOB']), system)   # system set untouched
+            entry = plistlib.loads(table[session])
+            personas = plistlib.loads(entry['BLOB'])
+            self.assertEqual(entry['NUMENT'], 4)
+            # System and Personal carry the kernel personas' ids and names (30-seed: anything else -> "Found (null)")
+            self.assertEqual([(p['UserPersonaType'], p.get('UserPersonaID')) for p in personas],
+                             [(3, 200), (5, 199), (4, None), (0, 1000)])
+            self.assertEqual(personas[0]['UserPersonaUniqueString'], '494CC8EE-A62E-49AF-A1E5-A1B0E4251EC7')
+            self.assertEqual(personas[3]['UserPersonaUniqueString'], '0F4E83F3-AC8F-4C95-8598-2156ADCF37EA')
+            self.assertTrue(all(p['UserPersonaUserODUUID'] == session for p in personas))
+            self.assertEqual(personas[3]['UserPersonaObserverService'], ['com.apple.searchd.personaobserver'])
+            self.assertEqual(personas[2]['UserPersonaBundleIDS'], ['com.apple.mobilenotes', 'com.apple.mobilecal'])
+
     def test_earlyboot_creates_the_container_directories_pkd_and_lsd_need(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()

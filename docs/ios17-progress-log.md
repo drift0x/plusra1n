@@ -83,9 +83,36 @@ Same Dec 8 storage-boot bundle. DFU 09:38, SSH OK at boot rc=0, usual SSH gap +4
   permanent: earlyboot seeds `usersession.kb` (fixed session UUID) + matching `persona.kb` into RAM `/var` before
   usermanagerd's boot task — needs a disk1s8 write (owner "yes, write").
 
+## 2026-12-09 — 30-seed continued: the user persona set must match the kernel personas (same boot, RAM only)
+Same running boot; every change in RAM `/var` only, daemons restarted with `kill -9` (launchd respawns them).
+- v2 set: four personas for session `8FEE7F81-…` modelled on the iOS 16.1 boot (System, Default, Universal 4,
+  Personal 0 id 1000, `UserPersonaUserODUUID` = session). containermanagerd now finds a personal persona and builds
+  uid 501's identity. lsd still aborts, now after 60–120 ms instead of ~20 s.
+- lsd's abort, read from the iOS 17 dyld cache (CoreServices +0xcf6cc, cold path at +0x15a0b4):
+  **"Could not get user container URL! Must abort."** SpringBoard (restarted) gets through Control Center module
+  loading, then blocks in a synchronous LaunchServices call (stackshot: turnstile on lsd). Screen (owner): verbose text.
+- Debug logging, RAM only: `DEFAULT-OPTIONS` Level Debug + private data in
+  `/private/var/preferences/Logging/Subsystems/{com.apple.containermanager,com.apple.launchservices,com.apple.usermanagerd}.plist`,
+  then restart logd. containermanagerd's buffered lines only reach disk when it exits: `kill -9` it before pulling.
+- Cause: lsd, pkd and syncdefaultsd run as kernel persona **200, type SYSTEM_PROXY, name `494CC8EE-…`**; their
+  (primary-persona) lookups also involve kernel persona **1000, type DEFAULT, name `0F4E83F3-…`**. usermanagerd made
+  both in the kernel at boot (uid 501) and then failed to save them. containermanagerd maps kernel name -> user
+  identity through usermanagerd's list: random names gave "Found (null) for <name>".
+- Fix verified: user set System(3) = id 200 + name `494CC8EE-…`, Personal(0) = id 1000 + name `0F4E83F3-…`. After
+  restarting usermanagerd + containermanagerd: "Found <501/501/501/0/1000>" and "Found <501/501/501/2/1000>", the
+  **first data container of an iOS 17 boot** (syncdefaultsd, `Containers/Data/InternalDaemon/…`), and pkd stays up
+  (85 s+, was ~20 s). lsd is held by launchd's 1200 s crash throttle; `launchctl kickstart` refuses user/501 targets
+  over SSH, so test with syncdefaultsd/pkd instead of waiting for lsd.
+- Permanent fix (code, not installed): `tools/ios17-boot/plusra1n-persona.c`, started last by plusra1n-earlyboot.
+  Waits for the keybags and for uid 501's SYSTEM_PROXY + DEFAULT kernel personas (`kpersona_info` v2: id +4, type +8,
+  name +0x58, uid +0x158, as usermanagerd 21H461 reads it), adds the matching set once, restarts usermanagerd, re-adds
+  if usermanagerd overwrites it (60 s, max 3). Console shows the persona ids it used. Unit tests build it for the Mac.
+  An ad-hoc-signed probe is killed on the phone (not in the boot trust cache), so the kernel read is first tested on
+  the next boot. Installing needs owner "yes, write" (disk1s8).
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
-- Blocker for first pixels: the persona chain above (usermanagerd ↔ containermanagerd). Next: find which key
-  usermanagerd computes for persona 200 and make the manifest contain it (static analysis of usermanagerd first, no boot).
+- Persona chain understood and fixed by hand in RAM (entry above); boot-time fix `plusra1n-persona` written, not
+  installed. Next: lsd with the fixed set (does SpringBoard get past LaunchServices?), then install + boot test.
 - Then: AGXMetalA9 userland (only A10 present), cryptexd libimage4 SIGSEGV.
 - Record the screen on the next boot.
