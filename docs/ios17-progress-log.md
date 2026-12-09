@@ -206,7 +206,16 @@ So hiding the SEP fixed one ACM caller (the auth model) but not this one; the ca
   this boot (kernel skips iBoot's copy without `sepfw-loaded`; data-protection boot task is plusra1n-noop). ACM waits for
   `sep-endpoint,scrd` with no timeout. A working SEP is possible but not easier (writable xART blocked on both routes; 15.8.8
   sepOS untested with the 17 kernel; on iOS 16 the same SEP answers cmd 36 with acmErr=-3).
-- Next: name the cmd-36 caller from the stackshot (SpringBoard+4235200 / SBF+203880) and see whether it can be skipped.
+- Caller named (stackshot /tmp/spindump.15.txt, methods.py over the shared cache): the cmd-36 ACM call is
+  lock-screen bring-up. Deepest SpringBoard frames: `+[SBLockScreenManager ...]` -> `-[SBLockScreenManager ...]` ->
+  `-[SBLockScreenBiometricAuthenticationCoordinator ...]` (SpringBoard+0x409fc0 = +4235200) -> SpringBoardFoundation+203880
+  -> +493708 (ACMContextCreate) -> IOKit -> kernel. (Class names reliable; the tool's selector strings were misaligned.)
+  So this caller is on the required path to a lock screen and cannot be skipped by picking another auth model (unlike the
+  44/46 passcode-model call). Clean fix is the general kernel one: make the ACM user-client request fail fast when the SEP
+  is not running instead of waiting UINT64_MAX, so SpringBoard falls back (no biometrics) and finishes bring-up. This is
+  also why a live SEP would not clearly help: on iOS 16 the same path gets acmErr=-3 on cmd 36 (a fast error), which is
+  what the kernel patch would produce without the SEP work.
+- Next: locate the kernel wait (the UINT64_MAX ACM wait) and change it to a fast failure; RAM-only boot bundle, one DFU.
 
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
