@@ -459,6 +459,9 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     # Checked on the bytes that will be sent, so a bundle built before this guard (F1's) is refused too.
     require_monitor_trailer((folder / 'kernelcache.img4').read_bytes(), f'{folder.name}/kernelcache.img4')
     require(record['stage'] == STAGE, 'Not an iOS 17 storage-boot bundle.')
+    require(NOSLEEP_PATCH in record.get('devicetree_patches', []),
+            f'This storage bundle was built without {NOSLEEP_PATCH}: the phone would idle-sleep and never wake '
+            '(boots 51-53). Rebuild it: build ios17 --replace.')
     other = kernel_project(project)
     installed = other.read_state()['stages'].get('install17-rootfs')
     require(installed is not None, 'iOS 17 is not installed on this phone (install17 rootfs).')

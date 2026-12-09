@@ -52,6 +52,8 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("NOSLEEP_PATCH = 'NOSLEEP-1_defaults_sleep_disabled'", boot)
         self.assertIn("require(NOSLEEP_PATCH in source.get('devicetree_patches', [])", boot)
         self.assertIn("get('devicetree_patches', []) == wanted_dt", boot)
+        boot_fn = boot[boot.index('def boot_storage17'):]
+        self.assertIn("require(NOSLEEP_PATCH in record.get('devicetree_patches', [])", boot_fn)   # old bundles refused
 
 
 class ApplyTests(unittest.TestCase):
