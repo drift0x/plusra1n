@@ -250,6 +250,34 @@ the read-only analysis workflow (4 lanes + skeptics), not yet re-read by hand.
 - Next: review the lanes, then propose a narrow fix that covers **both** waits and only applies when the SEP is not running; owner
   reviews the change before any build.
 
+## 2026-12-09 — ACM-NOWAIT kernel stage: the SEP endpoint is checked once, not waited for forever (built, not booted)
+Mac only, read by hand in k17.raw (5c0822a7…) and checked again in the built kernel; nothing written to the phone. Commit 05e4416.
+- **IOService::waitForMatchingService (PROVEN):** ACM stub 0xfffffff0068fa978 -> GOT 0xfffffff006f6c138 -> wrapper
+  0xfffffff0077cc5b0 (`mov x2,#0; b`) -> body 0xfffffff0077c09b0. It first returns an already-registered match
+  (copyExistingServices, 0x…c0a84) whatever the timeout. Only timeout == UINT64_MAX (`cmn x23,#1` at 0x…c0b64) sleeps forever;
+  any other value sleeps to now + timeout, removes the notifier and returns NULL. Timeout 0 = one immediate check.
+- **No third wait (PROVEN):** getSEPEndpoint's commandSleep loop (0x…efea8) runs only when [this+0x12c] is set, and that byte is
+  set only at 0x…f0270, after an endpoint was found and cached. With no endpoint both lookups log, release and return NULL;
+  nothing is cached, so every later call looks again. All four callers of getSEPEndpoint null-check.
+- **Error code (PROVEN):** the send helper 0xfffffff0068efb1c (called from sendSEPCommand at 0x…edfbc) returns 0xe00002c9
+  (kIOReturnInternalError) on a NULL endpoint; sendSEPCommand then exits through 0x…ee3a0 without its 5/10 s reply wait. That
+  is the same code iOS 16's ACMContextCreate returns on this phone (KNOWN_ISSUES VPN chain). SpringBoard's own handling of
+  the error was not disassembled; the boot decides.
+- **Stage ACM-NOWAIT** (`kernel_acmnowait_17.py`, pinned `acm-nowait-17.json` for both boards, e3 only, after lockstate;
+  `--no-acm-nowait` drops it): `mov x1,#-1` (0x92800001) -> `mov x1,#0` (0xd2800001) at the four SEP lookups, each guarded by
+  the `bl waitForMatchingService` after it: wait1_sepmanager 0xfffffff0068eae74, wait1_scrd 0xfffffff0068eae9c,
+  wait2_sepmanager 0xfffffff0068eff7c, wait2_scrd 0xfffffff0068effdc. Unchanged when the endpoint exists. Fail-closed (the
+  request errors). `boot ios17` now requires the stage record; the stale-kernel check knows it. Tests:
+  `tests/test_kernel_acmnowait_17.py` (11).
+- Also seen, not changed: six more UINT64_MAX waits in this kext, for AppleKeyStore, the Mesa/Pearl biometric driver,
+  CoreAnalyticsHub and AppleCredentialManager (not the SEP endpoint). If one is the next stall, the stackshot will name it.
+- Sequence: sync verify 465 files identical; tests 684 run, OK in the repo (Mac working copy: the 4 known non-git-copy errors
+  plus 3 free-space checks; the Mac had 0.45-1.7 GB free); predicted raw a1390434… = built raw
+  **a139043402079a3e4d339e3910863d6491bef4fba8758bbc5373f5cea549d230** (im4p cc33c1ea…, kernelcache.img4 1d6d6403…);
+  decoded kernelcache differs from the 46-autoboot5 kernel (9e01a420…) in exactly these 4 words; iBEC 5f24ce20, iBSS dddfa3bb,
+  devicetree 320f8361, sep 93982df5, trustcache 24b27cb7 (2589 entries) unchanged; `boot ios17 --plan` OK.
+- Next: DFU #1 -> iOS 16 SSH ramdisk -> `install17 check`; DFU #2 -> `boot ios17`; watch for SpringBoard finishing startup.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
