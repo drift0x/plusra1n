@@ -217,6 +217,39 @@ So hiding the SEP fixed one ACM caller (the auth model) but not this one; the ca
   what the kernel patch would produce without the SEP work.
 - Next: locate the kernel wait (the UINT64_MAX ACM wait) and change it to a fast failure; RAM-only boot bundle, one DFU.
 
+## 2026-12-09 — ACM cmd-36 wait located in the 21H461 kernel (static, Mac only, nothing built, phone not used)
+Read-only disassembly of the pristine iPad kernel `k17.raw` (sha256 5c0822a7…, the one re-hosted), AppleSEPCredentialManager
+`__TEXT_EXEC` 0xfffffff0068b8000..0xfffffff0068fabac. Labels: **PROVEN** = I read the instructions myself; **WORKFLOW** = found by
+the read-only analysis workflow (4 lanes + skeptics), not yet re-read by hand.
+- **Request path (WORKFLOW, entry points checked):** ACMContextCreate -> user client `extPerformCommand` (0xfffffff0068df178) ->
+  cmdContext handler (0xfffffff0068ec980; passes the command number from the request) -> `waitForSEPEndpointOutsideACMCommandGate`
+  -> command gate -> `performCommandGated` (0xfffffff0068ecb2c) -> `sendSEPCommand` (0xfffffff0068eddf0).
+- **Wait 1 (PROVEN):** `waitForSEPEndpointOutsideACMCommandGate(this, cmd)` at 0xfffffff0068eca48. Under lock [this+0x118]: cmd 0
+  and cmd 26 return at once; 0xfffffff0068eae40 is a constant `mov w0,#1; ret`; if byte [this+0x120] ("endpoint ready") is set it
+  returns. Otherwise it unlocks, logs `"%s: %s: waiting cmd=%u."` (0xfffffff0057613aa — the "waiting cmd=36" line in boots 44/46) and
+  calls 0xfffffff0068eae48, which does `waitForMatchingService(AppleSEPManager, -1)` (0x…eae78) then
+  `waitForMatchingService(nameMatching("sep-endpoint,scrd"), -1)` (0x…eaea0). Timeout -1 = UINT64_MAX = forever. Only then is
+  [this+0x120] set to 1. AppleSEPManager attaches on this boot, so the stall is the scrd wait: that endpoint is published only by a
+  running sepOS, and the SEP is never started on the storage boot (docs/ios17-sep-investigation.md).
+- **Wait 2 (PROVEN):** `getSEPEndpoint` (0xfffffff0068efe0c, reached from the SEP send/receive helpers) has its own forever-waits:
+  if the cached endpoint [this+0x130] is NULL it calls `waitForMatchingService(..., -1)` at 0x…eff80 and, for
+  `nameMatching("sep-endpoint,scrd")` (0x…effc8), again at 0x…effe0, then stores the result at [this+0x130] (0x…f0028).
+  **So a fix for wait 1 alone would most likely move the stall to wait 2.**
+- **The SEP reply itself is bounded (PROVEN):** `sendSEPCommand` picks 5000 ms, or 10000 ms when the request byte is 0x26
+  (0x…edfcc..edfd8: `cmp w23,#0x26; mov #0x1388; mov #0x2710; csel`), converted to ns and passed to the send.
+- **Normal error returns (WORKFLOW):** all are IOReturn 0xe00002xx. On a reply timeout `sendSEPCommand` returns 0xe00002d6 unless
+  `acm_panic_on_sep_response_timeout` is set (then it panics "SEP cmd(%u) timed out…"). The SEP's acmErr is stored in [this+0x148] and
+  logged with `ioErr=0x%x acmErr=%d`; where iOS 17 turns acmErr into the code user space sees is **not yet found**.
+- **iOS 16 comparison:** the 16.7.16 kernel that boots this phone (raw a3c9874d…, ACM 0xfffffff0066e2000..0xfffffff00671ef44) has no
+  `waitForSEPEndpointOutsideACMCommandGate` at all (PROVEN: string absent). With the SEP running there, command 36 gets
+  acmErr=-3 and ACMContextCreate returns 0xe00002c9 / -536870199 (KNOWN_ISSUES.md, VPN chain) — a quick error from the live SEP.
+  How the iOS 16 kernel maps that, and what it does with no endpoint, is in the workflow lanes but not yet reviewed.
+- **Not done:** the final merge of the workflow findings (iOS 16 path, "SEP not running" detection, SpringBoard's handling of a
+  failed ACMContextCreate) and the patch design. The merge step was stopped by Anthropic's automated safeguards; it was not redone
+  by hand. Raw per-lane results are in the session's workflow journal (Mac only, not in the repo).
+- Next: review the lanes, then propose a narrow fix that covers **both** waits and only applies when the SEP is not running; owner
+  reviews the change before any build.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
