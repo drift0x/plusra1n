@@ -422,10 +422,9 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
 
 ## 4. Next steps (priority order)
 
-0. **NOSLEEP-1 probe boot (built 2026-12-09, not booted yet).** Boots 51-53 idle-slept ~7-8 min in and never woke
-   (`docs/ios17-logs/53-triage-plan.md`). The storage bundle now adds `/defaults sleep-disabled = <01000000>`
-   (devicetree only, RAM). Pass: on USB past +12 min with no "Last Sleep Reason". Owner presses Home only, never Power
-   alone and never slide-to-power-off; end with a force-reset. Ask before the DFU.
+0. **NOSLEEP-1: PASSED on boot 54** (`docs/ios17-logs/54-nosleep-SUMMARY.md`). Idle sleep is requested at +7 min and
+   refused; the phone stays on USB. Next: the display stays dark after a Home press (backlight off at display idle), and
+   the battery does not charge on storage boots (keep sessions short, charge in stock iOS 15.8.8 between tests).
 1. **Container directories in earlyboot (read-only investigation first).** Confirm which container classes pkd and lsd need
    (PluginKitPlugin, InternalDaemon, ...) and whether containermanagerd is supposed to create them on a RAM `/var`.
    If confirmed, have plusra1n-earlyboot create them after the skeleton copy, the same small pattern as the keybags fix.
