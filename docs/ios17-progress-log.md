@@ -63,6 +63,26 @@ steps. Persona 200 is the next free id after 199, so it is likely 501's own Syst
 under the session key. Three candidate causes (save failed / key mismatch / early return); the boot's usermanagerd
 log decides which. macOS `log show` cannot read the pulled archive; a unified-log parser is needed.
 
+## 2026-12-09 — 30-seed: persona fix verified in RAM (one boot, nothing written to storage)
+Same Dec 8 storage-boot bundle. DFU 09:38, SSH OK at boot rc=0, usual SSH gap +40..~+110 s. Evidence: `~/f2log/30-seed/`.
+- Baseline (+117 s): `/var` 181 MB / 512 MB (36 %), uuidtext ~147 MB, stable. backboardd, containermanagerd,
+  **lockdownd** (first time running), usermanagerd, both cfprefsd up. SpringBoard alive after 3 early exits.
+  lsd/pkd SIGABRT loop as before. Screen (owner): verbose text.
+- Test: pulled `usersession.kb` (this boot's 501 session `8FEE7F81-…`) and `persona.kb`; added a key for that
+  session = copy of the system-session set (System 99 + Default 199); pushed back into RAM `/var/keybags` (verified).
+  `launchctl kickstart -k` refused ("Reentrancy avoided"), plain `kill` ignored; `kill -9` (owner OK) -> launchd
+  respawned usermanagerd cleanly, phone stayed up.
+- **Result: the persona wall is gone.** Unified log (pulled read-only, parsed with macos-UnifiedLogs) before ->
+  after the restart: "Failed to fetch persona list" 424 -> 0, listAllPersonaAttributes ENOENT 321 -> 0, empty
+  attribute retries 322 -> 0, "Could not compute user identity" 14 -> 0. containermanagerd now sets up directories
+  for uid 501 (DP class 4).
+- Next wall: lsd/pkd still abort about once a minute — container lookup returns "Found (null)", pkd:
+  "unable to locate user container: error 53" in `-[PKDAnnotationStore containerURL]`; lsd aborts in CoreServices.
+  `/private/var/mobile/Containers/Data` holds no per-app/system containers yet.
+- Next: (1) meaning of container error 53 (code lives in the dyld shared cache, offline); (2) make the persona key
+  permanent: earlyboot seeds `usersession.kb` (fixed session UUID) + matching `persona.kb` into RAM `/var` before
+  usermanagerd's boot task — needs a disk1s8 write (owner "yes, write").
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - Blocker for first pixels: the persona chain above (usermanagerd ↔ containermanagerd). Next: find which key
