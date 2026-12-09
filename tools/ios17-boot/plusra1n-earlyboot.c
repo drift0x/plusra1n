@@ -162,10 +162,9 @@ static int system_build(char *out, size_t size) {
     return 0;
 }
 
-/* Returns 1 written, 0 already present, -1 failed. */
-static int mark_migrated(int var) {
-    char build[32];
-    if (system_build(build, sizeof build) != 0) return -1;
+/* Write one of mobile's preference files into the RAM /private/var, owned by mobile, mode 0600, from the plist <dict>
+   body given. Never replaces an existing file. Returns 1 written, 0 already present, -1 failed. */
+static int write_mobile_prefs(int var, const char *path, const char *dict_body) {
     struct stat mobile;
     if (fstatat(var, "mobile", &mobile, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(mobile.st_mode)) return -1;
     const char *dirs[] = {"mobile/Library", "mobile/Library/Preferences"};
@@ -174,18 +173,39 @@ static int mark_migrated(int var) {
             fchownat(var, dirs[i], mobile.st_uid, mobile.st_gid, AT_SYMLINK_NOFOLLOW);
             fchmodat(var, dirs[i], 0755, 0);
         }
-    int fd = openat(var, MIGRATION_PREFS, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    int fd = openat(var, path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
     if (fd < 0) return errno == EEXIST ? 0 : -1;
-    char plist[512];
+    char plist[1024];
     int len = snprintf(plist, sizeof plist,
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-        "<plist version=\"1.0\">\n<dict>\n\t<key>LastSystemVersion</key>\n\t<string>%s</string>\n</dict>\n</plist>\n", build);
-    int ok = len > 0 && write(fd, plist, (size_t)len) == len;
+        "<plist version=\"1.0\">\n<dict>\n%s</dict>\n</plist>\n", dict_body);
+    int ok = len > 0 && len < (int)sizeof plist && write(fd, plist, (size_t)len) == len;
     fchown(fd, mobile.st_uid, mobile.st_gid);
     fchmod(fd, 0600);
     close(fd);
     return ok ? 1 : -1;
+}
+
+/* Returns 1 written, 0 already present, -1 failed. */
+static int mark_migrated(int var) {
+    char build[32], body[128];
+    if (system_build(build, sizeof build) != 0) return -1;
+    snprintf(body, sizeof body, "\t<key>LastSystemVersion</key>\n\t<string>%s</string>\n", build);
+    return write_mobile_prefs(var, MIGRATION_PREFS, body);
+}
+
+/* Setup assistant (35-autoboot, 2026-12-09): on a fresh RAM /private/var SpringBoard logs "BYSetupAssistantNeedsToRun
+   is YES because !setupDone" and wants the Hello/setup flow, which needs activation, the SEP and touch. The setup
+   assistant's own switch ForceNoBuddy ("BYSetupAssistantNeedsToRun is NO due to ForceNoBuddy", 21H461 Setup code)
+   skips it and every mini-buddy; SetupDone/SetupFinishedAllSteps record a completed setup. RAM /var only. */
+#define PURPLEBUDDY_PREFS "mobile/Library/Preferences/com.apple.purplebuddy.plist"
+
+static int mark_setup_done(int var) {
+    return write_mobile_prefs(var, PURPLEBUDDY_PREFS,
+        "\t<key>ForceNoBuddy</key>\n\t<true/>\n"
+        "\t<key>SetupDone</key>\n\t<true/>\n"
+        "\t<key>SetupFinishedAllSteps</key>\n\t<true/>\n");
 }
 
 int main(void) {
@@ -210,6 +230,10 @@ int main(void) {
         console(marked == 1 ? "plusra1n-earlyboot: migration marker written (LastSystemVersion)\n"
                 : marked == 0 ? "plusra1n-earlyboot: migration marker already present\n"
                 : "plusra1n-earlyboot: migration marker NOT written\n");
+        int setup = mark_setup_done(var);
+        console(setup == 1 ? "plusra1n-earlyboot: setup assistant marked done (ForceNoBuddy)\n"
+                : setup == 0 ? "plusra1n-earlyboot: setup assistant prefs already present\n"
+                : "plusra1n-earlyboot: setup assistant prefs NOT written\n");
     }
     if (skeleton >= 0) close(skeleton);
     if (var >= 0) close(var);

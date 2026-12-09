@@ -125,6 +125,22 @@ Same running boot; every change in RAM `/var` only, daemons restarted with `kill
 - Everything still RAM-only on this boot: persona set pushed by hand, daemons restarted with `kill -9`. Nothing on
   disk1s8 changed. Home not pressed again yet (upgrade/setup flow needs activation + SEP).
 
+## 2026-12-09 — 35-autoboot: persona + migration fixes installed, first boot with no hand steps
+Owner "yes, write": `install17 patches` (rebuilt plusra1n-earlyboot with the migration marker, new plusra1n-persona)
+from the iOS 16 SSH ramdisk; `install17 check` OK ("install 88fc0bcd verified read-only"); `build ios17 --replace`
+(trust cache 2589 entries, both new cdhashes present); boot ios17 rc=0, SSH OK, USB +26 s.
+- plusra1n-persona read uid 501's kernel personas on the phone and wrote the set (System 200 / Personal 1000 with this
+  boot's kernel names). lsd, pkd, SpringBoard: **0 exits**. Migrator: previousBuildVersion 21H461, PreBoard not run.
+- Screen stays verbose. Correction to the entry above: the white screens were **PreBoard**, not SpringBoard; nothing
+  has dismissed the boot console since. backboardd: "*** still waiting for a main screen digitizer ***" (touch: the iPad
+  kernel has AppleMultitouchN1SPI but no `multi-touch,n66` personality) and SpringBoard: "BYSetupAssistantNeedsToRun is
+  YES because !setupDone". SpringBoard loops on "CTServerConnection returned error: (1, 45)" (CoreTelephony, iPad
+  Wi-Fi media); nanoregistryd absent (iPad media) and donotdisturbd waits on NanoRegistry; bluetoothd exit(1) loop.
+- `kill -9` of a SpringBoard that has been up a few minutes leaves it stuck exiting (`?Es`, zombie, one thread in the
+  kernel) and launchd never starts another: do not restart SpringBoard on a running boot.
+- Next (code, not installed): earlyboot also writes mobile's com.apple.purplebuddy ForceNoBuddy/SetupDone/
+  SetupFinishedAllSteps ("BYSetupAssistantNeedsToRun is NO due to ForceNoBuddy"). Then touch (kernel personality).
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
