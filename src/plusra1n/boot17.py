@@ -350,8 +350,11 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             shutil.copyfile(swap / name, images / name)
         from .kernel_ios17 import require_monitor_trailer
         require_monitor_trailer((images / 'kernelcache.img4').read_bytes(), 'The storage-boot kernelcache.img4')
+        # A9 Metal user driver (install17 gpu): AGXMetalA9 + libagxshim, only while it is recorded as installed.
+        from .agx_userland17 import installed_cdhashes
+        gpu_userland = installed_cdhashes(other)
         extra = [{'id': name, 'cdhash': cdhash, 'hash_type': 2, 'flags': 0, 'category': 0}
-                 for name, cdhash in installed['cdhashes'].items()]
+                 for name, cdhash in {**installed['cdhashes'], **gpu_userland}.items()]
         merged, report = merge_trustcaches([(media_folder17(other) / 'trustcache-merged.bin').read_bytes()], extra,
                                            version=2)
         tc = work / 'trustcache.bin'
@@ -362,6 +365,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                          {'version': other.profile['target']['version'], 'build': other.profile['target']['build'],
                           'boot_args': arguments, 'root_volume': '/dev/disk1s8',
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
+                          'agx_userland': sorted(gpu_userland),
                           'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
                           'ibec_patches': [p['id'] for p in spec['patches']],
                           'devicetree_patches': source.get('devicetree_patches', []), 'research_unverified': True})
@@ -437,6 +441,14 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     other = kernel_project(project)
     installed = other.read_state()['stages'].get('install17-rootfs')
     require(installed is not None, 'iOS 17 is not installed on this phone (install17 rootfs).')
+    # The trust cache must match the A9 Metal user driver on disk1s8 (install17 gpu / gpu-remove): a bundle built before
+    # the install would leave AGXMetalA9 untrusted (no Metal device, no change seen), one built before a removal trusts
+    # files that are gone.
+    from .agx_userland17 import installed_cdhashes
+    require(sorted(record.get('agx_userland') or []) == sorted(installed_cdhashes(other)),
+            'The storage-boot trust cache does not match the A9 Metal user driver recorded on disk1s8 '
+            f"(bundle: {sorted(record.get('agx_userland') or []) or 'none'}; disk: {sorted(installed_cdhashes(other)) or 'none'}). "
+            'Rebuild it with build ios17 --replace.')
     cpid = project.profile['device']['cpid']
     steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
     say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, no SEP start):', 'title')

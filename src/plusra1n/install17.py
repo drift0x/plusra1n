@@ -334,10 +334,91 @@ def check17(project: Project, ssh, writer: Project):
             require(remote == str(size), f'{xpc}/{name} is {remote} bytes, expected {size} (hold-back cache).')
         say(ssh.run(f'ls -l {xpc}/').strip())
         say('Hold-back launchd service cache in place (originals kept as *.orig).', 'success')
+    gpu = project.read_state()['stages'].get('install17-gpu') or {}
+    if gpu and not gpu.get('removed'):   # A9 Metal user driver: every file of the recorded bundle, by size
+        parent = TARGET + gpu['folder'].rsplit('/', 1)[0]
+        for name, size in gpu['sizes'].items():
+            remote = ssh.run(f'wc -c < {parent}/{name}').strip()
+            require(remote == str(size), f'{name} on disk1s8 is {remote} bytes, expected {size} (install17 gpu).')
+        say(f"A9 Metal user driver in place ({len(gpu['sizes'])} files).", 'success')
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 
+def build_gpu17(project: Project) -> dict:
+    """Mac only: the A9 Metal user-driver bundle (agx_userland17), checked against its pins. No phone."""
+    from .agx_userland17 import build_agx17
+    built = build_agx17(project)
+    say(f"AGXMetalA9.bundle built for disk1s8: {len(built['sizes'])} files, tar sha256 {built['tar_sha256'][:16]}…, "
+        f"cdhashes {', '.join(f'{k} {v[:12]}…' for k, v in built['cdhashes'].items())}.", 'success')
+    return built
+
+
+def gpu_folder_state(ssh, folder: str) -> str:
+    """absent, ours (a plusra1n copy: it holds libagxshim.dylib) or foreign."""
+    state = ssh.run(f'if [ -e {folder} ]; then if [ -e {folder}/libagxshim.dylib ]; then echo ours; else echo foreign; fi; '
+                    f'else echo absent; fi').strip()
+    require(state in ('absent', 'ours', 'foreign'), f'Unexpected answer: {state!r}')
+    return state
+
+
+def install_gpu17(project: Project, ssh, writer: Project):
+    """Add /System/Library/Extensions/AGXMetalA9.bundle (A9 Metal user driver + libagxshim) to disk1s8 as a NEW folder.
+    Nothing the iOS 17 system already has is replaced; `gpu-remove` takes the folder away again. Only disk1s8 is written."""
+    from .agx_userland17 import STAGE
+    built = build_gpu17(project)
+    stage = verify_target17(project, writer, ssh)
+    folder = TARGET + built['folder']
+    parent = folder.rsplit('/', 1)[0]
+    state = gpu_folder_state(ssh, folder)
+    require(state != 'foreign', f'{folder} exists and is not a plusra1n install; refusing to touch it.')
+    require(ssh.run(f'[ -d {parent}/AGXMetalA10.bundle ] && echo ok || echo no').strip() == 'ok',
+            f'{parent} does not look like the iOS 17 driver folder (no AGXMetalA10.bundle).')
+    free = int(ssh.run(f"df -k {TARGET} | tail -1 | awk '{{print $4}}'").strip())
+    require(free * 1024 > 64 * 1024**2, f'Only {free} KB free on disk1s8.')
+    confirm_action(f'Add the A9 Metal user driver to the iOS 17 system (disk1s8): a new folder {built["folder"]} with '
+                   f'{len(built["sizes"])} files (iOS 16.7.16 AGXMetalA9 + libagxshim). Nothing that iOS 17 ships is replaced'
+                   + (' (only the earlier plusra1n copy of this same folder)' if state == 'ours' else '')
+                   + '. Data, xART and Preboot are not touched.', 'INSTALL A9 METAL DRIVER')
+    remote_tar = TARGET + '/plusra1n-agx.tar'
+    ssh.upload(built['tar'], remote_tar)
+    size = built['tar'].stat().st_size
+    ssh.script(f"""[ "$(wc -c < {remote_tar})" -eq {size} ]
+rm -rf {folder}
+/usr/bin/tar -xpf {remote_tar} -C {parent}
+rm {remote_tar}
+chown -R root:wheel {folder}
+sync
+""", label='ssh: add AGXMetalA9.bundle to /mnt8/System/Library/Extensions')
+    for name, expected in built['sizes'].items():
+        remote = ssh.run(f'wc -c < {parent}/{name}').strip()
+        require(remote == str(expected), f'{name} on disk1s8 is {remote} bytes, expected {expected}.')
+    project.record(STAGE, {'installation_id': stage['installation_id'], 'folder': built['folder'],
+                           'tar_sha256': built['tar_sha256'], 'sizes': built['sizes'], 'cdhashes': built['cdhashes']})
+    say(f'A9 Metal user driver installed on disk1s8 ({len(built["sizes"])} files checked). Rebuild the storage boot '
+        '(build ios17 --replace) so its trust cache includes the two cdhashes.', 'success')
+
+
+def remove_gpu17(project: Project, ssh, writer: Project):
+    """Take /System/Library/Extensions/AGXMetalA9.bundle off disk1s8 again (only a plusra1n copy: it holds libagxshim)."""
+    from .agx_userland17 import STAGE, load_profile
+    stage = verify_target17(project, writer, ssh)
+    folder = TARGET + load_profile(project)['install_folder']
+    state = gpu_folder_state(ssh, folder)
+    require(state != 'foreign', f'{folder} is not a plusra1n install; refusing to remove it.')
+    if state == 'ours':
+        confirm_action(f'Remove {folder} (the plusra1n A9 Metal user driver) from disk1s8. Nothing else is touched.',
+                       'REMOVE A9 METAL DRIVER')
+        ssh.script(f'rm -rf {folder}\nsync\n', label='ssh: remove AGXMetalA9.bundle from /mnt8')
+        require(ssh.run(f'[ -e {folder} ] && echo present || echo gone').strip() == 'gone', f'{folder} is still there.')
+    project.record(STAGE, {'installation_id': stage['installation_id'], 'removed': True})
+    say('A9 Metal user driver is not on disk1s8. Rebuild the storage boot so its trust cache drops the two cdhashes.',
+        'success')
+
+
 def run(project: Project, step: str, port=2222):
+    if step == 'gpu-build':
+        build_gpu17(project)
+        return
     writer = writer_project(project)
     media = media17(project)
     ssh = InstallSSH(writer, port)
@@ -350,6 +431,10 @@ def run(project: Project, step: str, port=2222):
             install_patches17(project, ssh, writer, media)
         elif step == 'check':
             check17(project, ssh, writer)
+        elif step == 'gpu':
+            install_gpu17(project, ssh, writer)
+        elif step == 'gpu-remove':
+            remove_gpu17(project, ssh, writer)
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)

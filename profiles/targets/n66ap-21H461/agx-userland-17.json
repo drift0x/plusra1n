@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "note": "A9 Metal user driver for the iOS 17 storage boot: the iOS 16.7.16 AGXMetalA9.bundle (extracted from the 16 shared cache, AggregateDictionary load weak; the same files that passed metaltest 30/0 RAM-only on 2026-12-05) plus libagxshim.dylib inside the bundle. The driver gets LC_LOAD_DYLIB @loader_path/libagxshim.dylib and its one import Metal 17 no longer exports (_copyAndNullifyRefsInDescriptor) is bound to the shim, so every process that loads the driver (backboardd, SpringBoard, apps, MTLCompilerService) gets the shim without environment variables. Installed as a NEW folder /System/Library/Extensions/AGXMetalA9.bundle on disk1s8; nothing on the iOS 17 system is replaced.",
+  "source": {
+    "research_stage": "2026-12-05-gpu/userland/stage",
+    "bundle_tar": "System_Library_Extensions.tar",
+    "shim_tar": "mnt1.tar"
+  },
+  "install_folder": "/System/Library/Extensions/AGXMetalA9.bundle",
+  "driver": {
+    "name": "AGXMetalA9",
+    "identifier": "AGXMetalA9",
+    "input_sha256": "ee722624dacd7208a382ecdcabf72731e13dd31a705fb2622f2ea5ec02975117",
+    "input_cdhash": "c5e18b61c7dce38cbc546137d9db1dcd6dd5fc2e",
+    "add_dylib": "@loader_path/libagxshim.dylib",
+    "symbol": "_copyAndNullifyRefsInDescriptor",
+    "old_library": "Metal",
+    "old_library_ordinal": 9,
+    "new_library_ordinal": 14,
+    "bind_opcode": {
+      "offset": "0x1bffd5",
+      "old": "0x3e",
+      "new": "0x1e",
+      "why": "BIND_OPCODE_SET_DYLIB_SPECIAL_IMM(-2, flat lookup; set for the RAM-only test) -> SET_DYLIB_ORDINAL_IMM(14 = libagxshim)"
+    },
+    "nlist": {
+      "offset": "0x1cddc0",
+      "old_desc": "0x0900",
+      "new_desc": "0x0e00",
+      "why": "two-level library ordinal in n_desc: Metal (9) -> libagxshim (14); keeps the symbol table in step with the bind"
+    },
+    "patched_sha256_unsigned": "fe572c8f5103ddf09d521a58a55c6e0fcee163a634011124ecd56d9067f8a502",
+    "output_cdhash": "f92f1bada4e7a71c64c7e03a29d366e179b71c8f"
+  },
+  "shim": {
+    "name": "libagxshim.dylib",
+    "sha256": "8557447ca0e33d381bf83e97a55d46e1cbcbe1cb359ee00e427d0faedc861cdb",
+    "cdhash": "684450829fdce573e9066f896933aa54b49eef85",
+    "exports": [
+      "_copyAndNullifyRefsInDescriptor",
+      "_agxshim_install",
+      "_agxshim_status"
+    ]
+  },
+  "bundle_files": {
+    "_CodeSignature/CodeResources": "21d340f8ed7f8ff42e146e4117e0040119587c7ee01dd6359e62d178c38a1ae1",
+    "0_0.bin": "591e1ca1a14ee2518eff0b45799c5ad21d87d73af3e33746c7d5c31955dcd37f",
+    "0_1.bin": "f4f36ad891c339c623fdaa59794e6228af3f41f923cc90044f6baa8ca15640d0",
+    "0_2.bin": "72d2e1da15a21306a5cb6374c3a53b4762e5df46975ef8b90ea7aaf9e9d324db",
+    "0_3.bin": "98fe6b6f5f601471e4e6b2f89439db303b37ddb0f9a10e774f5cc34ddb860cb2",
+    "1_0.bin": "477b30abd461d181f2e4f898b8c6f4c952d418f21ce0159d2001d8bef4d5c1b1",
+    "1_1.bin": "69b6d6961f330343b44e29d66bbe422bea7c8e8a2b7aae72592bdb6a14cbe516",
+    "1_2.bin": "703b56977ef43aa9a6bd9688418e3fa9efbc65d9c5bbd5511d67502927042a4d",
+    "1_3.bin": "c9bc474eb2103596d9213b79d23d67b671486c2d8c28165e8db87646c37fa9aa",
+    "2_0.bin": "40dd5c177c74d494fef575658874b2b54c21603dafeeb9d87b1fd3f5c20662f6",
+    "2_1.bin": "0a528ed28ad456c5d3d989d0122aa32ae7a01b00f190deb447534352af12644b",
+    "2_2.bin": "f9e590a36e0f85f347791e45442cd79b1efe1b4acd70525b40177ad4c43319af",
+    "2_3.bin": "48bbbb84367d7cfcc7ffaefd263a6042d7572c3cf2c77d076fb42cac7c421ae8",
+    "3_0.bin": "d98334a52a6be48888503d2bc0532e23ec0df6fa7054d1513ddcf8694aff490f",
+    "3_1.bin": "24b25e232834b2f31f6b5fd8b9e1d0ab32eb846b44928bd650207e455cab8db8",
+    "3_2.bin": "4f4465998ba8ec7129b72d37b843cdb90d9938dc9a651f408124126340269470",
+    "3_3.bin": "a4b692f79ae6692571b85321f9cb84ba8f135089dd8e410f72697eddfee8b79b",
+    "4_0.bin": "b27266dcb9d3e1f37bbbc40fb7bba5d0bb02aaa0c321f640ce539a9b721af72d",
+    "4_1.bin": "8ea6cc44d5145a56c5141dc0583fe62d9b65de22720b47501ce5d21c71266dad",
+    "4_2.bin": "8508a2021f98790496960a35ce8fc77bc69196ef80b115fe21e21a2711905547",
+    "4_3.bin": "62af8ccd1bb0e1644eaa69079987fd88eeec5216fc5dd6597abce28ff915a267",
+    "5_0.bin": "1df16b4f24bc478a060badb0000eb58b31d5840ad262e46349e518699a911fe5",
+    "5_1.bin": "3b6a1481bdc730ef0e27b05de39f6dbfe43d08634629e8db19c8f891a6812c44",
+    "5_2.bin": "7fe1cf86bdd6591025a7369f767df5a0e5e7d348badf6bb5b509cb513454a64d",
+    "5_3.bin": "95ee2c98c7dc29e142e8826fdb8e5e69468d5e3b1969e9ed1136ac087407dc9f",
+    "6_0.bin": "7d886750898deeaa7171d745224f6aaf685c08f65641cb54a4340f38a311e9e3",
+    "6_1.bin": "44ed9329a0ee00e37e5a3f1c387023a738da37fcd742908aeabd587d27326af6",
+    "6_2.bin": "33012b652c19b4196c0490436e7d9412bc3415d4e14371d8973949f3b8fa8666",
+    "6_3.bin": "07a8c8bdd84ca81699906336b91ad8890917b886bda62fee6285374904daaf46",
+    "7_0.bin": "d288a547e6a789d2e4186d712963f3cb9ecb3e97e60b0cde15518d9a61be6b3d",
+    "7_1.bin": "7f05e2c02366a2729c41fa33c763090a6f8cd63592113c0ad9bc35052853ac42",
+    "7_2.bin": "d9899bf1b862c877eb441b241e7bb6635bbb4ac69b0f71266ab19f6174246bac",
+    "7_3.bin": "609cdcdd43a3d5d4da69383545e2643b718d7f14070b1e4d64a478a564b20c2a",
+    "AGXMetalPerfCountersExternal.plist": "48f91b0a16630a52b34c2376725fdd3c1a9b571abe54d6c310f6593fc575a085",
+    "AGXMetalStatisticsExternalA9-analysis.js": "28f67917fca529d98a1a5efc572bd815acf348527b2691272debb76fed462d95",
+    "AGXMetalStatisticsExternalA9-counters.plist": "578695e92737aa6c5a33990e1fb571642a1fd832804747cbb77a670a8c92376a",
+    "AGXMetalStatisticsExternalA9-derived.js": "090e273c3f355f15159c6c7dd3550132a47c09b624fee8d2ec1c9771b6a47959",
+    "AGXMetalStatisticsExternalA9X-analysis.js": "28f67917fca529d98a1a5efc572bd815acf348527b2691272debb76fed462d95",
+    "AGXMetalStatisticsExternalA9X-counters.plist": "578695e92737aa6c5a33990e1fb571642a1fd832804747cbb77a670a8c92376a",
+    "AGXMetalStatisticsExternalA9X-derived.js": "7073c957180e5f84c68ea56f010835e1746b03455161b74189b1c8b45cb4015f",
+    "ds.g5p": "cc0c6610947a77e9e8e94eb21d4716f89913e029670d354c6ba93702ad385b71",
+    "ei_rt.metallib": "970c4bfd79a5a1f0c0831b836edf9b6c32ccf0a38d00d903bdc101574d9bfb4c",
+    "Info.plist": "8d3303922233d1fac83ab690f4375c5178f40488fc16dcaf31acd828e9ab4474",
+    "metal_rt.metallib": "94e0588513b6802f8443510d1532818001f34fc12a7e3abd161520032512be3c",
+    "raytracing_rt.metallib": "600ea550b8ff1d62422a433088d9f3b3835f5b370d4a6da9dbd41cc4faa91b14",
+    "vft_rt.metallib": "5baceea90b912008d0db4d363e5d03efd0372ab515f9bd72405bb01088609d5c"
+  }
+}
