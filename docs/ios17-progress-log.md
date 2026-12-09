@@ -278,6 +278,19 @@ Mac only, read by hand in k17.raw (5c0822a7…) and checked again in the built k
   devicetree 320f8361, sep 93982df5, trustcache 24b27cb7 (2589 entries) unchanged; `boot ios17 --plan` OK.
 - Next: DFU #1 -> iOS 16 SSH ramdisk -> `install17 check`; DFU #2 -> `boot ios17`; watch for SpringBoard finishing startup.
 
+## 2026-12-09 — 51-acm-nowait: FIRST iOS 17 LOCK SCREEN (SpringBoard), no disk write
+One DFU to the iOS 16 SSH ramdisk (`install17 check`: install 88fc0bcd verified read-only), one DFU to `boot ios17` with the
+ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5). USB iOS at +26 s, SSH OK.
+- **The phone shows the iOS 17 lock screen**: "Enter Passcode — iPhone requires your passcode after restarting", status bar
+  ("Searching", lock, battery), Emergency button. Boot console dismissed = SpringBoard finished startup. PreBoard not running;
+  SpringBoard pid 75 / backboardd pid 106 up 7 min, 0 exits; pkd, lsd, containermanagerd, usermanagerd 0 exits.
+- Live: the power button put the display to sleep, and repeated presses brought up "slide to power off" (SpringBoard UI).
+  A single press did not wake the screen (open). Home: no visible change on the passcode screen.
+- So the ACM endpoint wait was the last blocker before the lock screen; failing fast with 0xe00002c9 is handled by SpringBoard.
+- Open: touch (backboardd still waits for a digitizer, no `multi-touch,n66` personality), screen wake on one press, the passcode
+  prompt itself (no SEP = locked after restart; the phone has no passcode), cryptexd loop. Summary + photo:
+  `docs/ios17-logs/51-acm-nowait-SUMMARY.md`. No video this boot.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
