@@ -43,6 +43,13 @@ ACMContextCreate now fails fast with 0xe00002c9, as on iOS 16, instead of blocki
 - /private/var/mobile/Containers/Data/System is still missing (lsd ran without exits anyway).
 - cryptexd libimage4 SIGSEGV loop; DumpPanic reports.
 - Screen wake on a single power-button press (see above).
+- **No blur, very slow UI (owner, photo 2):** the "slide to power off" screen had a solid red background instead of the
+  blurred, dimmed backdrop, and its animation was "a slide show". The lock screen (photo 1) also shows the no-blur fallback
+  look: flat grey, no wallpaper, outlined passcode field and Emergency button. Reading (not proven): no Metal device in
+  backboardd, because the iOS 17 disk has AGXMetalA10.bundle only and the A9 GPU asks for AGXMetalA9, so CoreAnimation
+  draws without the GPU on one never-idle CPU. A spindump from the earlier 13:49 storage boot shows backboardd's render
+  threads with QuartzCore frames only (no Metal/AGX frames; only sampled code is listed). Next task: AGXMetalA9 userland on
+  disk1s8. If blur returns but the red stays, look at the display colour path instead.
 - **After the session the phone went black and left USB entirely** (no iOS, Recovery or DFU on the Mac). Cause not confirmed.
   Most likely a flat battery: the storage boot runs `cpus=1 wfi=0` (iBEC patch IB17-2; core idle/wake needs the EL3 monitor
   this kernel never sets up), so the one CPU never idles, with display + GPU on and only Mac USB power; the battery icon in the
@@ -51,4 +58,5 @@ ACMContextCreate now fails fast with 0xe00002c9, as on iOS 16, instead of blocki
   (`ios17-test battery`) at SSH-up and +10 min to measure drain.
 
 ## Media
-- `51-acm-nowait/lock-screen-photo-1.jpg` (owner photo). No video recorded on this boot; record one on the next boot.
+- `51-acm-nowait/lock-screen-photo-1.jpg` (owner photo).
+- `51-acm-nowait/power-off-red-photo-2.jpg` (owner photo: red power-off background, no blur). No video recorded on this boot; record one on the next boot.
