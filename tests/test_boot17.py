@@ -190,7 +190,8 @@ class Boot17Tests(unittest.TestCase):
             self.assertEqual(run(), '0')
             prefs = var / 'mobile/Library/Preferences/com.apple.purplebuddy.plist'
             self.assertEqual(plistlib.loads(prefs.read_bytes()),
-                             {'ForceNoBuddy': True, 'SetupDone': True, 'SetupFinishedAllSteps': True})
+                             {'ForceNoBuddy': True, 'SetupDone': True, 'SetupFinishedAllSteps': True,
+                              'SetupVersion': 11})
             self.assertEqual(prefs.stat().st_mode & 0o777, 0o600)
 
     def test_earlyboot_marker_writes_only_into_ram_var(self):

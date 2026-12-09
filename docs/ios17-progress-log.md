@@ -141,6 +141,17 @@ from the iOS 16 SSH ramdisk; `install17 check` OK ("install 88fc0bcd verified re
 - Next (code, not installed): earlyboot also writes mobile's com.apple.purplebuddy ForceNoBuddy/SetupDone/
   SetupFinishedAllSteps ("BYSetupAssistantNeedsToRun is NO due to ForceNoBuddy"). Then touch (kernel personality).
 
+## 2026-12-09 — 38-autoboot2: setup skipped as far as the lock screen; SetupVersion gate found
+Owner "yes, write": earlyboot with the purplebuddy prefs installed (`install17 check` OK, earlyboot cdhash in the trust
+cache), boot ios17 rc=0. Prefs were in place before SpringBoard; lsd/SpringBoard 0 exits. Screen still verbose.
+- SpringBoard got much further: PosterBoard, CoverSheet registered, backlight state "active on", widgets, call services.
+- But "BYSetupAssistantNeedsToRun is YES to show upgrade mini buddy": ForceNoBuddy is not honoured. SetupAssistant
+  21H461 (+0x101f4..): iPhone path reads `SetupVersion` (com.apple.purplebuddy) and shows the upgrade mini buddy
+  unless it is > 10; the later checks only fire on ShouldRun*MiniBuddy flags in com.apple.purplebuddy.notbackedup.
+  earlyboot now also writes SetupVersion 11 (not yet installed).
+- `kill -9` of SpringBoard after ~9 min did nothing at all (still `?s`): no live test possible on this boot.
+- Flushing logs without touching SpringBoard: `kill -TERM` logd, then pull.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix

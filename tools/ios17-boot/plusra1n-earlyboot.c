@@ -198,14 +198,17 @@ static int mark_migrated(int var) {
 /* Setup assistant (35-autoboot, 2026-12-09): on a fresh RAM /private/var SpringBoard logs "BYSetupAssistantNeedsToRun
    is YES because !setupDone" and wants the Hello/setup flow, which needs activation, the SEP and touch. The setup
    assistant's own switch ForceNoBuddy ("BYSetupAssistantNeedsToRun is NO due to ForceNoBuddy", 21H461 Setup code)
-   skips it and every mini-buddy; SetupDone/SetupFinishedAllSteps record a completed setup. RAM /var only. */
+   is not honoured on this build, so SetupDone/SetupFinishedAllSteps record a completed setup and SetupVersion 11
+   passes the iPhone check (SetupAssistant 21H461: "upgrade mini buddy" unless SetupVersion > 10, 38-autoboot2);
+   the later mini-buddies run only on ShouldRun* flags we never set. RAM /var only. */
 #define PURPLEBUDDY_PREFS "mobile/Library/Preferences/com.apple.purplebuddy.plist"
 
 static int mark_setup_done(int var) {
     return write_mobile_prefs(var, PURPLEBUDDY_PREFS,
         "\t<key>ForceNoBuddy</key>\n\t<true/>\n"
         "\t<key>SetupDone</key>\n\t<true/>\n"
-        "\t<key>SetupFinishedAllSteps</key>\n\t<true/>\n");
+        "\t<key>SetupFinishedAllSteps</key>\n\t<true/>\n"
+        "\t<key>SetupVersion</key>\n\t<integer>11</integer>\n");
 }
 
 int main(void) {
