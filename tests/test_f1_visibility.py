@@ -7,7 +7,7 @@ from pathlib import Path
 from plusra1n import kernel_ios17
 from plusra1n.core import PortError
 from plusra1n.img4 import pack
-from plusra1n.usb_timeline import UsbTimeline, apple_modes, verdict
+from plusra1n.usb_timeline import UsbTimeline, apple_modes, ios_serials, verdict
 
 ROOT = Path(__file__).resolve().parents[1]
 STREAM = b'\x11' * 64
@@ -78,10 +78,18 @@ class UsbTimelineTests(unittest.TestCase):
         self.assertEqual(apple_modes(ioreg_with(0x12A8)), ('iOS',))
         self.assertEqual(apple_modes(IOREG_DFU.split('+-o Apple')[0]), ())   # mouse only
 
+    def test_ios_serials_name_who_set_the_usb_description(self):
+        normal = ioreg_with(0x12A8).replace('"idProduct" = 4776',
+                                            '"idProduct" = 4776\n          "USB Serial Number" = "plusra1n-ios17"')
+        self.assertEqual(ios_serials(normal), ('plusra1n-ios17',))
+        dfu = IOREG_DFU.replace('"idProduct" = 4647', '"idProduct" = 4647\n          "USB Serial Number" = "CPID:8000"')
+        self.assertEqual(ios_serials(dfu), ())                                 # iBoot modes are not counted
+        self.assertEqual(ios_serials(IOREG_DFU.split('+-o Apple')[0]), ())    # mouse only
+
     def test_verdicts(self):
         rec, ios, none = ('Recovery',), ('iOS',), ()
         self.assertIn('NOT started', verdict([(0.2, rec)]))
-        self.assertIn('kernel ran and stopped before its USB stack', verdict([(0.2, rec), (2.0, none)]))
+        self.assertIn('nothing in userspace set a USB description', verdict([(0.2, rec), (2.0, none)]))
         self.assertIn('off USB from +0 s', verdict([(0.2, none)]))
         self.assertIn('userspace', verdict([(0.2, rec), (2.0, none), (14.0, ios)]))
         self.assertIn('bootx was refused', verdict([(0.2, rec), (1.0, none), (3.0, rec)]))
@@ -104,6 +112,7 @@ class UsbTimelineTests(unittest.TestCase):
         self.assertEqual([state for _, state in record['events']], ['Recovery', 'none', 'iOS'])
         self.assertEqual(record['sample_errors'], 1)
         self.assertIn('kernel ran', record['verdict'])
+        self.assertEqual(record['ios_serials'], [])
 
 
 if __name__ == '__main__':

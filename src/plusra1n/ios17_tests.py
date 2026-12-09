@@ -602,3 +602,526 @@ def status(project: Project):
     runs = sorted(runs_dir(project).glob('*.txt'))[-5:]
     for run in runs:
         say(f'  run: {run.name}')
+
+
+# -------------------------------------------------------------------------------------------------------- system check
+
+LAUNCHD_LOGS = '/private/var/log/com.apple.xpc.launchd/launchd.log*'
+CRASH_DIRS = ('/private/var/mobile/Library/Logs/CrashReporter', '/private/var/mobile/Library/Logs/CrashReporter/Retired')
+CONTAINER_DIRS = ('/private/var/containers/Data/InternalDaemon', '/private/var/containers/Data/PluginKitPlugin',
+                  '/private/var/mobile/Containers/Data/System')
+LISTED_DIRS = ('/private/var/containers', '/private/var/containers/Data', '/private/var/mobile/Containers',
+               '/private/var/mobile/Containers/Data')
+# The services whose state decides whether the home screen can come up (docs/ios17-progress-log.md section 1).
+# usermanagerd is the persona source: pkd/lsd resolve their data container against a personal persona it must list,
+# and a SEP-less boot that never ran Setup has an empty/incomplete persona table (see the persona findings in the log).
+WATCHED = ('pkd', 'lsd', 'SpringBoard', 'backboardd', 'containermanagerd', 'cfprefsd', 'cryptexd', 'bluetoothd',
+           'usermanagerd')
+CRASH_DETAIL = ('pkd', 'lsd', 'SpringBoard', 'usermanagerd')
+# persona.kb / usersession.kb: written by usermanagerd on the earlyboot keybags tmpfs. The persona IDs that actually
+# exist are logged by the kernel ("Allocated kernel persona with ID: N") and by usermanagerd ("Loaded persona manifest
+# ... N user(s)"); a healthy table has the personal persona id 100 that Setup assigns. Reading the .kb binary directly
+# is unreliable, so the probe reads those log lines plus the persona-resolve errors downstream clients print.
+PERSONA_KB = ('/private/var/keybags/persona.kb', '/private/var/keybags/usersession.kb')
+PERSONA_LOG_TERMS = ('Allocated kernel persona', 'persona manifest', 'personal persona', 'resolvePersona',
+                    'invalid persona', 'persona-less', 'no personal persona', 'PersonaID', 'persona id')
+# RAM only: everything the check writes on the phone goes here, and only when /private/var is the earlyboot tmpfs.
+RAM_TMP = '/private/var'   # the earlyboot tmpfs root: always there (the phone has no mkdir, mv or rm)
+# Where the check may write (the log helper and the stackshot): every iOS 17 (Darwin 23) boot in this project keeps the
+# phone's storage read-only (the e3 kernel's H6 hold on the storage boot; a ramdisk on the RAM-only tests), so its
+# /private/var is RAM. The check has already required Darwin 23 before it writes anything. (A boot-args test and a
+# `mount | grep` test both answered no on the 2026-12-07 storage boots, so neither is used.)
+# The stackshot settings that worked on the 24-stack / 28-gpudisp storage boots (docs/ios17-logs).
+SPINDUMP = ('/usr/sbin/spindump -noIPC -notarget 1 100 -stackshotsOnly -noProcessingWhileSampling -noSymbolicate '
+            '-noBulkSymbolication -noText -o ')
+
+
+def label_service(line: str):
+    """(watched service, pid) a launchd line is about: taken from its label, e.g. `(user/501/com.apple.pluginkit.pkd
+    [214])`, so `sent by backboardd[64]` inside a SpringBoard line is not counted for backboardd."""
+    found = re.search(r'\(([^()\s]+) \[(\d+)\]\)', line)
+    if not found:
+        return None, None
+    parts = found.group(1).split('/')[-1].split('.')
+    for name in WATCHED:
+        if name in parts:
+            return name, found.group(2)
+    return None, None
+
+
+def tally_exits(lines: list) -> dict:
+    """{service: {'exits', 'signals': {SIG: n}, 'codes': {code: n}, 'pids', 'ran_ms'}} from launchd log lines. One exit
+    is the `exited due to …` / `exited with exit code …` line (not the `service state: exited` echo of it)."""
+    found = {name: {'exits': 0, 'signals': {}, 'codes': {}, 'pids': [], 'ran_ms': []} for name in WATCHED}
+    for line in lines:
+        name, pid = label_service(line)
+        if not name:
+            continue
+        entry = found[name]
+        if pid not in entry['pids']:
+            entry['pids'].append(pid)
+        signal = re.search(r'exited due to (SIG[A-Z]+)', line)
+        code = re.search(r'exited with exit code:? (-?\d+)', line)
+        if signal or code:
+            entry['exits'] += 1
+            key, bucket = (signal.group(1), 'signals') if signal else (code.group(1), 'codes')
+            entry[bucket][key] = entry[bucket].get(key, 0) + 1
+            ran = re.search(r'ran for (\d+)ms', line)
+            if ran:
+                entry['ran_ms'].append(int(ran.group(1)))
+    return found
+
+
+def tally_crash_reports(names: list) -> dict:
+    """{process: count} from crash report file names such as pkd-2026-12-07-133612.ips."""
+    counts = {}
+    for name in names:
+        found = re.match(r'([A-Za-z][\w.]*?)-\d{4}-\d{2}-\d{2}-', name.strip())
+        if found and name.strip().endswith('.ips'):
+            counts[found.group(1)] = counts.get(found.group(1), 0) + 1
+    return counts
+
+
+def crash_reason(text: str, frames=8) -> list:
+    """Short reason from one .ips crash report (a JSON header line, then the JSON body): exception, termination,
+    the application-specific messages (an uncaught NSException's reason lands here) and the crashing thread's top
+    frames. Format-tolerant: anything missing is just left out."""
+    header, _, rest = text.partition('\n')
+    try:
+        body = json.loads(rest)
+    except ValueError:
+        return ['(crash report not readable as JSON)']
+    out = []
+    exc = body.get('exception') or {}
+    if exc:
+        out.append('exception: ' + ' '.join(str(exc[k]) for k in ('type', 'signal', 'subtype') if exc.get(k)))
+    term = body.get('termination') or {}
+    if term:
+        reasons = term.get('reasons') or []
+        out.append('termination: ' + ' '.join(str(x) for x in [term.get('namespace'), term.get('indicator')] if x)
+                   + (' | ' + ' | '.join(map(str, reasons))[:300] if reasons else ''))
+    for image, messages in (body.get('asi') or {}).items():
+        for message in (messages if isinstance(messages, list) else [messages]):
+            out.append(f'message ({image}): {str(message)[:400]}')
+    images = [i.get('name') or i.get('path', '?').rsplit('/', 1)[-1] for i in body.get('usedImages') or []]
+    trace = body.get('lastExceptionBacktrace')
+    if not trace:
+        threads = body.get('threads') or []
+        index = body.get('faultingThread', 0)
+        thread = threads[index] if isinstance(index, int) and index < len(threads) else {}
+        trace = thread.get('frames') or []
+        if thread.get('queue'):
+            out.append(f'crashing queue: {thread["queue"]}')
+    for frame in trace[:frames]:
+        image = images[frame['imageIndex']] if isinstance(frame.get('imageIndex'), int) and frame['imageIndex'] < len(images) else '?'
+        out.append(f'  at {image} ' + (frame.get('symbol') or f'+{frame.get("imageOffset", "?")}'))
+    return out or ['(no reason fields in the crash report)']
+
+
+def spindump_process(text: str, name='SpringBoard', limit=60) -> list:
+    """From a decoded spindump: the named process's threads, their queue names, and what each waits on / is blocked
+    by (the lines that say where it is stuck)."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if re.match(r'Process:\s+' + re.escape(name) + r'\b', line)), None)
+    if start is None:
+        return [f'({name} not in the snapshot)']
+    out = []
+    for line in lines[start:]:
+        if out and re.match(r'Process:\s+', line):
+            break
+        if re.search(r'^Process:|^\s*Thread 0x|DispatchQueue|[Bb]locked by|waiting on|[Ww]aiting for|turnstile|mach_msg|'
+                     r'__psynch|semaphore|ulock|workq_kernreturn', line):
+            out.append(line.rstrip()[:220])
+        if len(out) >= limit:
+            out.append('  …')
+            break
+    return out
+
+
+def kernel_patch_stamp(project: Project) -> list:
+    """What the last kernel build on this Mac put in the kernelcache, and whether the kernelcache the boot actually
+    shipped to the phone matches that build. This answers the one thing every earlier system check left ambiguous:
+    step 2 doesn't rebuild the kernel (it reuses the one `ios17-kernel` built under the iOS 17 kernel target), so
+    identical crash behaviour tells us nothing unless we know the patched kernel is the one that ran. Reads the
+    recorded 'kernel' stage from the iOS 17 kernel target (not the 20B82 target that runs this check) and compares
+    the kernelcache.img4 that shipped in the storage-boot bundle to that build's hash. Nothing touches the phone."""
+    # The kernel target: the project that `ios17-kernel` writes to. Same mapping build_storage17 uses.
+    from .boot17 import kernel_project, OUTPUT as STORAGE_OUTPUT
+    try:
+        kproj = kernel_project(project)
+    except Exception as error:
+        return [f'Kernel build: (could not resolve kernel target: {error})']
+    rec = kproj.read_state().get('stages', {}).get('kernel')
+    if not rec:
+        return [f'Kernel build: NO record in {kproj.target}/work/state.json — the iOS 17 kernel has never been built '
+                'on this Mac, so the booted kernelcache is whatever was there before. Run step 2 to rebuild (the '
+                'ios17-kernel step is now part of its prepare).']
+    parts = [f"{rec.get('format', '?')}/{rec.get('trailer', '?')}"]
+
+    def _sites(key):
+        sub = rec.get(key)
+        if isinstance(sub, dict) and isinstance(sub.get('sites'), list):
+            return len(sub['sites'])
+        return None
+
+    rootful, lockstate = _sites('rootful'), _sites('lockstate')
+    parts.append(f'rootful {rootful} sites' if rootful is not None else 'rootful OFF')
+    parts.append(f'sep-unlock {lockstate} sites' if lockstate is not None
+                 else 'sep-unlock OFF (built with --no-sep-unlock or before the patch landed)')
+    for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
+        if rec.get(key):
+            parts.append(label)
+    report = [f'Kernel build ({kproj.target}): ' + ' · '.join(parts) + '.']
+
+    # The storage-boot bundle's receipt.json records the kernel_raw_sha256 it was built against. Compare to this
+    # kernel build's raw_sha256: equal -> the booted kernel IS this build; different -> step 2's `build ios17` has
+    # not been rerun since the kernel was rebuilt, so the phone is still booting the previous kernel.
+    import json
+    want_raw = rec.get('raw_sha256')
+    at = rec.get('at')
+    if at:
+        report.append(f'  Kernel stage recorded at: {at} UTC.')
+    receipt = project.output / STORAGE_OUTPUT / 'receipt.json'
+    if want_raw and receipt.is_file():
+        try:
+            shipped_raw = json.loads(receipt.read_text()).get('kernel_raw_sha256')
+        except Exception as error:
+            shipped_raw = None
+            report.append(f'  (could not read {receipt}: {error})')
+        if shipped_raw == want_raw:
+            report.append(f'  Booted kernel matches this build (raw sha {want_raw[:12]}…).')
+        elif shipped_raw:
+            report.append(f'  WARNING: the storage boot was built against kernel {shipped_raw[:12]}…, not the current '
+                          f'build {want_raw[:12]}…. The phone just booted the OLD kernel. Rerun step 2.')
+        else:
+            report.append(f'  (receipt.json has no kernel_raw_sha256.)')
+    elif want_raw:
+        report.append(f'  (no storage-boot receipt at {receipt}.)')
+    # Ground-truth check: decode the published kernelcache with the img4 tool and run find_sites on it. If the sites
+    # are found (count == 1 each), the kernel is UNPATCHED. If an error is raised, the kernel was patched (patterns
+    # no longer match). Deterministic — does not depend on state.json.
+    report += lockstate_bytes_check(project, kproj)
+    return report
+
+
+def lockstate_bytes_check(project, kernel_project) -> list:
+    """Independent of state.json: decode the published kernelcache with `img4` and run find_sites on the raw bytes.
+    If find_sites succeeds -> the kernel is UNPATCHED (the pre-patch patterns are still there). If it raises -> the
+    kernel IS patched (patterns gone)."""
+    import tempfile, subprocess
+    from pathlib import Path
+    im4p = kernel_project.output / 'kernel' / 'kernelcache.im4p'
+    if not im4p.is_file():
+        return [f'  Lockstate bytes check: skipped (no {im4p}).']
+    try:
+        from .kc import KC
+        from .kernel_lockstate_17 import find_sites
+        from .core import PortError
+        img4 = project.tool('img4')
+        with tempfile.TemporaryDirectory(prefix='lockcheck-') as d:
+            decoded = Path(d) / 'raw'
+            project.run([img4, '-i', str(im4p), '-o', str(decoded)])
+            kc = KC(decoded)
+            try:
+                find_sites(kc)
+            except PortError as error:
+                return [f'  Lockstate bytes check: PATCHED (find_sites refused the kernel: {str(error)[:120]}). '
+                        'The sep-unlock patch IS in the booted kernel.']
+            return ['  Lockstate bytes check: UNPATCHED (find_sites found the pre-patch sites in the booted kernel). '
+                    'The sep-unlock patch is NOT in effect this run — the auto-rebuild on `build ios17 --replace` '
+                    'did not run or `--no-sep-unlock` was passed.']
+    except Exception as error:
+        return [f'  Lockstate bytes check: skipped ({type(error).__name__}: {str(error)[:120]}).']
+
+
+# The System container that LaunchServices (lsd) opens for its database. On this SEP-less, Data-never-mounted boot the
+# container tree lives on the earlyboot RAM tmpfs; the question each run answers is whether this subtree survives past
+# containermanagerd's own first pass (~1 min in) or gets rebuilt without the System container lsd needs.
+FORENSIC_TREES = ('/private/var/mobile/Containers/Data', '/private/var/containers/Data')
+# os_log / launchd lines that explain who creates or refuses the System container and whether the device reads as locked.
+FORENSIC_LOG_TERMS = ('containermanagerd', 'mobile_installation', 'installd', 'MCMContainer', 'System container',
+                      'deviceLockState', 'lockState', 'keybag', 'launchservices', 'LaunchServices')
+# The decisive question probe v3 left open: when containermanagerd fails to finish a container, WHICH error does it get —
+# the SEP IOReturn 0xe00002d8 (a keystore/keybag call), a plain POSIX errno from the content-protection fcntl
+# (ENOTSUP 45 on tmpfs / EPERM 1 / EROFS 30 / EINVAL 22), or a persona/ownership refusal? The answer picks the patch.
+# These are the words/codes that carry that answer in any log on the device.
+CPROTECT_ERROR_TERMS = ('e00002d8', 'e00002', 'MKBGetDeviceLockState', 'MobileKeyBag', 'AppleKeyStore', 'keystore',
+                        'keybag', 'SEP is not booted', 'protection class', 'SETPROTECTIONCLASS', 'cp_vnode_setclass',
+                        'cprotect', 'set_protection_class', 'class key', 'unwrap', 'Operation not permitted',
+                        'errno', 'ENOTSUP', 'not supported', 'EPERM', 'content protection', 'setProtectionClass')
+# Every place a daemon's own os_log/stderr can land on a SEP-less storage boot (logd may be down, so cast wide).
+CPROTECT_LOG_GLOBS = (LAUNCHD_LOGS, '/private/var/log/*.log', '/private/var/log/asl/*',
+                      '/private/var/mobile/Library/Logs/CrashReporter/*.ips', '/private/var/tmp/*.log')
+# containermanagerd records each container's intended owner/class in this metadata plist; a half-made one often names
+# the step that failed.
+CM_METADATA = '.com.apple.mobile_container_manager.metadata.plist'
+
+
+def system_container_forensics(phone) -> tuple:
+    """Read-only capture aimed at the real wall: the full, timestamped container-data trees (not the 80-line head the
+    overview prints) and the log lines about who builds/refuses the System container. Returns (report lines, saved
+    blobs). Never writes to the phone."""
+    report, saved = [], {}
+    for tree in FORENSIC_TREES:
+        _, listing = phone.sh(f'ls -laR {tree} 2>&1 | head -n 200', 30)
+        saved[f'tree{tree.replace("/", "_")}'] = listing
+    data = saved.get('tree_private_var_mobile_Containers_Data', '')
+    has_system = bool(re.search(r'(^|/)System\b', data, re.M)) or '/System:' in data
+    report.append('System container under mobile/Containers/Data: ' + ('present in the tree' if has_system
+                  else 'ABSENT — lsd has no System container to open its LaunchServices database in.'))
+    pattern = '|'.join(FORENSIC_LOG_TERMS)
+    _, logs = phone.sh(f"grep -h -iE '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | tail -n 60", 40)
+    saved['container-logs'] = logs
+    picked = [ln.strip() for ln in logs.splitlines() if ln.strip()]
+    report.append(f'Container / lock-state log lines: {len(picked)} found' + (':' if picked else ' (none).'))
+    report += ['  ' + ln[:200] for ln in picked[-18:]]
+    return report, saved
+
+
+def persona_forensics(phone) -> tuple:
+    """Read-only probe for the persona blocker: a SEP-less boot never runs Setup, so usermanagerd's persona table has
+    no personal persona (id 100) and every client that resolves a container against it (pkd, lsd, installd) fails. Reports
+    the keybag file sizes, which persona IDs the kernel/usermanagerd actually created, and any persona-resolve errors.
+    Returns (report lines, saved blobs). Never writes to the phone."""
+    report, saved = [], {}
+    for kb in PERSONA_KB:
+        _, info = phone.sh(f'ls -l {kb} 2>&1', 15)
+        report.append(f'  {kb}: ' + (info.strip().split("\n")[0] if info.strip() else '(no answer)'))
+    pattern = '|'.join(PERSONA_LOG_TERMS)
+    _, logs = phone.sh(f"grep -h -iE '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | tail -n 80", 40)
+    saved['persona-logs'] = logs
+    lines = [ln.strip() for ln in logs.splitlines() if ln.strip()]
+    # Which persona IDs exist: the kernel logs one line per persona it allocates.
+    ids = sorted({m.group(1) for ln in lines for m in [re.search(r'persona.{0,12}ID[:\s]+(\d+)', ln, re.I)] if m})
+    report.append('Persona IDs the kernel/usermanagerd created: ' + (', '.join(ids) if ids else 'NONE found in the log.'))
+    if ids and '100' not in ids:
+        report.append('  -> personal persona id 100 is ABSENT. This is the SEP-less "never ran Setup" blocker: clients '
+                      'that resolve their data container against the personal persona (pkd, lsd) cannot, and abort.')
+    elif '100' in ids:
+        report.append('  -> personal persona id 100 IS present (table looks more complete than expected — re-read the clients).')
+    manifest = [ln for ln in lines if 'persona manifest' in ln.lower()]
+    report += ['  ' + ln[:200] for ln in manifest[-4:]]
+    errors = [ln for ln in lines if re.search(r'invalid persona|no personal persona|persona-less|resolvePersona', ln, re.I)]
+    report.append(f'Persona-resolve errors downstream: {len(errors)} found' + (':' if errors else ' (none).'))
+    report += ['  ' + ln[:200] for ln in errors[-10:]]
+    return report, saved
+
+
+def cprotect_failure_probe(phone) -> tuple:
+    """Read-only: pin the EXACT error containermanagerd gets at the moment a container fails to complete, so we know which
+    lever is real (probe v3 showed the kernel content-protection layer never emits 0xe00002d8 — that code is only the SEP
+    keystore kext, reached by a separate keybag call). Three independent reads, none of which writes to the phone:
+
+      1. Every log line on the device that carries the error vocabulary (the SEP IOReturn, the keystore/keybag call names,
+         or a plain POSIX errno from the set-protection-class fcntl), with 2 lines of context, correlated so the call and
+         its returned code sit together.
+      2. The half-made System containers themselves: directories owned nobody / mode 000, with their BSD flags, and —
+         where it exists — the container-manager metadata plist that names the owner/class the daemon was trying to set.
+      3. containermanagerd's own recent os_log, via `log show` if logd happens to be up (best-effort, short timeout; skipped
+         cleanly when the logging stack is down, which is common on a SEP-less boot).
+
+    Returns (report lines, saved blobs)."""
+    report, saved = [], {}
+
+    # 1. Error vocabulary with context, across every log location (logd may be down, so read the files directly).
+    pattern = '|'.join(re.escape(t) for t in CPROTECT_ERROR_TERMS)
+    globs = ' '.join(CPROTECT_LOG_GLOBS)
+    _, hits = phone.sh(f"grep -h -iE -B2 -A2 '{pattern}' {globs} 2>/dev/null | tail -n 300", 60)
+    saved['cprotect-error-log'] = hits
+    lines = [ln.rstrip() for ln in hits.splitlines() if ln.strip() and ln.strip() != '--']
+    # Lines that actually carry a return code or errno are the ones that answer the question — surface those first.
+    coded = [ln for ln in lines if re.search(r'0xe0[0-9a-f]{6}|\berrno\b|=\s*-?\d{1,3}\b|ENOTSUP|EPERM|EROFS|EINVAL'
+                                             r'|not permitted|not supported', ln, re.I)]
+    seen_e00002d8 = any('e00002d8' in ln.lower() for ln in lines)
+    report.append(f'Error-vocabulary log lines: {len(lines)} found ({len(coded)} carry a code/errno).')
+    report.append(f'  SEP IOReturn 0xe00002d8 seen in a log: {"YES" if seen_e00002d8 else "no"} '
+                  '(YES => a keystore/keybag call is the blocker, not the content-protection fcntl).')
+    report += ['  ' + ln[:200] for ln in (coded or lines)[-24:]]
+
+    # 2. The half-made System containers: who owns them, their flags, and the metadata plist naming the intended step.
+    failed = []
+    for tree in FORENSIC_TREES:
+        # Depth-2 so we see the per-UUID container dirs, not every file inside them.
+        _, bad = phone.sh(f"find {tree} -maxdepth 2 \\( -user nobody -o -perm 000 \\) -print 2>/dev/null | head -n 40", 40)
+        failed += [ln.strip() for ln in bad.splitlines() if ln.strip()]
+    report.append(f'Half-made containers (owned nobody or mode 000): {len(failed)} found'
+                  + (':' if failed else ' (none — the wall is upstream of container creation).'))
+    for path in failed[:6]:
+        _, attrs = phone.sh(f'ls -ldO {path} 2>&1', 15)
+        report.append('  ' + attrs.strip()[:200])
+        rc, meta = phone.sh(f'cat "{path}/{CM_METADATA}" 2>/dev/null | strings | head -n 40', 20)
+        if rc == 0 and meta.strip():
+            saved[f'meta{path.replace("/", "_")}'] = meta
+            wanted = [m.strip() for m in meta.splitlines()
+                      if re.search(r'class|persona|owner|Identity|uid|gid|Protection', m, re.I)]
+            report += ['      ' + w[:160] for w in wanted[:8]]
+
+    # 3. containermanagerd's own os_log, only if the logging stack is actually up.
+    rc, probe = phone.sh('command -v log >/dev/null 2>&1 && echo yes || echo no', 15)
+    if probe.strip() == 'yes':
+        rc, shown = phone.sh("log show --last 10m --style compact "
+                             "--predicate 'process == \"containermanagerd\" OR process == \"pkd\"' 2>&1 | tail -n 80", 90)
+        if rc == 0 and shown.strip() and 'failed to' not in shown.lower()[:200] and 'error' not in shown.lower()[:40]:
+            saved['containermanagerd-oslog'] = shown
+            picked = [ln.strip() for ln in shown.splitlines()
+                      if re.search(r'|'.join(re.escape(t) for t in CPROTECT_ERROR_TERMS), ln, re.I)]
+            report.append(f'containermanagerd/pkd os_log (logd is up): {len(picked)} relevant lines:')
+            report += ['  ' + ln[:200] for ln in picked[-16:]]
+        else:
+            report.append('containermanagerd os_log: logd did not answer (expected on a SEP-less boot) — '
+                           'relying on the direct log read above.')
+    else:
+        report.append('containermanagerd os_log: no `log` tool on the device — relying on the direct log read above.')
+    return report, saved
+
+
+def system_check(project: Project, port=2222, wait=180):
+    """After the iOS 17 storage boot: which home-screen services are crash-looping (launchd log), why pkd / lsd /
+    SpringBoard crashed (their newest crash reports), which container directories exist and whether
+    plusra1n-earlyboot created them (its own console lines), and what SpringBoard's threads are waiting on (a stackshot,
+    decoded on the Mac). Reads the phone; the only things it writes are a log helper and the stackshot file, both in
+    the RAM /private/var/tmp, and only when /private/var is the earlyboot tmpfs. Waits `wait` seconds after the boot
+    so ~40 s crash loops show up, and retries through the known SSH gap (+40..+64 s)."""
+    say(f'System check: letting iOS 17 run for {wait} s first (the crash loops repeat about every 40 s)…', 'info')
+    time.sleep(wait)
+    report, saved = [], {}
+    with connect(project, port):
+        phone = Phone(project, port)
+        for attempt in range(6):
+            rc, text = phone.sh('uname -r', 20)
+            if rc == 0 and text.strip():
+                break
+            time.sleep(10)
+        require(rc == 0 and text.strip().split('.')[0] == '23',
+                f'The phone did not answer as iOS 17 over SSH (got {text.strip()[:60]!r}).')
+        _, boot = phone.sh('sysctl -n kern.boottime; date +%s', 20)
+        started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
+        if started and now:
+            report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
+        rc_tmp, out_tmp = phone.sh('ls -ld ' + RAM_TMP, 20)
+        ram = rc_tmp == 0
+        bootargs = phone.sh('sysctl -n kern.bootargs', 10)[1].strip()
+        saved['bootargs'], saved['mount'] = bootargs, phone.sh('mount', 10)[1]
+        report.append('Boot args: ' + (bootargs[:220] or '(empty answer)'))
+        report += kernel_patch_stamp(project)
+        if not ram:
+            report.append(f'Could not use {RAM_TMP} (exit {rc_tmp}): {out_tmp.strip()[:200] or "no output"}. '
+                          'So no stackshot and no earlyboot lines this time.')
+
+        # 1. The F4 folders, and earlyboot's own console lines (needs the kernel-log helper, copied into RAM).
+        states = []
+        for d in CONTAINER_DIRS:
+            _, answer = phone.sh(f'ls -ld {d} 2>&1', 20)
+            state = ('present' if answer.lstrip().startswith('d') else 'blocked by iOS (cannot look inside)'
+                     if 'not permitted' in answer else 'MISSING' if 'No such file' in answer
+                     else 'unknown: ' + answer.strip()[:80])
+            states.append(f'{d.split("/private/var/", 1)[-1]}: {state}')
+        report.append('F4 container directories: ' + '; '.join(states))
+        _, listing = phone.sh(' '.join(['ls', '-la'] + list(LISTED_DIRS)) + ' 2>&1 | head -n 80', 20)
+        saved['folders'] = listing
+        report.append('Folders:')
+        report += ['  ' + line[:160] for line in listing.splitlines() if line.strip()][:40]
+        earlyboot = []
+        if ram:
+            try:
+                from .phone_console import helper_binary
+                helper = RAM_TMP + '/plusra1n-check-dmesg'
+                phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
+                _, kernel_log = phone.sh(f'{helper} 2>/dev/null', 60)
+                saved['kernel-log'] = kernel_log
+                earlyboot = [line for line in kernel_log.splitlines() if 'plusra1n-earlyboot' in line]
+                report.append(f'Kernel log read: {len(kernel_log.splitlines())} lines.')
+            except (PortError, OSError, subprocess.TimeoutExpired) as error:
+                earlyboot = [f'(could not read the kernel log: {error})']
+        report.append('plusra1n-earlyboot said: ' + ('' if earlyboot else 'nothing found in the kernel log '
+                                                       '(it may have scrolled out of the buffer).'))
+        report += ['  ' + line.strip()[:160] for line in earlyboot[:10]]
+
+        # Forensics on the real wall: the full container-data trees and who builds/refuses the System container.
+        fr_report, fr_saved = system_container_forensics(phone)
+        report += fr_report
+        saved.update(fr_saved)
+        # The persona blocker upstream of the containers: is the personal persona (id 100) present at all?
+        pf_report, pf_saved = persona_forensics(phone)
+        report += pf_report
+        saved.update(pf_saved)
+        # The decisive read: the exact error code at the container-creation failure (0xe00002d8 vs a POSIX errno).
+        report.append('')
+        report.append('== content-protection failure (exact error at the wall) ==')
+        cp_report, cp_saved = cprotect_failure_probe(phone)
+        report += cp_report
+        saved.update(cp_saved)
+
+        # 2. Crash loops from launchd's own log.
+        pattern = '|'.join(WATCHED)
+        _, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 4000", 60)
+        lines = [line for line in log.splitlines() if line.strip()]
+        saved['launchd'] = '\n'.join(lines)
+        exits = tally_exits(lines)
+
+        # 3. Why pkd / lsd / SpringBoard crashed: their newest crash report each.
+        _, crash_names = phone.sh('ls -1t ' + ' '.join(CRASH_DIRS) + ' 2>/dev/null | head -n 500', 30)
+        saved['crash-reports'] = crash_names
+        reasons = {}
+        for name in CRASH_DETAIL:
+            newest = next((n.strip() for n in crash_names.splitlines() if n.strip().startswith(name + '-')
+                           and n.strip().endswith('.ips')), None)
+            if newest:
+                rc, body = phone.sh(f'cat {CRASH_DIRS[0]}/{newest} 2>/dev/null || cat {CRASH_DIRS[1]}/{newest}', 30)
+                saved[f'crash-{newest}'] = body
+                reasons[name] = (newest, crash_reason(body, frames=14))
+
+        # 4. SpringBoard: still running? And a stackshot of what its threads wait on.
+        springboard = None
+        if exits['SpringBoard']['pids']:
+            pid = exits['SpringBoard']['pids'][-1]
+            rc, ps = phone.sh(f'ps -p {pid} -o pid=,etime=,comm=', 15)
+            springboard = (pid, ps.strip() if rc == 0 and ps.strip() else '')
+        stack = []
+        if ram:
+            shot = RAM_TMP + '/plusra1n-check.spindump'
+            rc, out = phone.sh(f'{SPINDUMP}{shot} >/dev/null 2>&1; ls -l {shot}', 90)
+            local = runs_dir(project) / f'system-check-{stamp()}.spindump'
+            if rc == 0 and shot in out:
+                try:
+                    phone.pull(shot, local)
+                    decoded = subprocess.run(['/usr/sbin/spindump', '-i', str(local)], capture_output=True, text=True,
+                                             errors='replace', timeout=180, stdin=subprocess.DEVNULL)
+                    if decoded.returncode == 0 and decoded.stdout.strip():
+                        saved['spindump'] = decoded.stdout
+                        stack = spindump_process(decoded.stdout)
+                    else:
+                        stack = [f'(the Mac could not decode the snapshot: {(decoded.stderr or decoded.stdout).strip()[:200]}; '
+                                 f'raw file kept: {local})']
+                except (PortError, OSError, subprocess.TimeoutExpired) as error:
+                    stack = [f'(could not fetch or decode the snapshot: {error})']
+            else:
+                stack = [f'(the snapshot was not taken on the phone: exit {rc}, {out.strip()[:200] or "no output"})']
+
+    report.append(f'launchd log: {len(lines)} lines about the watched services.')
+    for name in WATCHED:
+        entry = exits[name]
+        detail = ', '.join([f'{k} {v}' for k, v in sorted(entry['signals'].items())]
+                           + [f'exit code {k} x{v}' for k, v in sorted(entry['codes'].items())])
+        ran = f'; ran {min(entry["ran_ms"]) // 1000}-{max(entry["ran_ms"]) // 1000} s each' if entry['ran_ms'] else ''
+        verdict = 'no exits' if not entry['exits'] else f'exited {entry["exits"]}x ({detail}){ran}'
+        report.append(f'  {name}: {verdict}' + (f'; pids {", ".join(entry["pids"][-6:])}' if entry['pids'] else ''))
+    if springboard:
+        pid, ps = springboard
+        report.append(f'SpringBoard newest pid {pid}: ' + (f'running ({ps})' if ps else 'not running (or ps unavailable)'))
+    counts = tally_crash_reports(crash_names.splitlines())
+    report.append('Crash reports: ' + (', '.join(f'{n} {c}' for n, c in sorted(counts.items(), key=lambda x: -x[1])) or 'none'))
+    for name in CRASH_DETAIL:
+        if name in reasons:
+            newest, why = reasons[name]
+            report.append(f'Why {name} crashed ({newest}):')
+            report += ['  ' + line for line in why]
+    report.append('What SpringBoard is waiting on (stackshot):')
+    report += ['  ' + line for line in stack]
+    text = '\n'.join(report)
+    extra = ''.join(f'\n\n--- {key} ---\n{value}' for key, value in saved.items())
+    path = save_run(project, 'system-check', text + extra)
+    for line in report:
+        say(line, 'warning' if re.search(r'exited \d+x|MISSING|not running|could not', line) else 'info')
+    say(f'System check saved: {path}', 'success')
+    return text

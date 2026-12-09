@@ -27,6 +27,7 @@
   "roles_note": "Role names are inherited from the iPhone 7 engine: \"iphone7_bootstrap\" and \"iphone7_restore\" mean this phone's own stock firmware here.",
   "ramdisk_boot_args": "rd=md0 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1",
   "system_boot_args": "rd=disk1s8 debug=0x2014e cs_enforcement_disable=1 panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1 ioimageloader.debug.csr-access=1",
+  "ios17_storage_extra_boot_args": "aks-endpoint=0",
   "known_limitations": [
     "Experimental tethered plusra1n port of iOS 16.1 (20B82) for iPhone 6s Plus. Wi-Fi, SEP, Data Protection, Touch ID, and a reboot-persistent passcode have been observed when xART is mounted read-write.",
     "Only iPhone8,2 with board N66mAP is accepted by this target; the Samsung A9 variant uses n66ap-20B82.",

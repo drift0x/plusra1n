@@ -111,6 +111,7 @@ struct ConfirmAction {
         case "BOOT RAMDISK": (title, button, destructive) = ("Boot the ramdisk", "Boot", false)
         case "CAPTURE STOCK SEP": (title, button, destructive) = ("Capture device files", "Capture", false)
         case "MOUNT FILESYSTEMS": (title, button, destructive) = ("Mount the phone's volumes", "Mount", false)
+        case "INSTALL IOS17 BOOT PROGRAMS": (title, button, destructive) = ("Install the iOS 17 boot programs", "Install", false)
         case "INSTALL DISK1S8": (title, button, destructive) = ("Install iOS 16", "Install", true)
         case "DELETE STOCK SYSTEM DISK1S1": (title, button, destructive) = ("Delete the stock iOS 15 system", "Delete", true)
         case "CREATE SYSTEM PLACEHOLDER": (title, button, destructive) = ("Create the System placeholder volume", "Create", false)

@@ -5,7 +5,9 @@ disk1s8 without the Secure Enclave and without ever mounting the Data volume.
   check the Data volume, start the keybag / data protection, obliterate, write NVRAM or run accessory / software-update
   early-boot steps point at /usr/local/bin/plusra1n-noop (exits 0); `mount-phase-1` points at plusra1n-earlyboot
   (RAM /private/var + SSH on port 22).
-- The patched launchd and the two small programs are signed ad hoc; their cdhashes join the merged trust cache.
+- The patched launchd and the small programs (noop, earlyboot, usb) are signed ad hoc; their cdhashes join the merged
+  trust cache. plusra1n-earlyboot starts dropbear and plusra1n-usb, which sets the usbmux USB description that configd
+  would set on a normal boot (see tools/ios17-boot/plusra1n-usb.c).
 - launchd checks every spawned boot task's code-signing identifier before resuming it: it must equal the task's
   `CSIdentityOverride`, else `com.apple.<program basename>`; a mismatch is a userspace panic (reboot RB_PANIC, "code
   signing identity mismatch for a boot-task"). Each replaced task therefore gets `CSIdentityOverride` set to the
@@ -127,18 +129,30 @@ def sign(project: Project, path: Path, identifier: str, entitlements: Path = Non
     return parse_cdhash(result.stderr + result.stdout)
 
 
+# program -> entitlements file in tools/ios17-boot. plusra1n-usb alone needs com.apple.private.usbdevice.setdescription:
+# IOUSBDeviceFamily refuses IOUSBDeviceControllerSetDescription from any task without it (kIOReturnNotPrivileged), and
+# on stock iOS 17 only configd has it. The other two keep their original entitlements, so plusra1n-noop's cdhash does
+# not change.
+PROGRAMS = {
+    'plusra1n-noop': 'entitlements.plist',
+    'plusra1n-earlyboot': 'entitlements.plist',
+    'plusra1n-usb': 'usb-entitlements.plist',
+}
+
+
 def build_programs(project: Project, out: Path) -> dict:
-    """Compile and sign plusra1n-noop and plusra1n-earlyboot for iOS (tools/ios17-boot). Returns {name: (path, cdhash)}."""
+    """Compile and sign the iOS 17 boot programs (tools/ios17-boot): plusra1n-noop, plusra1n-earlyboot and
+    plusra1n-usb (USB device mode, started by plusra1n-earlyboot). Returns {name: (path, cdhash)}."""
     source = project.root / 'tools/ios17-boot'
     sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip()
     require(bool(sdk), 'The iOS SDK (Xcode) is needed to build the iOS 17 boot programs.')
     out.mkdir(parents=True, exist_ok=True)
     built = {}
-    for name in ('plusra1n-noop', 'plusra1n-earlyboot'):
+    for name, entitlements in PROGRAMS.items():
         binary = out / name
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=17.0', '-Os',
                      '-isysroot', sdk, '-o', binary, source / f'{name}.c'], timeout=300)
-        built[name] = (binary, sign(project, binary, program_identifier(name), source / 'entitlements.plist'))
+        built[name] = (binary, sign(project, binary, program_identifier(name), source / entitlements))
     return built
 
 
@@ -149,6 +163,69 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
     patched.write_bytes(patch_launchd(original.read_bytes()))
     patched.chmod(0o755)
     return patched, sign(project, patched, 'com.apple.xpc.launchd', preserve=True)
+
+
+# F3 hold-back test: launchd services that must not start on these boots. Set via the signed launchd service cache
+# (/System/Library/xpc/launchd.plist): launchd_cache_loader only hands launchd a cache whose detached signature's cdhash is in
+# the trust cache, so the edited cache gets an ad hoc detached signature whose cdhash joins the storage-boot trust cache
+# (the stock cache.sig cdhash is in Apple's trust cache the same way). `Disabled: true` is the stock mechanism (29 stock
+# entries use it). The originals stay on disk as launchd.plist.orig / launchd.plist.sig.orig.
+LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
+# 28-gpudisp: display stage the storage-boot kernel must carry (route (c), d5b = B8b, proven RAM-only).
+STORAGE_DISPLAY = 'd5b'
+HOLDBACK_SERVICES = (
+    # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
+    # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
+)
+
+
+def detached_cdhash(signature: bytes) -> str:
+    """cdhash the kernel uses for a detached signature: SHA-256 of the SHA-256 CodeDirectory, first 20 bytes."""
+    import hashlib
+    magic, _, count = struct.unpack_from('>III', signature, 0)
+    require(magic == 0xfade0cc0, 'Not a code-signing superblob.')
+    for index in range(count):
+        _, offset = struct.unpack_from('>II', signature, 12 + 8 * index)
+        blob_magic, length = struct.unpack_from('>II', signature, offset)
+        if blob_magic == 0xfade0c02 and signature[offset + 37] == 2:      # CodeDirectory, hashType SHA-256
+            return hashlib.sha256(signature[offset:offset + length]).digest()[:20].hex()
+    raise AssertionError('No SHA-256 CodeDirectory in the detached signature.')
+
+
+def detached_page_shifts(signature: bytes) -> list:
+    _, _, count = struct.unpack_from('>III', signature, 0)
+    shifts = []
+    for index in range(count):
+        _, offset = struct.unpack_from('>II', signature, 12 + 8 * index)
+        if struct.unpack_from('>I', signature, offset)[0] == 0xfade0c02:
+            shifts.append(signature[offset + 39])
+    return shifts
+
+
+def build_launchd_cache(project: Project, original: Path, out: Path, services=HOLDBACK_SERVICES) -> tuple:
+    """The system's launchd service cache with `services` set Disabled, plus its ad hoc detached signature.
+    Returns (plist path, signature path, cdhash)."""
+    import hashlib
+    cache = plistlib.loads(original.read_bytes())
+    daemons = cache.get('LaunchDaemons', {})
+    missing = [path for path in services if path not in daemons]
+    require(not missing, f'launchd cache has no {missing}; refusing to guess.')
+    for path in services:
+        daemons[path]['Disabled'] = True
+    out.mkdir(parents=True, exist_ok=True)
+    plist, sig = out / 'launchd.plist', out / 'launchd.plist.sig'
+    plist.write_bytes(plistlib.dumps(cache, fmt=plistlib.FMT_BINARY))
+    check = plistlib.loads(plist.read_bytes())['LaunchDaemons']
+    require(all(check[path].get('Disabled') is True for path in services), 'Hold-back did not round-trip.')
+    sig.unlink(missing_ok=True)
+    identifier = 'launchd-' + hashlib.sha1(plist.read_bytes()).hexdigest()     # the stock cache's identifier scheme
+    project.run(['codesign', '-f', '-s', '-', '-i', identifier, '--pagesize', '4096', '--detached', sig, plist], timeout=120)
+    signature = sig.read_bytes()
+    cdhash = detached_cdhash(signature)
+    require(all(page == 12 for page in detached_page_shifts(signature)), 'The cache signature must hash 4 KiB pages like the stock one.')
+    result = subprocess.run(['codesign', '-dvvv', '--detached', str(sig), str(plist)], capture_output=True, text=True)
+    require(parse_cdhash(result.stderr + result.stdout) == cdhash, 'codesign and the parsed CodeDirectory disagree on the cdhash.')
+    return plist, sig, cdhash
 
 
 # ------------------------------------------------------------------------------------------- storage-boot bundle (M6)
@@ -162,7 +239,11 @@ def kernel_project(project: Project) -> Project:
 
 
 def storage_boot_args(project: Project) -> str:
-    arguments = project.profile['system_boot_args']
+    # iOS 17 storage boot only (F3-noSEP): extra args such as aks-endpoint=0 (AppleSEPKeyStore's "SEP not expected" path, so AKS
+    # requests fail fast instead of waiting forever for sep-endpoint,sks). Kept out of system_boot_args, which the iOS 16.1
+    # full boot also uses with a real SEP.
+    arguments = ' '.join(filter(None, [project.profile['system_boot_args'],
+                                       project.profile.get('ios17_storage_extra_boot_args', '')]))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
@@ -189,7 +270,13 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     """INSTALL_PLAN.md M6: boot iOS 17 from disk1s8. Kernel, devicetree, SEP and iBSS come from the iOS 17 kernel-swap
     bundle built with the current e3 kernel (the same builder the RAM-only iOS 17 tests use); the iBEC gets the
     full-system arguments (rd=disk1s8) plus the iOS 17 iBEC patches; the trust cache is the merged OS + SystemOS + AppOS
-    cache plus the first-boot programs' cdhashes. Mac only."""
+    cache plus the first-boot programs' cdhashes. Mac only.
+
+    With --replace, rebuild the iOS 17 kernel first (under the kernel target) with the storage profile — e3 + PMU +
+    SN2400 + charging + GPU + GPU shims + display d5b, userland 17, sep-unlock on by default. This guarantees that
+    every `build ios17 --replace` on the storage profile tests the current source of the kernel patches; without it,
+    step 2 would silently reuse whatever kernel was last built (which is why three boots on 2026-12-07 ran
+    pre-lockstate kernels)."""
     import shutil
     import tempfile
     from .install_media17 import media_folder17
@@ -199,6 +286,13 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     from .trustcache import merge_trustcaches
     from .img4 import split_image
     other = kernel_project(project)
+    if replace:
+        from .kernel_ios17 import build_ios17_kernel
+        from .console import say
+        say(f"Rebuilding iOS 17 kernel under {other.target} with the storage profile "
+            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5b, userland 17, sep-unlock on)…", 'info')
+        build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
+                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY)
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
@@ -214,6 +308,14 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(kstage.get('trailer') == 'monitor16',
             f"The storage boot needs the kernel built with --trailer monitor16 (this one: {kstage.get('trailer')!r}); "
             'iBEC refuses an lzss kernel without it. Rebuild with --pcie e3 (monitor16 is now automatic for e3).')
+    # 28-gpudisp (2026-12-07, UNPROVEN on the storage boot): the UI needs the A9 GPU and display kernel stacks that passed
+    # RAM-only (GPU metaltest 30/0; display d5b: AppleMobileADBE0 on disp0, splash swap, AppleARMBacklight). 27-bbd (no GPU,
+    # no display) left disp0 and sgx without drivers and SpringBoard in a SIGABRT loop. Kernel only; the A9 Metal userland
+    # is NOT installed on disk1s8 by this change.
+    require((kstage.get('gpu') or {}).get('shims') and (kstage.get('display') or {}).get('variant') == STORAGE_DISPLAY,
+            f'The storage boot needs the GPU + display kernel: rebuild with --pcie e3 --gpu --gpu-shims --display '
+            f'{STORAGE_DISPLAY} (this one: gpu={bool(kstage.get("gpu"))}, '
+            f'display={(kstage.get("display") or {}).get("variant")!r}).')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
@@ -268,14 +370,58 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     return record
 
 
+# Each row: (module to import to detect the patch in the engine, record key the build writes into the kernel stage,
+# short human description). When any module can be imported but its record key is missing or empty in the kernel
+# stage, the kernel on disk predates that patch and needs to be rebuilt before the next boot.
+STORAGE_KERNEL_PATCH_CHECKS = [
+    ('plusra1n.kernel_lockstate_17', 'lockstate', 'SEP-less device-lock-state override (force Unlocked)'),
+]
+
+
+def _rebuild_if_kernel_is_stale(project: Project) -> None:
+    """If the recorded kernel stage is missing any patch the current engine ships, rebuild the storage boot first.
+    Avoids running step 2 on a stale kernel after a mid-session code sync (the app's prepare cache would otherwise
+    skip the rebuild). No-op when everything is fresh."""
+    import importlib
+    from .console import say
+    other = kernel_project(project)
+    try:
+        kstage = other.read_state().get('stages', {}).get('kernel', {})
+    except Exception:
+        kstage = {}
+    stale = []
+    for module_name, record_key, description in STORAGE_KERNEL_PATCH_CHECKS:
+        try:
+            importlib.import_module(module_name)
+        except ImportError:
+            continue        # the engine does not ship this patch, nothing to check
+        rec = kstage.get(record_key)
+        has_record = isinstance(rec, dict) and rec.get('sites')
+        if not has_record:
+            stale.append(description)
+    if not stale:
+        return
+    say(f"Stale kernel detected: missing {'; '.join(stale)}. Rebuilding iOS 17 storage boot first "
+        "(~1 minute) — safe to repeat.", 'info')
+    build_storage17(project, replace=True)
+
+
 def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
-    """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only)."""
+    """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only).
+
+    Before reading the storage-boot bundle, rebuild it if the kernel on disk is missing a patch the current engine
+    would apply. Needed because the app caches 'already prepared' per session and skips step 2's prepare after the
+    first boot — so when the user syncs a code change mid-session, `boot ios17` runs with a stale kernel. The check
+    below is the thing that stops that: for any patch the engine advertises, require a matching stage record.
+    Extending it: when a new patch lands, add its module->record key below so stale kernels get rebuilt once."""
     from .confirm import confirm_action
     from .console import say
     from .device import query_device
     from .sshrd import a9_boot_sequence, check_images, forward, run_boot_steps, wait_for_ssh
     from .kernel_ios17 import require_monitor_trailer
     from .usb_timeline import UsbTimeline, label
+    if not plan:
+        _rebuild_if_kernel_is_stale(project)
     folder = Path(project.stage('build-ios17')['folder'])
     record = check_images(folder)
     # Checked on the bytes that will be sent, so a bundle built before this guard (F1's) is refused too.
@@ -332,7 +478,8 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                                           'ssh_timeout': True, 'post_boot_usb_mode': mode,
                                           'post_boot_irecovery': detail[-800:], 'usb_timeline': usb})
             say(f'SSH timed out. Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}. '
-                f'Read the phone screen (fb-ladder bands / held panic text).', 'error')
+                f'iOS-mode USB serials seen: {", ".join(usb["ios_serials"]) or "none"}. '
+                f'Read the phone screen (plusra1n-usb lines, fb-ladder bands / held panic text).', 'error')
             raise PortError(f'{exc} Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}') from exc
         project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:],
                                       'usb_timeline': timeline.record()})

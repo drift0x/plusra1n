@@ -108,13 +108,18 @@ def parser():
     ios17.add_argument('--pcie', choices=['e1', 'e2', 'e3'], help='Research (storage): also re-host the phone\'s PCIe stack (16.7.16 AppleEmbeddedPCIE + AppleS800xPCIe + AppleS8000PCIe, pcie-rehost.json) with holds: e1 = NVMe controller and baseband PCI held (no NAND access); e2 = NVMe controller released read-only (baseband, Effaceable, APFS and NVRAM/raw-namespace writes held); e3 = e2 with the APFS container allowed to attach only with H6 on (every APFS container read-only); needs --pmu --sn2400 --charging')
     ios17.add_argument('--gpu', action='store_true', help='Research (GPU): also re-host the phone\'s 16.7.16 GPU kernel stack (IOGPUFamily 65.60.1 in place of 93.40.4, AGXG5P into AGXG9P, AGXFirmwareKextG5P into AGXFirmwareKextG9PRTBuddy; gpu-rehost.json, identity-gated); kernel only unless --gpu-shims; needs --pcie')
     ios17.add_argument('--gpu-shims', action='store_true', help='Research (GPU, userland Metal): with --gpu, also add the IOGPUFamily 65 user-client shims IOGPU.framework 93 needs (4 external traps on vtable slot 185, the selector-20 thunk, kernel commands 11-14 skipped instead of faulting the queue); kernel_gpu_shims_17.py, pinned; unverified on hardware')
+    ios17.add_argument('--no-sep-unlock', action='store_true', help='Research (F4, e3 storage boot): do NOT force the SEP-less device lock state to Unlocked. By default the e3 kernel patches ACM _currentDeviceStateFromKeybag to report Unlocked (0) so containermanagerd/lsd/SpringBoard stop waiting; pass this to A/B that patch out.')
     ios17.add_argument('--display', choices=['d0', 'd1a', 'd1', 'd2', 'd3', 'd4', 'd5', 'd5b'], help='Research (display, route (c)): display stages on the GPU kernel; d0 = hold AppleARMBacklight (IONameMatch backlight -> bklt-hold) so a future display driver cannot drive the backlight; d1a (decision.md B1) = d0 + the iPhone 8 16.7.x AppleChestnutDisplayPMU only (into AppleAOPVoiceTrigger) with touch held; d1 (decision.md B2) = d0 + the iPhone 8 16.7.x AppleChestnutDisplayPMU (into AppleAOPVoiceTrigger) and ApplePinotLCD (into AppleCS46L10Audio) re-hosted (display-rehost.json, identity-gated), with Pinot (lcd,pinot -> lcdp-hold) and touch (AppleSPUControl multi-touch -> mtouch-hold) held so nothing can call Chestnut\'s only write site, H9P untouched; d2 (decision.md B3) = d1 + the four H8 display leaf classes (iPad 16.7.16 AppleH8ADBE0) grafted into a carrier kext in AppleANXDPTX\'s allocation and H9P patched to create them (display-graft.json, kernel_display_graft_17.py), with the carrier\'s AppleADBE0-S8000 personality held (adbe0,s8000 -> adbe0-hold0); d3 (B4) = d2 with that hold released; d4 (B6) = d3 with Pinot released (lcd,pinot); d5 (B8) = d4 with AppleARMBacklight released; d5b (B8b) = d5 + NVWAIT (AppleARMBacklight stops waiting for IONVRAM); kernel_display_17.py; needs --gpu --gpu-shims')
     i17 = commands.add_parser('install17', help='Install iOS 17.7.11 into disk1s8 from the iOS 16 SSH ramdisk that last wrote this phone (replaces the iOS 16 system after a typed DELETE token; Data, xART, Preboot and the rest are not written). Steps: rootfs, cryptex, check (read-only), all')
     i17.add_argument('step', choices=['rootfs', 'cryptex', 'patches', 'check', 'all'])
     i17.add_argument('--port', type=int, default=2222)
+    commands.add_parser('ios17-lockprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the keystore lock-state logic (strings + code windows) to work/ios17-lockprobe.txt; no phone, no kernel change')
+    commands.add_parser('ios17-aksprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the AppleSEPKeyStore/AKS dispatch, the "SEP not booted" gate and every 0xe00002d8 error-return site to work/ios17-aksprobe.txt; no phone, no kernel change')
+    commands.add_parser('ios17-aksprobe2', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the base-kernel APFS keybag/class-key consumer functions (apfs_keybag_load_class_keys, aks_unwrap_ekwk, ...) and the aks-cache-device-state property to work/ios17-aksprobe2.txt; no phone, no kernel change')
+    commands.add_parser('ios17-aksprobe3', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the content-protection set-protection-class / key-wrap functions (kernel side of F_SETPROTECTIONCLASS), flagging which build 0xe00002d8, to work/ios17-aksprobe3.txt; no phone, no kernel change')
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk); never writes the phone\'s storage')
-    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify'])
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-run', 'sep-verify', 'system'])
     t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17)')
     t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
     t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
@@ -299,10 +304,22 @@ def main(argv=None):
         elif args.command == 'ios17-kernel':
             from .kernel_ios17 import build_ios17_kernel
             build_ios17_kernel(project, fmt=args.format, fb_marker=args.fb_marker, marker_colour=int(args.fb_colour, 16), trailer=args.trailer, fb_ladder=args.fb_ladder,
-                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging, pcie=args.pcie, gpu=args.gpu, gpu_shims=args.gpu_shims, display=args.display)
+                               rehost=not args.no_rehost, rehost_donor=args.rehost_donor, userland=args.userland, pmu=args.pmu, sn2400=args.sn2400, charging=args.charging, pcie=args.pcie, gpu=args.gpu, gpu_shims=args.gpu_shims, display=args.display, sep_unlock=not args.no_sep_unlock)
         elif args.command == 'install17':
             from .install17 import run as run_install17
             run_install17(project, args.step, port=args.port)
+        elif args.command == 'ios17-lockprobe':
+            from .kernel_lockprobe_17 import probe as lockprobe17
+            lockprobe17(project)
+        elif args.command == 'ios17-aksprobe':
+            from .kernel_aksprobe_17 import probe as aksprobe17
+            aksprobe17(project)
+        elif args.command == 'ios17-aksprobe2':
+            from .kernel_aksprobe2_17 import probe as aksprobe2_17
+            aksprobe2_17(project)
+        elif args.command == 'ios17-aksprobe3':
+            from .kernel_aksprobe3_17 import probe as aksprobe3_17
+            aksprobe3_17(project)
         elif args.command == 'prepare-install17':
             from .install_media17 import prepare_install17
             prepare_install17(project)
@@ -324,6 +341,8 @@ def main(argv=None):
                 t.sep_capture(project, port=args.port)
             elif args.action == 'sep-run':
                 t.sep_run(project, port=args.port)
+            elif args.action == 'system':
+                t.system_check(project, port=args.port)
             else:
                 t.sep_verify(project, port=args.port)
         elif args.command == 'reset-phone-steps':

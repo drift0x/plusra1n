@@ -216,8 +216,8 @@ def install_cryptex17(project: Project, ssh, writer: Project, media: dict):
 
 
 def build_storage_payload(project: Project, media: dict) -> dict:
-    """Mac side of W3: the SSH payload (re-stamped dropbear as on the iOS 17 ramdisk) plus plusra1n-noop and
-    plusra1n-earlyboot as one root-owned tar that only ADDS files (anything the iOS 17 system already has is left out),
+    """Mac side of W3: the SSH payload (re-stamped dropbear as on the iOS 17 ramdisk) plus plusra1n-noop,
+    plusra1n-earlyboot and plusra1n-usb as one root-owned tar that only ADDS files (anything the iOS 17 system already has is left out),
     and launchd with the F0 boot-task list. Returns paths and the cdhashes the storage-boot trust cache needs."""
     import shutil
     import tarfile
@@ -254,26 +254,69 @@ def build_storage_payload(project: Project, media: dict) -> dict:
 
 
 def install_patches17(project: Project, ssh, writer: Project, media: dict):
-    """W3 on the phone: add the SSH payload and the two boot programs to /mnt8 and put the F0 launchd in place (the
+    """W3 on the phone: add the SSH payload and the boot programs (noop, earlyboot, usb) to /mnt8 and put the F0 launchd in place (the
     original is kept as /sbin/launchd.orig). Only disk1s8 is written."""
     stage = verify_target17(project, writer, ssh)
+    confirm_action('Install the iOS 17 boot programs (SSH, early boot, USB) and the boot-task launchd onto the iOS 17 system '
+                   '(disk1s8). Originals are kept as *.orig. Data, xART and Preboot are not touched.', 'INSTALL IOS17 BOOT PROGRAMS')
     built = build_storage_payload(project, media)
     remote_tar = TARGET + '/plusra1n-payload.tar'
     ssh.upload(built['payload'], remote_tar)
     ssh.script(f'cd {TARGET}\n/usr/bin/tar -xpf {remote_tar} -C {TARGET}\nrm {remote_tar}\nsync\n', timeout=600,
                label='ssh: add the SSH payload and boot programs to /mnt8')
     size = built['launchd'].stat().st_size
+    from .boot17 import PROGRAMS
+    programs = ' '.join(f'{TARGET}/usr/local/bin/{name}' for name in PROGRAMS)
     ssh.upload(built['launchd'], TARGET + '/sbin/launchd.plusra1n')
     ssh.script(f"""[ "$(wc -c < {TARGET}/sbin/launchd.plusra1n)" -eq {size} ]
 [ -e {TARGET}/sbin/launchd.orig ] || mv {TARGET}/sbin/launchd {TARGET}/sbin/launchd.orig
 mv {TARGET}/sbin/launchd.plusra1n {TARGET}/sbin/launchd
-chown root:wheel {TARGET}/sbin/launchd {TARGET}/usr/local/bin/plusra1n-noop {TARGET}/usr/local/bin/plusra1n-earlyboot
-chmod 755 {TARGET}/sbin/launchd {TARGET}/usr/local/bin/plusra1n-noop {TARGET}/usr/local/bin/plusra1n-earlyboot
+chown root:wheel {TARGET}/sbin/launchd {programs}
+chmod 755 {TARGET}/sbin/launchd {programs}
 sync
 """, label='ssh: put the F0 launchd in place (original kept as launchd.orig)')
+    from .boot17 import HOLDBACK_SERVICES
+    xpc = f'{TARGET}/System/Library/xpc'
+    if HOLDBACK_SERVICES:
+        # F3 hold-back: the edited launchd service cache and its detached signature (originals kept as *.orig). Built from
+        # the phone's own cache (the installed one, which the Cryptex install replaced; root.dmg's is a different, smaller
+        # cache), preferring launchd.plist.orig so a re-run always starts from the untouched original.
+        from .boot17 import build_launchd_cache
+        xpc = f'{TARGET}/System/Library/xpc'
+        source = ssh.run(f'if [ -f {xpc}/launchd.plist.orig ]; then echo launchd.plist.orig; else echo launchd.plist; fi').strip()
+        require(source in ('launchd.plist', 'launchd.plist.orig'), f'Unexpected answer: {source!r}')
+        device = project.work / 'storage-boot' / 'xpc-device'
+        device.mkdir(parents=True, exist_ok=True)
+        ssh.transfer(f'root@127.0.0.1:{xpc}/{source}', device / 'launchd.plist')
+        built['cache'], built['cache_sig'], built['cdhashes']['launchd-cache'] = build_launchd_cache(
+            project, device / 'launchd.plist', project.work / 'storage-boot' / 'xpc')
+        say(f'Hold-back cache built from the phone\'s {source} ({(device / "launchd.plist").stat().st_size} bytes).', 'info')
+        sizes = {name: built[key].stat().st_size for name, key in (('launchd.plist', 'cache'), ('launchd.plist.sig', 'cache_sig'))}
+        ssh.upload(built['cache'], f'{xpc}/launchd.plist.plusra1n')
+        ssh.upload(built['cache_sig'], f'{xpc}/launchd.plist.sig.plusra1n')
+        ssh.script(f"""[ "$(wc -c < {xpc}/launchd.plist.plusra1n)" -eq {sizes['launchd.plist']} ]
+    [ "$(wc -c < {xpc}/launchd.plist.sig.plusra1n)" -eq {sizes['launchd.plist.sig']} ]
+    [ -e {xpc}/launchd.plist.orig ] || cp -p {xpc}/launchd.plist {xpc}/launchd.plist.orig
+    [ -e {xpc}/launchd.plist.sig.orig ] || cp -p {xpc}/launchd.plist.sig {xpc}/launchd.plist.sig.orig
+    mv {xpc}/launchd.plist.plusra1n {xpc}/launchd.plist
+    mv {xpc}/launchd.plist.sig.plusra1n {xpc}/launchd.plist.sig
+    chown root:wheel {xpc}/launchd.plist {xpc}/launchd.plist.sig
+    chmod 644 {xpc}/launchd.plist {xpc}/launchd.plist.sig
+    sync
+    """, label='ssh: put the hold-back launchd service cache in place (originals kept as *.orig)')
+    else:
+        # Stock cache: restore the phone's own original cache and Apple's signature if a hold-back run replaced them.
+        built['cdhashes'].pop('launchd-cache', None)
+        ssh.script(f"""if [ -e {xpc}/launchd.plist.orig ]; then cp -p {xpc}/launchd.plist.orig {xpc}/launchd.plist; fi
+if [ -e {xpc}/launchd.plist.sig.orig ]; then cp -p {xpc}/launchd.plist.sig.orig {xpc}/launchd.plist.sig; fi
+sync
+""", label='ssh: stock launchd service cache (restore launchd.plist/.sig from *.orig if present)')
+        sizes = {name: int(ssh.run(f'wc -c < {xpc}/{name}').strip()) for name in ('launchd.plist', 'launchd.plist.sig')}
+        say(f'Stock launchd service cache in place ({sizes}).', 'info')
     project.record('install17-patches', {'installation_id': stage['installation_id'], 'cdhashes': built['cdhashes'],
-                                         'skipped': built['skipped']})
-    say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, F0 launchd.', 'success')
+                                         'skipped': built['skipped'], 'launchd_cache_sizes': sizes})
+    say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, USB device-mode program, '
+        'F0 launchd.', 'success')
 
 
 def check17(project: Project, ssh, writer: Project):
@@ -282,6 +325,15 @@ def check17(project: Project, ssh, writer: Project):
     report = ssh.run('ls -ld /mnt8/System/Cryptexes/OS /mnt8/System/Cryptexes/App 2>&1; '
                      'ls /mnt8/System/Library/Caches/com.apple.dyld/ 2>&1 | head -5; df -k /mnt8 | tail -1')
     say(report.strip())
+    patches = project.read_state()['stages'].get('install17-patches') or {}
+    sizes = patches.get('launchd_cache_sizes')
+    if sizes:   # F3 hold-back: the edited launchd service cache and signature are the ones install17 patches put there
+        xpc = '/mnt8/System/Library/xpc'
+        for name, size in sizes.items():
+            remote = ssh.run(f'wc -c < {xpc}/{name}').strip()
+            require(remote == str(size), f'{xpc}/{name} is {remote} bytes, expected {size} (hold-back cache).')
+        say(ssh.run(f'ls -l {xpc}/').strip())
+        say('Hold-back launchd service cache in place (originals kept as *.orig).', 'success')
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 

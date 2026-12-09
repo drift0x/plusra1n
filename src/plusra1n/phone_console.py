@@ -32,9 +32,25 @@ MARK = '@@PLUSRA1N-CONSOLE@@'
 # The console's own copy has its own name: research scripts copy /mnt9/plusra1n-dmesg, and overwriting a binary
 # while the console loop runs it made the console go silent (2026-11-30).
 OWN_COPY = '/mnt9/plusra1n-console-dmesg'
-HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY)
+# iOS 17 storage boot: the system volume is read-only and has no /mnt9 to mount over, but /private/var is a RAM tmpfs
+# (plusra1n-earlyboot), so the helper goes there. Only on iOS 17 (Darwin 23), which in this project never mounts a Data
+# volume.
+RAM_VAR_COPY = '/private/var/plusra1n-console-dmesg'
+HELPER_PATHS = ('/usr/local/bin/plusra1n-dmesg', OWN_COPY, RAM_VAR_COPY)
 SNAPSHOT_LINES = 300
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
+
+
+def push_script() -> str:
+    """Copy the helper (stdin) onto the phone; prints `PUSHED <path>`. iOS 17 (Darwin 23, storage read-only, /private/var
+    in RAM): straight into /private/var with cat + chmod only, because that system has no mkdir, mv or rm. Ramdisks:
+    /mnt9 (a tmpfs) with the copy-then-rename that keeps a running copy intact. Writes nothing anywhere else."""
+    return ('if [ "$(uname -r | sed -e "s/[.].*//")" = 23 ]; then '
+            'cat > ' + RAM_VAR_COPY + ' && chmod 755 ' + RAM_VAR_COPY + ' && echo "PUSHED ' + RAM_VAR_COPY + '"; '
+            'elif mount | grep -q " /mnt9 " || mount_tmpfs /mnt9 2>/dev/null; then '
+            'cat > ' + OWN_COPY + '.tmp && chmod 755 ' + OWN_COPY + '.tmp && mv ' + OWN_COPY + '.tmp ' + OWN_COPY
+            + ' && echo "PUSHED ' + OWN_COPY + '"; '
+            'else echo NOWHERE; fi')
 
 
 class ConsoleDiff:
@@ -150,9 +166,9 @@ class Console:
         if found[-1] != 'NONE':
             return found[-1]
         binary = helper_binary(self.project).read_bytes()
-        push = self.ssh(f'mount | grep -q " /mnt9 " || mount_tmpfs /mnt9; cat > {OWN_COPY}.tmp && '
-                        f'chmod 755 {OWN_COPY}.tmp && mv {OWN_COPY}.tmp {OWN_COPY} && echo PUSHED', stdin=binary, timeout=30)
-        return OWN_COPY if b'PUSHED' in push.stdout else None
+        push = self.ssh(push_script(), stdin=binary, timeout=30)
+        found = re.search(rb'PUSHED (\S+)', push.stdout)
+        return found.group(1).decode() if found else None
 
     def session(self) -> bool:
         """One connected stretch. Returns False if SSH never came up."""

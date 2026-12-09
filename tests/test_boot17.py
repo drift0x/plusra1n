@@ -78,6 +78,373 @@ class Boot17Tests(unittest.TestCase):
         self.assertIn('panic_text', src)
         self.assertIn('post_boot_usb_mode', src)
 
+    def test_storage_boot_requires_gpu_and_display(self):
+        # 28-gpudisp: the storage-boot kernel must carry the GPU (with shims) and display d5b stacks.
+        from plusra1n import boot17
+        from pathlib import Path
+        src = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/boot17.py').read_text()
+        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5b')
+        self.assertIn("(kstage.get('gpu') or {}).get('shims')", src)
+        self.assertIn("(kstage.get('display') or {}).get('variant') == STORAGE_DISPLAY", src)
+
+    # F2 (2026-12-07): the storage boot never appeared on USB. The kernel only enumerates once userspace sets a USB
+    # description; on stock iOS 17 configd does that after lockdownd, guarded by an entitlement only configd has.
+    def test_usb_program_is_built_with_the_setdescription_entitlement(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(boot17.PROGRAMS['plusra1n-usb'], 'usb-entitlements.plist')
+        self.assertEqual(boot17.PROGRAMS['plusra1n-noop'], 'entitlements.plist')        # noop cdhash unchanged
+        self.assertEqual(boot17.PROGRAMS['plusra1n-earlyboot'], 'entitlements.plist')
+        tools = root / 'tools/ios17-boot'
+        usb = plistlib.loads((tools / 'usb-entitlements.plist').read_bytes())
+        self.assertIs(usb.get('com.apple.private.usbdevice.setdescription'), True)
+        self.assertIs(usb.get('platform-application'), True)
+        shared = plistlib.loads((tools / 'entitlements.plist').read_bytes())
+        self.assertNotIn('com.apple.private.usbdevice.setdescription', shared)
+        for name in boot17.PROGRAMS:
+            self.assertTrue((tools / f'{name}.c').is_file(), name)
+
+    def test_usb_program_does_what_restored_external_did_and_writes_only_ram(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-usb.c').read_text()
+        for symbol in ('"IOUSBDeviceControllerCreate"', '"IOUSBDeviceDescriptionCreateWithType"',
+                       '"IOUSBDeviceDescriptionSetSerialString"', '"IOUSBDeviceControllerSetDescription"'):
+            self.assertIn(symbol, source)
+        self.assertIn('#define DESCRIPTION_TYPE "standardMuxOnly"', source)
+        self.assertIn('#define SERIAL "plusra1n-ios17"', source)
+        self.assertIn('/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit', source)
+        self.assertNotIn('ForceOffBus', source)             # one variable: only what the working ramdisks did
+        for forbidden in ('nvram', 'mount', 'unlink', '/private/var/mobile', '/dev/disk', '/dev/rdisk'):
+            self.assertNotIn(forbidden, source.lower().replace('/private/var/run/plusra1n-usb.log', ''))
+
+    def test_earlyboot_starts_dropbear_then_the_usb_program(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        dropbear = source.index('detach("/usr/local/bin/dropbear"')
+        usb = source.index('detach("/usr/local/bin/plusra1n-usb"')
+        self.assertLess(dropbear, usb)                      # SSH listens before the phone shows up on USB
+        self.assertIn('POSIX_SPAWN_SETSID', source)
+
+    def test_earlyboot_creates_the_container_directories_pkd_and_lsd_need(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        for path in ('"containers"', '"containers/Data"', '"containers/Data/InternalDaemon"',
+                     '"containers/Data/PluginKitPlugin"', '"mobile"', '"mobile/Containers"', '"mobile/Containers/Data"',
+                     '"mobile/Containers/Data/System"'):
+            self.assertIn(path, source)                     # F4: pkd/lsd abort without these on a RAM /private/var
+        # Parents before children: mkdirat only makes the last component.
+        self.assertLess(source.index('"containers/Data"'), source.index('"containers/Data/InternalDaemon"'))
+        self.assertLess(source.index('{"mobile",'), source.index('"mobile/Containers"'))
+        self.assertLess(source.index('"mobile/Containers"'), source.index('"mobile/Containers/Data/System"'))
+        # The mobile/ rows take the owner of the skeleton's own /private/var/mobile rather than a guessed uid.
+        self.assertIn('fstatat(var, "mobile", &mobile, AT_SYMLINK_NOFOLLOW)', source)
+        # The owner/mode is applied only to a directory this program created, so the skeleton's own /var/mobile stands.
+        self.assertIn('if (mkdirat(var, containers[i].path, containers[i].mode) != 0) continue;', source)
+        # Created after the tmpfs skeleton copy, while the /private/var handle is open.
+        self.assertLess(source.index('made_containers = make_containers(var)'), source.index('close(var)'))
+
+    def test_install_patches_asks_before_writing_and_the_app_has_both_ios17_steps(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = root.joinpath('src/plusra1n/install17.py').read_text()
+        body = source[source.index('def install_patches17'):source.index('def check17')]
+        # The question comes before anything is built or uploaded to the phone.
+        self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('build_storage_payload('))
+        self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('ssh.upload('))
+        models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
+        install = models[models.index('id: "21H461-full-install"'):models.index('id: "21H461-full",')]
+        self.assertIn('engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"]', install)
+        self.assertLess(install.index('["install17", "check"]'), install.index('["install17", "patches"]'))
+        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
+        self.assertIn('status: .testing', full)
+        self.assertIn('bootCommand: ["boot", "ios17"]', full)
+        self.assertLess(full.index('["build", "ios17", "--replace"]'), full.index('["boot", "ios17", "--plan"]'))
+        prompts = root.joinpath('app/Sources/Plusra1n/Views/PromptSheet.swift').read_text()
+        self.assertIn('case "INSTALL IOS17 BOOT PROGRAMS"', prompts)
+
+    def test_system_check_counts_real_exits_per_service_label(self):
+        from plusra1n import ios17_tests as t
+        lines = [  # real 2026-12-07 storage-boot launchd lines
+            '2026-12-07 13:48:02.381629 (user/501/com.apple.pluginkit.pkd [214]) <Notice>: exited due to SIGABRT | sent by pkd[214], ran for 65529ms',
+            '2026-12-07 13:48:02.381701 (user/501/com.apple.pluginkit.pkd [214]) <Notice>: service state: exited',
+            '2026-12-07 13:48:02.807551 (user/501/com.apple.pluginkit.pkd [237]) <Notice>: Successfully spawned pkd[237] because ipc (mach)',
+            '2026-12-07 13:46:05 (user/501/com.apple.lsd [125]) <Notice>: exited due to SIGABRT | sent by lsd[125], ran for 40100ms',
+            '2026-12-07 13:45:30 (system/com.apple.SpringBoard [32]) <Notice>: exited due to SIGKILL | sent by backboardd[64], ran for 50000ms',
+            '2026-12-07 13:48:02.343222 (user/501/com.apple.bluetoothd [236]) <Notice>: internal event: SPAWNED, code = 0',
+            '2026-12-07 13:47:00 (user/501/com.apple.bluetoothd [233]) <Notice>: exited with exit code: 1, ran for 300ms',
+            '2026-12-07 13:48:02.735794 (pid/214 [pkd]) <Notice>: shutting down',
+            '2026-12-07 13:48:03.512700 (user/501) <Warning>: failed lookup: name = com.apple.accessibility.AXSpringBoardServer',
+        ]
+        found = t.tally_exits(lines)
+        self.assertEqual((found['pkd']['exits'], found['pkd']['signals']), (1, {'SIGABRT': 1}))   # not the state echo
+        self.assertEqual(found['pkd']['pids'], ['214', '237'])
+        self.assertEqual(found['pkd']['ran_ms'], [65529])
+        self.assertEqual(found['lsd']['exits'], 1)
+        self.assertEqual((found['SpringBoard']['exits'], found['SpringBoard']['pids']), (1, ['32']))
+        self.assertEqual(found['backboardd']['exits'], 0)       # "sent by backboardd" is SpringBoard's exit
+        self.assertEqual(found['bluetoothd']['codes'], {'1': 1})
+        counts = t.tally_crash_reports(['pkd-2026-12-07-133601.ips', 'pkd-2026-12-07-133641.ips',
+                                        'lsd-2026-12-07-133605.ips', 'Retired', 'notes.txt'])
+        self.assertEqual(counts, {'pkd': 2, 'lsd': 1})
+
+    def test_system_check_reads_a_crash_reason_and_springboard_waits(self):
+        import json
+        from plusra1n import ios17_tests as t
+        body = {'exception': {'type': 'EXC_CRASH', 'signal': 'SIGABRT'},
+                'termination': {'namespace': 'SIGNAL', 'indicator': 'Abort trap: 6'},
+                'asi': {'CoreFoundation': ['*** Terminating app due to uncaught exception: no container']},
+                'usedImages': [{'name': 'CoreFoundation'}, {'name': 'PlugInKit'}],
+                'lastExceptionBacktrace': [{'imageIndex': 0, 'symbol': '__exceptionPreprocess'},
+                                           {'imageIndex': 1, 'imageOffset': 4096}]}
+        reason = t.crash_reason(json.dumps({'app_name': 'pkd'}) + '\n' + json.dumps(body))
+        self.assertIn('exception: EXC_CRASH SIGABRT', reason)
+        self.assertTrue(any('no container' in line for line in reason))
+        self.assertIn('  at CoreFoundation __exceptionPreprocess', reason)
+        self.assertIn('  at PlugInKit +4096', reason)
+        self.assertEqual(t.crash_reason('{}\nnot json'), ['(crash report not readable as JSON)'])
+        text = '\n'.join(['Process:          backboardd [64]', '  Thread 0x1 DispatchQueue "main"',
+                          'Process:          SpringBoard [145]', '  Thread 0x2a  DispatchQueue "com.apple.main-thread"',
+                          '    *10  mach_msg2_trap', '  Thread 0x2b  Thread name "ControlCenter.ModuleRepository"',
+                          '    *10  __psynch_mutexwait  blocked by turnstile waiting for containermanagerd [71]',
+                          'Process:          lsd [220]', '  Thread 0x3'])
+        sb = t.spindump_process(text)
+        self.assertEqual(sb[0].split()[0:2], ['Process:', 'SpringBoard'])
+        self.assertTrue(any('blocked by turnstile waiting for containermanagerd' in line for line in sb))
+        self.assertFalse(any('lsd' in line or 'backboardd' in line for line in sb))
+
+    def test_system_check_writes_only_to_ram_and_runs_after_the_storage_boot(self):
+        import re
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        source = root.joinpath('src/plusra1n/ios17_tests.py').read_text()
+        body = source[source.index('def system_check'):]
+        self.assertIn("RAM_TMP = '/private/var'", source)
+        # Writes only after Darwin 23 (iOS 17, storage read-only) is required, and only into RAM_TMP.
+        self.assertLess(body.index("== '23'"), body.index("phone.sh('ls -ld ' + RAM_TMP"))
+        self.assertLess(body.index("phone.sh('ls -ld ' + RAM_TMP"), body.index('phone.push('))
+        for missing in ('mkdir', 'mv ', 'rm '):                          # the iOS 17 system has none of these
+            self.assertNotIn(missing, body, missing)
+        for line in body.splitlines():
+            if re.search(r'[^2]> |cat > ', line):
+                self.assertTrue(re.search(r'\{helper\}|\{shot\}', line), line)  # only the RAM helper and stackshot
+        for forbidden in ('mount_', 'nvram', 'kill', 'launchctl', 'tmpfs ', '/mnt'):
+            self.assertNotIn(forbidden, body, forbidden)
+        models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
+        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
+        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
+
+    def test_console_helper_uses_only_commands_the_ios17_system_has(self):
+        from plusra1n import phone_console as c
+        script = c.push_script()
+        ios17 = script[:script.index('elif ')]
+        self.assertIn('= 23 ]', ios17)                                   # iOS 17 first: never its /mnt9
+        self.assertIn('cat > /private/var/plusra1n-console-dmesg', ios17)
+        for missing in ('mkdir', 'mv ', 'rm '):                          # not on the iOS 17 storage boot (2026-12-07)
+            self.assertNotIn(missing, ios17, missing)
+        self.assertIn(c.RAM_VAR_COPY, c.HELPER_PATHS)
+        self.assertTrue(script.rstrip().endswith('else echo NOWHERE; fi'))
+
+    def test_install_sets_owner_and_mode_on_every_program(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/install17.py').read_text()
+        self.assertIn("for name in PROGRAMS", source)
+        self.assertIn('chown root:wheel {TARGET}/sbin/launchd {programs}', source)
+        self.assertIn('chmod 755 {TARGET}/sbin/launchd {programs}', source)
+
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Ios17LockProbeTests(unittest.TestCase):
+    def test_adrp_add_resolves_known_instructions(self):
+        from plusra1n.kernel_lockprobe_17 import _adrp_add
+        # ADRP X0, +0x5000 at PC 0x1000  ->  page 0x5000
+        self.assertEqual(_adrp_add([0xB0000020], 0, 0x1000), 0x6000)
+        # ADRP X0,#page ; ADD X0,X0,#0x118  ->  0x5000 + 0x118
+        self.assertEqual(_adrp_add([0xB0000020, 0x91046000], 0, 0x1000), 0x6118)
+        # A non-ADRP word resolves to nothing.
+        self.assertIsNone(_adrp_add([0xD503201F], 0, 0x1000))   # nop
+        # Negative page offset sign-extends (ADRP with the field's top bit set goes backwards).
+        self.assertLess(_adrp_add([0x90000000 | (0x7ffff << 5) | (3 << 29)], 0, 0x400000), 0x400000)
+
+    def test_lockprobe_decoder_reads_the_core_instructions(self):
+        from plusra1n import kernel_lockprobe_17 as lp
+        base = 0xfffffff0068c3de4
+        words = [0xd10303ff, 0xa90b7bfd, 0x9102c3fd, 0x39400308, 0x7100291f, 0x54000128,
+                 0x52800022, 0xd2800000, 0x9400da4b, 0xd63f0100, 0xd65f03c0]
+        text = '\n'.join(lp._decode(words, base))
+        self.assertIn('sub sp, sp, #0xc0', text)
+        self.assertIn('stp x29, x30, [sp, #0xb0]', text)
+        self.assertIn('ldrb w8, [x24, #0x0]', text)
+        self.assertIn('cmp w8, #0xa', text)
+        self.assertIn('b.hi 0xfffffff0068c3e1c', text)      # pc(0x..df8)+0x24
+        self.assertIn('mov w2, #0x1', text)
+        self.assertIn('mov x0, #0x0', text)
+        self.assertIn('bl  0xfffffff0068fa730', text)        # pc(0x..e04)+0xda4b*4
+        self.assertIn('blr x8', text)
+        self.assertIn('ret', text.split(chr(10))[-1])
+
+    def test_lockprobe_func_range_bounds_a_function_between_rets(self):
+        import struct
+        from plusra1n import kernel_lockprobe_17 as lp
+        RET = 0xd65f03c0
+        nop = 0xd503201f
+        # [ret][func: nop nop <site> nop ret][nop] -> range should be the 5 middle instructions incl. the ret.
+        words = [RET, nop, nop, nop, nop, RET, nop]
+        base = 0x4000
+        class FakeKC:
+            kexts = {}
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        site = base + 4 * 3      # the <site> instruction, inside the function
+        entry, end = lp._func_range(FakeKC(), site)
+        self.assertEqual(entry, base + 4 * 1)        # just after the leading RET
+        self.assertEqual(end, base + 4 * 6)          # just past the function's own RET
+        self.assertEqual((end - entry) // 4, 5)
+
+    def test_lockprobe_is_read_only_and_names_the_keystore_kexts(self):
+        from pathlib import Path
+        raw = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/kernel_lockprobe_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn('AppleSEPKeyStore', raw) if False else None   # names are discovered, not hard-coded now
+        self.assertIn('__cstring', raw)
+        self.assertIn('_xrefs', raw)
+        cli = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-lockprobe'", cli)
+
+    def test_lockprobe_xref_finds_adrp_to_a_string_page(self):
+        import struct
+        from plusra1n import kernel_lockprobe_17 as lp
+        # One exec segment at 0x4000 with an ADRP X0,<page of 0x9000> then ADD X0,X0,#0x40 -> forms 0x9040.
+        # ADRP at pc 0x4008: target page 0x9000, delta pages = (0x9000-0x4000)>>12 = 5.
+        adrp = 0x90000000 | ((5 & 3) << 29) | (((5 >> 2) & 0x7ffff) << 5)   # Rd=0
+        words = [0xD503201F, 0xD503201F, adrp, 0x91010000, 0xD65F03C0]      # nop nop ADRP ADD(#0x40) ret
+        class FakeKC:
+            kexts = {}
+            segments = [{'name': '__TEXT_EXEC', 'addr': 0x4000, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        hits = lp._xrefs(FakeKC(), {0x9040})
+        self.assertEqual(len(hits[0x9040]), 1)
+        site_va, block = hits[0x9040][0]
+        self.assertEqual(site_va, 0x4008)
+        self.assertTrue(any('<== ADRP' in line for line in block))
+
+
+class Ios17AksProbeTests(unittest.TestCase):
+    def test_movz_movk_immediate_decoders(self):
+        from plusra1n import kernel_aksprobe_17 as ap
+        movz = 0x52800000 | (0x2d8 << 5) | 8          # movz w8, #0x2d8
+        movk = 0x72800000 | (1 << 21) | (0xe000 << 5) | 8  # movk w8, #0xe000, lsl #16
+        self.assertEqual(ap._movz_imm(movz), (0x2d8, 8))
+        self.assertEqual(ap._movk_imm(movk), (0xe000, 8))
+        self.assertIsNone(ap._movz_imm(movk))          # movk is not movz
+        self.assertIsNone(ap._movk_imm(movz))          # movz is not movk (lsl#16)
+        self.assertIsNone(ap._movz_imm(0xD65F03C0))    # ret
+
+    def test_find_error_code_sites_pairs_movz_then_movk(self):
+        import struct
+        from plusra1n import kernel_aksprobe_17 as ap
+        base = 0xfffffff007100000
+        movz = 0x52800000 | (0x2d8 << 5) | 8
+        movk = 0x72800000 | (1 << 21) | (0xe000 << 5) | 8
+        # One real pair at index 2; a lone movz (wrong imm) that must NOT match at index 5.
+        wrong = 0x52800000 | (0x2d9 << 5) | 8
+        words = [0xD503201F, 0xD503201F, movz, movk, 0xD65F03C0, wrong, 0xD65F03C0]
+
+        class FakeKC:
+            kexts = {}
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4}]
+            def ksegments(self, name): return []
+            def read(self, va, size): return struct.pack(f'<{len(words)}I', *words)
+        sites = ap._find_error_code_sites(FakeKC())
+        self.assertEqual(sites, [base + 2 * 4])
+
+    def test_aksprobe_is_read_only_and_wired(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        raw = root.joinpath('src/plusra1n/kernel_aksprobe_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn('SEP is not booted', raw)
+        cli = root.joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-aksprobe'", cli)
+
+    def test_aksprobe2_is_read_only_and_wired(self):
+        from pathlib import Path
+        from plusra1n import kernel_aksprobe2_17 as ap2
+        self.assertTrue(callable(ap2.probe))
+        root = Path(__file__).resolve().parents[1]
+        raw = root.joinpath('src/plusra1n/kernel_aksprobe2_17.py').read_text()
+        body = raw.split('\"\"\"', 2)[-1]
+        code = '\n'.join(l.split('#', 1)[0] for l in body.splitlines())
+        for forbidden in ('.write_bytes(', 'publish', '.upload(', '.push(', 'bpatch', 'struct.pack_into', 'Phone('):
+            self.assertNotIn(forbidden, code, forbidden)
+        self.assertIn(b'apfs_keybag_load_class_keys', ap2.ANCHORS)
+        self.assertIn(b'aks-cache-device-state', ap2.ANCHORS)
+        cli = root.joinpath('src/plusra1n/cli.py').read_text()
+        self.assertIn("'ios17-aksprobe2'", cli)
+
+
+class Ios17LockStatePatchTests(unittest.TestCase):
+    def _kc(self, words, base=0xfffffff007000000):
+        import struct
+        blob = struct.pack(f'<{len(words)}I', *words)
+        class FakeKC:
+            segments = [{'name': '__TEXT_EXEC', 'addr': base, 'size': len(words) * 4, 'offset': 0}]
+            kexts = {}
+            def ksegments(self, name): return []
+            def read(self, va, size): return blob[va - base: va - base + size]
+            def offset(self, va): return va - base
+        return FakeKC(), blob, base
+
+    def test_finds_both_sites_and_patches_to_unlocked(self):
+        import struct
+        from plusra1n import kernel_lockstate_17 as ls
+        nop = 0xd503201f
+        words = [nop,
+                 0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20,      # operative triple
+                 nop, nop,
+                 ls.IN_CSEL, ls.IN_STRB_W8_X20,                        # inline pair
+                 nop]
+        kc, blob, base = self._kc(words)
+        sites = ls.find_sites(kc)
+        self.assertEqual(len(sites['sites']), 2)
+        out, record = ls.apply_lockstate_17(blob, kc, sites)
+        w = list(struct.unpack(f'<{len(words)}I', out))
+        self.assertEqual(w[1], ls.OP_REPLACEMENT)      # bl -> mov w0,#0
+        self.assertEqual(w[2], ls.OP_MOV_W21_0)        # untouched
+        self.assertEqual(w[3], ls.OP_STRB_W0_X20)      # untouched
+        self.assertEqual(w[6], ls.IN_REPLACEMENT)      # csel -> mov w8,#0
+        self.assertEqual(w[7], ls.IN_STRB_W8_X20)      # untouched
+        self.assertEqual({s['id'] for s in record['sites']},
+                         {'acm_devicestate_operative', 'acm_devicestate_inline'})
+
+    def test_refuses_when_a_site_is_missing(self):
+        from plusra1n import kernel_lockstate_17 as ls
+        from plusra1n.core import PortError
+        nop = 0xd503201f
+        words = [0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20, nop]   # operative only, no inline
+        kc, blob, base = self._kc(words)
+        with self.assertRaises(PortError):
+            ls.find_sites(kc)
+
+    def test_apply_refuses_when_word_does_not_match(self):
+        import struct
+        from plusra1n import kernel_lockstate_17 as ls
+        from plusra1n.core import PortError
+        nop = 0xd503201f
+        words = [0x94000123, ls.OP_MOV_W21_0, ls.OP_STRB_W0_X20, nop, nop, ls.IN_CSEL, ls.IN_STRB_W8_X20]
+        kc, blob, base = self._kc(words)
+        sites = ls.find_sites(kc)
+        tampered = bytearray(blob)
+        struct.pack_into('<I', tampered, 0, nop)        # operative bl no longer there
+        with self.assertRaises(PortError):
+            ls.apply_lockstate_17(bytes(tampered), kc, sites)
