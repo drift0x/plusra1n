@@ -76,6 +76,13 @@ grew out of is paused in-tree.
   [research/CELLULAR.md](research/CELLULAR.md).
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
+- **iOS 17 — EXPERIMENTAL. Latest (2026-12-07/08):** iOS 17.7.11 is installed on `disk1s8` (owner-approved) and boots
+  from storage without the SEP (storage read-only, `/var` = 512 MB RAM tmpfs, SSH over USB). The /var fill is fixed (peaks
+  ~52 %), cfprefsd runs, **backboardd runs and owns the display** (framebuffer, AGX GPU and IOSurface user clients; display,
+  GPU, panel and backlight drivers attach on the storage kernel), and SpringBoard stays alive. No UI yet: SpringBoard waits
+  on lsd -> containermanagerd, which loops because usermanagerd has no persona for the clients' persona 200. That persona
+  key mismatch is the current blocker; then the A9 Metal plug-in (`AGXMetalA9`; the disk has only A10) and a cryptexd crash
+  loop. Per-boot detail: [ios17-progress-log.md](ios17-progress-log.md). The history below predates the install.
 - iOS 17 experiment (re-hosted iPad 6 17.7.11 kernel `21H461` on the same phone, RAM-only kernel-swap SSHRD):
   **SSH over USB works and iOS 17.7.11's own userland runs** (2026-12-04, RAM-only: `sw_vers` 17.7.11 21H461 on
   N66AP; xnu-10063). Needed: the no-pmu NOP, skipping the OTG
