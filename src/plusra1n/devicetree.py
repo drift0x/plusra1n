@@ -199,6 +199,10 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
         if patch['kind'] == 'add-function':
             value = function_value(phandle(nodes, patch['target_node']), patch['function'].encode('ascii'),
                                    int(patch.get('argument', 0)))
+        elif patch['kind'] == 'add-property':
+            # A plain value, given as hex bytes exactly as stored (NOSLEEP-1: /defaults sleep-disabled = <01000000>).
+            value = bytes.fromhex(patch['value'])
+            require(0 < len(value) <= 4096, f"{patch['id']}: unexpected value size {len(value)}.")
         else:
             raise ValueError(f"Unknown devicetree patch kind {patch['kind']!r}")
         blob = add_property(blob, patch['node'], patch['property'], value)

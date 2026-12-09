@@ -105,6 +105,16 @@
       "new": "nsp",
       "enabled": true,
       "why": "SEP-less boot: libMobileGestalt answers HasSEP from IODeviceTree:/arm-io/sep, so SpringBoardFoundation builds SBFUserAuthenticationModelSEP and blocks in ACMContextCreate (44-autoboot4: the per-user MobileGestalt override is ignored for HasSEP). Renaming the node hides it from that path probe; AppleA7IOPV2 still matches it by compatible iop,s8000 and AppleSEPManager matches the iop-sep-nub child by iop-nub,sep. iBEC only sets rsepfirmware on arm-io/sep/iop-sep-nub (prints a trace if absent); AMFI and Lockdown Mode treat a missing /arm-io/sep/iop-sep-nub/xART as no xART storage. UNPROVEN on hardware."
+    },
+    {
+      "id": "NOSLEEP-1_defaults_sleep_disabled",
+      "kind": "add-property",
+      "node": "/device-tree/defaults",
+      "property": "sleep-disabled",
+      "value": "01000000",
+      "enabled": true,
+      "why": "Boots 51-53 idle-slept ~7-8 min in (poll53: IOPMrootDomain DriverPowerState 2, \"Last Sleep Reason\" = \"Idle Sleep\") and never woke: black, power button dead, off USB. REHOST.md P1-P4 rule: no sleep (D2255 Quiesce writes PMU 0x400 and calls the re-hosted PMGR S2RT). Stock xnu mechanism, verified in the booted kernel (raw a1390434): IOPMrootDomain::dispatchPowerEvent (log 'PMRD: power event %u args %p 0x%llx'), on SystemBootCompleted (systemBooting bit 0 of +0x1dc, cleared at 0xfffffff007869004) calls PE_get_default (0xfffffff007880154: SecureDTLookupEntry '/defaults', property copied if size <= 4) for 'sleep-disabled' into gSleepDisabledFlag 0xfffffff0079749b4 (0xfffffff007869014-28). checkSystemSleepAllowed (0xfffffff0078654e4, 19 callers) loads the flag first and returns 0 (sleep not allowed, reason kPMConfigPreventSystemSleep) when it is non-zero.",
+      "safety": "Adds one 4-byte property to /defaults (the node exists and has no sleep-disabled). No driver matches on it; no PMU/PMGR write. It removes the path that makes them (Quiesce/S2RT). A devicetree grown by add_property booted on this phone before (DT1_tristar, 2026-11-29). Before boot complete, sleep is already refused (systemBooting). Halt/shutdown is not affected: still force-reset only."
     }
   ]
 }

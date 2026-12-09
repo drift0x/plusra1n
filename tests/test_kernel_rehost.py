@@ -291,8 +291,8 @@ class DevicetreeTests(unittest.TestCase):
     def test_aliases_are_disabled_with_a_reason_on_both_boards(self):
         for board in BOARDS:
             spec = json.loads((ROOT / 'profiles/targets' / board / 'devicetree-patches.json').read_text())
-            aliases = [p for p in spec['patches'] if not p.get('requires_pmu') and p['kind'] != 'rename-node']
-            # PMU P1 holds and the NOSEP node rename are tested elsewhere
+            aliases = [p for p in spec['patches'] if not p.get('requires_pmu') and p['kind'] not in ('rename-node', 'add-property')]
+            # PMU P1 holds, the NOSEP node rename and NOSLEEP-1 (add-property) are tested elsewhere
             self.assertEqual({p['id']: p['enabled'] for p in aliases},
                              {'DT17-1_arm_io_t8010': False, 'DT17-2_pmgr_bring_up': False})
             self.assertTrue(all('re-host' in p['disabled_because'] for p in aliases))

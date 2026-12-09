@@ -102,8 +102,10 @@ class AppendCompatibleTests(unittest.TestCase):
         # The SEP-less boot hides /arm-io/sep from MobileGestalt (HasSEP) with one same-length node rename.
         self.assertEqual([(p['id'], p['node'], p['old'], p['new']) for p in spec['patches'] if p['kind'] == 'rename-node'],
                          [('NOSEP-1_hide_sep_from_mobilegestalt', '/device-tree/arm-io/sep', 'sep', 'nsp')])
+        # NOSLEEP-1 adds /defaults sleep-disabled (tests/test_nosleep_17.py); it is the only add-property entry.
+        self.assertEqual([p['id'] for p in spec['patches'] if p['kind'] == 'add-property'], ['NOSLEEP-1_defaults_sleep_disabled'])
         # Every other iOS 17 entry is a PMU P1 hold: a same-length rename that only goes with an ios17-kernel --pmu kernel.
-        holds = [p for p in spec['patches'] if p['kind'] not in ('append-compatible', 'rename-node')]
+        holds = [p for p in spec['patches'] if p['kind'] not in ('append-compatible', 'rename-node', 'add-property')]
         self.assertTrue(holds and all(p['kind'] == 'replace-string-entry' and p['requires_pmu'] for p in holds))
 
     @unittest.skipUnless(PHONE_DT.is_file(), "phone's 15.8.8 DeviceTree not extracted on this Mac")

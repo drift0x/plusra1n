@@ -237,6 +237,19 @@ STAGE = 'ios17'
 OUTPUT = 'ios17-storage'
 
 
+NOSLEEP_PATCH = 'NOSLEEP-1_defaults_sleep_disabled'
+
+
+def enabled_swap_devicetree_patches(other: Project, kstage: dict) -> list:
+    """The devicetree patch ids build_kernel_swap_sshrd applies for this kernel (same filter as there)."""
+    from .core import load_json
+    spec_file = other.target_dir / 'devicetree-patches.json'
+    if not spec_file.is_file():
+        return []
+    spec = load_json(spec_file)
+    return [p['id'] for p in spec['patches'] if p.get('enabled', True) and (not p.get('requires_pmu') or kstage.get('pmu'))]
+
+
 def kernel_project(project: Project) -> Project:
     return Project(project.root, project.target.split('-')[0] + '-21H461')
 
@@ -325,10 +338,18 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
-    swap_ok = swap.is_dir() and load_json(swap / 'receipt.json').get('kernel_raw_sha256') == kstage['raw_sha256']
+    # Reuse the kernel-swap bundle only if it has this kernel AND today's devicetree patch list (a profile change such as
+    # NOSLEEP-1 leaves the kernel hash unchanged, so the hash alone would keep a stale devicetree).
+    wanted_dt = enabled_swap_devicetree_patches(other, kstage)
+    swap_ok = (swap.is_dir() and load_json(swap / 'receipt.json').get('kernel_raw_sha256') == kstage['raw_sha256']
+               and load_json(swap / 'receipt.json').get('devicetree_patches', []) == wanted_dt)
     if not swap_ok:
         build_kernel_swap_sshrd(project, other.target, replace=True)
     source = check_images(swap)
+    # 2026-12-09 (boots 51-53): the storage boot idle-slept ~7-8 min in and never woke; sleep must stay off (REHOST.md P1-P4).
+    require(NOSLEEP_PATCH in source.get('devicetree_patches', []),
+            f'The storage boot needs the devicetree patch {NOSLEEP_PATCH} (/defaults sleep-disabled): without it the phone '
+            'idle-sleeps and never wakes. Enable it in devicetree-patches.json and rebuild.')
     identity = project.stage('device')['identity']
     _, ticket = split_image((swap / 'sep.img4').read_bytes())
     arguments = storage_boot_args(project)
