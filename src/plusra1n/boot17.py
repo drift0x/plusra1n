@@ -293,7 +293,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         from .kernel_ios17 import build_ios17_kernel
         from .console import say
         say(f"Rebuilding iOS 17 kernel under {other.target} with the storage profile "
-            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5b, userland 17, sep-unlock on)…", 'info')
+            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5b, userland 17, sep-unlock + acm-nowait on)…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
                            gpu=True, gpu_shims=True, display=STORAGE_DISPLAY)
     kstage = other.stage('kernel')
@@ -304,6 +304,9 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             'The storage boot needs the e3 rootful (sealed-root) patch. Rebuild the kernel with --pcie e3.')
     # F1 overnight: without the framebuffer ladder the phone stayed blank and the stop was unreadable.
     # e3 builds now auto-enable it; refuse an older kernel that was built without it.
+    require(len((kstage.get('acm_nowait') or {}).get('sites') or []) == 4,
+            'The storage boot needs the e3 ACM-NOWAIT patch (SEP endpoint checked once, not waited for forever). '
+            'Rebuild the kernel with --pcie e3 (without --no-acm-nowait).')
     require(kstage.get('fb_marker') and (kstage.get('fb_marker') or {}).get('panic_text'),
             'The storage boot needs an e3 kernel with --fb-ladder (panic text + checkpoint bands). '
             'Rebuild with --pcie e3 (fb-ladder is enabled automatically for e3).')
@@ -378,6 +381,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
 # stage, the kernel on disk predates that patch and needs to be rebuilt before the next boot.
 STORAGE_KERNEL_PATCH_CHECKS = [
     ('plusra1n.kernel_lockstate_17', 'lockstate', 'SEP-less device-lock-state override (force Unlocked)'),
+    ('plusra1n.kernel_acmnowait_17', 'acm_nowait', 'SEP-less ACM endpoint check (no forever wait)'),
 ]
 
 

@@ -768,6 +768,9 @@ def kernel_patch_stamp(project: Project) -> list:
     parts.append(f'rootful {rootful} sites' if rootful is not None else 'rootful OFF')
     parts.append(f'sep-unlock {lockstate} sites' if lockstate is not None
                  else 'sep-unlock OFF (built with --no-sep-unlock or before the patch landed)')
+    acm_nowait = _sites('acm_nowait')
+    parts.append(f'acm-nowait {acm_nowait} sites' if acm_nowait is not None
+                 else 'acm-nowait OFF (built with --no-acm-nowait or before the patch landed)')
     for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
         if rec.get(key):
             parts.append(label)

@@ -1,0 +1,56 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "iOS 17.7.11 (21H461) SEP-less storage boot: AppleSEPCredentialManager checks once for the coprocessor endpoint instead of waiting forever. The four mov x1,#-1 (timeout UINT64_MAX) before waitForMatchingService for AppleSEPManager / sep-endpoint,scrd in waitForSEPEndpointOutsideACMCommandGate's helper and getSEPEndpoint become mov x1,#0. IOService::waitForMatchingService returns an existing match whatever the timeout, so nothing changes when the endpoint exists; with no endpoint the request fails fast with 0xe00002c9 like iOS 16. e3 kernel only; --no-acm-nowait drops it.",
+ "reference_kernel": {
+  "member": "kernelcache.release.ipad7b",
+  "build": "21H461",
+  "raw_sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
+ },
+ "sites": [
+  {
+   "id": "wait1_sepmanager",
+   "va": "0xfffffff0068eae74",
+   "expected": "0x92800001",
+   "replacement": "0xd2800001",
+   "kind": "mov_x1_forever_to_zero",
+   "guards": {
+    "4": "0x94003ec0"
+   },
+   "why": "waitForSEPEndpointOutsideACMCommandGate helper (0xfffffff0068eae48): waitForMatchingService(serviceMatching('AppleSEPManager'), -1) -> timeout 0; NULL path logs (line 155), releases and returns"
+  },
+  {
+   "id": "wait1_scrd",
+   "va": "0xfffffff0068eae9c",
+   "expected": "0x92800001",
+   "replacement": "0xd2800001",
+   "kind": "mov_x1_forever_to_zero",
+   "guards": {
+    "4": "0x94003eb6"
+   },
+   "why": "waitForSEPEndpointOutsideACMCommandGate helper: waitForMatchingService(nameMatching('sep-endpoint,scrd'), -1) -> timeout 0; NULL path logs (line 166), releases and returns; the caller then sets the ready byte [this+0x120]"
+  },
+  {
+   "id": "wait2_sepmanager",
+   "va": "0xfffffff0068eff7c",
+   "expected": "0x92800001",
+   "replacement": "0xd2800001",
+   "kind": "mov_x1_forever_to_zero",
+   "guards": {
+    "4": "0x94002a7e"
+   },
+   "why": "getSEPEndpoint (0xfffffff0068efe0c): waitForMatchingService(serviceMatching('AppleSEPManager'), -1) -> timeout 0; NULL -> log (line 2234), release, return NULL"
+  },
+  {
+   "id": "wait2_scrd",
+   "va": "0xfffffff0068effdc",
+   "expected": "0x92800001",
+   "replacement": "0xd2800001",
+   "kind": "mov_x1_forever_to_zero",
+   "guards": {
+    "4": "0x94002a66"
+   },
+   "why": "getSEPEndpoint: waitForMatchingService(nameMatching('sep-endpoint,scrd'), -1) -> timeout 0; NULL -> log (line 2255), release, return NULL; send helper then returns 0xe00002c9 (same as iOS 16 ACMContextCreate on this phone)"
+  }
+ ]
+}

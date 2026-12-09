@@ -177,7 +177,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
                        pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
-                       sep_unlock: bool = True) -> dict:
+                       sep_unlock: bool = True, acm_nowait: bool = True) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -296,6 +296,20 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             ls_path.unlink(missing_ok=True)
             say(f"e3 SEP-less device-lock-state: {len(lockstate_record['sites'])} sites forced to Unlocked "
                 f"({', '.join(s['id'] for s in lockstate_record['sites'])}).", 'info')
+        # 46-autoboot5 (2026-12-09): SpringBoard's lock-screen bring-up blocks in ACMContextCreate (cmd 36) because
+        # AppleSEPCredentialManager waits with timeout UINT64_MAX for sep-endpoint,scrd, which no sepOS publishes on
+        # this boot. ACM-NOWAIT: the four endpoint lookups check once (timeout 0) and the request fails fast with
+        # 0xe00002c9, as on iOS 16. Unchanged when the endpoint exists. e3 only, after lockstate (both patch ACM only).
+        acm_nowait_record = None
+        if pcie == 'e3' and acm_nowait:
+            from .kernel_acmnowait_17 import apply_acmnowait_17, PROFILE as ACM_NOWAIT_PROFILE
+            nw_path = work / 'acm-nowait-input.raw'
+            nw_path.write_bytes(patched)
+            patched, acm_nowait_record = apply_acmnowait_17(patched, KC(nw_path),
+                                                            load_json(project.profile_path(ACM_NOWAIT_PROFILE)))
+            nw_path.unlink(missing_ok=True)
+            say(f"e3 SEP-less ACM endpoint check: {len(acm_nowait_record['sites'])} waits check once instead of "
+                f"forever ({', '.join(s['id'] for s in acm_nowait_record['sites'])}).", 'info')
         # F1 (2026-12-06 overnight): e3 storage boot without --fb-ladder was blank after bootx (SSH timeout).
         # F0 (same e3, no rootful) had all 36 ladder hooks including io_panic and painted the rootvp panic.
         # Auto-enable the ladder on e3 so the next stop is visible (bands and/or held panic text). GPU/display
@@ -337,7 +351,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'gpu': gpu_record, 'display': display_record,
                 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
