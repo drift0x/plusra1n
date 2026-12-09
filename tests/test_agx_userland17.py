@@ -78,6 +78,9 @@ class ProfileShapeTests(unittest.TestCase):
         install = (ROOT / 'src/plusra1n/install17.py').read_text()
         self.assertIn("'INSTALL A9 METAL DRIVER'", install)
         self.assertIn("'REMOVE A9 METAL DRIVER'", install)
+        gpu = install.split('def install_gpu17')[1].split('def remove_gpu17')[0]
+        self.assertIn('container_free_bytes(ssh)', gpu)      # no df/awk on the iOS 16 SSH ramdisk (2026-12-09)
+        self.assertNotIn("awk '", gpu)
         all_branch = install.split("        else:\n            install_rootfs17(project, ssh, writer, media)")[1]
         self.assertNotIn('install_gpu17', all_branch)     # never part of `install17 all`: separate approval
         boot = (ROOT / 'src/plusra1n/boot17.py').read_text()

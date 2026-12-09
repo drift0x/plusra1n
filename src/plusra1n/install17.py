@@ -373,8 +373,8 @@ def install_gpu17(project: Project, ssh, writer: Project):
     require(state != 'foreign', f'{folder} exists and is not a plusra1n install; refusing to touch it.')
     require(ssh.run(f'[ -d {parent}/AGXMetalA10.bundle ] && echo ok || echo no').strip() == 'ok',
             f'{parent} does not look like the iOS 17 driver folder (no AGXMetalA10.bundle).')
-    free = int(ssh.run(f"df -k {TARGET} | tail -1 | awk '{{print $4}}'").strip())
-    require(free * 1024 > 64 * 1024**2, f'Only {free} KB free on disk1s8.')
+    free = container_free_bytes(ssh)     # the iOS 16 ramdisk has no df on PATH: plusra1n-statfs, as install17 rootfs uses
+    require(free > 64 * 1024**2, f'Only {free // 1024**2} MB free in the APFS container.')
     confirm_action(f'Add the A9 Metal user driver to the iOS 17 system (disk1s8): a new folder {built["folder"]} with '
                    f'{len(built["sizes"])} files (iOS 16.7.16 AGXMetalA9 + libagxshim). Nothing that iOS 17 ships is replaced'
                    + (' (only the earlier plusra1n copy of this same folder)' if state == 'ours' else '')
