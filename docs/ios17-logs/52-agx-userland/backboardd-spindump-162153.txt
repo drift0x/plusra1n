@@ -1,0 +1,557 @@
+Process:          backboardd [97]
+UUID:             A07C4B68-D96D-32CE-98D8-018075585471
+Path:             /usr/libexec/backboardd
+Shared Cache:     AE9C9792-0FBA-3A37-A563-4137FDF02B20 slid base address 0x19fd2c000 (System Primary)
+Architecture:     arm64
+Parent:           launchd [1]
+UID:              501
+Sudden Term:      Tracked
+Footprint:        12.02 MB
+Time Since Fork:  410s
+Num samples:      83 (1-83)
+CPU Time:         0.487s (192.8M cycles, 201.7M instructions, 0.96c/i, 0.40GHz avg)
+Num threads:      22
+Note:             5 idle work queue threads omitted
+
+  Thread 0x33d    DispatchQueue "com.apple.main-thread"(1)    83 samples (1-83)    priority 31 (base 31)    cpu time <0.001s (43.6K cycles, 25.7K instructions, 1.70c/i, 0.40GHz avg)
+  83  ??? (dyld + 225832) [0x1c9166228]
+    83  ??? (backboardd + 144008) [0x10265f288]
+      83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+        83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+          83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+            83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+              83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                 *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x431    Thread name "com.apple.coreanimation.display.primary"    83 samples (1-83)    priority 54 (base 54)    cpu time 0.342s (135.4M cycles, 142.0M instructions, 0.95c/i, 0.40GHz avg)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              58  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                58  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  58  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    58  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      58  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *47  ??? [0xfffffff0071e8b58]
+                       *11  ??? [0xfffffff0071e8b58] (runnable)
+              25  ??? (CoreFoundation + 329028) [0x1a7bdd544]
+                25  ??? (CoreFoundation + 333376) [0x1a7bde640]
+                  25  ??? (CoreFoundation + 333596) [0x1a7bde71c]
+                    25  ??? (CoreFoundation + 333784) [0x1a7bde7d8]
+                      25  ??? (QuartzCore + 814448) [0x1a920bd70]
+                        25  ??? (QuartzCore + 819828) [0x1a920d274]
+                          12  ??? (QuartzCore + 1009448) [0x1a923b728]
+                            8   ??? (QuartzCore + 898192) [0x1a9220490]
+                              5   ??? (IOMobileFramebuffer + 12040) [0x1d60d1f08]
+                                5   ??? (IOKit + 68136) [0x1afccfa28]
+                                  5   ??? (IOKit + 68320) [0x1afccfae0]
+                                    4   ??? (IOKit + 21764) [0x1afcc4504]
+                                      4   ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                                       *4   ??? [0xfffffff0071c9630]
+                                         *4   ??? [0xfffffff00733b720]
+                                           *4   ??? [0xfffffff0073320cc]
+                                             *4   ??? [0xfffffff0071f9afc]
+                                               *4   ??? [0xfffffff0071f96c4]
+                                                 *4   ??? [0xfffffff0071e7df8]
+                                                   *4   ??? [0xfffffff00720cbf8]
+                                                     *4   ??? [0xfffffff007309cb0]
+                                                       *4   ??? [0xfffffff00782f964]
+                                                         *4   ??? [0xfffffff00782f5c0]
+                                                           *4   ??? [0xfffffff005cbaf34]
+                                                             *4   ??? [0xfffffff005cbb500]
+                                                               *4   ??? [0xfffffff005cb92f0]
+                                                                 *3   ??? [0xfffffff005cd25c0]
+                                                                   *3   ??? [0xfffffff005cd2f20]
+                                                                     *3   ??? [0xfffffff0077a7648]
+                                                                       *3   ??? [0xfffffff007787f30]
+                                                                         *2   ??? [0xfffffff007787bbc]
+                                                                           *1   ??? [0xfffffff007789dac]
+                                                                             *1   ??? [0xfffffff007788348]
+                                                                               *1   ??? [0xfffffff0071c96fc]
+                                                                                 *1   ??? [0xfffffff0071c9880]
+                                                                                   *1   ??? [0xfffffff0071fd280]
+                                                                                     *1   ??? [0xfffffff00723071c]
+                                                                                       *1   ??? [0xfffffff007232110] (runnable)
+                                                                           *1   ??? [0xfffffff0071c96fc]
+                                                                             *1   ??? [0xfffffff0071c9880]
+                                                                               *1   ??? [0xfffffff0071fd280]
+                                                                                 *1   ??? [0xfffffff00723071c]
+                                                                                   *1   ??? [0xfffffff007232110] (runnable)
+                                                                         *1   ??? [0xfffffff007787b54]
+                                                                           *1   ??? [0xfffffff0071c96fc]
+                                                                             *1   ??? [0xfffffff0071c9880]
+                                                                               *1   ??? [0xfffffff0071fd280]
+                                                                                 *1   ??? [0xfffffff00723071c]
+                                                                                   *1   ??? [0xfffffff007232110] (runnable)
+                                                                 *1   ??? [0xfffffff0071c96fc]
+                                                                   *1   ??? [0xfffffff0071c9880]
+                                                                     *1   ??? [0xfffffff0071fd280]
+                                                                       *1   ??? [0xfffffff00723071c]
+                                                                         *1   ??? [0xfffffff007232110] (runnable)
+                                    1   ??? (libsystem_platform.dylib + 13008) [0x1fd2532d0]
+                                     *1   ??? [0xfffffff0071fd61c] (runnable)
+                              3   ??? (IOMobileFramebuffer + 12104) [0x1d60d1f48]
+                                3   ??? (IOMobileFramebuffer + 12900) [0x1d60d2264]
+                                  3   ??? (IOMobileFramebuffer + 13004) [0x1d60d22cc]
+                                    3   ??? (IOKit + 103668) [0x1afcd84f4]
+                                      3   ??? (IOKit + 104324) [0x1afcd8784]
+                                        3   ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                                         *3   ??? [0xfffffff0071c9630]
+                                           *3   ??? [0xfffffff00733b720]
+                                             *3   ??? [0xfffffff0073320cc]
+                                               *3   ??? [0xfffffff0071f9afc]
+                                                 *3   ??? [0xfffffff0071f96c4]
+                                                   *3   ??? [0xfffffff0071e7df8]
+                                                     *2   ??? [0xfffffff00720cbf8]
+                                                       *2   ??? [0xfffffff00730ba84]
+                                                         *1   ??? [0xfffffff00782cf40]
+                                                           *1   ??? [0xfffffff0071c96fc]
+                                                             *1   ??? [0xfffffff0071c9880]
+                                                               *1   ??? [0xfffffff0071fd280]
+                                                                 *1   ??? [0xfffffff00723071c]
+                                                                   *1   ??? [0xfffffff007232110] (runnable)
+                                                         *1   ??? [0xfffffff00782ce4c]
+                                                           *1   ??? [0xfffffff00789db4c]
+                                                             *1   ??? [0xfffffff006a1e634]
+                                                               *1   ??? [0xfffffff006a1097c]
+                                                                 *1   ??? [0xfffffff0071c96fc]
+                                                                   *1   ??? [0xfffffff0071c9880]
+                                                                     *1   ??? [0xfffffff0071fd280]
+                                                                       *1   ??? [0xfffffff00723071c]
+                                                                         *1   ??? [0xfffffff007232110] (runnable)
+                                                     *1   ??? [0xfffffff00720ca4c]
+                                                       *1   ??? [0xfffffff0071c96fc]
+                                                         *1   ??? [0xfffffff0071c9880]
+                                                           *1   ??? [0xfffffff0071fd280]
+                                                             *1   ??? [0xfffffff00723071c]
+                                                               *1   ??? [0xfffffff007232110] (runnable)
+                            2   ??? (QuartzCore + 890184) [0x1a921e548]
+                              2   ??? (IOMobileFramebuffer + 16272) [0x1d60d2f90]
+                                2   ??? (IOKit + 10324) [0x1afcc1854]
+                                  2   ??? (IOKit + 21764) [0x1afcc4504]
+                                    2   ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                                     *2   ??? [0xfffffff0071c9630]
+                                       *2   ??? [0xfffffff00733b720]
+                                         *2   ??? [0xfffffff0073320cc]
+                                           *2   ??? [0xfffffff0071f9afc]
+                                             *2   ??? [0xfffffff0071f96c4]
+                                               *1   ??? [0xfffffff0071e7f68]
+                                                 *1   ??? [0xfffffff0071e89c8]
+                                                   *1   ??? [0xfffffff007340a34]
+                                                     *1   ??? [0xfffffff0071fd280]
+                                                       *1   ??? [0xfffffff00723071c]
+                                                         *1   ??? [0xfffffff007232110] (runnable)
+                                               *1   ??? [0xfffffff0071e7df8]
+                                                 *1   ??? [0xfffffff00720cbf8]
+                                                   *1   ??? [0xfffffff007309cb0]
+                                                     *1   ??? [0xfffffff00782f964]
+                                                       *1   ??? [0xfffffff00782f5c0]
+                                                         *1   ??? [0xfffffff005cbaf34]
+                                                           *1   ??? [0xfffffff005cbb44c]
+                                                             *1   ??? [0xfffffff005cb9220]
+                                                               *1   ??? [0xfffffff005cd02cc]
+                                                                 *1   ??? [0xfffffff005cc125c]
+                                                                   *1   ??? [0xfffffff005cc11c4]
+                                                                     *1   ??? [0xfffffff0071c96fc]
+                                                                       *1   ??? [0xfffffff0071c9880]
+                                                                         *1   ??? [0xfffffff0071fd280]
+                                                                           *1   ??? [0xfffffff00723071c]
+                                                                             *1   ??? [0xfffffff007232110] (runnable)
+                            1   ??? (QuartzCore + 895896) [0x1a921fb98]
+                              1   ??? (QuartzCore + 910616) [0x1a9223518]
+                                1   ??? (libc++abi.dylib + 86832) [0x1fd22d330]
+                                  1   ??? (libsystem_malloc.dylib + 38256) [0x1b6e51570]
+                                    1   ??? (libsystem_malloc.dylib + 38764) [0x1b6e5176c]
+                                      1   ??? (libsystem_malloc.dylib + 40664) [0x1b6e51ed8]
+                                       *1   ??? [0xfffffff0071fd61c] (runnable)
+                            1   ??? (QuartzCore + 890252) [0x1a921e58c]
+                              1   ??? (libsystem_pthread.dylib + 36632) [0x1fd30ff18]
+                               *1   ??? [0xfffffff0071fd61c] (runnable)
+                          5   ??? (QuartzCore + 1015132) [0x1a923cd5c]
+                            5   ??? (QuartzCore + 261440) [0x1a9184d40]
+                              5   ??? (QuartzCore + 263464) [0x1a9185528]
+                                5   ??? (QuartzCore + 263464) [0x1a9185528]
+                                  5   ??? (QuartzCore + 263464) [0x1a9185528]
+                                    3   ??? (QuartzCore + 263464) [0x1a9185528]
+                                      2   ??? (QuartzCore + 263464) [0x1a9185528]
+                                        2   ??? (QuartzCore + 263464) [0x1a9185528]
+                                          2   ??? (QuartzCore + 263464) [0x1a9185528]
+                                            1   ??? (QuartzCore + 263464) [0x1a9185528]
+                                              1   ??? (QuartzCore + 261960) [0x1a9184f48]
+                                               *1   ??? [0xfffffff0071fd61c] (runnable)
+                                            1   ??? (QuartzCore + 263424) [0x1a9185500]
+                                             *1   ??? [0xfffffff0071fd61c] (runnable)
+                                      1   ??? (QuartzCore + 263424) [0x1a9185500]
+                                       *1   ??? [0xfffffff0071fd61c] (runnable)
+                                    1   ??? (QuartzCore + 262940) [0x1a918531c]
+                                     *1   ??? [0xfffffff0071fd61c] (runnable)
+                                    1   ??? (QuartzCore + 262264) [0x1a9185078]
+                                     *1   ??? [0xfffffff0071fd61c] (runnable)
+                          3   ??? (QuartzCore + 1015736) [0x1a923cfb8]
+                            2   ??? (QuartzCore + 493860) [0x1a91bd924]
+                              2   ??? (libsystem_platform.dylib + 27312) [0x1fd256ab0]
+                               *2   ??? [0xfffffff0071fd61c] (runnable)
+                            1   ??? (QuartzCore + 494336) [0x1a91bdb00]
+                              1   ??? (QuartzCore + 494668) [0x1a91bdc4c]
+                                1   ??? (QuartzCore + 494668) [0x1a91bdc4c]
+                                  1   ??? (QuartzCore + 494668) [0x1a91bdc4c]
+                                    1   ??? (QuartzCore + 494696) [0x1a91bdc68]
+                                     *1   ??? [0xfffffff0071fd61c] (runnable)
+                          2   ??? (QuartzCore + 1006172) [0x1a923aa5c]
+                            1   ??? (QuartzCore + 257792) [0x1a9183f00]
+                              1   ??? (QuartzCore + 49372) [0x1a91510dc]
+                               *1   ??? [0xfffffff0071fd61c] (runnable)
+                            1   ??? (QuartzCore + 257768) [0x1a9183ee8]
+                              1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                  1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                    1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                      1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                        1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                          1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                            1   ??? (QuartzCore + 449376) [0x1a91b2b60]
+                                              1   ??? (QuartzCore + 446924) [0x1a91b21cc]
+                                               *1   ??? [0xfffffff0071fd61c] (runnable)
+                          1   ??? (QuartzCore + 1015848) [0x1a923d028]
+                            1   ??? (libsystem_pthread.dylib + 36812) [0x1fd30ffcc]
+                             *1   ??? [0xfffffff0071fd61c] (runnable)
+                          1   ??? (QuartzCore + 1015172) [0x1a923cd84]
+                            1   ??? (QuartzCore + 267112) [0x1a9186368]
+                             *1   ??? [0xfffffff0071fd61c] (runnable)
+                          1   ??? (QuartzCore + 1007912) [0x1a923b128]
+                            1   ??? (QuartzCore + 1269620) [0x1a927af74]
+                              1   ??? (QuartzCore + 63948) [0x1a91549cc]
+                                1   ??? (QuartzCore + 119832) [0x1a9162418]
+                                  1   ??? (QuartzCore + 122488) [0x1a9162e78]
+                                   *1   ??? [0xfffffff0071fd61c] (runnable)
+
+  Thread 0x42d    Thread name "com.apple.coreanimation.render-server"    83 samples (1-83)    priority 55 (base 55)    cpu time 0.142s (56.2M cycles, 58.9M instructions, 0.95c/i, 0.40GHz avg)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        77  ??? (QuartzCore + 113236) [0x1a9160a54]
+          77  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+            77  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+              77  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+               *75  ??? [0xfffffff0071e8b58]
+               *1   ??? [0xfffffff0071e8b58] (runnable)
+               *1   ??? [0xfffffff0071d46c4]
+                 *1   ??? [0xfffffff0071e8bbc]
+                   *1   ??? [0xfffffff0071f93a4]
+                     *1   ??? [0xfffffff0071f9100]
+                       *1   ??? [0xfffffff0071e62e4]
+                         *1   ??? [0xfffffff0071c96fc]
+                           *1   ??? [0xfffffff0071c9880]
+                             *1   ??? [0xfffffff0071fd280]
+                               *1   ??? [0xfffffff00723071c]
+                                 *1   ??? [0xfffffff007232110] (runnable)
+        5   ??? (QuartzCore + 117248) [0x1a9161a00]
+          4   ??? (QuartzCore + 602508) [0x1a91d818c]
+            4   ??? (QuartzCore + 171012) [0x1a916ec04]
+              4   ??? (QuartzCore + 185436) [0x1a917245c]
+                2   ??? (QuartzCore + 183160) [0x1a9171b78]
+                  2   ??? (QuartzCore + 185588) [0x1a91724f4]
+                    2   ??? (QuartzCore + 1155252) [0x1a925f0b4]
+                      2   ??? (libsystem_malloc.dylib + 8540) [0x1b6e4a15c]
+                        2   ??? (libsystem_malloc.dylib + 80256) [0x1b6e5b980]
+                          2   ??? (libsystem_malloc.dylib + 83680) [0x1b6e5c6e0]
+                            2   ??? (libsystem_kernel.dylib + 6604) [0x1eb4749cc]
+                             *2   ??? [0xfffffff0071c9630]
+                               *1   ??? [0xfffffff00733b33c]
+                                 *1   ??? [0xfffffff0071c96fc]
+                                   *1   ??? [0xfffffff0071c9880]
+                                     *1   ??? [0xfffffff0071fd280]
+                                       *1   ??? [0xfffffff00723071c]
+                                         *1   ??? [0xfffffff007232110] (runnable)
+                               *1   ??? [0xfffffff00733b318]
+                                 *1   ??? [0xfffffff0071c96fc]
+                                   *1   ??? [0xfffffff0071c9880]
+                                     *1   ??? [0xfffffff0071fd280]
+                                       *1   ??? [0xfffffff00723071c]
+                                         *1   ??? [0xfffffff007232110] (runnable)
+                2   ??? (QuartzCore + 182888) [0x1a9171a68]
+                  2   ??? (QuartzCore + 1156844) [0x1a925f6ec]
+                    2   ??? (QuartzCore + 185792) [0x1a91725c0]
+                      2   ??? (QuartzCore + 1079724) [0x1a924c9ac]
+                        2   ??? (QuartzCore + 185588) [0x1a91724f4]
+                          2   ??? (QuartzCore + 1155208) [0x1a925f088]
+                            1   ??? (libsystem_platform.dylib + 12992) [0x1fd2532c0]
+                             *1   ??? [0xfffffff0071c9630]
+                               *1   ??? [0xfffffff00733b214]
+                                 *1   ??? [0xfffffff0071c96fc]
+                                   *1   ??? [0xfffffff0071c9880]
+                                     *1   ??? [0xfffffff0071fd280]
+                                       *1   ??? [0xfffffff00723071c]
+                                         *1   ??? [0xfffffff007232110] (runnable)
+                            1   ??? (QuartzCore + 1155900) [0x1a925f33c]
+                              1   ??? (libsystem_malloc.dylib + 38396) [0x1b6e515fc]
+                                1   ??? (libsystem_malloc.dylib + 79332) [0x1b6e5b5e4]
+                                  1   ??? (libsystem_malloc.dylib + 82988) [0x1b6e5c42c]
+                                    1   ??? (libsystem_kernel.dylib + 6640) [0x1eb4749f0]
+                                     *1   ??? [0xfffffff0071c9630]
+                                       *1   ??? [0xfffffff00733b720]
+                                         *1   ??? [0xfffffff0073320cc]
+                                           *1   ??? [0xfffffff0071f7908]
+                                             *1   ??? [0xfffffff0072b5da4]
+                                               *1   ??? [0xfffffff0072b6fe8]
+                                                 *1   ??? [0xfffffff0072be9f0]
+                                                   *1   ??? [0xfffffff0071c96fc]
+                                                     *1   ??? [0xfffffff0071c9880]
+                                                       *1   ??? [0xfffffff0071fd280]
+                                                         *1   ??? [0xfffffff00723071c]
+                                                           *1   ??? [0xfffffff007232110] (runnable)
+          1   ??? (libsystem_platform.dylib + 27648) [0x1fd256c00]
+           *1   ??? [0xfffffff0071fd61c] (runnable)
+        1   ??? (QuartzCore + 117264) [0x1a9161a10]
+          1   ??? (libsystem_platform.dylib + 27356) [0x1fd256adc]
+           *1   ??? [0xfffffff0071fd61c] (runnable)
+
+  Thread 0x45f    67 samples (1-83)    priority 4 (base 4)    cpu time 0.001s (502.5K cycles, 351.6K instructions, 1.43c/i, 0.40GHz avg)    runnable before first sample for 0.480s
+  67  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    67  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *46  ??? [0xfffffff0075e5d7c] (runnable)
+     *21  ??? [0xfffffff0071c9630]
+       *21  ??? [0xfffffff00733b36c]
+         *21  ??? [0xfffffff007748ef0]
+           *21  ??? [0xfffffff0075ea41c]
+             *21  ??? [0xfffffff0075e63a8]
+               *21  ??? [0xfffffff0075e7400]
+                 *21  ??? [0xfffffff007340a34]
+                   *21  ??? [0xfffffff0071fd280]
+                     *21  ??? [0xfffffff00723071c]
+                       *21  ??? [0xfffffff007232110] (runnable)
+
+  Thread 0x1243    78 samples (1-83)    priority 4 (base 4)    cpu time <0.001s (313.5K cycles, 224.8K instructions, 1.39c/i, 0.40GHz avg)    runnable before first sample for 0.479s
+  78  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    78  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *67  ??? [0xfffffff0071c9630]
+       *67  ??? [0xfffffff00733b36c]
+         *67  ??? [0xfffffff007748ef0]
+           *67  ??? [0xfffffff0075ea41c]
+             *67  ??? [0xfffffff0075e63a8]
+               *67  ??? [0xfffffff0075e7400]
+                 *67  ??? [0xfffffff007340a34]
+                   *67  ??? [0xfffffff0071fd280]
+                     *67  ??? [0xfffffff00723071c]
+                       *67  ??? [0xfffffff007232110] (runnable)
+     *11  ??? [0xfffffff0075e5d7c] (runnable)
+
+  Thread 0x137c    59 samples (25-83)    priority 4 (base 4)    cpu time <0.001s (189.1K cycles, 114.3K instructions, 1.65c/i, 0.40GHz avg)
+  59  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    59  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *55  ??? [0xfffffff0071c9630]
+       *55  ??? [0xfffffff00733b36c]
+         *55  ??? [0xfffffff007748ef0]
+           *55  ??? [0xfffffff0075ea41c]
+             *55  ??? [0xfffffff0075e63a8]
+               *55  ??? [0xfffffff0075e7400]
+                 *55  ??? [0xfffffff007340a34]
+                   *55  ??? [0xfffffff0071fd280]
+                     *55  ??? [0xfffffff00723071c]
+                       *55  ??? [0xfffffff007232110] (runnable)
+     *4   ??? [0xfffffff0075e5d7c] (runnable)
+
+  Thread 0x458    Thread name "com.apple.CoreMotion.MotionThread"    83 samples (1-83)    priority 47 (base 47)    cpu time <0.001s (45.3K cycles, 24.5K instructions, 1.85c/i, 0.40GHz avg)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (CoreMotion + 63392) [0x1b3b9f7a0]
+        83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+          83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+            83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+              83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                  83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                    83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                     *81  ??? [0xfffffff0071e8b58]
+                     *2   ??? [0xfffffff0071e8b58] (runnable)
+
+  Thread 0x428    Thread name "IOHIDService - RunLoopCompatibilityThread"    83 samples (1-83)    priority 63 (base 63)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (IOKit + 368716) [0x1afd1904c]
+        83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+          83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+            83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+              83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                  83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                    83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                     *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x432    Thread name "com.apple.coreanimation.frameinfo.primary"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677072) [0x1a93d2950]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x452    Thread name "com.apple.coreanimation.display.wireless0"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x453    Thread name "com.apple.coreanimation.display.wireless1"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x454    Thread name "com.apple.coreanimation.display.wireless2"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x455    Thread name "com.apple.coreanimation.display.wireless3"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x456    Thread name "com.apple.coreanimation.display.wireless4"    83 samples (1-83)    priority 54 (base 54)
+  83  ??? (libsystem_pthread.dylib + 3288) [0x1fd307cd8]
+    83  ??? (libsystem_pthread.dylib + 18476) [0x1fd30b82c]
+      83  ??? (QuartzCore + 2715176) [0x1a93dbe28]
+        83  ??? (QuartzCore + 2677676) [0x1a93d2bac]
+          83  ??? (CoreFoundation + 758600) [0x1a7c46348]
+            83  ??? (CoreFoundation + 325584) [0x1a7bdc7d0]
+              83  ??? (CoreFoundation + 327900) [0x1a7bdd0dc]
+                83  ??? (CoreFoundation + 330348) [0x1a7bdda6c]
+                  83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                    83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                      83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                       *83  ??? [0xfffffff0071e8b58]
+
+  Thread 0x423    DispatchQueue 64    83 samples (1-83)    priority 37 (base 37)
+  83  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    83  ??? (libsystem_pthread.dylib + 13620) [0x1fd30a534]
+      83  ??? (libdispatch.dylib + 82088) [0x1af2800a8]
+        83  ??? (libdispatch.dylib + 83860) [0x1af280794]
+          83  ??? (libdispatch.dylib + 44660) [0x1af276e74]
+            83  ??? (libdispatch.dylib + 41976) [0x1af2763f8]
+              83  ??? (libdispatch.dylib + 404672) [0x1af2cecc0]
+                83  ??? (MobileBluetooth + 7216) [0x1d7770c30]
+                  83  ??? (MobileBluetooth + 14040) [0x1d77726d8]
+                    83  ??? (MobileBluetooth + 16832) [0x1d77731c0]
+                      83  ??? (MobileBluetooth + 15292) [0x1d7772bbc]
+                        83  ??? (libxpc.dylib + 56816) [0x1fd35bdf0]
+                          83  ??? (libdispatch.dylib + 107228) [0x1af2862dc]
+                            83  ??? (libdispatch.dylib + 106292) [0x1af285f34]
+                              83  ??? (libsystem_kernel.dylib + 20408) [0x1eb477fb8]
+                                83  ??? (libsystem_kernel.dylib + 20912) [0x1eb4781b0]
+                                  83  <patched truncated backtrace>
+                                    83  ??? (libsystem_kernel.dylib + 7000) [0x1eb474b58]
+                                     *83  ??? [0xfffffff0071e8b58] (blocked by turnstile waiting for launchd [1] send port name "com.apple.server.bluetooth.general.xpc" flags 0x2 in domain 1 after 3 hops)
+
+  Thread 0x41e    83 samples (1-83)    priority 4 (base 4)    runnable before first sample for 135.282s
+  83  ??? (libsystem_pthread.dylib + 3268) [0x1fd307cc4]
+   *83  ??? [0xfffffff0071fd61c] (runnable)
+
+  Thread 0x424    83 samples (1-83)    priority 4 (base 4)    runnable before first sample for 357.518s
+  83  ??? (libsystem_pthread.dylib + 3268) [0x1fd307cc4]
+   *83  ??? [0xfffffff0071fd61c] (runnable)
+
+  Thread 0x425    83 samples (1-83)    priority 4 (base 4)    runnable before first sample for 58.498s
+  83  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    83  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *83  ??? [0xfffffff0071c9630]
+       *83  ??? [0xfffffff00733b36c]
+         *83  ??? [0xfffffff007748ef0]
+           *83  ??? [0xfffffff0075ea41c]
+             *83  ??? [0xfffffff0075e63a8]
+               *83  ??? [0xfffffff0075e7400]
+                 *83  ??? [0xfffffff007340a34]
+                   *83  ??? [0xfffffff0071fd280]
+                     *83  ??? [0xfffffff00723071c]
+                       *83  ??? [0xfffffff007232110] (runnable)
+
+  Thread 0x427    83 samples (1-83)    priority 4 (base 4)    runnable before first sample for 2.692s
+  83  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    83  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *83  ??? [0xfffffff0071c9630]
+       *83  ??? [0xfffffff00733b36c]
+         *83  ??? [0xfffffff007748ef0]
+           *83  ??? [0xfffffff0075ea41c]
+             *83  ??? [0xfffffff0075e63a8]
+               *83  ??? [0xfffffff0075e7400]
+                 *83  ??? [0xfffffff007340a34]
+                   *83  ??? [0xfffffff0071fd280]
+                     *83  ??? [0xfffffff00723071c]
+                       *83  ??? [0xfffffff007232110] (runnable)
+
+  Thread 0x440    83 samples (1-83)    priority 4 (base 4)    runnable before first sample for 88.119s
+  83  ??? (libsystem_pthread.dylib + 3276) [0x1fd307ccc]
+    83  ??? (libsystem_kernel.dylib + 6376) [0x1eb4748e8]
+     *83  ??? [0xfffffff0071c9630]
+       *83  ??? [0xfffffff00733b36c]
+         *83  ??? [0xfffffff007748ef0]
+           *83  ??? [0xfffffff0075ea41c]
+             *83  ??? [0xfffffff0075e63a8]
+               *83  ??? [0xfffffff0075e7400]
+                 *83  ??? [0xfffffff007340a34]
+                   *83  ??? [0xfffffff0071fd280]
+                     *83  ??? [0xfffffff00723071c]
+                       *83  ??? [0xfffffff007232110] (runnable)
+
+  Binary Images:
+           0x10263c000 -                ???  backboardd               <A07C4B68-D96D-32CE-98D8-018075585471>  /usr/libexec/backboardd
+           0x1a7b8d000 -        0x1a80a6fff  CoreFoundation           <A422C578-54C4-30C6-86D8-5EA81D9694BE>  /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation
+           0x1a9145000 -        0x1a94a4fff  QuartzCore               <BCA74CF2-236A-30AC-BD05-8872B2C2262D>  /System/Library/Frameworks/QuartzCore.framework/QuartzCore
+           0x1af26c000 -        0x1af2eefff  libdispatch.dylib        <7F78A0E4-F866-30AD-9B3E-4920066D4D26>  /usr/lib/system/libdispatch.dylib
+           0x1afcbf000 -        0x1afd7afff  IOKit                    <4A07BC8A-85A9-336A-947B-99DEB15F2AB1>  /System/Library/Frameworks/IOKit.framework/Versions/A/IOKit
+           0x1b3b90000 -        0x1b4022fff  CoreMotion               <B21E5788-9017-3D56-B9F1-A698E2BC2683>  /System/Library/Frameworks/CoreMotion.framework/CoreMotion
+           0x1b6e48000 -        0x1b6e7dfff  libsystem_malloc.dylib   <BE9392A8-3F5F-3153-8583-DD1BE2FF75C7>  /usr/lib/system/libsystem_malloc.dylib
+           0x1c912f000 -        0x1c91ae84b  dyld                     <B22A1E3B-5E5D-3466-BE91-F8FBA6C95A70>  /usr/lib/dyld
+           0x1d60cf000 -        0x1d60ddfff  IOMobileFramebuffer      <5154484B-B674-3285-AA23-A751A467D349>  /System/Library/PrivateFrameworks/IOMobileFramebuffer.framework/IOMobileFramebuffer
+           0x1d776f000 -        0x1d77adffb  MobileBluetooth          <AE44C1DB-0012-37F6-AA9A-E7B1EE8BB1DA>  /System/Library/PrivateFrameworks/MobileBluetooth.framework/MobileBluetooth
+           0x1eb473000 -        0x1eb4aafef  libsystem_kernel.dylib   <D1518D9D-3DFF-3DF9-B0E4-2035518DB1AB>  /usr/lib/system/libsystem_kernel.dylib
+           0x1fd218000 -        0x1fd231ffb  libc++abi.dylib          <F1B0B70E-F8D3-39D9-A4D6-03685AFEE1B6>  /usr/lib/libc++abi.dylib
+           0x1fd250000 -        0x1fd25bff7  libsystem_platform.dylib <DBE0CB03-F16A-3021-B8D3-512AC2580923>  /usr/lib/system/libsystem_platform.dylib
+           0x1fd307000 -        0x1fd317ffb  libsystem_pthread.dylib  <05D0D8CF-4B86-3A7F-A70D-7006D7925763>  /usr/lib/system/libsystem_pthread.dylib
+           0x1fd34e000 -        0x1fd390fff  libxpc.dylib             <4AE49883-4F6C-3C44-9F52-73A442F7BC32>  /usr/lib/system/libxpc.dylib
+
+
