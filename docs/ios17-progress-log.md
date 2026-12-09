@@ -110,9 +110,20 @@ Same running boot; every change in RAM `/var` only, daemons restarted with `kill
   An ad-hoc-signed probe is killed on the phone (not in the boot trust cache), so the kernel read is first tested on
   the next boot. Installing needs owner "yes, write" (disk1s8).
 
+## 2026-12-09 — 30-seed: FIRST iOS 17 UI ON SCREEN (same boot, RAM only)
+- 11:03:38 (Mac time) lsd starts with the kernel-matched persona set and **stays up** (first time on iOS 17): gets
+  its container, finds no LaunchServices store (first boot), rebuilds it (~48k log lines, ~80 s), posts
+  `com.apple.LaunchServices.database`. pkd up 16 min+, no new crash reports.
+- The SpringBoard that had been blocked on the dead lsd for 50 min never recovered; 11:07:50 `kill -9` SpringBoard
+  -> new SpringBoard (no exits). Owner: screen went from verbose text to **black, backlight apparently off**; after
+  one Home press: **white screen, "Press Home to Upgrade"** — the iOS 17 post-update welcome UI, drawn by
+  SpringBoard through backboardd. First pixels of iOS 17 UI on the iPhone 6s Plus.
+- Everything still RAM-only on this boot: persona set pushed by hand, daemons restarted with `kill -9`. Nothing on
+  disk1s8 changed. Home not pressed again yet (upgrade/setup flow needs activation + SEP).
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
-- Persona chain understood and fixed by hand in RAM (entry above); boot-time fix `plusra1n-persona` written, not
-  installed. Next: lsd with the fixed set (does SpringBoard get past LaunchServices?), then install + boot test.
+- **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
+  `plusra1n-persona` written, not installed. Next: install it (owner "yes, write") and boot with no hand steps.
 - Then: AGXMetalA9 userland (only A10 present), cryptexd libimage4 SIGSEGV.
 - Record the screen on the next boot.
