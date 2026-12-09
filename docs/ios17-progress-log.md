@@ -152,6 +152,19 @@ cache), boot ios17 rc=0. Prefs were in place before SpringBoard; lsd/SpringBoard
 - `kill -9` of SpringBoard after ~9 min did nothing at all (still `?s`): no live test possible on this boot.
 - Flushing logs without touching SpringBoard: `kill -TERM` logd, then pull.
 
+## 2026-12-09 — 41-autoboot3: setup gate passed; SpringBoard hangs in AppleCredentialManager (ACMContextCreate)
+Owner "yes, write": earlyboot with SetupVersion 11 installed (check OK, cdhash in trust cache), boot ios17 rc=0.
+- No "BYSetupAssistantNeedsToRun is YES": SpringBoard ran its real startup (migration check-in, backlight state
+  ActiveOn, touch stream, CoverSheet, PosterBoard, icon lists, `_completeStartupAfterMainSceneConnect` at 17:27:17Z).
+- Screen still verbose. backboardd 21H461 `updateOverlay`: with "No explicit screen owner" it falls back to the system
+  shell and dismisses the boot overlay only if that shell is in `shellsFinishedStartup` (or explicitly dismissed).
+  SpringBoard never reported finished startup (PreBoard, on the 30-seed boot, did: "Dismissing overlay: shell launched").
+- Stackshot (spindump.14): SpringBoard main thread, from FrontBoard scene connect -> SpringBoard ->
+  SpringBoardFoundation +203880 -> **ACMContextCreate** (SBF +493708, AppleCredentialManager client lib LibCall.c,
+  ioKitTransport) -> IOKit -> blocked in the kernel. With no SEP, the AppleCredentialManager user-client call never
+  completes. This is also why `kill -9` of SpringBoard never finished (stuck in the kernel call).
+- Next: kernel patch (boot bundle only, no disk write) so the ACM context call fails fast instead of waiting on the SEP.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
