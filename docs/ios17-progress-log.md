@@ -118,6 +118,10 @@ Same running boot; every change in RAM `/var` only, daemons restarted with `kill
   -> new SpringBoard (no exits). Owner: screen went from verbose text to **black, backlight apparently off**; after
   one Home press: **white screen, "Press Home to Upgrade"** — the iOS 17 post-update welcome UI, drawn by
   SpringBoard through backboardd. First pixels of iOS 17 UI on the iPhone 6s Plus.
+- Owner pressed Home: SpringBoard moved on to the upgrade **"Enter Passcode"** prompt (text field + cursor, no
+  on-screen keyboard; no `kbd` process running). So HID buttons reach backboardd -> SpringBoard. budd (Setup
+  Assistant daemon) running. Nothing typed: without the SEP the passcode cannot be checked. bluetoothd exit(1) loop
+  every ~10 s. Photos: `diagnostics/ios17-first-ui/01-press-home-to-upgrade.jpg`, `02-enter-passcode.jpg`.
 - Everything still RAM-only on this boot: persona set pushed by hand, daemons restarted with `kill -9`. Nothing on
   disk1s8 changed. Home not pressed again yet (upgrade/setup flow needs activation + SEP).
 
