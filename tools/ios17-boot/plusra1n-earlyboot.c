@@ -127,6 +127,67 @@ static int make_containers(int var) {
     return made;
 }
 
+/* Migration marker (30-seed, 2026-12-09): a fresh RAM /private/var has no record of the last booted build, so the data
+   migrator reports "System build version changed from (null) to 21H461. Migration necessary", backboardd/SpringBoard
+   wait for migration and PreBoard shows "Press Home to Upgrade" then a passcode prompt (unusable without the SEP).
+   The migrator reads LastSystemVersion from mobile's com.apple.migration preferences; with it set to this system's
+   build it answers "System build version unchanged ... Migration not necessary" (verified by hand on 30-seed).
+   Writes only into the RAM /private/var, and never replaces a file the skeleton already provided. */
+#ifndef SYSTEM_VERSION                                 /* tests point it at a sample file */
+#define SYSTEM_VERSION "/System/Library/CoreServices/SystemVersion.plist"
+#endif
+#define MIGRATION_PREFS "mobile/Library/Preferences/com.apple.migration.plist"
+
+/* ProductBuildVersion from SystemVersion.plist (XML) into out; 0 on success. */
+static int system_build(char *out, size_t size) {
+    char buf[4096];
+    int fd = open(SYSTEM_VERSION, O_RDONLY);
+    if (fd < 0) return -1;
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) return -1;
+    buf[n] = 0;
+    char *key = strstr(buf, "<key>ProductBuildVersion</key>");
+    char *open_tag = key ? strstr(key, "<string>") : NULL;
+    char *close_tag = open_tag ? strstr(open_tag, "</string>") : NULL;
+    if (!close_tag) return -1;
+    open_tag += strlen("<string>");
+    size_t len = (size_t)(close_tag - open_tag);
+    if (len == 0 || len >= size || len > 16) return -1;
+    for (size_t i = 0; i < len; i++)
+        if (!((open_tag[i] >= '0' && open_tag[i] <= '9') || (open_tag[i] >= 'A' && open_tag[i] <= 'Z') ||
+              (open_tag[i] >= 'a' && open_tag[i] <= 'z'))) return -1;
+    memcpy(out, open_tag, len);
+    out[len] = 0;
+    return 0;
+}
+
+/* Returns 1 written, 0 already present, -1 failed. */
+static int mark_migrated(int var) {
+    char build[32];
+    if (system_build(build, sizeof build) != 0) return -1;
+    struct stat mobile;
+    if (fstatat(var, "mobile", &mobile, AT_SYMLINK_NOFOLLOW) != 0 || !S_ISDIR(mobile.st_mode)) return -1;
+    const char *dirs[] = {"mobile/Library", "mobile/Library/Preferences"};
+    for (size_t i = 0; i < 2; i++)
+        if (mkdirat(var, dirs[i], 0755) == 0) {
+            fchownat(var, dirs[i], mobile.st_uid, mobile.st_gid, AT_SYMLINK_NOFOLLOW);
+            fchmodat(var, dirs[i], 0755, 0);
+        }
+    int fd = openat(var, MIGRATION_PREFS, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) return errno == EEXIST ? 0 : -1;
+    char plist[512];
+    int len = snprintf(plist, sizeof plist,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        "<plist version=\"1.0\">\n<dict>\n\t<key>LastSystemVersion</key>\n\t<string>%s</string>\n</dict>\n</plist>\n", build);
+    int ok = len > 0 && write(fd, plist, (size_t)len) == len;
+    fchown(fd, mobile.st_uid, mobile.st_gid);
+    fchmod(fd, 0600);
+    close(fd);
+    return ok ? 1 : -1;
+}
+
 int main(void) {
     int made_containers = 0;
     /* Keep a handle on the system volume's /private/var before the tmpfs hides it. */
@@ -145,6 +206,10 @@ int main(void) {
         fchownat(var, "keybags", 0, 0, AT_SYMLINK_NOFOLLOW);
         fchmodat(var, "keybags", 0700, 0);
         made_containers = make_containers(var);
+        int marked = mark_migrated(var);
+        console(marked == 1 ? "plusra1n-earlyboot: migration marker written (LastSystemVersion)\n"
+                : marked == 0 ? "plusra1n-earlyboot: migration marker already present\n"
+                : "plusra1n-earlyboot: migration marker NOT written\n");
     }
     if (skeleton >= 0) close(skeleton);
     if (var >= 0) close(var);

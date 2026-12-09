@@ -136,6 +136,46 @@ class Boot17Tests(unittest.TestCase):
         self.assertEqual(boot17.PROGRAMS['plusra1n-persona'], 'entitlements.plist')
         self.assertIn('CoreFoundation', boot17.LINK['plusra1n-persona'])
 
+    # 30-seed (2026-12-09): with no record of the last build the data migrator wants a migration, PreBoard shows
+    # "Press Home to Upgrade" + a passcode prompt. LastSystemVersion = this build -> "Migration not necessary".
+    def test_earlyboot_writes_the_migration_marker_once(self):
+        import plistlib, shutil, subprocess, tempfile
+        from pathlib import Path
+        if not shutil.which('clang'):
+            self.skipTest('clang not available')
+        source = Path(__file__).resolve().parents[1] / 'tools/ios17-boot/plusra1n-earlyboot.c'
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            version = tmp / 'SystemVersion.plist'
+            version.write_bytes(plistlib.dumps({'ProductBuildVersion': '21H461', 'ProductVersion': '17.7.11'}))
+            var = tmp / 'var'
+            (var / 'mobile').mkdir(parents=True)
+            driver = tmp / 'driver.c'
+            driver.write_text(f'#define SYSTEM_VERSION "{version}"\n#define main earlyboot_main\n#include "{source}"\n#undef main\n'
+                              'int main(int c, char **v) { int var = open(v[1], O_RDONLY | O_DIRECTORY);'
+                              ' printf("%d\\n", mark_migrated(var)); return 0; }\n')
+            binary = tmp / 'driver'
+            built = subprocess.run(['clang', '-o', binary, driver], capture_output=True, text=True)
+            self.assertEqual(built.returncode, 0, built.stderr)
+            run = lambda: subprocess.run([binary, var], capture_output=True, text=True).stdout.strip()
+            self.assertEqual(run(), '1')
+            self.assertEqual(run(), '0')                     # never replaces an existing file
+            prefs = var / 'mobile/Library/Preferences/com.apple.migration.plist'
+            self.assertEqual(plistlib.loads(prefs.read_bytes()), {'LastSystemVersion': '21H461'})
+            self.assertEqual(prefs.stat().st_mode & 0o777, 0o600)
+            version.write_bytes(b'<plist><dict><key>ProductBuildVersion</key><string>21H 461</string></dict></plist>')
+            prefs.unlink()
+            self.assertEqual(run(), '-1')                    # odd build string: write nothing
+            self.assertFalse(prefs.exists())
+
+    def test_earlyboot_marker_writes_only_into_ram_var(self):
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        body = source[source.index('static int mark_migrated'):source.index('int main(void)')]
+        self.assertIn('openat(var, MIGRATION_PREFS, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW', body)
+        self.assertNotIn('open(', body.replace('openat(', ''))       # every write is relative to the tmpfs handle
+        self.assertIn('#define MIGRATION_PREFS "mobile/Library/Preferences/com.apple.migration.plist"', source)
+
     def test_persona_program_reads_kernel_personas_with_the_21H461_layout(self):
         from pathlib import Path
         source = Path(__file__).resolve().parents[1].joinpath('tools/ios17-boot/plusra1n-persona.c').read_text()
