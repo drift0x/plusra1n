@@ -278,6 +278,27 @@ Mac only, read by hand in k17.raw (5c0822a7…) and checked again in the built k
   devicetree 320f8361, sep 93982df5, trustcache 24b27cb7 (2589 entries) unchanged; `boot ios17 --plan` OK.
 - Next: DFU #1 -> iOS 16 SSH ramdisk -> `install17 check`; DFU #2 -> `boot ios17`; watch for SpringBoard finishing startup.
 
+## 2026-12-09 — AGX-USERLAND stage: A9 Metal user driver for disk1s8 (built, not installed, not booted)
+Why: boot 51 drew the UI without the GPU. The owner saw "slide to power off" as a slide show with a solid red backdrop
+instead of the blur (`ios17-logs/51-acm-nowait/power-off-red-photo-2.jpg`); the lock screen also had the no-blur fallback
+look. The iOS 17 disk has AGXMetalA10.bundle only; the A9 GPU kernel driver names AGXMetalA9.
+- `src/plusra1n/agx_userland17.py`, profile `agx-userland-17.json` (both boards): the 16.7.16 AGXMetalA9 that passed
+  metaltest 30/0 RAM-only on 2026-12-05 (input sha256 ee722624…, cdhash c5e18b61…) gets `LC_LOAD_DYLIB
+  @loader_path/libagxshim.dylib`; the one import Metal 17 dropped (`_copyAndNullifyRefsInDescriptor`) is bound to the shim
+  (bind opcode at 0x1bffd5 0x3e -> 0x1e, n_desc at 0x1cddc0 0x0900 -> 0x0e00). Every changed byte is checked; unsigned
+  result fe572c8f…; ad hoc signature, cdhash **f92f1bad…** (same on every sign). libagxshim.dylib (684450829f…) goes inside
+  the bundle as is; 46 other bundle files pinned. Tar root-owned and repeatable (b2693572…).
+- On the full system the RAM-only workarounds are not needed: Metal finds `/System/Library/Extensions` itself and the
+  compiler runs as MTLCompilerService under launchd (the 17 AGXCompilerCore has the G5 backend).
+- `install17 gpu-build` (Mac only), `install17 gpu` (typed `INSTALL A9 METAL DRIVER`; adds the NEW folder
+  /System/Library/Extensions/AGXMetalA9.bundle, refuses a folder that is not ours, checks every file size; nothing iOS 17
+  ships is replaced), `install17 gpu-remove` (typed `REMOVE A9 METAL DRIVER`). Not part of `install17 all`.
+- Storage-boot trust cache adds the two cdhashes only while `install17-gpu` is recorded; `boot ios17` (and `--plan`)
+  refuses a bundle whose trust cache does not match.
+- Tests: 14 new, 698 OK in the repo; working copy 696 + 2 Mac free-space failures (1.3 GB free). Plan and gpu-build pass.
+- Untested on the phone: render pipelines and CoreAnimation with the 16 driver on 17 Metal (2026-12-05 covered compute,
+  blit, textures, events). If backboardd fails with it, `install17 gpu-remove` from the iOS 16 ramdisk undoes it.
+
 ## 2026-12-09 — 51-acm-nowait: FIRST iOS 17 LOCK SCREEN (SpringBoard), no disk write
 One DFU to the iOS 16 SSH ramdisk (`install17 check`: install 88fc0bcd verified read-only), one DFU to `boot ios17` with the
 ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5). USB iOS at +26 s, SSH OK.
@@ -405,9 +426,9 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
    (PluginKitPlugin, InternalDaemon, ...) and whether containermanagerd is supposed to create them on a RAM `/var`.
    If confirmed, have plusra1n-earlyboot create them after the skeleton copy, the same small pattern as the keybags fix.
    Needs the owner's approval before any change to the phone, and the full sequence in section 3.
-2. **AGXMetalA9 userland from iOS 16.7.16.** Copy the 16.7.16 AGXMetalA9 (and its in-process compiler, as in the RAM-only
-   metaltest 30/0) onto the iOS 17 disk and add its cdhashes to the storage trust cache. This changes the phone's disk, so it
-   needs separate owner approval.
+2. **AGXMetalA9 userland (stage built 2026-12-09, `install17 gpu`).** Install from the iOS 16 SSH ramdisk after the owner's
+   typed "yes, write", rebuild the storage boot, boot, and check blur, animation speed and backboardd. Changes the phone's
+   disk: separate owner approval.
 3. Re-check SpringBoard's ControlCenter module-repository wait after 1.
 4. Remaining crash loops: cryptexd (libimage4 personalized AP chip select), bluetoothd (keychain / SEP-less),
    iomfb_fdr_loader, DumpPanic.
