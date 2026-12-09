@@ -5,7 +5,9 @@ USB iOS at +26 s, SSH OK.
 
 - NVRAM at SSH-up: no `aapl,panic-info` (so boot 52's drop left no panic record there; not conclusive).
 - No `/usr/bin/log` on this system: the planned log stream could not run. Polled IOPMrootDomain + AGX statistics every
-  10 s instead (unchanged until polling stopped at 16:35: SSH banner timeouts).
+  10 s instead. **Correction (triage):** polling did not stop at 16:35; from 16:36:42 IOPMrootDomain DriverPowerState was 2
+  and at 16:37:52 it showed `"Last Sleep Reason" = "Idle Sleep"`, a new SleepWakeUUID, DesiredPowerState 2; every poll
+  after that was lost. **The phone idle-sleeps ~7-8 min into the boot and never wakes.** See `53-triage-plan.md`.
 - Owner: verbose text until ~16:35, then **blank** (no lock screen; boot 51 without AGXMetalA9 showed the lock screen at
   ~6 min).
 - 16:36 ps: SpringBoard / backboardd up 6:37, no restarts; 4 MTLCompilerService (two from ~16:34:40); budd and
@@ -21,3 +23,7 @@ Captures (contain device identifiers, kept out of git): `plusra1n-research/ios17
 Mistakes: I asked the owner to look mid-run without waiting (boot 52), and deleted the retained stock iBEC during a Mac
 cleanup (re-decrypted, byte-identical). Next: read-only investigation of the USB drop, the 0.40 GHz clock and the blank
 screen; next boot copies CrashReporter (DumpPanic) off /var first.
+
+Triage (read-only, 7 agents + my own re-check): `53-triage-plan.md`. Project rule REHOST.md P1-P4: no sleep
+(D2255 Quiesce writes PMU 0x400 and calls the re-hosted PMGR S2RT) and no halt (powers the PMU off): boots 51-53 broke the
+no-sleep rule without us knowing.

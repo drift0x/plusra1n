@@ -17,7 +17,8 @@ USB iOS at +25 s, SSH OK.
 - GPU PerformanceStatistics up to 16:21: TiledSceneBytes 0, utilization 0 %, in-use memory 2.85 → 2.95 MB. No frame drawn
   on the GPU yet (static lock screen, or not rendering on the GPU: not settled).
 - **CPU at 0.40 GHz:** every process in the 5 s spindump (16:21:53) averages 0.40 GHz (A9 max ~1.85 GHz). Together with
-  `cpus=1 wfi=0` this is a likely main cause of the slow UI. backboardd low-priority threads runnable for up to 357 s.
+  `cpus=1 wfi=0` this is a likely main cause of the slow UI. (Correction: the CPU domain has Apple's 7-state table,
+  396-1848 MHz; the 2-state domain is SOC. No CLPC driver is loaded on clpc@2010000, so nothing raises the state.) backboardd low-priority threads runnable for up to 357 s.
 - Battery 16:16: 31 % (652 mAh), -389 mA, not charging (ExternalConnected No), 28.6 °C.
 - **Left USB at ~16:22 with 31 % battery, not touched by the owner.** So boot 51's "black and off USB" was most likely
   not a flat battery: the phone goes dark and leaves USB by itself some minutes after boot (system sleep / shutdown
