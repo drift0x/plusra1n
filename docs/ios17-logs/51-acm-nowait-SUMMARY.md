@@ -43,6 +43,12 @@ ACMContextCreate now fails fast with 0xe00002c9, as on iOS 16, instead of blocki
 - /private/var/mobile/Containers/Data/System is still missing (lsd ran without exits anyway).
 - cryptexd libimage4 SIGSEGV loop; DumpPanic reports.
 - Screen wake on a single power-button press (see above).
+- **After the session the phone went black and left USB entirely** (no iOS, Recovery or DFU on the Mac). Cause not confirmed.
+  Most likely a flat battery: the storage boot runs `cpus=1 wfi=0` (iBEC patch IB17-2; core idle/wake needs the EL3 monitor
+  this kernel never sets up), so the one CPU never idles, with display + GPU on and only Mac USB power; the battery icon in the
+  photo was already low. Also possible: the repeated power-button presses ended in a shutdown. A held panic is unlikely (the
+  fb-ladder would paint panic text). Check: wall charger, look for the low-battery picture; next boot, read the gauge
+  (`ios17-test battery`) at SSH-up and +10 min to measure drain.
 
 ## Media
 - `51-acm-nowait/lock-screen-photo-1.jpg` (owner photo). No video recorded on this boot; record one on the next boot.
