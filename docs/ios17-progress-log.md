@@ -54,6 +54,15 @@ containerURL`, cryptexd SIGSEGV loop. Container folders InternalDaemon/PluginKit
 patch confirmed in the booted kernel, no change to the wall; AppleSEPKeyStore `sep_endpoint()` fails as expected without
 a SEP. "Persona IDs the kernel/usermanagerd created: NONE".
 
+## 2026-12-09 — persona blocker, static analysis (no phone)
+usermanagerd (`~/f2log/29-persona/NOTES.md`): the boot's `usersession.kb` has user 501 with session UUID
+`88EE2608-…`, but `persona.kb` holds only the system-session key `FFFFFFFF-…`. The per-user persona set is created at
+the end of the early-boot "load foreground user" step (`sub_100040bf8` → `sub_1000610f8`: "No personas for user …
+creating new set of default personas" → "setup kernel personas"), after AKS volume-map and exclaves-registration
+steps. Persona 200 is the next free id after 199, so it is likely 501's own System persona, created but never saved
+under the session key. Three candidate causes (save failed / key mismatch / early return); the boot's usermanagerd
+log decides which. macOS `log show` cannot read the pulled archive; a unified-log parser is needed.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - Blocker for first pixels: the persona chain above (usermanagerd ↔ containermanagerd). Next: find which key
