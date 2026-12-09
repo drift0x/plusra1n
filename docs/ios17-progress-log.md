@@ -194,6 +194,20 @@ SpringBoard still logged `model: <SBFUserAuthenticationModelSEP ...>` and stalle
   /arm-io/sep/iop-sep-nub/xART as "no xART storage". Bundle diff vs the previous one: only devicetree.img4, 2 bytes.
 - Disk: the Mac had 491 MB free; deleted four of my own parsed logs (29/35/38/41 ul.jsonl, findings recorded here).
 
+## 2026-12-09 — 46-autoboot5: NOSEP-1 works (no-SEP auth model), SpringBoard still hangs in ACM (cmd 36)
+Boot bundle with NOSEP-1 (devicetree only, 2 bytes; nothing written to disk1s8), one DFU, boot ios17 rc=0, SSH OK at 13:37.
+iBEC/kernel are fine with /arm-io/sep renamed. SpringBoard 18:42:28.43Z: `UserAuthenticationController initialized ... model:
+<SBFUserAuthenticationModelJournaledDefaults` (was ...ModelSEP on 44). It then got further: workspace start, application library
+loaded, chrono/widgets, LaunchServices. Screen still verbose; no "Dismissing overlay". Stackshot /tmp/spindump.15.txt (707 s
+after boot): main thread SpringBoard+4235200 (dispatch block) -> SpringBoardFoundation+203880 -> +493708 (ACMContextCreate) ->
+IOKit -> kernel, same wait as before; log shows ACM `waiting cmd=36` at 18:42:35.5Z after a com.apple.passd.library step.
+So hiding the SEP fixed one ACM caller (the auth model) but not this one; the caller is still to be named.
+- SEP investigation (read-only workflow, 9 agents, 3 skeptics): docs/ios17-sep-investigation.md. The SEP is never started on
+  this boot (kernel skips iBoot's copy without `sepfw-loaded`; data-protection boot task is plusra1n-noop). ACM waits for
+  `sep-endpoint,scrd` with no timeout. A working SEP is possible but not easier (writable xART blocked on both routes; 15.8.8
+  sepOS untested with the 17 kernel; on iOS 16 the same SEP answers cmd 36 with acmErr=-3).
+- Next: name the cmd-36 caller from the stackshot (SpringBoard+4235200 / SBF+203880) and see whether it can be skipped.
+
 ## Where it stands (2026-12-09)
 - Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
 - **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
