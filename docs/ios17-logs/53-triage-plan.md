@@ -207,6 +207,13 @@ Labels: **[none]** = no change, **[bundle]** = boot bundle or trust cache only (
      - whether 0xfffffff0078654e4 really is checkSystemSleepAllowed,
      - adding an add-property patch kind (`/device-tree/defaults`, `sleep-disabled` = `<01000000>`).
    - No PMU or PMGR writes; it only removes the path that makes them.
+   - **Done 2026-12-09 (492ea61, 2f47d4d): NOSLEEP-1.** Offline checks, booted kernel raw a1390434:
+     - Trigger: power event 3 (kPowerEventSystemBootCompleted). The call site logs "PMRD: power event %u" with 3, clears
+       systemBooting (bit 0 of +0x1dc, 0xfffffff007869004), then calls the /defaults reader (0xfffffff007869028).
+     - 0xfffffff0078654e4 loads gSleepDisabledFlag first and returns 0 (sleep not allowed) when it is set; 19 callers.
+     - Timing: sleep is refused while systemBooting is set, so boots 51-53 could only idle-sleep after that event, which
+       means the read ran on them. A property present in the devicetree from boot is found.
+     - `build ios17` refuses to build without it, and `boot ios17` refuses an older bundle.
    - Prove it by prevention: without Home presses the phone stays on USB past +12 min and "Last Sleep Reason" never appears. End with a force-reset.
 3. **[bundle]** A RAM-only helper holding a PreventUserIdleSystemSleep assertion. It is new code, and whether powerd honours it here is unknown. It may not cover a power-button sleep.
 4. **[bundle]** Boot-arg `noidle=1` via `ios17_storage_extra_boot_args`. The buffer limit is unknown, and it only blocks the kernel's idle timer, not a sleep powerd requests. Weak.
