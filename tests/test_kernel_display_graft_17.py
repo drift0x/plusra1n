@@ -292,6 +292,9 @@ class ProfileTests(unittest.TestCase):
 
 
 PHONE_DT = sorted(Path.home().glob('plusra1n/work/targets/n66ap-20H392/build/kernel-swap-*/devicetree.base.dtb'))
+# The kernel-swap build deletes its work folder on success; the same unpatched ios16-sshrd devicetree, decoded once
+# (sha256 a14200d7...), is kept in the research folder.
+PHONE_DT = PHONE_DT or sorted(Path.home().glob('Developer/plusra1n-research/ios17/phone-devicetree/devicetree.n66ap-20H392.dtb'))
 
 
 @unittest.skipUnless(PHONE_DT, "the phone's decoded devicetree is not on this Mac")
