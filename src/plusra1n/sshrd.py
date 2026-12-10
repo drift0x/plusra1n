@@ -1400,11 +1400,18 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     if spec_file.is_file():
         spec = load_json(spec_file)
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
-        # Entries marked requires_pmu (P1 holds) only go with a kernel built with --pmu.
-        swap_dt = [p for p in spec['patches'] if p.get('enabled', True) and (not p.get('requires_pmu') or kstage.get('pmu'))]
+        # Entries marked requires_pmu (P1 holds) only go with a kernel built with --pmu; requires_touch_power (the
+        # Chestnut mitigation, pinned against touch-17.json) only with a touch kernel that powers the chip.
+        from .devicetree import swap_patches
+        from .kernel_touch_17 import PROFILE as TOUCH_PROFILE, check_touch_power_patches, touch_powers_chip
+        touch_file = other.target_dir / TOUCH_PROFILE
+        check_touch_power_patches(spec['patches'], load_json(touch_file) if touch_file.is_file() else None)
+        swap_dt = swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))
         if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
             from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
             check_devicetree(spec)
+    from .kernel_touch_17 import require_chestnut_in_bundle
+    require_chestnut_in_bundle(touch, [p['id'] for p in swap_dt], f'The {kernel_target} kernel-swap bundle')
     if swap_dt:
         from .devicetree import apply_patches
         base_dt = work / 'devicetree.base.dtb'

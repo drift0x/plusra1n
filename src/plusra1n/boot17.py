@@ -335,8 +335,11 @@ def enabled_swap_devicetree_patches(other: Project, kstage: dict) -> list:
     spec_file = other.target_dir / 'devicetree-patches.json'
     if not spec_file.is_file():
         return []
+    from .devicetree import swap_patches
+    from .kernel_touch_17 import recorded_touch, touch_powers_chip
     spec = load_json(spec_file)
-    return [p['id'] for p in spec['patches'] if p.get('enabled', True) and (not p.get('requires_pmu') or kstage.get('pmu'))]
+    touch = recorded_touch(other, kstage)
+    return [p['id'] for p in swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))]
 
 
 def kernel_project(project: Project) -> Project:
@@ -447,6 +450,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(NOSLEEP_PATCH in source.get('devicetree_patches', []),
             f'The storage boot needs the devicetree patch {NOSLEEP_PATCH} (/defaults sleep-disabled): without it the phone '
             'idle-sleeps and never wakes. Enable it in devicetree-patches.json and rebuild.')
+    from .kernel_touch_17 import require_chestnut_in_bundle
+    require_chestnut_in_bundle(STORAGE_TOUCH, source.get('devicetree_patches', []), 'The kernel-swap bundle')
     identity = project.stage('device')['identity']
     _, ticket = split_image((swap / 'sep.img4').read_bytes())
     arguments = storage_boot_args(project)
@@ -552,6 +557,44 @@ def require_cache_trusted(record: dict, patches: dict) -> None:
             f'(bundle: {in_bundle or "stock"}; disk: {on_disk or "stock"}). Rebuild it with build ios17 --replace.')
 
 
+EARLY_LOG_PATTERN = r'multitouch|N1SPI|HBPP|LYING|LDOEnable|setLDO|bootload'
+MSGBUF_BYTES = 1 << 20       # kern.msgbuf after the early capture (XNU's limit is 1 MiB); the default buffer is small
+
+
+def capture_boot_kernel_log(project: Project, port: int) -> dict:
+    """Right after SSH first answers: save the kernel message buffer to the Mac before boot-time driver lines (touch
+    bring-up) scroll out, then raise kern.msgbuf so later lines are kept. The d5d kernel has no msgbuf boot-arg (its only
+    'msgbuf' is the kern.msgbuf sysctl leaf, a writable int), so this is the earliest RAM-only capture. Writes only the
+    log helper into the RAM /private/var (phone_console.push_script). Best effort: never fails the boot."""
+    from .console import say
+    from .phone_console import helper_binary, push_script
+    from .ios17_tests import Phone, runs_dir, stamp
+    import re
+    result = {'saved': None, 'lines': 0, 'touch_lines': 0, 'msgbuf': None}
+    try:
+        phone = Phone(project, port)
+        pushed = subprocess.run(phone.base() + [push_script()], stdin=open(helper_binary(project), 'rb'),
+                                capture_output=True, text=True, errors='replace', timeout=60, env=phone.env()).stdout
+        found = re.search(r'PUSHED (\S+)', pushed)
+        if not found:
+            say('Early kernel log: could not copy the log helper (skipped).', 'warning')
+            return result
+        rc, text = phone.sh(found.group(1) + ' 2>/dev/null', 60)
+        path = runs_dir(project) / f'boot17-early-dmesg-{stamp()}.txt'
+        path.write_text(text)
+        touch = [line for line in text.splitlines() if re.search(EARLY_LOG_PATTERN, line, re.I)]
+        result.update(saved=path.name, lines=len(text.splitlines()), touch_lines=len(touch))
+        rc, answer = phone.sh(f'sysctl -w kern.msgbuf={MSGBUF_BYTES} 2>&1; sysctl -n kern.msgbuf', 20)
+        result['msgbuf'] = answer.strip().splitlines()[-1] if answer.strip() else None
+        say(f'Early kernel log saved ({result["lines"]} lines, {len(touch)} touch/power lines): {path.name}; '
+            f'kern.msgbuf now {result["msgbuf"]}.', 'info')
+        for line in touch[:12]:
+            say('  ' + line.strip()[:200], 'info')
+    except Exception as exc:  # noqa: BLE001 - diagnostics only; the boot already succeeded
+        say(f'Early kernel log not captured ({exc.__class__.__name__}: {str(exc)[:120]}).', 'warning')
+    return result
+
+
 def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only).
 
@@ -579,9 +622,11 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     other = kernel_project(project)
     # 56-touch-plan.md: the bundle's touch variant is checked at boot too (a cached touch bundle must never boot after
     # STORAGE_TOUCH went back to None), and the bundle must carry the kernel recorded now (no stale kernel rides along).
-    from .kernel_touch_17 import recorded_touch, require_touch_allowed, touch_confirmation
+    from .kernel_touch_17 import recorded_touch, require_chestnut_in_bundle, require_touch_allowed, touch_confirmation
     touch = recorded_touch(other, record, 'kernel_raw_sha256')
     require_touch_allowed(touch, STORAGE_TOUCH, 'This storage bundle')
+    # 61-touch-stage0.md 0d: a powered touch kernel boots only with the Chestnut devicetree patch (options 03 -> 00).
+    require_chestnut_in_bundle(touch, record.get('devicetree_patches', []), 'This storage bundle')
     require(record.get('kernel_raw_sha256') == other.stage('kernel')['raw_sha256'],
             f"This storage bundle carries kernel {str(record.get('kernel_raw_sha256'))[:12]}, but the recorded iOS 17 "
             f"kernel is {other.stage('kernel')['raw_sha256'][:12]}. Rebuild it: build ios17 --replace.")
@@ -624,6 +669,7 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
         try:
             with timeline, forward(project, port):
                 output = wait_for_ssh(project, port)
+                early_log = capture_boot_kernel_log(project, port)
         except PortError as exc:
             # Soft USB-mode probe: after bootx, Recovery should be gone. Logging MODE (or "no-usb") stops us
             # guessing from an unlogged manual check (F1 overnight: "still Recovery" was unverified).
@@ -650,6 +696,6 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                 f'Read the phone screen (plusra1n-usb lines, fb-ladder bands / held panic text).', 'error')
             raise PortError(f'{exc} Post-boot USB mode: {mode}. USB timeline: {usb["verdict"]}') from exc
         project.record('boot-ios17', {'commands_sent': True, 'ssh_verified': True, 'ssh_banner': output.strip()[-400:],
-                                      'usb_timeline': timeline.record()})
+                                      'usb_timeline': timeline.record(), 'early_kernel_log': early_log})
         say(f'SSH over USB works on iOS 17 from storage: {output.strip()}', 'success')
     return steps

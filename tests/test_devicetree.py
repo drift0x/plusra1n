@@ -105,8 +105,22 @@ class AppendCompatibleTests(unittest.TestCase):
         # NOSLEEP-1 adds /defaults sleep-disabled (tests/test_nosleep_17.py); it is the only add-property entry.
         self.assertEqual([p['id'] for p in spec['patches'] if p['kind'] == 'add-property'], ['NOSLEEP-1_defaults_sleep_disabled'])
         # Every other iOS 17 entry is a PMU P1 hold: a same-length rename that only goes with an ios17-kernel --pmu kernel.
-        holds = [p for p in spec['patches'] if p['kind'] not in ('append-compatible', 'rename-node', 'add-property')]
+        # Touch Chestnut mitigation (a): the only replace-bytes entry, only with a powered touch kernel (requires_touch_power;
+        # tests/test_touch_chestnut_17.py).
+        self.assertEqual([(p['id'], p['node'], p['property'], p['old'], p['new'], p['requires_touch_power'])
+                          for p in spec['patches'] if p['kind'] == 'replace-bytes'],
+                         [('TOUCH-CHESTNUT-A_power_ana_options_off', '/device-tree/arm-io/spi2/multi-touch',
+                           'function-power_ana', '4e000000454c706402030000', '4e000000454c706402000000', True)])
+        self.assertEqual([p['id'] for p in spec['patches'] if p.get('requires_touch_power')],
+                         ['TOUCH-CHESTNUT-A_power_ana_options_off'])
+        holds = [p for p in spec['patches']
+                 if p['kind'] not in ('append-compatible', 'rename-node', 'add-property', 'replace-bytes')]
         self.assertTrue(holds and all(p['kind'] == 'replace-string-entry' and p['requires_pmu'] for p in holds))
+        for target in ('n66ap-20B82', 'n66map-20B82', 'n66ap-20H392', 'n66map-20H392'):
+            path = ROOT / 'profiles/targets' / target / 'devicetree-patches.json'
+            if path.is_file():         # iOS 17 only: no 16.x profile carries the patch
+                self.assertFalse([p for p in json.loads(path.read_text())['patches']
+                                  if p['kind'] == 'replace-bytes' or 'requires_touch_power' in p], target)
 
     @unittest.skipUnless(PHONE_DT.is_file(), "phone's 15.8.8 DeviceTree not extracted on this Mac")
     def test_ios17_aliases_apply_to_the_real_phone_devicetree(self):

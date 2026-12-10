@@ -21,8 +21,16 @@ Variants (explicit replace/add maps on the donor dict; kernel_personality.with_o
   t3  power only: + PowerOnly = true
   t4  full: the donor verbatim
   t4f fallback: t4 + the C1F5C,1 keys of the phone's own stock N66.mtprops (firmware in the personality, unproven route)
-A built kernel is not a tested one, and t2..t4f touch hardware (D2255 rail 0x19, Chestnut LDO2, GPIO/TCLK, the touch
+  t3f power hold: t4f + PowerOnly = true (61-touch-stage0.md plan change 1b: firmware present so the probe can succeed
+      and registerService runs, then the bootload timer skips the bootload, leaving the chip powered; inferred, not run)
+A built kernel is not a tested one, and t2..t3f touch hardware (D2255 rail 0x19, Chestnut LDO2, GPIO/TCLK, the touch
 controller): each stage needs the owner's approvals listed in the plan before it boots.
+
+Chestnut (61-touch-stage0.md 0d, plan change 2): every variant that calls the real Chestnut power_ana function
+(POWERED_TOUCH_VARIANTS: t3, t3f, t4, t4f; t1 matches nothing and t2's callPowerFunction lies) only boots with the
+devicetree patch CHESTNUT_PATCH_ID (multi-touch function-power_ana options 03 -> 00, so touch only ever toggles LDO2's
+own bit 0x10 of display-PMU register 0x05, never the panel's shared bits 0x03/0x04). The kernel bytes do not change;
+the patch rides in the kernel-swap bundle's devicetree (RAM only).
 """
 import base64
 import copy
@@ -53,7 +61,16 @@ VARIANTS = {
     't3': {'add': {'PowerOnly': True}},
     't4': {},
     't4f': {'firmware': True},
+    't3f': {'firmware': True, 'add': {'PowerOnly': True}},
 }
+# Variants whose start path calls the real Chestnut LDO2 function (AppleDisplayPMU setLDO 0xfffffff005e39990 through
+# function-power_ana): they need the Chestnut devicetree patch. t1 (dry, no node) and t2 (SurrenderPowerControl:
+# Z2 callPowerFunction 0xfffffff006064da4 logs **LYING** and calls neither power function) do not.
+POWERED_TOUCH_VARIANTS = ('t3', 't3f', 't4', 't4f')
+CHESTNUT_PATCH_ID = 'TOUCH-CHESTNUT-A_power_ana_options_off'
+CHESTNUT_OPTIONS_BYTE = 9           # function-power_ana = phandle(4) 'ELpd'(4) select(1)=0x02 options(1) 00 00
+CHESTNUT_NODE = '/device-tree/arm-io/spi2/multi-touch'
+CHESTNUT_OLD = '4e000000454c706402030000'   # phandle 0x4e (Chestnut), 'ELpd' (LDOEnable), LDO2, options 0x03 (stock)
 FORBIDDEN_KEYS = ('Placement',)
 # What each variant is expected to drive on the phone (56-touch-plan.md variant table and Staged test plan). The boot
 # paths name it in a variant-specific confirmation; every stage still needs the owner's approvals listed in the plan.
@@ -62,12 +79,17 @@ STAGE_HARDWARE = {
     't2': 'Stage 2, SurrenderPowerControl: D2255 register 0x319 bit 0 cleared once (rail 0x19, off direction, extra-care '
           'PMU), the first iOS 17 GPIO 0x4b reset / 0x2c CS toggles, TCLK enable and an SPI probe of the touch '
           'controller (first coprocessor contact; the chip is probably unpowered).',
-    't3': 'Stage 3, PowerOnly: D2255 rail 0x19 ON and Chestnut LDO2 ON (shared with the panel), reset released and the '
-          'HBPP probe of the powered touch controller (coprocessor contact, no firmware).',
-    't4': 'Stage 4, full personality: rail 0x19 and Chestnut LDO2 on, the HBPP probe, then the touch-controller firmware '
-          'bootload once N66.mtprops is merged (coprocessor bring-up).',
-    't4f': 'Stage 4 fallback: rail 0x19 and Chestnut LDO2 on, the HBPP probe, then a firmware bootload from the '
-           "personality's own Constructed Firmware (coprocessor bring-up; unproven route).",
+    't3': 'Stage 3 (old design, superseded by t3f): PowerOnly without firmware cannot hold power. D2255 rail 0x19 and '
+          'Chestnut LDO2 (options 0) on for about 45 ms around one HBPP probe of the powered touch controller, then off '
+          '(coprocessor contact, no firmware).',
+    't3f': 'Stage 3 (t4f + PowerOnly): Chestnut LDO2 on with options 0 (bit 0x10 only, never the panel\'s shared bits) and '
+           'D2255 rail 0x19 on, reset released, the HBPP probe of the powered touch controller, registerService (HID '
+           'Bootloadable visible, so the boot-time mtmergeprops sends request 1), then the bootload is SKIPPED by '
+           'PowerOnly and the chip stays powered (inferred; first powered contact with the touch controller; no firmware load).',
+    't4': 'Stage 4, full personality: rail 0x19 and Chestnut LDO2 (options 0) on, the HBPP probe, then the touch-controller '
+          'firmware bootload once N66.mtprops is merged (coprocessor bring-up).',
+    't4f': 'Stage 4 fallback: rail 0x19 and Chestnut LDO2 (options 0) on, the HBPP probe, then a firmware bootload from '
+           "the personality's own Constructed Firmware (coprocessor bring-up; unproven route).",
 }
 
 
@@ -209,12 +231,15 @@ def variant_personality(donor_value: dict, variant: str, firmware: dict | None =
     for key, val in rule.get('replace', {}).items():
         require(key in out, f'{variant}: {key} is not in the donor personality.')
         out[key] = copy.deepcopy(val)
-    adds = dict(rule.get('add', {}))
-    if rule.get('firmware'):
+    adds = {}
+    if rule.get('firmware'):        # firmware keys first, then the variant's own adds (t3f = t4f + PowerOnly)
         require(firmware is not None, f'{variant} needs the N66.mtprops {FIRMWARE_KEY} keys.')
         adds.update(copy.deepcopy(firmware))
     else:
         require(firmware is None, f'{variant} takes no firmware.')
+    for key, val in rule.get('add', {}).items():
+        require(key not in adds, f'{variant}: {key} is also a firmware key.')
+        adds[key] = val
     for key, val in adds.items():
         require(key not in out, f'{variant}: {key} is already in the donor personality.')
         out[key] = val
@@ -482,3 +507,60 @@ def check_devicetree(blob: bytes, spec: dict) -> dict:
     require(hits == [want['path']], f'Devicetree: nodes offering a touch name: {hits}.')
     require(DRY_NAME.encode() not in blob, f'Devicetree: {DRY_NAME!r} appears in the devicetree.')
     return {'node': node['path'], 'compatible': compat, 'functions': sorted(want['functions']), 'touch_name_nodes': hits}
+
+
+def touch_powers_chip(touch: str | None) -> bool:
+    """True for a variant whose start path calls the real Chestnut LDO2 / D2255 power functions."""
+    require(touch is None or touch in VARIANTS, f'Unknown touch variant {touch!r}.')
+    return touch in POWERED_TOUCH_VARIANTS
+
+
+def require_chestnut_patch(patch: dict, spec: dict | None = None) -> dict:
+    """The one devicetree patch allowed to use replace-bytes / requires_touch_power: Chestnut mitigation (a) on the
+    multi-touch node, old CHESTNUT_OLD -> new with only the options byte changed, 03 -> 00 (setLDO 0xfffffff005e39990:
+    with options 0 both `tbz w20` gates skip the shared panel bits 0x03/0x04 on enable 0x5e39a40/0x5e39a5c and disable
+    0x5e39a98). With `spec` (touch-17.json) the old value must also be its devicetree pin (what check_devicetree
+    accepts) and its chestnut_mitigation block must name the same patch and the powered variants."""
+    old = bytes.fromhex(CHESTNUT_OLD)
+    new = bytearray(old)
+    new[CHESTNUT_OPTIONS_BYTE] = 0x00
+    expect = {'id': CHESTNUT_PATCH_ID, 'kind': 'replace-bytes', 'node': CHESTNUT_NODE, 'property': 'function-power_ana',
+              'old': old.hex(), 'new': bytes(new).hex(), 'requires_touch_power': True}
+    got = {k: patch.get(k) for k in expect}
+    require(got == expect, f"Devicetree patch {patch.get('id')!r} is not the pinned Chestnut mitigation: {got} != {expect}.")
+    require(not patch.get('requires_pmu'), f'{CHESTNUT_PATCH_ID} must not be requires_pmu-gated (touch power gates it).')
+    if spec is not None:
+        want = spec['checks']['devicetree']
+        require((want['path'], want['functions']['function-power_ana']) == (CHESTNUT_NODE, CHESTNUT_OLD),
+                f"{PROFILE}: the multi-touch devicetree pin moved ({want['path']} "
+                f"{want['functions']['function-power_ana']}); re-check Chestnut mitigation (a) before changing it.")
+        pin = spec.get('chestnut_mitigation') or {}
+        require({k: pin.get(k) for k in ('patch_id', 'node', 'property', 'old', 'new')} ==
+                {'patch_id': CHESTNUT_PATCH_ID, 'node': expect['node'], 'property': expect['property'],
+                 'old': expect['old'], 'new': expect['new']}, f'{PROFILE} chestnut_mitigation does not match {CHESTNUT_PATCH_ID}.')
+        require(sorted(pin.get('applies_to') or []) == sorted(POWERED_TOUCH_VARIANTS),
+                f'{PROFILE} chestnut_mitigation.applies_to is not {list(POWERED_TOUCH_VARIANTS)}.')
+    return expect
+
+
+def check_touch_power_patches(patches: list[dict], spec: dict | None) -> list[str]:
+    """Every devicetree patch that is replace-bytes or requires_touch_power (enabled or not) must be the pinned Chestnut
+    entry, at most once (a powered touch bundle without it is refused by require_chestnut_in_bundle). `spec` =
+    touch-17.json, or None on a board without the touch profile (n66map: devicetree-patches.json is shared by both
+    boards, and the entry stays inert there because no touch kernel can be built without the profile). Returns ids."""
+    found = [p for p in patches if p.get('kind') == 'replace-bytes' or 'requires_touch_power' in p]
+    for patch in found:
+        require_chestnut_patch(patch, spec)
+    require(len(found) <= 1, f'More than one Chestnut patch: {[p.get("id") for p in found]}.')
+    return [p['id'] for p in found]
+
+
+def require_chestnut_in_bundle(touch: str | None, devicetree_patches: list, what: str) -> None:
+    """A powered touch bundle must carry the Chestnut patch, and no other bundle may (56-touch-plan.md, 0d)."""
+    have = CHESTNUT_PATCH_ID in (devicetree_patches or [])
+    if touch_powers_chip(touch):
+        require(have, f'{what} carries touch {touch}, which powers the touch chip through Chestnut LDO2, but its '
+                      f'devicetree lacks {CHESTNUT_PATCH_ID}: touch\'s first power-off could clear the panel\'s shared '
+                      'supply bits (61-touch-stage0.md 0d). Enable it in devicetree-patches.json and rebuild.')
+    else:
+        require(not have, f'{what} carries {CHESTNUT_PATCH_ID} without a powered touch kernel (touch {touch!r}).')

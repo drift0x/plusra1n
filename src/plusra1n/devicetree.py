@@ -139,6 +139,44 @@ def replace_string_entry(blob: bytes, path: str, name: str, old: str, new: str) 
     return patched
 
 
+REPLACE_BYTES_MAX = 64
+
+
+def replace_property_bytes(blob: bytes, path: str, name: str, old: bytes, new: bytes) -> bytes:
+    """Replace one property's WHOLE value in place with a value of the same length (touch Chestnut mitigation (a):
+    multi-touch function-power_ana options 03 -> 00). The property must currently equal `old` exactly (no substring
+    match), so any other devicetree is refused; the re-parse proves that only that one value changed and the image size
+    is unchanged."""
+    require(isinstance(old, bytes) and isinstance(new, bytes) and 0 < len(old) <= REPLACE_BYTES_MAX,
+            f'Byte replacement must be 1..{REPLACE_BYTES_MAX} bytes.')
+    require(len(old) == len(new) and old != new, 'Byte replacement must keep the length and change something.')
+    nodes = parse(blob)
+    node = find(nodes, path)
+    value = node['props'].get(name)
+    require(value is not None, f'{path} has no {name}.')
+    require(value == old, f'{path} {name} is {value.hex()}, not {old.hex()}; refusing to replace it.')
+    cursor = node['header'] + 8
+    while True:
+        prop = blob[cursor:cursor + _NAME].split(b'\0')[0]
+        length = struct.unpack_from('<I', blob, cursor + _NAME)[0] & 0x7fffffff
+        start = cursor + _NAME + 4
+        if prop == name.encode('ascii'):
+            break
+        cursor = start + ((length + 3) & ~3)
+        require(cursor < node['props_end'], f'{name} record not found in {path}.')
+    require(length == len(old) and blob[start:start + length] == old, f'{path} {name}: record does not hold the value.')
+    patched = blob[:start] + new + blob[start + length:]
+    require(len(patched) == len(blob), 'Devicetree size changed.')
+    after = parse(patched)
+    require([n['path'] for n in after] == [n['path'] for n in nodes], 'Devicetree node order changed.')
+    for before, now in zip(nodes, after):
+        expected = dict(before['props'])
+        if before['path'] == path:
+            expected[name] = new
+        require(now['props'] == expected, f'Devicetree properties changed unexpectedly in {before["path"]}.')
+    return patched
+
+
 def function_value(target_phandle: int, function: bytes, argument: int = 0) -> bytes:
     """A 'function-*' property: target phandle, 4-character function code as stored, argument."""
     require(len(function) == 4, 'Function codes are 4 bytes.')
@@ -196,6 +234,13 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
         if patch['kind'] == 'replace-string-entry':
             blob = replace_string_entry(blob, patch['node'], patch['property'], patch['old'], patch['new'])
             continue
+        if patch['kind'] == 'replace-bytes':
+            # Only ever with a powered touch kernel (requires_touch_power; kernel_touch_17.require_chestnut_patch pins
+            # the one allowed entry before a bundle build applies it).
+            require(patch.get('requires_touch_power') is True, f"{patch['id']}: replace-bytes needs requires_touch_power.")
+            blob = replace_property_bytes(blob, patch['node'], patch['property'], bytes.fromhex(patch['old']),
+                                          bytes.fromhex(patch['new']))
+            continue
         if patch['kind'] == 'add-function':
             value = function_value(phandle(nodes, patch['target_node']), patch['function'].encode('ascii'),
                                    int(patch.get('argument', 0)))
@@ -207,3 +252,12 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
             raise ValueError(f"Unknown devicetree patch kind {patch['kind']!r}")
         blob = add_property(blob, patch['node'], patch['property'], value)
     return blob
+
+
+def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool) -> list[dict]:
+    """The devicetree-patches.json entries an iOS 17 kernel-swap bundle applies: enabled ones, requires_pmu only with a
+    --pmu kernel, requires_touch_power only with a touch kernel that powers the touch chip (kernel_touch_17
+    POWERED_TOUCH_VARIANTS). build_kernel_swap_sshrd and boot17.enabled_swap_devicetree_patches both use this one
+    filter, so the storage build's reuse check can never disagree with the bundle it built."""
+    return [p for p in patches if p.get('enabled', True) and (not p.get('requires_pmu') or pmu)
+            and (not p.get('requires_touch_power') or touch_power)]

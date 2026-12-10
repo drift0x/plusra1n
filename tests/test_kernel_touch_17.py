@@ -203,6 +203,8 @@ class BootGuardTests(unittest.TestCase):
         self.assertIn('0x319', T.touch_confirmation('t2')[0])
         self.assertIn('Chestnut LDO2', T.touch_confirmation('t3')[0])
         self.assertIn('firmware', T.touch_confirmation('t4f')[0])
+        self.assertIn('PowerOnly', T.touch_confirmation('t3f')[0])
+        self.assertEqual(T.touch_confirmation('t3f')[1], 'TOUCH T3F')
         with self.assertRaises(PortError):
             T.touch_confirmation('t9')
 
@@ -246,7 +248,13 @@ class VariantTests(unittest.TestCase):
             T.variant_personality(dict(base, PowerOnly=False), 't3')   # add never overwrites
         with self.assertRaises(PortError):
             T.variant_personality(base, 't5')
-        self.assertEqual(sorted(T.VARIANTS), ['t1', 't2', 't3', 't4', 't4f'])
+        self.assertEqual(sorted(T.VARIANTS), ['t1', 't2', 't3', 't3f', 't4', 't4f'])
+        t3f = T.variant_personality(base, 't3f', fw)                  # t4f + PowerOnly, firmware keys first
+        self.assertEqual(t3f, {**base, **fw, 'PowerOnly': True})
+        self.assertEqual(list(t3f)[-1], 'PowerOnly')
+        self.assertEqual(list(T.variant_personality(base, 't4f', fw)), list({**base, **fw}))   # t4f order unchanged
+        with self.assertRaises(PortError):
+            T.variant_personality(base, 't3f')
 
     def test_dry_name_matches_nothing_the_node_offers(self):
         spec = json.loads(PROFILE.read_text())
@@ -334,7 +342,7 @@ class WiringTests(unittest.TestCase):
 
     def test_cli_offers_exactly_the_variants(self):
         src = (ROOT / 'src/plusra1n/cli.py').read_text()
-        self.assertIn("ios17.add_argument('--touch', choices=['t1', 't2', 't3', 't4', 't4f']", src)
+        self.assertIn("ios17.add_argument('--touch', choices=['t1', 't2', 't3', 't3f', 't4', 't4f']", src)
         self.assertIn('touch=args.touch', src)
 
     def test_storage_boot_is_unchanged_unless_touch_is_set(self):
@@ -355,6 +363,7 @@ class WiringTests(unittest.TestCase):
         self.assertIn("require_touch_allowed(touch, STORAGE_TOUCH, 'This storage bundle')", boot)
         self.assertIn("record.get('kernel_raw_sha256') == other.stage('kernel')['raw_sha256']", boot)
         self.assertLess(boot.index('require_touch_allowed('), boot.index('if plan:'))
+        self.assertLess(boot.index('require_chestnut_in_bundle(touch, record.get('), boot.index('if plan:'))
         self.assertLess(boot.index("'BOOT IOS17')"), boot.index('confirm_action(*touch_confirmation(touch))'))
         self.assertLess(boot.index('confirm_action(*touch_confirmation(touch))'), boot.index('query_device(project'))
         sshrd = (ROOT / 'src/plusra1n/sshrd.py').read_text()
@@ -383,7 +392,7 @@ class RealKernelTests(unittest.TestCase):
         shutil.rmtree(cls.work, ignore_errors=True)
 
     def build(self, variant, spec=None, kernel=None):
-        fw = FIRMWARE if variant == 't4f' else None
+        fw = FIRMWARE if T.VARIANTS[variant].get('firmware') else None
         return T.apply_touch(kernel or self.kernel, self.donor, spec or self.spec, variant, self.work, fw)
 
     def test_the_base_is_the_pinned_d5d_kernel(self):
@@ -398,10 +407,10 @@ class RealKernelTests(unittest.TestCase):
             self.assertNotIn(key, value)
 
     def test_each_variant_builds_and_passes_every_gate(self):
-        for variant in ('t1', 't2', 't3', 't4', 't4f'):
+        for variant in ('t1', 't2', 't3', 't4', 't4f', 't3f'):
             with self.subTest(variant=variant):
-                if variant == 't4f' and not FIRMWARE.is_file():
-                    self.skipTest(f'N66.mtprops is not prepared ({FIRMWARE}): t4f not built')
+                if T.VARIANTS[variant].get('firmware') and not FIRMWARE.is_file():
+                    self.skipTest(f'N66.mtprops is not prepared ({FIRMWARE}): {variant} not built')
                 data, record = self.build(variant)
                 self.assertEqual(len(data), len(self.kernel))
                 self.assertEqual(record['output_raw_sha256'], self.spec['outputs'][variant])

@@ -204,15 +204,30 @@
         "interrupts": "8e00000000000000",
         "interrupt-parent": "1e000000"
       },
-      "note": "kernel_touch_17.check_devicetree on the phone's decoded devicetree image (not a build gate; the kernel builder never sees the devicetree). function-power_ana stays 4e000000454c706402030000 unless the owner picks Chestnut mitigation (a)."
+      "note": "kernel_touch_17.check_devicetree on the phone's decoded devicetree image (not a build gate; the kernel builder never sees the devicetree). This is the STOCK value: function-power_ana is 4e000000454c706402030000 in the image. Chestnut mitigation (a) (chestnut_mitigation below) changes it to ...02000000 only in the kernel-swap bundle's devicetree, and only with a powered touch kernel."
     }
+  },
+  "chestnut_mitigation": {
+    "patch_id": "TOUCH-CHESTNUT-A_power_ana_options_off",
+    "node": "/device-tree/arm-io/spi2/multi-touch",
+    "property": "function-power_ana",
+    "old": "4e000000454c706402030000",
+    "new": "4e000000454c706402000000",
+    "applies_to": [
+      "t3",
+      "t3f",
+      "t4",
+      "t4f"
+    ],
+    "note": "61-touch-stage0.md 0d / plan change 2, mitigation (a). Byte 8 = select 0x02 (LDO2), byte 9 = options 0x03 -> 0x00. AppleChestnutDisplayPMU setLDO 0xfffffff005e39990 (register 0x05; LDO2 bit 0x10 = 4<<select at 0x5e39a24): with options 0 the tbz w20,#0 / tbz w20,#1 gates (enable 0x5e39a40, 0x5e39a5c; disable 0x5e39a98) skip the panel's shared bits 0x03/0x04, so only bit 0x10 is ever set (0x5e39a38) or cleared (0x5e39a90). applies_to = the variants whose start path calls the real power_ana function (t1 matches no node; t2's callPowerFunction 0x6064da4 lies). Applied by devicetree-patches.json requires_touch_power through devicetree.swap_patches; kernel_touch_17.require_chestnut_patch keeps the patch equal to this block and to checks.devicetree; build and boot refuse a powered touch bundle without it and any other bundle with it. INFERRED, not re-traced: AMSPI's LDOEnable::init passes byte 9 as setLDO's options (w2) (Stage 0 0d). On-phone confirmer: dpmuLDOSelect=0x2 options=0x0 in the AppleDisplayPMUFunctionLDOEnable line."
   },
   "outputs": {
     "t1": "4aa26589dcf9730960afedfadd5d592aaba15afa366320ad5c03f9f1e33d764e",
     "t2": "568734b2555c6e7ac4bc71575a411656acb4fb538421ae3f802ff457828e2dc0",
     "t3": "0685f46ab0b98ba009ae6e1ab70c0ea66927916defa4d450ac1c94ab03f90952",
     "t4": "2b091364337e2d5fc78ced12ea8fa75568beb4e742a292260907da7c7ea85b3a",
-    "t4f": "1776fba087cd6d063b6c038bbbdaa1871dc662cd4ddd340c2e8349d86b0f83e4"
+    "t4f": "1776fba087cd6d063b6c038bbbdaa1871dc662cd4ddd340c2e8349d86b0f83e4",
+    "t3f": "de72646a99ba27d800d7695a0fbb41268066941512f03d849e723151240630c1"
   },
-  "outputs_note": "sha256 of each variant built from the pinned input (2026-12-10, Mac only, never booted). The build refuses any other output, and refuses any of these as its input."
+  "outputs_note": "sha256 of each variant built from the pinned input (t1-t4f 2026-12-10; t3f 2026-12-10 from the scratch copy of the d5d raw, same sha256; Mac only, never booted). The build refuses any other output, and refuses any of these as its input. t3f = t4f with <key>PowerOnly</key><true/> appended to the personality (file 0x289a219, XML 27 bytes longer, free after 33650); t1-t4f rebuilt with the t3f code and still match."
 }

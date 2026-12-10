@@ -115,6 +115,18 @@
       "enabled": true,
       "why": "Boots 51-53 idle-slept ~7-8 min in (poll53: IOPMrootDomain DriverPowerState 2, \"Last Sleep Reason\" = \"Idle Sleep\") and never woke: black, power button dead, off USB. REHOST.md P1-P4 rule: no sleep (D2255 Quiesce writes PMU 0x400 and calls the re-hosted PMGR S2RT). Stock xnu mechanism, verified in the booted kernel (raw a1390434): IOPMrootDomain::dispatchPowerEvent (log 'PMRD: power event %u args %p 0x%llx'), on SystemBootCompleted (systemBooting bit 0 of +0x1dc, cleared at 0xfffffff007869004) calls PE_get_default (0xfffffff007880154: SecureDTLookupEntry '/defaults', property copied if size <= 4) for 'sleep-disabled' into gSleepDisabledFlag 0xfffffff0079749b4 (0xfffffff007869014-28). checkSystemSleepAllowed (0xfffffff0078654e4, 19 callers) loads the flag first and returns 0 (sleep not allowed, reason kPMConfigPreventSystemSleep) when it is non-zero.",
       "safety": "Adds one 4-byte property to /defaults (the node exists and has no sleep-disabled). No driver matches on it; no PMU/PMGR write. It removes the path that makes them (Quiesce/S2RT). A devicetree grown by add_property booted on this phone before (DT1_tristar, 2026-11-29). Before boot complete, sleep is already refused (systemBooting). Halt/shutdown is not affected: still force-reset only."
+    },
+    {
+      "id": "TOUCH-CHESTNUT-A_power_ana_options_off",
+      "kind": "replace-bytes",
+      "node": "/device-tree/arm-io/spi2/multi-touch",
+      "property": "function-power_ana",
+      "old": "4e000000454c706402030000",
+      "new": "4e000000454c706402000000",
+      "requires_touch_power": true,
+      "enabled": true,
+      "why": "Touch Chestnut mitigation (a) (docs/ios17-logs/61-touch-stage0.md 0d, plan change 2). function-power_ana = phandle 0x4e (Chestnut display PMU), 'ELpd' (LDOEnable), select 0x02 (LDO2), options (byte 9). AppleChestnutDisplayPMU setLDO 0xfffffff005e39990 reads display-PMU register 0x05; LDO2 is bit 0x10 (4<<select, lslv at 0x5e39a24), set/cleared unconditionally (orr 0x5e39a38, bic 0x5e39a90). Options bit0/bit1 gate the panel's SHARED supply bits 0x03 and 0x04 (tbz w20 at 0x5e39a40/0x5e39a5c on enable, 0x5e39a98 and the matching bit1 gate on disable; clear writes 0x5e39ab4/0x5e39ae4). handleStart 0x5e39814 seeds the shared counters from register 0x05, so if iBoot left LDO2 on, touch's first disable would clear 0x10 AND 0x03/0x04 in one write (possible dark panel). With options 0x00 both gates are always taken: touch only ever toggles LDO2's own bit 0x10. The string 'function-power_ana' occurs once in the kernel (AMSPI) and only spi2/multi-touch carries it, so nothing else reads this value.",
+      "safety": "RAM-only: patches the kernel-swap bundle's devicetree.img4 (and so the storage bundle's), never disk1s8, Data, xART or Preboot. Applied ONLY with a touch kernel that powers the chip (kernel_touch_17.POWERED_TOUCH_VARIANTS t3/t3f/t4/t4f; requires_touch_power), never with t1/t2 or a normal boot, so those bundles stay byte-identical. Equal length (12 bytes), whole-value exact match on the old bytes (any other devicetree is refused); pinned against touch-17.json checks.devicetree.functions.function-power_ana and chestnut_mitigation by kernel_touch_17.require_chestnut_patch. Not a go-ahead for any powered stage: those still need the owner's per-stage approvals. On-phone confirmer: 'AppleDisplayPMUFunctionLDOEnable: ... dpmuLDOSelect=0x2 options=0x0 ...' (format at file 0xb7f4e6) in the early kernel log (boot17.capture_boot_kernel_log)."
     }
   ]
 }
