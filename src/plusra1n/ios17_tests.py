@@ -14,9 +14,11 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import tarfile
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -223,6 +225,13 @@ class Phone:
         process.wait(timeout=120)
         return digest.hexdigest()
 
+    def stream(self, command: str, local: Path):
+        """Start a long-running remote command whose output goes to a local file; returns the Popen (the caller stops it)."""
+        with open(local, 'wb') as handle:
+            # Its own process group, so stopping it reaches the ssh under sshpass and nothing else.
+            return subprocess.Popen(self.base() + [PATH + command], stdin=subprocess.DEVNULL, stdout=handle,
+                                    stderr=subprocess.DEVNULL, env=self.env(), start_new_session=True)
+
     def darwin_major(self) -> int:
         found = re.search(r'(\d+)\.\d+', self.out('uname -r', 30))
         return int(found.group(1)) if found else 0
@@ -235,8 +244,10 @@ class Phone:
         require('TMPFS' in status, f'{mount_point} is not a RAM tmpfs ({status.strip()}); refusing to use it.')
 
 
-def connect(project: Project, port: int):
-    return forward(project, port)
+def connect(project: Project, port: int, clear_leftover=True):
+    """The USB forward. The SEP steps pass clear_leftover=False: a busy port is refused, never cleared, so no iproxy that
+    this run did not start is ever stopped."""
+    return forward(project, port, clear_leftover=clear_leftover)
 
 
 def require_ios17(phone: Phone):
@@ -460,7 +471,9 @@ def sep_capture(project: Project, port=2222):
     folder = sep_dir(project) / f'capture-{stamp()}'
     (folder / 'xart').mkdir(parents=True)
     expected_sep = captured_sep_sha256(project)
-    with connect(project, port):
+    require(expected_sep, 'No recorded sepOS hash for this board (state.json stages.capture.sep_hashes); stopped before '
+            'touching the phone.')
+    with connect(project, port, clear_leftover=False):
         phone = Phone(project, port)
         require_ios16_ramdisk(phone)
         mount_xart_preboot_readonly(phone)
@@ -477,7 +490,7 @@ def sep_capture(project: Project, port=2222):
             require(len(seps) == 1, f'Expected one sep-firmware.img4 on Preboot, found {len(seps)}.')
             phone.pull(seps[0], folder / 'sep.img4')
             sep_sha = sha256(folder / 'sep.img4')
-            require(expected_sep is None or sep_sha == expected_sep,
+            require(sep_sha == expected_sep,
                     f'Preboot sepOS {sep_sha[:12]}… differs from the captured one {expected_sep[:12]}…; stopped.')
             nvram, generation = nvram_snapshot(phone)
             require('oblit-inprogress' not in nvram, 'NVRAM has oblit-inprogress; stopped (do not run the SEP test).')
@@ -498,84 +511,160 @@ def sep_capture(project: Project, port=2222):
         'Nothing was written to the phone. Next: boot the iOS 17 "storage link" kernel test and run the SEP test.', 'success')
 
 
-def sep_run(project: Project, port=2222, watch_seconds=120):
-    """Boot B (iOS 17, storage-link kernel: no storage visible): start the phone's own sepOS against a RAM copy of xART."""
+def sep_run(project: Project, port=2222, watch_seconds=120, load_timeout=180):
+    """Boot B (iOS 17, storage-link kernel: no storage visible): start the phone's own sepOS against a RAM copy of xART.
+
+    The image is attached with `hdik -nomount /mnt9/xart-ram.dmg` (the ramdisk's hdik has no -shadow: it prints "-shadow
+    option not supported" and exits). Run 1 (REHOST.md "T2 run 1") got EACCES on the read-write mount; until that cause is
+    found this run stops at the read-write gate, before any SEP step. Before any step that can write, the mounted xART must
+    be positively on the disk image (ram_disk_check), /mnt9 must still be a tmpfs, and Effaceable / IONVRAM must still be
+    absent. After the load: SSH loss and alarm / no-go lines in the live kernel log end the run at once."""
+    bundle = e1_bundle_check(project)
     capture = latest_capture(project)
     record = json.loads((capture / 'capture.json').read_text())
+    expected = captured_sep_sha256(project)
+    require(expected and record.get('sep_sha256') == expected and sha256(capture / 'sep.img4') == expected,
+            'The capture\'s sepOS does not match the sepOS hash recorded at install capture (state.json); stopped.')
     folder = capture / f'run-{stamp()}'
     folder.mkdir()
     log = []
+    (folder / 'bundle.json').write_text(json.dumps(bundle, indent=2) + '\n')
 
     def note(name, text):
         (folder / f'{name}.txt').write_text(text)
         log.append(f'== {name}\n{text}')
 
-    with connect(project, port):
-        phone = Phone(project, port)
-        require_ios17(phone)
-        storage = phone.out('ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3; echo NVME_END; ls /dev/disk* 2>&1; mount')
-        note('storage-before', storage)
-        require('AppleEmbeddedNVMeController' not in storage and 'No such file' in storage,
-                'Storage is visible on this boot. The SEP test needs the iOS 17 "storage link" kernel test (no storage).')
-        sep = phone.out('ioreg -r -l -w0 -c AppleSEPManager | grep sep-booted')
-        require('No' in sep, 'The Secure Enclave is already marked booted; stopped.')
-        dt = phone.out('ioreg -p IODeviceTree -n xART -w0 | grep -c "o xART"')
-        require(dt.strip().startswith('1'), 'No xART devicetree node; stopped.')
-        uuid = re.search(r'"IOPlatformUUID" = "([0-9A-F-]+)"', phone.out('ioreg -rd1 -c IOPlatformExpertDevice -w0'))
-        require(uuid and f'{uuid.group(1)}.gl' == record['gl'], 'The host UUID does not match the captured gigalocker; stopped.')
-        say('Checks passed: iOS 17, no storage visible, SEP not started, UUID matches.', 'success')
-        phone.tmpfs('/mnt1', '64m')
-        phone.tmpfs('/mnt9', '64m')
-        phone.out('cp /usr/local/bin/plusra1n-dmesg /mnt1/ && chmod 755 /mnt1/plusra1n-dmesg')
-        phone.push(capture / 'sep.img4', 'cat > /mnt9/sep.img4')
-        phone.push(capture / 'xart-ram.dmg', 'cat > /mnt9/xart-ram.dmg')
-        require(phone.remote_sha256('/mnt9/sep.img4') == record['sep_sha256']
-                and phone.remote_sha256('/mnt9/xart-ram.dmg') == record['image_sha256'], 'Copies on the phone differ; stopped.')
-        note('hdik', phone.out('hdik -nomount /mnt9/xart-ram.dmg 2>&1; ls /dev/disk*', 120))
-        media = phone.out('ioreg -r -c IOMedia -w0 | grep "+-o" | sed "s/<class.*//"')
-        note('media', media)
-        require('NVMe' not in media and 'Apple disk image Media' in media, 'Unexpected disks after attaching the image; stopped.')
-        volumes = phone.out('for d in /dev/disk*s1; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util -p $d); done')
-        xart = [l.split()[0] for l in volumes.splitlines() if l.strip().endswith(' xART')]
-        require(len(xart) == 1, f'Expected one xART volume in the RAM image, found {len(xart)}.')
-        rc, mounted = phone.sh(f'mkdir -p /mnt7; mount_apfs {xart[0]} /mnt7 2>&1; mount | grep " on /mnt7 "')
-        note('mount', mounted)
-        require(' on /mnt7 ' in mounted and 'read-only' not in mounted,
-                'The RAM xART copy could not be mounted read-write (iOS 17 refuses it: known open issue, '
-                'REHOST.md "T2 run 1"). Stopped before starting the Secure Enclave; nothing else was done.')
-        gl = record['gl']
-        phone.out(f'chown 0:0 /mnt7/{gl}; chmod 600 /mnt7/{gl}')
-        confirm_action('All checks passed. Next: start the phone\'s own Secure Enclave software against the RAM copy of '
-                       'xART (RAM only; a hang or panic needs a force reset, a DFU restore is the worst case).', 'LOAD SEP')
-        init = phone.out('/usr/libexec/seputil --gigalocker-init 2>&1', 120)
-        note('gigalocker-init', init)
-        require('completed' in init.lower(), 'Gigalocker initialisation did not complete; stopped before loading. Force-reset the phone.')
-        note('load', phone.out('/usr/libexec/seputil --load /mnt9/sep.img4 2>&1 | head -8; echo LOAD_RETURNED', 180))
-        note('dmesg-after-load', phone.out('/mnt1/plusra1n-dmesg', 60))
-        watch = []
-        for second in range(5, watch_seconds + 1, 5):
-            time.sleep(5)
-            state = phone.out('ioreg -r -l -w0 -c AppleSEPManager | grep sep-booted; /usr/libexec/seputil --ping 2>&1 | head -1', 20)
-            watch.append(f'+{second}s ' + ' '.join(state.split()))
-            say(watch[-1])
-        note('watch', '\n'.join(watch))
-        note('securitymode', phone.out('/usr/libexec/seputil --securitymode 2>&1', 60))
-        note('drivers', phone.out('for c in AppleSEPManager AppleSEPKeyStore AppleSEPXART AppleCredentialManager; '
-                                  'do echo "== $c"; ioreg -r -c $c -w0 | head -4; done', 120))
-        note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
-        phone.pull(f'/mnt7/{gl}', folder / 'gl-after.bin')
-    changed = sha256(folder / 'gl-after.bin') != record['gl_sha256']
-    booted = any('Yes' in line for line in watch[-3:])
-    say(f'SEP test finished: sep-booted {"Yes" if booted else "No"} at the end; the RAM xART copy was '
-        f'{"changed by the SEP" if changed else "not changed"}. Logs: {folder}. Next: force-reset, boot the iOS 16.1 SSH '
-        "ramdisk and run 'ios17-test sep-verify'.", 'success' if booted else 'warning')
+    summary = {'mode': 'full', 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'sepos_sha256_prefix': expected[:12],
+               'kernel_raw_prefix': bundle['kernel_raw_sha256'][:12], 'devicetree_patches': bundle['devicetree_patches'],
+               'load_attempted': False, 'ssh_lost': False}
+    stream, watch, image_same = None, [], None
+    try:
+        with connect(project, port, clear_leftover=False):
+            phone = Phone(project, port)
+            try:
+                summary['b0'] = b0_checks(phone, note)
+                uuid = re.search(r'"IOPlatformUUID" = "([0-9A-F-]+)"',
+                                 phone.out('ioreg -rd1 -c IOPlatformExpertDevice -w0'))
+                require(uuid and f'{uuid.group(1)}.gl' == record['gl'],
+                        'The host UUID does not match the captured gigalocker; stopped.')
+                say('Checks passed: iOS 17 RAM boot, no storage / Effaceable / IONVRAM, SEP not started, UUID matches.',
+                    'success')
+                phone.tmpfs('/mnt1', '64m')
+                phone.tmpfs('/mnt9', '128m')
+                phone.out('cp /usr/local/bin/plusra1n-dmesg /mnt1/ && chmod 755 /mnt1/plusra1n-dmesg')
+                phone.push(capture / 'sep.img4', 'cat > /mnt9/sep.img4')
+                phone.push(capture / 'xart-ram.dmg', 'cat > /mnt9/xart-ram.dmg')
+                require(phone.remote_sha256('/mnt9/sep.img4') == expected
+                        and phone.remote_sha256('/mnt9/xart-ram.dmg') == record['image_sha256'],
+                        'Copies on the phone differ; stopped.')
+                before = phone.out('ls /dev/disk* 2>&1')
+                note('disks-before-attach', before)
+                require(not storage_problems(before),
+                        'Disk nodes exist (or "ls /dev/disk*" did not answer "No such file") before the RAM image is '
+                        'attached; stopped.')
+                attached = phone.out('hdik -nomount /mnt9/xart-ram.dmg 2>&1; echo HDIK_END; ls /dev/disk* 2>&1', 120)
+                note('hdik', attached)
+                hdik_out = attached.split('HDIK_END')[0]
+                require('not supported' not in attached and disk_nodes(attached),
+                        'hdik did not attach the RAM image: ' + hdik_out.strip()[-200:])
+                media = phone.out('ioreg -r -c IOMedia -w0 | grep "+-o" | sed "s/<class.*//"')
+                note('media', media)
+                require('NVMe' not in media and 'Apple disk image Media' in media,
+                        'Unexpected disks after attaching the image; stopped.')
+                volumes = phone.out('for d in /dev/disk*s1; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util '
+                                    '-p $d); done')
+                xart = [l.split()[0] for l in volumes.splitlines() if l.strip().endswith(' xART')]
+                require(len(xart) == 1, f'Expected one xART volume in the RAM image, found {len(xart)}.')
+                ram_disk_check(phone, xart[0], note)
+                rc, mounted = phone.sh(f'mkdir -p /mnt7; mount_apfs {xart[0]} /mnt7 2>&1; mount | grep " on /mnt7 "')
+                note('mount', mounted)
+                require(' on /mnt7 ' in mounted and 'read-only' not in mounted,
+                        'The RAM xART copy could not be mounted read-write (as in REHOST.md "T2 run 1": the cause of '
+                        'that EACCES is still open). Stopped before starting the Secure Enclave; nothing else was done.')
+                on_mnt7 = re.search(r'^(/dev/disk\S+) on /mnt7 ', mounted, re.M)
+                require(on_mnt7 and on_mnt7.group(1) == xart[0],
+                        f'/mnt7 is not the checked RAM xART volume ({mounted.strip()}); stopped.')
+                ram_disk_check(phone, on_mnt7.group(1), note)
+                probe_rc, probe = phone.sh('touch /mnt7/.plusra1n_rwtest && rm -f /mnt7/.plusra1n_rwtest && echo RW_OK')
+                note('write-probe', probe)
+                require(probe_rc == 0 and 'RW_OK' in probe,
+                        'The RAM xART volume is not writable; stopped before the Secure Enclave.')
+                gl = record['gl']
+                phone.out(f'chown 0:0 /mnt7/{gl}; chmod 600 /mnt7/{gl}')
+                stream = DmesgStream(phone, folder / 'dmesg-stream.raw')
+                stream.start()
+                print_owner_rules()
+                confirm_action('All checks passed (xART is the RAM image, writable, on the disk-image device; live kernel '
+                               'log running). Next: start the phone\'s own Secure Enclave software against the RAM copy of '
+                               'xART (RAM only; a hang or panic needs a force reset, a DFU restore is the worst case).',
+                               'LOAD SEP')
+                ram_disk_check(phone, xart[0], note)
+                held_checks(phone, note, 'effaceable-nvram-before-init')
+                mounts = phone.out('mount | grep -E " on /mnt[79] "', 30)
+                note('mounts-before-init', mounts)
+                now7 = re.search(r'^(/dev/disk\S+) on /mnt7 \(([^)]*)\)', mounts, re.M)
+                require(now7 and now7.group(1) == xart[0] and 'read-only' not in now7.group(2),
+                        f'/mnt7 is no longer the checked read-write RAM xART volume ({mounts.strip()}); stopped.')
+                require(re.search(r' on /mnt9 \(tmpfs', mounts), '/mnt9 is no longer a RAM tmpfs; stopped.')
+                early = live_stop(stream)
+                require(not early, f'The live kernel log shows {early}; stopped before the Secure Enclave.')
+                summary['load_attempted'] = True
+                rc, init, lost = run_watched(phone, '/usr/libexec/seputil --gigalocker-init 2>&1', 120, stream)
+                note('gigalocker-init', f'rc={rc}\n{init}')
+                if lost or phone_gone(rc):
+                    ssh_lost_now(summary, already_said=lost)
+                else:
+                    require('completed' in init.lower(), 'Gigalocker initialisation did not complete; stopped before '
+                            'loading. Photograph the screen, then force reset (Side + Home ~10 s).')
+                    loaded(phone, stream, summary, note, load_timeout)
+                if not summary['ssh_lost']:
+                    watch = watch_sep(phone, stream, watch_seconds, SEP_POLL + '; /usr/libexec/seputil --ping 2>&1 | '
+                                      'head -1', summary)
+                    note('watch', '\n'.join(watch))
+                if not summary['ssh_lost'] and not summary.get('live_stop'):
+                    note('securitymode', phone.out('/usr/libexec/seputil --securitymode 2>&1', 60))
+                    note('drivers', phone.out('for c in AppleSEPManager AppleSEPKeyStore AppleSEPXART '
+                                              'AppleCredentialManager; do echo "== $c"; ioreg -r -c $c -w0 | head -4; '
+                                              'done', 120))
+                    note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
+                    phone.pull(f'/mnt7/{gl}', folder / 'gl-after.bin')
+                    image_same = phone.remote_sha256('/mnt9/xart-ram.dmg') == record['image_sha256']
+            finally:
+                if stream:
+                    stream.stop(remote=not summary['ssh_lost'])
+                    (folder / 'dmesg-stream.txt').write_text('\n'.join(stream.lines()) + '\n')
+    except PortError as error:
+        summary['stopped'] = str(error)
+        interrupted_after_load(summary)
+        raise
+    except BaseException:
+        interrupted_after_load(summary)
+        raise
+    finally:
+        stream_text = (folder / 'dmesg-stream.txt').read_text() if (folder / 'dmesg-stream.txt').is_file() else ''
+        summary.update(classify_sep_log(stream_text + '\n' + '\n'.join(log)))
+        after = folder / 'gl-after.bin'
+        summary.update(sep_booted_at_end=any('= Yes' in line for line in watch[-3:]), watch=watch[-5:],
+                       ram_gl_changed=(sha256(after) != record['gl_sha256']) if after.is_file() else None,
+                       pushed_image_unchanged=image_same)
+        (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+    booted = summary['sep_booted_at_end']
+    changed = summary['ram_gl_changed']
+    say(f'SEP test finished: verdict {summary["verdict"].upper()}; sep-booted {"Yes" if booted else "No"} at the end; '
+        + ('SSH was lost; ' if summary['ssh_lost'] else '')
+        + ('stopped on ' + summary['live_stop'] + '; ' if summary.get('live_stop') else '')
+        + 'the RAM xART copy was ' + {True: 'changed by the SEP', False: 'not changed', None: 'not read back'}[changed]
+        + '; the pushed image ' + {True: 'is unchanged', False: 'CHANGED', None: 'was not re-checked'}[image_same]
+        + f'. Logs: {folder}. Now: photograph the screen if it shows a panic, then force reset (Side + Home ~10 s). Next boot '
+        "(iOS 16.1 SSH ramdisk + 'ios17-test sep-verify') only when asked.", 'success' if booted else 'warning')
+    return summary
 
 
 def sep_verify(project: Project, port=2222):
     """Boot C (iOS 16.1 SSH ramdisk, read-only): the real xART gigalocker and NVRAM must be unchanged since the capture."""
     capture = latest_capture(project)
     record = json.loads((capture / 'capture.json').read_text())
-    with connect(project, port):
+    with connect(project, port, clear_leftover=False):
         phone = Phone(project, port)
         require_ios16_ramdisk(phone)
         mount_xart_preboot_readonly(phone)
@@ -594,11 +683,575 @@ def sep_verify(project: Project, port=2222):
     require(same_gl and same_nvram, 'Something on storage changed since the capture; keep the logs and stop.')
 
 
+# ------------------------------------------------------------------------------------ SEP: shared checks and log tools
+
+# The E1 "storage link" kernel (ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400 --charging
+# --pcie e1): raw sha256 after the 2026-12-04 R2 slot move (REHOST.md "T2 run 1" and the 2026-12-06 kernel-build check).
+# SEP_TEST_PLAN.md still names the older 6d3a52ce. Only this 12-hex prefix is recorded anywhere; pin it in full once the
+# morning rebuild prints the whole hash.
+E1_LINK_RAW = '70dde81a7d25'
+# What the kernel-swap bundle's boot-args must keep (ios17-sep-investigation.md "Next experiment": never the H7
+# panic-reboot set). The iBEC patch IB17-2 overwrites "keepsyms=1 panic=0" in place, so only these are checked at runtime.
+E1_BOOT_ARGS = ('rd=md0', 'wdt=-1', 'panic-wait-forever=1')
+NOSEP_DT = 'NOSEP-1_hide_sep_from_mobilegestalt'
+# seputil's output goes to a tmpfs file, not a pipe: `| head` could SIGPIPE seputil mid-load, and LOAD_RC is seputil's own.
+SEP_LOAD = ('/usr/libexec/seputil --load /mnt9/sep.img4 > /mnt1/load.txt 2>&1; echo "LOAD_RC=$?"; head -40 /mnt1/load.txt; '
+            'echo LOAD_RETURNED')
+# The manager node only (-d1): sep-booted is AppleSEPManager's own property (2026-12-06 B-sep-before.txt); no subtree dump.
+SEP_POLL = 'ioreg -r -d1 -w0 -c AppleSEPManager | grep sep-booted'
+STORAGE_PROBE = 'ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3; echo NVME_END; ls /dev/disk* 2>&1; mount'
+# Ends by itself (about 15 min at most) or when the stop file appears; cpus=1, so twice a second, 300 lines per read.
+DMESG_LOOP = ('n=0; while [ $n -lt 1800 ] && [ ! -e {stop} ]; do /mnt1/plusra1n-dmesg | tail -300; echo -----; '
+              'sleep 0.5; n=$((n+1)); done')
+SSH_LOST = 'SSH LOST. Photograph the screen now, then force reset within about 60 s (Side + Home ~10 s).'
+
+# Kernel log strings (ios17-sep-investigation.md "Expected signal"; SEP_TEST_PLAN.md sections 6-7).
+# In boot order (kernel strings in the k57 kernel.raw). Only "SEP/OS is alive" is a go: the earlier ones are printed before
+# BootTmmManifest / IMG4 can still fail, and every "SEP Boot Failure: ..." is a panic string that shows on the screen,
+# not in the streamed log.
+SEP_GO = ('SEP accepted Tz0', 'SEP booting', 'SEP accepted TMM manifest', 'SEP accepted patches', 'SEP accepted IMG4',
+          'starting trace boot timer', 'SEP/OS is alive')
+SEP_NO_GO = (('SEP ROM timeout', r'SEP ROM timeout'), ('SEP Boot Failure', r'SEP Boot Failure'),
+             ('SEP/OS failed at stage', r'SEP/OS failed to \S+ at stage \d+'),
+             ('SEP bootstrap failed', r'SEP bootstrap failed'),
+             ('BootTmmManifest failed', r'BootTmmManifest failed'), ('epoch assert', r'EPOCH_COUNT\s*=='),
+             ('bncn error', r'(?i)bncn.*(?:error|fail|assert)|(?:error|fail|assert).*bncn'))
+SEP_MANIFEST = ('Sending MANIFEST', 'Error return on MANIFEST', 'Timeout on MANIFEST', 'SEP Panic', 'AppleSEPManager panic for')
+SEP_ALARMS = r'Detected oblit-inprogress|AppleEmbeddedNVMe|IONVMe|NANDStatus|AppleEffaceable|nvmefwupdater|newfs|fsck_apfs'
+
+
+def disk_nodes(text: str) -> list:
+    """BSD disk names (disk0, disk1s1, ...) named anywhere in `ls /dev/disk*` / `mount` output."""
+    return sorted(set(re.findall(r'/dev/(disk\d+(?:s\d+)*)', text)))
+
+
+def storage_problems(text: str) -> list:
+    """Output of STORAGE_PROBE -> what shows storage is reachable (empty list = none, as on the E1 kernel)."""
+    problems = []
+    if re.search(r'AppleEmbeddedNVMe|IONVMe', text):
+        problems.append('an NVMe controller is attached')
+    if disk_nodes(text):
+        problems.append('disk nodes exist: ' + ', '.join(disk_nodes(text)))
+    if 'No such file' not in text:
+        problems.append('"ls /dev/disk*" did not answer "No such file"')
+    return problems
+
+
+def b0_checks(phone, note) -> dict:
+    """Phase B0 (SEP_TEST_PLAN.md steps 12-15, abort rules section 7), read-only: an iOS 17 RAM boot with the E1 boot
+    arguments, no storage, no Effaceable, no IONVRAM resource, the SEP not started, one xART devicetree node."""
+    require_ios17(phone)
+    args = phone.out('sysctl -n kern.bootargs', 30)
+    note('bootargs', args)
+    missing = [a for a in E1_BOOT_ARGS if a not in args.split()]
+    require(not missing, f'The booted kernel arguments lack {" ".join(missing)} (not the E1 kernel-swap bundle); stopped.')
+    storage = phone.out(STORAGE_PROBE)
+    note('storage-before', storage)
+    problems = storage_problems(storage)
+    require(not problems, f'Storage is visible on this boot ({"; ".join(problems)}). The SEP test needs the iOS 17 '
+            '"storage link" (E1) kernel: nothing ran; force-reset.')
+    held_checks(phone, note)
+    sep = phone.out('ioreg -r -d1 -w0 -c AppleSEPManager | grep -E "sep-booted|class"')
+    note('sep-before', sep)
+    booted = re.findall(r'"sep-booted" = (\w+)', sep)
+    require(booted == ['No'], f'The Secure Enclave is not in the expected not-booted state ({booted or "no answer"}); stopped.')
+    dt = phone.out('ioreg -p IODeviceTree -n xART -w0 | grep -c "o xART"').strip()
+    require(dt == '1', f'Expected exactly one xART devicetree node, found {dt or "none"}; stopped.')
+    dt_info = phone.out('ioreg -p IODeviceTree -r -d1 -n iop-sep-nub -w0 | grep -E "rsepfirmware|sepfw"; '
+                        'ioreg -p IODeviceTree -r -d1 -n chosen -w0 | grep -E "protected-data-access|sepfw-load-at-boot"; '
+                        'echo NSP=$(ioreg -p IODeviceTree -n nsp -w0 | grep -c "o nsp")')
+    note('sep-dt', dt_info)
+    return {'bootargs': 'E1', 'storage': 'none', 'effaceable': 'none', 'ionvram': 'not published', 'sep_booted': 'No',
+            'xart_dt_node': 1, 'dt_sep_node_renamed_nsp': 'NSP=1' in dt_info.replace(' ', '')}
+
+
+def held_checks(phone, note, name='effaceable-nvram'):
+    """No Effaceable storage class and no published IONVRAM resource (ioreg must be seen answering)."""
+    held = phone.out('for c in AppleEffaceableStorage AppleEffaceableBlockDevice; do ioreg -r -c $c -w0 | head -2; done; '
+                     'echo EFF_END; ioreg -rd1 -c IOResources -w0', 60)
+    note(name, held)
+    require('IOResources' in held, 'Could not read IOResources; stopped.')
+    require('AppleEffaceable' not in held.split('EFF_END')[0], 'Effaceable storage is published on this boot; stopped.')
+    require(not re.search(r'"IONVRAM"\s*=', held), 'The IONVRAM resource is published (NVRAM has a backing store on this '
+            'boot); stopped.')
+
+
+def ram_disk_check(phone, device: str, note):
+    """Owner rule for any SEP step that can write: `device` must be a volume of the RAM disk image (an IOHDIXController
+    descendant) and every /dev/disk* node on the phone must belong to that image. On E1 no storage node exists, so the
+    image itself becomes disk0 (2026-12-06 B-hdik.txt): the proof is membership in the disk-image tree, not the number."""
+    require(re.fullmatch(r'/dev/disk\d+s\d+', device or ''), f'{device!r} is not a volume node of the RAM image; stopped.')
+    text = phone.out('ls /dev/disk* 2>&1; echo HDIX_BEGIN; ioreg -r -c IOHDIXController -l -w0 | grep "BSD Name"; '
+                     'echo HDIX_END; ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3', 60)
+    note('ram-disk-check', text)
+    nodes_part, _, rest = text.partition('HDIX_BEGIN')
+    image_part, _, nvme_part = rest.partition('HDIX_END')
+    image = set(re.findall(r'"BSD Name" = "(disk\d+(?:s\d+)*)"', image_part))
+    nodes = set(disk_nodes(nodes_part))
+    require(image, 'No disk-image device (IOHDIXController) is attached; stopped before the Secure Enclave.')
+    require(device[len('/dev/'):] in image, f'{device} is not on the RAM disk image; stopped before the Secure Enclave.')
+    require(nodes <= image, f'Disk nodes that are not the RAM image exist ({", ".join(sorted(nodes - image))}); '
+            'stopped before the Secure Enclave.')
+    require('AppleEmbeddedNVMeController' not in nvme_part, 'An NVMe controller is attached; stopped.')
+
+
+def e1_bundle_check(project: Project) -> dict:
+    """Mac side: the kernel-swap bundle the phone booted is the E1 storage-link kernel (receipt kernel raw), its files
+    still match its receipt, its boot-args keep the E1 set, and the last recorded SSH-ramdisk boot used it after it was
+    built. Nothing touches the phone."""
+    from .sshrd import kernel_swap_folder
+    board = project.target.split('-')[0]
+    kernel_target = f'{board}-21H461'
+    folder = kernel_swap_folder(project, kernel_target)
+    receipt_file = folder / 'receipt.json'
+    require(receipt_file.is_file(), f'No iOS 17 kernel-swap bundle for {board} yet. Build the E1 storage-link kernel and '
+            'its bundle first (see the morning commands).')
+    receipt = json.loads(receipt_file.read_text())
+    raw = receipt.get('kernel_raw_sha256') or ''
+    require(raw.startswith(E1_LINK_RAW), f'The kernel-swap bundle carries kernel {raw[:12] or "?"}…, not the E1 storage-link '
+            f'kernel {E1_LINK_RAW}…. Rebuild: ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400 '
+            '--charging --pcie e1, then build ios16-sshrd --kernel-from ' + kernel_target + ' --replace. If the rebuilt '
+            'raw differs, stop and find out why before any boot.')
+    require(str(receipt.get('userland')) == '17', 'The kernel-swap bundle is not the iOS 17 userland one; stopped.')
+    shipped = ((receipt.get('images') or {}).get('kernelcache.img4') or {}).get('sha256')
+    require(shipped and (folder / 'kernelcache.img4').is_file() and sha256(folder / 'kernelcache.img4') == shipped,
+            'The bundle\'s kernelcache.img4 does not match its receipt; stopped.')
+    args = (receipt.get('boot_args') or '').split()
+    require(all(a in args for a in E1_BOOT_ARGS), f'The bundle\'s boot-args lack {E1_BOOT_ARGS}; stopped.')
+    stages = project.read_state().get('stages', {})
+    boot, build = stages.get('boot-ios16-sshrd') or {}, stages.get(f'build-ios16-sshrd-kernel-{kernel_target}') or {}
+    require(boot.get('kernel_from') == kernel_target and boot.get('at'),
+            'The last recorded SSH-ramdisk boot was not the iOS 17 kernel-swap bundle. Boot it with '
+            f'"boot ios16-sshrd --kernel-from {kernel_target}" first.')
+    require(build.get('at') and _when(boot['at']) >= _when(build['at']),
+            'The kernel-swap bundle was rebuilt after the last boot, so the phone may be running an older kernel; stopped.')
+    patches = list(receipt.get('devicetree_patches') or [])
+    return {'kernel_raw_sha256': raw, 'kernelcache_img4_sha256': shipped, 'boot_args': receipt.get('boot_args'),
+            'devicetree_patches': patches, 'nosep_dt': NOSEP_DT in patches, 'booted_at': boot['at'], 'built_at': build['at']}
+
+
+def _when(text: str):
+    from datetime import datetime, timezone
+    value = datetime.fromisoformat(str(text).replace('Z', '+00:00'))
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+class DmesgStream:
+    """The live kernel log (SEP_TEST_PLAN.md step 20): plusra1n-dmesg is a one-shot read of the log buffer, so it is
+    looped on the phone and streamed to a Mac file, started (and seen working) before the load."""
+
+    def __init__(self, phone, raw: Path):
+        self.phone, self.raw, self.process = phone, raw, None
+        self.stop_file = f'/mnt1/dmesg.stop.{os.getpid()}.{int(time.time())}'   # new per run: no rm on the phone
+
+    def start(self, wait=20):
+        self.process = self.phone.stream(DMESG_LOOP.format(stop=self.stop_file), self.raw)
+        deadline = time.monotonic() + wait
+        while time.monotonic() < deadline:
+            text = self.raw.read_text(errors='replace') if self.raw.is_file() else ''
+            if '-----' in text and any(l.strip() and l != '-----' for l in text.splitlines()):
+                say('Live kernel log running (Mac file: ' + self.raw.name + ').', 'success')
+                return
+            if self.process.poll() is not None:
+                break
+            time.sleep(0.5)
+        self.stop()
+        raise PortError('The live kernel log did not start (no output from /mnt1/plusra1n-dmesg); stopped before the '
+                        'Secure Enclave load.')
+
+    def stop(self, remote=True):
+        """End the phone-side loop (stop file in tmpfs; skipped when SSH is lost) and our own local ssh process group."""
+        if self.process is None:
+            return
+        if remote:
+            try:
+                self.phone.sh(f': > {self.stop_file}', 10)
+            except PortError:
+                pass
+        if self.process.poll() is not None:
+            return
+        pid = getattr(self.process, 'pid', None)
+        try:
+            own_group = isinstance(pid, int) and os.getpgid(pid) == pid   # started with start_new_session=True
+        except OSError:
+            own_group = False
+
+        def signal_it(number, fallback):
+            if own_group:
+                try:
+                    os.killpg(pid, number)
+                except ProcessLookupError:
+                    pass
+            else:
+                fallback()
+
+        signal_it(signal.SIGTERM, self.process.terminate)
+        try:
+            self.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            signal_it(signal.SIGKILL, self.process.kill)
+            self.process.wait(timeout=5)
+
+    def dead(self) -> bool:
+        return self.process is not None and self.process.poll() is not None
+
+    def lines(self) -> list:
+        """Each line once, separators dropped (awk '$0 != "-----" && !seen[$0]++')."""
+        text = self.raw.read_text(errors='replace') if self.raw.is_file() else ''
+        seen, out = set(), []
+        for line in text.splitlines():
+            if line != '-----' and line not in seen:
+                seen.add(line)
+                out.append(line)
+        return out
+
+
+def classify_sep_log(text: str) -> dict:
+    """Go / partial / no-go / inconclusive from the kernel log (ios17-sep-investigation.md "Expected signal"). Go: "SEP/OS
+    is alive". Partial: earlier boot lines only (Tz0, booting, TMM manifest, IMG4, ...): the SEP started but the panic
+    photo decides. No-go: a ROM timeout, boot failure, failed stage, bootstrap failure, BootTmmManifest, epoch or bncn
+    error. Silence is inconclusive, never no-go. A MANIFEST error/panic after alive is the expected end of a
+    handshake-only run (no gigalocker)."""
+    lines = text.splitlines()
+
+    def hits(pattern, literal=True):
+        return [l.strip()[:240] for l in lines if (pattern in l if literal else re.search(pattern, l))][:5]
+
+    evidence = {}
+    reached = []
+    for marker in SEP_GO:
+        found = hits(marker)
+        if found:
+            reached.append(marker)
+            evidence[marker] = found
+    no_go = []
+    for name, pattern in SEP_NO_GO:
+        found = hits(pattern, literal=False)
+        if found:
+            no_go.append(name)
+            evidence[name] = found
+    manifest = [l for marker in SEP_MANIFEST for l in hits(marker)]
+    waits = [name for name in ('IODTNVRAM', 'IONVRAM')
+             if f'Waiting for {name}' in text and f'Got {name} OK' not in text]
+    verdict = ('no-go' if no_go else 'go' if 'SEP/OS is alive' in reached else 'partial' if reached
+               else 'inconclusive')
+    return {'verdict': verdict, 'reached': reached, 'last_stage': reached[-1] if reached else None,
+            'alive': 'SEP/OS is alive' in reached, 'no_go': no_go,
+            'manifest': manifest[:10], 'gigalocker_panic': 'Failed to initialize Gigalocker' in text,
+            'nvram_waits_unmatched': waits, 'alarms': hits(SEP_ALARMS, literal=False), 'evidence': evidence,
+            'log_lines': len([l for l in lines if l.strip()])}
+
+
+def print_owner_rules():
+    for line in ('Stay with the phone for the whole run: wdt=-1 is set and the battery helper does not run, so a hung '
+                 'phone will NOT reset by itself.',
+                 'If a panic screen appears (green with text, or yellow), PHOTOGRAPH it: the photo is the main result.',
+                 'If USB or SSH is lost, force reset within about 60 s: hold Side + Home until the screen goes off (~10 s).',
+                 'Touch the phone now and then: warm (about 40 °C) or getting warmer = unplug at the phone and force reset.',
+                 'Do not put the phone into DFU for another boot until you have been asked.'):
+        say('  ' + line, 'warning')
+
+
+def phone_gone(rc) -> bool:
+    """Phone.sh status of a command that never answered (124: our timeout; 255: ssh gave up / no __RC)."""
+    return rc in (124, 255)
+
+
+def ssh_lost_now(summary: dict, already_said=False):
+    summary['ssh_lost'] = True
+    if not already_said:
+        say(SSH_LOST, 'error')
+
+
+def interrupted_after_load(summary: dict):
+    if summary.get('load_attempted'):
+        say('Run interrupted after the Secure Enclave step: photograph the screen, then force reset (Side + Home ~10 s).',
+            'error')
+
+
+def live_stop(stream):
+    """SEP_TEST_PLAN.md "stop at once" (abort rules): the first alarm (oblit-inprogress, NVMe / NAND / Effaceable,
+    firmware update, format) or no-go line already in the live kernel log, or None."""
+    if stream is None:
+        return None
+    live = classify_sep_log('\n'.join(stream.lines()))
+    if live['alarms']:
+        return 'alarm line: ' + live['alarms'][0]
+    if live['no_go']:
+        return 'no-go line: ' + live['evidence'][live['no_go'][0]][0]
+    return None
+
+
+def run_watched(phone, command: str, timeout: int, stream) -> tuple:
+    """(rc, output, lost) of one blocking phone command, while watching the live-log ssh (ServerAliveInterval 5 x 2, so
+    it ends about 10-15 s after the phone stops answering). If that ssh ends and a quick `echo ok` gets no answer, SSH
+    LOST is said at once and this returns without waiting for the command's own timeout."""
+    result = {}
+
+    def work():
+        try:
+            result['answer'] = phone.sh(command, timeout)
+        except BaseException as error:  # handed to the caller below
+            result['error'] = error
+
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    checked = False
+    while worker.is_alive():
+        worker.join(1)
+        if worker.is_alive() and not checked and stream is not None and stream.dead():
+            checked = True
+            if phone_gone(phone.sh('echo ok', 8)[0]):
+                say(SSH_LOST, 'error')
+                return 255, '', True
+    if 'error' in result:
+        raise result['error']
+    rc, text = result['answer']
+    return rc, text, False
+
+
+def loaded(phone, stream, summary: dict, note, load_timeout: int):
+    """`seputil --load` (SEP_LOAD) under run_watched, then an `echo ok` check; SSH loss is said at once and ends the run.
+    Only if the phone still answers: one quick kernel-log snapshot."""
+    say("Loading the Secure Enclave now: watch the phone's screen.", 'warning')
+    rc, text, lost = run_watched(phone, SEP_LOAD, load_timeout, stream)
+    note('load', f'rc={rc}\n{text}')
+    found = re.search(r'LOAD_RC=(\d+)', text)
+    summary.update(ssh_rc=rc, load_rc=int(found.group(1)) if found else None, load_timed_out=rc == 124,
+                   load_returned='LOAD_RETURNED' in text)
+    if lost or phone_gone(rc) or 'LOAD_RETURNED' not in text or phone_gone(phone.sh('echo ok', 8)[0]):
+        ssh_lost_now(summary, already_said=lost)
+        return
+    note('dmesg-after-load', phone.out('/mnt1/plusra1n-dmesg', 15))
+
+
+def watch_sep(phone, stream, watch_seconds: int, poll: str, summary: dict) -> list:
+    """Poll every 5 s for `watch_seconds`. Ends at once on: an alarm or no-go line in the live log (summary live_stop),
+    two polls in a row with no answer, or the live-log ssh ending with the phone not answering `echo ok` (ssh_lost)."""
+    watch, misses, stream_checked = [], 0, False
+    for second in range(5, watch_seconds + 1, 5):
+        time.sleep(5)
+        if stream is not None and stream.dead() and not stream_checked:
+            stream_checked = True
+            if phone_gone(phone.sh('echo ok', 8)[0]):
+                watch.append(f'+{second}s (live kernel log ended and the phone does not answer)')
+                ssh_lost_now(summary)
+                break
+        rc, state = phone.sh(poll, 10)
+        misses = misses + 1 if phone_gone(rc) else 0
+        watch.append(f'+{second}s ' + (' '.join(state.split()) or f'(no answer, rc {rc})'))
+        say(watch[-1])
+        stop = live_stop(stream)
+        if stop:
+            summary['live_stop'] = stop
+            say(f'STOP: {stop}. Photograph the screen, then force reset now (Side + Home ~10 s).', 'error')
+            break
+        if misses >= 2:
+            ssh_lost_now(summary)
+            break
+    return watch
+
+
+# --------------------------------------------------------------------------------- SEP: handshake-only (no xART) run
+
+FIRMWARE_TOOLS = r'nvmefwupdater|orionmicroupdate|TiSerialFlasher|usbcfwflasher|update_mcdp29xx'
+HANDSHAKE_FORBIDDEN = (
+    (r'seputil(?!\s+--load\s+/mnt9/sep\.img4\s)', 'seputil may only run --load /mnt9/sep.img4'),
+    (r'(?i)gigalocker', 'no gigalocker step in the handshake run'),
+    (r'\b(?:nvram|hdik|hdiutil|mount_apfs|umount|newfs\w*|fsck\w*|asr|keybagd|dd|rm|mv|ln|touch|tee|chown|chflags|'
+     r'diskutil|bless|launchctl|reboot|halt|shutdown|kill|pkill|killall)\b', 'a command that can write, mount or kill'),
+    (FIRMWARE_TOOLS, 'a firmware tool'),
+    (r'\bmount\s+-', 'mount with options'),
+    (r'\bmount\b(?!\s*(?:\||;|&|$|\)))', 'mount of a device'),
+    (r'\bmount_(?!tmpfs\b)\w+', 'a mount tool'),
+    (r'\bsysctl\s+(?:-w|\S+=)', 'a sysctl write'),
+    # Each lookahead runs to the end of the simple command, so a second argument cannot slip through.
+    (r'\bmount_tmpfs\b(?!\s+-s\s+\d+m\s+/mnt[19]\s*(?:;|&&|\|\||$))', 'mount_tmpfs other than /mnt1 or /mnt9'),
+    (r'\bmkdir\b(?!\s+-p\s+/mnt[19]\s*(?:;|&&|\|\||$))', 'mkdir other than /mnt1 or /mnt9'),
+    (r'\bcp\b(?!\s+/usr/local/bin/plusra1n-dmesg\s+/mnt1/\s*(?:;|&&|\|\||$))', 'cp other than plusra1n-dmesg into /mnt1'),
+    (r'\bchmod\b(?!\s+755\s+/mnt1/plusra1n-dmesg\s*(?:;|&&|\|\||$))', 'chmod other than /mnt1/plusra1n-dmesg'),
+)
+
+
+def handshake_refusal(command: str):
+    """Why `command` may not be sent in the handshake run, or None. Enforces SEP_TEST_PLAN.md's never-run list and the
+    owner's no-write rule: only reads, RAM tmpfs at /mnt1 and /mnt9, and `seputil --load` of the pushed sepOS."""
+    for pattern, reason in HANDSHAKE_FORBIDDEN:
+        if re.search(pattern, command):
+            return reason
+    for segment in re.findall(r'\bioreg\b[^|;&]*', command):
+        flags = re.findall(r'(?:^|\s)-(\w+)', segment[len('ioreg'):])
+        if any('l' in f for f in flags) and not (any('r' in f for f in flags) and re.search(r'\s-[cn]\s', segment)):
+            return 'an ioreg -l dump (only -r with -c or -n may show properties)'
+    for target in re.findall(r'>{1,2}\s*([^\s;|&)]*)', command):
+        if '..' in target or not (target == '' or target.startswith(('/mnt1/', '/mnt9/')) or target == '/dev/null'):
+            return f'a redirect to {target}'
+    return None
+
+
+class HandshakePhone:
+    """A Phone whose every command passes handshake_refusal() first (and is kept in .sent)."""
+
+    def __init__(self, phone):
+        self.phone, self.sent = phone, []
+
+    def _check(self, command: str):
+        reason = handshake_refusal(command)
+        require(reason is None, f'Refused to send to the phone in the handshake run ({reason}): {command}')
+        self.sent.append(command)
+
+    def out(self, command: str, timeout=120) -> str:
+        self._check(command)
+        return self.phone.out(command, timeout)
+
+    def sh(self, command: str, timeout=120) -> tuple:
+        self._check(command)
+        return self.phone.sh(command, timeout)
+
+    def push(self, local: Path, remote_command: str, timeout=900):
+        self._check(remote_command)
+        return self.phone.push(local, remote_command, timeout)
+
+    def remote_sha256(self, remote_path: str) -> str:
+        self._check('cat ' + shlex.quote(remote_path))
+        return self.phone.remote_sha256(remote_path)
+
+    def stream(self, command: str, local: Path):
+        self._check(command)
+        return self.phone.stream(command, local)
+
+    darwin_major = Phone.darwin_major
+    tmpfs = Phone.tmpfs
+
+
+def handshake_sepos(project: Project) -> tuple:
+    """(file, sha256, origin) of the phone's own Preboot sepOS for the load: the latest sep-capture copy, else the stock
+    copy captured at install time (work/targets/<board>-*/devices/*/stock/sep-firmware.img4). Either must hash to the
+    sepOS sha256 recorded at capture (state.json); never the bundle's iBoot-sent sep.img4 (a different file)."""
+    expected = captured_sep_sha256(project)
+    require(expected, 'No recorded sepOS hash for this board (state.json stages.capture.sep_hashes); stopped.')
+    for capture in sorted(sep_dir(project).glob('capture-*'), reverse=True):
+        if (capture / 'capture.json').is_file() and (capture / 'sep.img4').is_file():
+            record = json.loads((capture / 'capture.json').read_text())
+            require(record.get('sep_sha256') == expected and sha256(capture / 'sep.img4') == expected,
+                    f'The latest capture\'s sepOS does not match the recorded {expected[:12]}…; stopped.')
+            return capture / 'sep.img4', expected, 'capture'
+    board = project.target.split('-')[0]
+    for path in sorted(project.root.glob(f'work/targets/{board}-*/devices/*/stock/sep-firmware.img4')):
+        if sha256(path) == expected:
+            return path, expected, 'stock'
+    raise PortError(f'No sepOS copy matching the recorded {expected[:12]}… (no sep-capture and no matching stock copy). '
+                    "Run 'ios17-test sep-capture' on the iOS 16.1 SSH ramdisk first.")
+
+
+def sep_handshake(project: Project, port=2222, watch_seconds=120, load_timeout=90):
+    """Boot B, handshake-only (ios17-sep-investigation.md "Step 1"): on the E1 storage-link iOS 17 boot, with no xART at
+    all, load the phone's own sepOS with `seputil --load` only and record whether it boots (Tz0 / IMG4 / alive) under the
+    iOS 17 kernel. Expected end: an error or panic at MANIFEST (no gigalocker exists). No image is attached, nothing is
+    mounted but RAM tmpfs, no gigalocker-init, no other seputil option, no NVRAM command."""
+    bundle = e1_bundle_check(project)
+    source, sep_sha, origin = handshake_sepos(project)
+    folder = sep_dir(project) / f'handshake-{stamp()}'
+    folder.mkdir(parents=True)
+    log = []
+
+    def note(name, text):
+        (folder / f'{name}.txt').write_text(text)
+        log.append(f'== {name}\n{text}')
+
+    summary = {'mode': 'handshake', 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'sepos_origin': origin,
+               'sepos_sha256_prefix': sep_sha[:12], 'kernel_raw_prefix': bundle['kernel_raw_sha256'][:12],
+               'devicetree_patches': bundle['devicetree_patches'], 'load_attempted': False, 'ssh_lost': False}
+    say(f'E1 bundle checked (kernel {E1_LINK_RAW}…, booted after it was built); sepOS {sep_sha[:12]}… from the {origin} '
+        'copy.', 'success')
+    if bundle['nosep_dt']:
+        say(f'Note: this bundle renames the devicetree SEP node ({NOSEP_DT}). AppleSEPManager still matches the nub, but '
+            'that rename is a second variable besides the kernel; recorded in the summary.', 'warning')
+    stream, watch = None, []
+    try:
+        with connect(project, port, clear_leftover=False):
+            phone = HandshakePhone(Phone(project, port))
+            try:
+                summary['b0'] = b0_checks(phone, note)
+                say('B0 passed: iOS 17 RAM boot with E1 arguments, no storage / Effaceable / IONVRAM, SEP not started.',
+                    'success')
+                phone.tmpfs('/mnt1', '64m')
+                phone.tmpfs('/mnt9', '64m')
+                phone.out('cp /usr/local/bin/plusra1n-dmesg /mnt1/ && chmod 755 /mnt1/plusra1n-dmesg')
+                require(phone.out('/mnt1/plusra1n-dmesg | tail -3', 30).strip(), 'plusra1n-dmesg printed nothing; stopped.')
+                phone.push(source, 'cat > /mnt9/sep.img4')
+                require(phone.remote_sha256('/mnt9/sep.img4') == sep_sha, 'The sepOS copy on the phone differs; stopped.')
+                note('dmesg-before', phone.out('/mnt1/plusra1n-dmesg', 60))
+                stream = DmesgStream(phone, folder / 'dmesg-stream.raw')
+                stream.start()
+                print_owner_rules()
+                confirm_action('All checks passed and the live kernel log is running. Next: load the phone\'s own Secure '
+                               'Enclave software with "seputil --load" only (RAM only: no xART, no gigalocker). Expected: '
+                               'the SEP boots, then an error or panic at MANIFEST. A hang or panic needs a force reset; a '
+                               'DFU restore is the worst case.', 'LOAD SEP')
+                last = phone.out(STORAGE_PROBE)
+                note('storage-before-load', last)
+                require(not storage_problems(last), 'Storage appeared since the checks; stopped before the load.')
+                held_checks(phone, note, 'effaceable-nvram-before-load')
+                early = live_stop(stream)
+                require(not early, f'The live kernel log shows {early}; stopped before the load.')
+                summary['load_attempted'] = True
+                loaded(phone, stream, summary, note, load_timeout)
+                if not summary['ssh_lost']:
+                    watch = watch_sep(phone, stream, watch_seconds, SEP_POLL, summary)
+                note('watch', '\n'.join(watch))
+                if not summary['ssh_lost'] and not summary.get('live_stop'):
+                    note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
+            finally:
+                if stream:
+                    stream.stop(remote=not summary['ssh_lost'])
+                    (folder / 'dmesg-stream.txt').write_text('\n'.join(stream.lines()) + '\n')
+                summary['commands_sent'] = len(phone.sent)
+    except PortError as error:
+        summary['stopped'] = str(error)
+        interrupted_after_load(summary)
+        raise
+    except BaseException:
+        interrupted_after_load(summary)
+        raise
+    finally:
+        stream_text = (folder / 'dmesg-stream.txt').read_text() if (folder / 'dmesg-stream.txt').is_file() else ''
+        summary.update(classify_sep_log(stream_text + '\n' + '\n'.join(log)))
+        summary.update(sep_booted_at_end=any('= Yes' in line for line in watch[-3:]), watch=watch[-5:])
+        (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+    verdict = summary['verdict']
+    say(f'Handshake verdict: {verdict.upper()}. Reached: {", ".join(summary["reached"]) or "none"}'
+        + (f'; no-go: {", ".join(summary["no_go"])}' if summary['no_go'] else '')
+        + (f'; MANIFEST lines: {len(summary["manifest"])}' if summary['manifest'] else '')
+        + (f'; NVRAM wait with no "Got": {", ".join(summary["nvram_waits_unmatched"])}'
+           if summary['nvram_waits_unmatched'] else '')
+        + ('; SSH was lost' if summary['ssh_lost'] else '')
+        + (f'; stopped on {summary["live_stop"]}' if summary.get('live_stop') else '') + '.',
+        {'go': 'success', 'no-go': 'error'}.get(verdict, 'warning'))
+    if summary['alarms']:
+        say('ALARM lines in the kernel log (storage / obliteration): ' + ' | '.join(summary['alarms']), 'error')
+    if verdict == 'partial':
+        say(f'The SEP started but did not report alive (furthest line: {summary["last_stage"]}): the panic-screen photo '
+            'decides (likely the BootTmmManifest / IMG4 stage).', 'warning')
+    if verdict == 'inconclusive':
+        say('A silent log is not a no-go: the panic-screen photo decides.', 'warning')
+    say(f'Logs and summary.json: {folder}', 'info')
+    say('Now: photograph the screen if it shows a panic, then force reset (Side + Home ~10 s). Nothing on the phone\'s '
+        'storage was reachable on this boot. Next boot only when asked (optional check: iOS 16.1 SSH ramdisk + '
+        "'ios17-test sep-verify' if a sep-capture exists).", 'warning')
+    return summary
+
+
 def status(project: Project):
     manifest = tests_dir(project) / 'manifest.json'
     say(f'Test files: {"imported " + json.loads(manifest.read_text())["at"] if manifest.is_file() else "not imported"}')
     captures = sorted(sep_dir(project).glob('capture-*'))
     say(f'Secure Enclave captures: {len(captures)}' + (f' (latest {captures[-1].name})' if captures else ''))
+    handshakes = sorted(sep_dir(project).glob('handshake-*'))
+    if handshakes:
+        latest = handshakes[-1] / 'summary.json'
+        verdict = json.loads(latest.read_text()).get('verdict', '?') if latest.is_file() else 'no summary'
+        say(f'Secure Enclave handshake runs: {len(handshakes)} (latest {handshakes[-1].name}: {verdict})')
     runs = sorted(runs_dir(project).glob('*.txt'))[-5:]
     for run in runs:
         say(f'  run: {run.name}')
