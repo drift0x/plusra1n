@@ -208,21 +208,82 @@ def detached_page_shifts(signature: bytes) -> list:
     return shifts
 
 
-def build_launchd_cache(project: Project, original: Path, out: Path, services=HOLDBACK_SERVICES) -> tuple:
-    """The system's launchd service cache with `services` set Disabled, plus its ad hoc detached signature.
-    Returns (plist path, signature path, cdhash)."""
-    import hashlib
-    cache = plistlib.loads(original.read_bytes())
-    daemons = cache.get('LaunchDaemons', {})
+# Second SSH server as an ordinary launchd daemon (2026-12-10). The early-boot dropbear on port 22 is started by
+# plusra1n-earlyboot, which launchd runs as the `mount-phase-1` BOOT TASK, so everything run over it is attributed to the
+# boot task: `launchctl print/bootstrap` fail with 141 "Reentrancy avoided", `launchctl submit` does nothing, and XPC
+# services refuse it (Metal newLibraryWithSource: XPC_ERROR_CONNECTION_INVALID from MTLCompilerService). A job from the
+# service cache is a normal system-domain daemon, so a shell under it is a normal launchd-job descendant.
+# Same binary as earlyboot's (/usr/local/bin/dropbear, re-stamped, its cdhash already in the storage-boot trust cache),
+# same host keys (/private/etc/dropbear/*, on disk1s8 from the SSH payload; /private/var is the only RAM tmpfs, so there
+# is no ordering on earlyboot). -F: launchd supervises it, so it must not fork into the background. Own pid file, so the
+# two servers do not overwrite each other's /var/run/dropbear.pid. Port 22 stays earlyboot's (fallback).
+DROPBEAR = '/usr/local/bin/dropbear'
+DROPBEAR_SVC_LABEL = 'com.plusra1n.dropbear-svc'
+DROPBEAR_SVC_PORT = 2223
+
+
+def dropbear_service_job(label: str = DROPBEAR_SVC_LABEL, port: int = DROPBEAR_SVC_PORT) -> dict:
+    """The cache entry for the second dropbear: shaped like the stock root daemons with RunAtLoad + KeepAlive
+    (com.apple.fseventsd, com.apple.mtmergeprops): no LaunchOnlyOnce, no MachServices, Interactive spawn type."""
+    require(port != 22, 'Port 22 is the early-boot dropbear (boot task); the launchd one needs another port.')
+    return {
+        'Label': label,
+        'Program': DROPBEAR,
+        'ProgramArguments': ['dropbear', '-F', '-E', '-p', str(port), '-P', f'/var/run/{label}.pid'],
+        'UserName': 'root',
+        'RunAtLoad': True,
+        'KeepAlive': True,
+        'ThrottleInterval': 10,
+        'POSIXSpawnType': 'Interactive',
+        'EnableTransactions': False,
+        'EnablePressuredExit': False,
+        # Shells on 2223 find /usr/local/bin tools by name; System session like stock fseventsd (review 2026-12-10).
+        'EnvironmentVariables': {'PATH': '/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'},
+        'LimitLoadToSessionType': 'System',
+    }
+
+
+# Opt-in jobs added to the launchd service cache by install17 patches: {cache path: job}. The path only names the entry
+# (stock caches hold entries whose plist file is not on disk, e.g. /Library/LaunchDaemons/com.apple.factory.NFQRCoded);
+# no file is written under /System/Library/LaunchDaemons. Empty = no added job.
+EXTRA_DAEMONS = {
+    f'/System/Library/LaunchDaemons/{DROPBEAR_SVC_LABEL}.plist': dropbear_service_job(),
+}
+
+
+def edit_launchd_cache(cache: dict, services=HOLDBACK_SERVICES, extra=EXTRA_DAEMONS) -> dict:
+    """In place: `services` set Disabled, `extra` jobs added. Refuses a missing hold-back path, and an added path or
+    Label the cache already has (the cache is always built from the phone's untouched original)."""
+    daemons = cache.get('LaunchDaemons')
+    require(isinstance(daemons, dict) and daemons, 'launchd cache has no LaunchDaemons; refusing to guess.')
     missing = [path for path in services if path not in daemons]
     require(not missing, f'launchd cache has no {missing}; refusing to guess.')
     for path in services:
         daemons[path]['Disabled'] = True
+    labels = {job.get('Label') for job in daemons.values() if isinstance(job, dict)}
+    for path, job in extra.items():
+        require(path.startswith('/') and path.endswith('.plist'), f'Unexpected launchd cache path {path!r}.')
+        require(path not in daemons, f'launchd cache already has {path}; build it from the original cache.')
+        require(job['Label'] not in labels, f"launchd cache already has a job labelled {job['Label']}.")
+        require(path.rsplit('/', 1)[1] == job['Label'] + '.plist', f'{path} does not name the job {job["Label"]}.')
+        require('LaunchOnlyOnce' not in job, f"{job['Label']} must be an ordinary daemon (no LaunchOnlyOnce).")
+        daemons[path] = dict(job)
+        labels.add(job['Label'])
+    return cache
+
+
+def build_launchd_cache(project: Project, original: Path, out: Path, services=HOLDBACK_SERVICES,
+                        extra=EXTRA_DAEMONS) -> tuple:
+    """The system's launchd service cache with `services` set Disabled and the `extra` jobs added, plus its ad hoc
+    detached signature. Returns (plist path, signature path, cdhash)."""
+    import hashlib
+    cache = edit_launchd_cache(plistlib.loads(original.read_bytes()), services, extra)
     out.mkdir(parents=True, exist_ok=True)
     plist, sig = out / 'launchd.plist', out / 'launchd.plist.sig'
     plist.write_bytes(plistlib.dumps(cache, fmt=plistlib.FMT_BINARY))
     check = plistlib.loads(plist.read_bytes())['LaunchDaemons']
     require(all(check[path].get('Disabled') is True for path in services), 'Hold-back did not round-trip.')
+    require(all(check.get(path) == job for path, job in extra.items()), 'Added launchd jobs did not round-trip.')
     sig.unlink(missing_ok=True)
     identifier = 'launchd-' + hashlib.sha1(plist.read_bytes()).hexdigest()     # the stock cache's identifier scheme
     project.run(['codesign', '-f', '-s', '-', '-i', identifier, '--pagesize', '4096', '--detached', sig, plist], timeout=120)
@@ -414,6 +475,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
                           'agx_userland': sorted(gpu_userland),
                           'storage_tests': sorted(storage_tests),
+                          'launchd_cache_cdhash': installed['cdhashes'].get('launchd-cache'),
                           'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
                           'ibec_patches': [p['id'] for p in spec['patches']],
                           'devicetree_patches': source.get('devicetree_patches', []), 'research_unverified': True})
@@ -465,6 +527,17 @@ def _rebuild_if_kernel_is_stale(project: Project) -> None:
     build_storage17(project, replace=True)
 
 
+def require_cache_trusted(record: dict, patches: dict) -> None:
+    """The bundle's trust cache must hold the cdhash of the launchd service cache install17 patches put on disk1s8
+    (none for the stock cache). launchd_cache_loader refuses a cache whose signature is not trusted, and launchd needs
+    every system service from the cache ("system services must be in cache")."""
+    on_disk = (patches.get('cdhashes') or {}).get('launchd-cache')
+    in_bundle = record.get('launchd_cache_cdhash')
+    require(on_disk == in_bundle,
+            'The storage-boot trust cache does not match the launchd service cache on disk1s8 '
+            f'(bundle: {in_bundle or "stock"}; disk: {on_disk or "stock"}). Rebuild it with build ios17 --replace.')
+
+
 def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     """Boot the installed iOS 17 from disk1s8 (SEP-less first boot: RAM /var, Data never mounted, APFS read-only).
 
@@ -500,6 +573,7 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
             'The storage-boot trust cache does not match the A9 Metal user driver recorded on disk1s8 '
             f"(bundle: {sorted(record.get('agx_userland') or []) or 'none'}; disk: {sorted(installed_cdhashes(other)) or 'none'}). "
             'Rebuild it with build ios17 --replace.')
+    require_cache_trusted(record, other.read_state()['stages'].get('install17-patches') or {})
     cpid = project.profile['device']['cpid']
     steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
     say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, no SEP start):', 'title')
