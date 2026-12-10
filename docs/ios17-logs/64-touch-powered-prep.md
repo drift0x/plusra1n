@@ -288,7 +288,10 @@ this kernel.
 
 - A panic or a hang (the TCLK spin has no timeout).
 - **The screen or backlight changes** (dims, goes dark or flickers): the panel supply may have been cut.
-- An `LDOEnable` line with `options=0x3` (the patch was not applied), or any LDO select other than 0x2.
+- A **touch** `LDOEnable` line (select 0x2) with `options=0x3` (the patch was not applied). Corrected after boot 66: the
+  panel's own `dpmuLDOSelect=0x1 options=0x3` lines that come with a normal display sleep or wake (backlight power
+  state 0, then 1) are expected and not a stop. Any other select, or a select-0x1 off line while the owner still sees
+  a lit screen, is a stop.
 - Any sign of a firmware load: `Driver is Ready` gone, or `Family ID` / `Sensor Rows` / `Interface Version` appearing on
   the driver, or MultitouchHID logging a firmware version. Also `Killing device`, `ResetCount` climbing or
   `Critical Errors` changing. The trace says this cannot happen in t3f; if it does, the trace is wrong: stop.
@@ -427,9 +430,10 @@ firmware updater runs.
 
 - Request 1: closed (traced offline, "Request 1 traced"). Still inferred: the IOCommandGate argument order; either
   reading gives the same answer.
-- Whether the touch start lines survive until the early capture at about +20 s.
+- Whether the touch start lines survive until the early capture: **no** (boot 66, the capture began at 61 s).
 - Two inferred links in the byte-9 trace: `[this+0x30]` is the property value, and `vtable+0x548` is setLDO.
-- Whether touch power needs the panel's shared bits (seen only if there is no HBPP while the screen is lit).
+- Whether touch power needs the panel's shared bits: **answered in boot 66** (66-touch-stage3-t3f.md). With options 0
+  and the panel lit, the chip answered its probe (driver registered).
 - The MobileGestalt DeviceClassNumber on the storage boot is believed not to be overridden (earlyboot sets only
   HasSEP=false). This matters for the backboardd patch.
 - `build ios16-sshrd` still applies `requires_pmu` entries without a filter. This is older behaviour, left alone so

@@ -183,7 +183,7 @@ STORAGE_DISPLAY = 'd5d'
 # t4f). None = no touch personality: the normal storage boot is unchanged. A touch kernel is pinned on display d5d, so
 # a touch storage boot refuses any other STORAGE_DISPLAY (never change display and touch in the same boot). Set it only
 # for an owner-approved touch stage; t2 and later touch the D2255 rail, Chestnut LDO2 and the touch controller.
-STORAGE_TOUCH = None
+STORAGE_TOUCH = 't3f'
 HOLDBACK_SERVICES = (
     # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
     # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
