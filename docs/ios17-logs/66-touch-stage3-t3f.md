@@ -30,12 +30,18 @@ for touch. The panel's own LDO is select 0x1 with options 0x3.
 |---|---|---|---|
 | 78.6 s | 2:39:57 PM | touch on | verbose text |
 | 114.9 s | 2:40:33 PM | touch off | verbose text, screen lit |
-| 316.1 s | 2:43:54 PM | touch on | Enter Passcode page appears |
+| 304.5 s, 305.1 s | 2:43:42 PM | touch on, then a repeat on | UI starting |
+| 316.1 s | 2:43:54 PM | touch on (repeat) | Enter Passcode page appears |
 | 428.3 s / 428.8 s | 2:45:46 PM | touch off, then panel off | screen sleeps (idle timeout) |
-| 606.1 s / 606.2 s | 2:48:44 PM | Home down, panel on | the owner pressed Home: Hello screen |
+| 606.18 s / 606.21 s | 2:48:44 PM | panel on, then touch on 25 ms later | the owner pressed Home: Hello screen |
 | 637.1 s / 637.3 s | 2:49:15 PM | touch off, then panel off | Hello screen sleeps (about 30 s) |
 
-Touch's LDO did not switch on again after the Home wake.
+**Correction (same day, offline re-read):** three touch-on lines (304.5, 305.1 and 606.2 s) were glued onto other
+kernel messages, and a line-based grep missed them. Search with `grep -o`. Touch power **did** come back on at the
+Home wake. All touch lines are select 0x2, options 0x0, result 0x0. The touch SPI count rose by 2 only after a real
+off-to-on switch: 5, then 7 after 304.5 s, then 9 after 606.2 s. Touch power follows the display in a fixed order:
+touch goes off before the panel, and comes on after it. The driver has no idle timer and system sleep never happened,
+so backboardd drives this through the user client (67-touch-t4f-plan.md).
 
 **The chip powered and answered its probe.**
 - `AppleMultitouchN1SPI` is attached under `multi-touch@0`, registered, with `IONameMatched = multi-touch,n66`,
@@ -104,9 +110,9 @@ Touch lines must stay select 0x2 and options 0.
 
 - The touch-LDO off at 114.9 s came with no panel line and before the UI. What drove it (backboardd or the driver's
   own power state) is not known.
-- No touch-LDO on with the Home wake at 606 s. Touch power may follow backboardd's digitizer state rather than the
-  panel. This needs checking before t4f, because a bootload needs the chip powered.
-- The registry's `PowerStates` read `DeviceOn = 0` throughout; its meaning on this driver is unchecked.
+- Settled offline: the Home wake did switch touch on (see the correction above).
+- Settled offline: `PowerStates` counts time with firmware ready, not power, so `DeviceOn = 0` is expected without
+  firmware.
 - The driver's start lines are still lost before the early capture. A pre-61 s capture would show `detected HBPP`
   directly.
 
