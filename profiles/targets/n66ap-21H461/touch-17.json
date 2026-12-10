@@ -1,0 +1,218 @@
+{
+  "schema": 1,
+  "purpose": "Touch Stage 0a (docs/ios17-logs/56-touch-plan.md \"Kernel change (exact, RAM-only)\"): one IOKit personality, AppleMultitouchSPI - C1,N66 from the n66ap 15.8.8 kernel, written into com.apple.driver.AppleMultitouchSPI's empty IOKitPersonalities (prelink XML only, no code bytes). kernel_touch_17.py; variants t1 dry, t2 SurrenderPowerControl, t3 PowerOnly, t4 full, t4f full + N66.mtprops C1F5C,1. EXPERIMENTAL, RAM-only, never booted.",
+  "display_variant": "d5d",
+  "input_raw_sha256": "f87d94ecfb5ceab940343c8fb5bb7dd80959c6d1e597bed3603d14341bb5a30a",
+  "input_note": "The storage kernel that booted cleanly with display d5d (boots 57-60; 60-gpu-fixed-SUMMARY.md \"Kernel unchanged all day: d5d (raw f87d94ecfb5c)\"), i.e. build_ios17_kernel's raw_sha256 for --pcie e3 --pmu --sn2400 --charging --gpu --gpu-shims --display d5d --userland 17. The touch stage runs after display, lockstate, ACM-NOWAIT and the fb ladder (none of which touches the prelink XML), so its input is that kernel byte for byte. The d5c base of the plan (f8663e0f...881e) is no longer accepted.",
+  "donor": {
+    "raw_sha256": "7648bfbff4ab7782a9ffd8c55effcf9d4dbe6b76b8dfce965c8807a09b73efbc",
+    "path_hint": "n66ap-20H392 work/kernel-inputs/iphone7_bootstrap/kernel.research.raw (n66ap 15.8.8, decoded; the same file and pin as kernel_d2255_17.DONOR_RAW_SHA256)",
+    "bundle": "com.apple.driver.AppleMultitouchSPIN66",
+    "version": "5100.27",
+    "personality": "AppleMultitouchSPI - C1,N66",
+    "canonical_sha256": "f108be72915908600f6d80ffa99447b4edc920322554e6fe5ac2222df983ae00",
+    "canonical_note": "sha256 of json.dumps(dict, sort_keys=True), data as hex. The donor XML uses ID/IDREF into its own ID space; the stage writes plain values instead."
+  },
+  "firmware": {
+    "path_hint": "n66ap-20H392 work/rootfs-source/tree/usr/share/firmware/multitouch/N66.mtprops (the phone's own stock 16.x file; t4f only)",
+    "sha256": "25ae6f50b174ecfe07eecc688c492859d68f80efc800f99ca92d191af7e9610f",
+    "size": 244424,
+    "key": "C1F5C,1",
+    "keys": [
+      "Calibration Config",
+      "Constructed Firmware",
+      "Constructed Firmware Version",
+      "PreconstructedBootloadPacketType",
+      "ResetInterval"
+    ],
+    "constructed_firmware_sizes": [
+      65376,
+      18572
+    ]
+  },
+  "checks": {
+    "amspi_version": "7150.1",
+    "amspi_segments": {
+      "__TEXT": {
+        "addr": "0xfffffff0054f61c0",
+        "sha256": "e303500f6c279d9a505b16e299351358a09b0201288fd52f29ca08da03c7acad"
+      },
+      "__TEXT_EXEC": {
+        "addr": "0xfffffff006058000",
+        "sha256": "512cc10608902f46f3b5e69fc3f6e2ed56b7bf6486194a14f552be793db472e8"
+      },
+      "__DATA_CONST": {
+        "addr": "0xfffffff006e27740",
+        "sha256": "ae899ad92d21932e7096234d2e428e585a38ee230d8c126513859229d0934748"
+      }
+    },
+    "string_xrefs": {
+      "SurrenderPowerControl": [
+        [
+          "0xfffffff00605c524",
+          "0xfffffff00605c528"
+        ],
+        [
+          "0xfffffff0060646f0",
+          "0xfffffff0060646f4"
+        ],
+        [
+          "0xfffffff006064728",
+          "0xfffffff00606472c"
+        ]
+      ],
+      "PowerOnly": [
+        [
+          "0xfffffff006058740",
+          "0xfffffff006058744"
+        ]
+      ],
+      "mt-merge-personality": [
+        [
+          "0xfffffff00605fc10",
+          "0xfffffff00605fc14"
+        ]
+      ],
+      "function-power_ldo": [
+        [
+          "0xfffffff00605c47c",
+          "0xfffffff00605c480"
+        ]
+      ],
+      "function-power_ana": [
+        [
+          "0xfffffff00605c490",
+          "0xfffffff00605c494"
+        ]
+      ],
+      "function-clock_enable": [
+        [
+          "0xfffffff0060654e8",
+          "0xfffffff0060654ec"
+        ]
+      ]
+    },
+    "string_xrefs_note": "[ADRP, ADD] pairs in AMSPI __TEXT_EXEC forming each whole C string in AMSPI __TEXT (kernel_touch_17.string_xrefs). The plan's SurrenderPowerControl sites 0x605c524/0x60646f0/0x6064728 are the ADRPs; PowerOnly copyProperty 0x6058744 is the ADD.",
+    "hold": "mtouch-hold",
+    "hold_owner": [
+      [
+        "com.apple.driver.AppleSPU",
+        "AppleSPUControl"
+      ]
+    ],
+    "node_names": [
+      "multi-touch,n66",
+      "2",
+      "multi-touch,n66,2",
+      "multi-touch"
+    ],
+    "node_names_note": "Every name IOKit compares for spi2/multi-touch: live compatible entries multi-touch,n66 and 2 (boot56, 16.1), the devicetree image compatible multi-touch,n66,2, and name / device_type multi-touch (IODTCompareNubName, inferred).",
+    "name_match": {
+      "multi-touch,n66": [
+        [
+          "com.apple.driver.AppleMultitouchSPI",
+          "AppleMultitouchSPI - C1,N66"
+        ]
+      ],
+      "2": [],
+      "multi-touch,n66,2": [],
+      "multi-touch": [],
+      "multi-touch,n66-dry": [],
+      "mtouch-hold": [
+        [
+          "com.apple.driver.AppleSPU",
+          "AppleSPUControl"
+        ]
+      ]
+    },
+    "name_match_dry": {
+      "multi-touch,n66": [],
+      "2": [],
+      "multi-touch,n66,2": [],
+      "multi-touch": [],
+      "multi-touch,n66-dry": [
+        [
+          "com.apple.driver.AppleMultitouchSPI",
+          "AppleMultitouchSPI - C1,N66"
+        ]
+      ],
+      "mtouch-hold": [
+        [
+          "com.apple.driver.AppleSPU",
+          "AppleSPUControl"
+        ]
+      ]
+    },
+    "spi_personalities": [
+      [
+        "com.apple.driver.AppleARMPlatform",
+        "AppleARMSPIFlashController"
+      ],
+      [
+        "com.apple.driver.AppleBiometricSensor",
+        "AppleMesa"
+      ],
+      [
+        "com.apple.driver.AppleBiometricSensor",
+        "ApplePoseidon"
+      ],
+      [
+        "com.apple.driver.AppleBiometricSensor",
+        "AppleSandDollar"
+      ],
+      [
+        "com.apple.driver.AppleHIDTransportSPI",
+        "AppleHIDTransportDeviceSPI"
+      ]
+    ],
+    "power_consumers": {
+      "function-power_ldo": [
+        "com.apple.driver.AppleMultitouchSPI"
+      ],
+      "function-power_ana": [
+        "com.apple.driver.AppleMultitouchSPI"
+      ],
+      "function-clock_enable": [
+        "com.apple.driver.AppleMultitouchSPI"
+      ]
+    },
+    "power_consumers_note": "Kexts whose __TEXT names the multi-touch node's power functions (kernel_pcie_17.class_name_owners): D2255 rail (power_ldo, pmuL rail 0x19), Chestnut LDO2 (power_ana, dpLE) and the PMGR clock (clock_enable, TCLK). Only AMSPI, before and after the edit.",
+    "personality_free": [],
+    "personality_free_note": "display-rehost.json keeps AMSPI personality-free; touch builds drop it (AMSPI now starts itself through exactly the one new personality, checked separately).",
+    "d2255_rail": {
+      "table": "0xfffffff00599ebce",
+      "index": 25,
+      "row": "000000000000000019030100",
+      "note": "D2255 rail table row 0x19 (register 0x319, mask 0x01); rows 0x18/0x1a are 0x318/0x31a."
+    },
+    "devicetree": {
+      "path": "/device-tree/arm-io/spi2/multi-touch",
+      "device_type": "multi-touch",
+      "compatible_image": [
+        "multi-touch,n66,2"
+      ],
+      "compatible_live": [
+        "multi-touch,n66",
+        "2"
+      ],
+      "functions": {
+        "function-power_ldo": "4d0000004c756d7019020000",
+        "function-power_ana": "4e000000454c706402030000",
+        "function-clock_enable": "180000004b4c4354080000006400000000800000",
+        "function-reset": "1e0000004f4950474b00000001000100",
+        "function-enable_cs": "1e0000004f4950472c00000001010000",
+        "interrupts": "8e00000000000000",
+        "interrupt-parent": "1e000000"
+      },
+      "note": "kernel_touch_17.check_devicetree on the phone's decoded devicetree image (not a build gate; the kernel builder never sees the devicetree). function-power_ana stays 4e000000454c706402030000 unless the owner picks Chestnut mitigation (a)."
+    }
+  },
+  "outputs": {
+    "t1": "4aa26589dcf9730960afedfadd5d592aaba15afa366320ad5c03f9f1e33d764e",
+    "t2": "568734b2555c6e7ac4bc71575a411656acb4fb538421ae3f802ff457828e2dc0",
+    "t3": "0685f46ab0b98ba009ae6e1ab70c0ea66927916defa4d450ac1c94ab03f90952",
+    "t4": "2b091364337e2d5fc78ced12ea8fa75568beb4e742a292260907da7c7ea85b3a",
+    "t4f": "1776fba087cd6d063b6c038bbbdaa1871dc662cd4ddd340c2e8349d86b0f83e4"
+  },
+  "outputs_note": "sha256 of each variant built from the pinned input (2026-12-10, Mac only, never booted). The build refuses any other output, and refuses any of these as its input."
+}

@@ -179,6 +179,11 @@ LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
 # (IOMFBCompressionSupport=false on AppleMobileADBE0, so CoreAnimation does not submit compressed frames H9P rejects).
 # 2026-12-09 boot 56 (56-compression-analysis.md): d5c's top-level key is never read; d5d = d5c + NOSETMAX + MAXSRC.
 STORAGE_DISPLAY = 'd5d'
+# 56-touch-plan.md (EXPERIMENTAL): touch variant the storage-boot kernel carries (kernel_touch_17: t1 dry, t2, t3, t4,
+# t4f). None = no touch personality: the normal storage boot is unchanged. A touch kernel is pinned on display d5d, so
+# a touch storage boot refuses any other STORAGE_DISPLAY (never change display and touch in the same boot). Set it only
+# for an owner-approved touch stage; t2 and later touch the D2255 rail, Chestnut LDO2 and the touch controller.
+STORAGE_TOUCH = None
 HOLDBACK_SERVICES = (
     # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
     # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
@@ -386,13 +391,16 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     from .trustcache import merge_trustcaches
     from .img4 import split_image
     other = kernel_project(project)
+    from .kernel_touch_17 import require_touch_display
+    require_touch_display(STORAGE_DISPLAY, STORAGE_TOUCH)
     if replace:
         from .kernel_ios17 import build_ios17_kernel
         from .console import say
         say(f"Rebuilding iOS 17 kernel under {other.target} with the storage profile "
-            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5d, userland 17, sep-unlock + acm-nowait on)…", 'info')
+            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5d, userland 17, sep-unlock + acm-nowait on"
+            f"{', touch ' + STORAGE_TOUCH if STORAGE_TOUCH else ''})…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
-                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY)
+                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY, touch=STORAGE_TOUCH)
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
@@ -419,6 +427,11 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             f'The storage boot needs the GPU + display kernel: rebuild with --pcie e3 --gpu --gpu-shims --display '
             f'{STORAGE_DISPLAY} (this one: gpu={bool(kstage.get("gpu"))}, '
             f'display={(kstage.get("display") or {}).get("variant")!r}).')
+    # 56-touch-plan.md: the kernel's touch variant must be exactly STORAGE_TOUCH (None = no touch personality), so a
+    # touch kernel built by hand never rides in a normal storage boot and a touch boot never runs without it.
+    require((kstage.get('touch') or {}).get('variant') == STORAGE_TOUCH,
+            f'The storage boot expects touch {STORAGE_TOUCH!r} but the kernel carries '
+            f'{(kstage.get("touch") or {}).get("variant")!r}: rebuild with build ios17 --replace.')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
     swap = kernel_swap_folder(project, other.target)
@@ -428,7 +441,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     swap_ok = (swap.is_dir() and load_json(swap / 'receipt.json').get('kernel_raw_sha256') == kstage['raw_sha256']
                and load_json(swap / 'receipt.json').get('devicetree_patches', []) == wanted_dt)
     if not swap_ok:
-        build_kernel_swap_sshrd(project, other.target, replace=True)
+        build_kernel_swap_sshrd(project, other.target, replace=True, allow_touch=STORAGE_TOUCH)
     source = check_images(swap)
     # 2026-12-09 (boots 51-53): the storage boot idle-slept ~7-8 min in and never woke; sleep must stay off (REHOST.md P1-P4).
     require(NOSLEEP_PATCH in source.get('devicetree_patches', []),
@@ -473,6 +486,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                          {'version': other.profile['target']['version'], 'build': other.profile['target']['build'],
                           'boot_args': arguments, 'root_volume': '/dev/disk1s8',
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
+                          'touch': (kstage.get('touch') or {}).get('variant'),
                           'agx_userland': sorted(gpu_userland),
                           'storage_tests': sorted(storage_tests),
                           'launchd_cache_cdhash': installed['cdhashes'].get('launchd-cache'),
@@ -563,6 +577,14 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
             f'This storage bundle was built without {NOSLEEP_PATCH}: the phone would idle-sleep and never wake '
             '(boots 51-53). Rebuild it: build ios17 --replace.')
     other = kernel_project(project)
+    # 56-touch-plan.md: the bundle's touch variant is checked at boot too (a cached touch bundle must never boot after
+    # STORAGE_TOUCH went back to None), and the bundle must carry the kernel recorded now (no stale kernel rides along).
+    from .kernel_touch_17 import recorded_touch, require_touch_allowed, touch_confirmation
+    touch = recorded_touch(other, record, 'kernel_raw_sha256')
+    require_touch_allowed(touch, STORAGE_TOUCH, 'This storage bundle')
+    require(record.get('kernel_raw_sha256') == other.stage('kernel')['raw_sha256'],
+            f"This storage bundle carries kernel {str(record.get('kernel_raw_sha256'))[:12]}, but the recorded iOS 17 "
+            f"kernel is {other.stage('kernel')['raw_sha256'][:12]}. Rebuild it: build ios17 --replace.")
     installed = other.read_state()['stages'].get('install17-rootfs')
     require(installed is not None, 'iOS 17 is not installed on this phone (install17 rootfs).')
     # The trust cache must match the A9 Metal user driver on disk1s8 (install17 gpu / gpu-remove): a bundle built before
@@ -584,6 +606,8 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
         return steps
     confirm_action('Boot iOS 17 from the phone\'s storage (disk1s8). Its kernel keeps every APFS container read-only and '
                    'never mounts Data; the first boot is text-only with SSH. A panic stays on screen.', 'BOOT IOS17')
+    if touch:
+        confirm_action(*touch_confirmation(touch))
     identity = query_device(project, require_dfu=True)
     require(identity['ECID'] == record['ecid'], 'Boot artifacts were created for another phone.')
     project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)

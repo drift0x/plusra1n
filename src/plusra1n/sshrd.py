@@ -1089,6 +1089,10 @@ def boot_ios16_sshrd_a9(project: Project, *, port=2222, plan=False, wait_ssh=Tru
     record = check_images(folder)
     require(record['stage'] == 'ios16-sshrd' and record['cpid'] == project.profile['device']['cpid'],
             'Boot bundle stage or chip mismatch.')
+    if kernel_from:     # 56-touch-plan.md: a touch kernel only boots in an owner-approved touch storage boot (boot ios17)
+        from .kernel_touch_17 import recorded_touch, require_touch_allowed
+        require_touch_allowed(recorded_touch(Project(project.root, kernel_from), record, 'kernel_raw_sha256'), None,
+                              f'The {kernel_from} kernel-swap bundle')
     for name in STOCK_SSHRD_TOOLS:
         project.tool(name)
     cpid = project.profile['device']['cpid']
@@ -1316,10 +1320,12 @@ def fetch_userland17(project: Project) -> dict:
     return out
 
 
-def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False):
+def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False, allow_touch=None):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
-    ramdisk only provides SSH, so this tests the other kernel on its own. No admin dialog, phone-free."""
+    ramdisk only provides SSH, so this tests the other kernel on its own. No admin dialog, phone-free.
+    allow_touch: the touch variant (56-touch-plan.md) the kernel may carry; only the owner-approved touch storage build
+    passes one (STORAGE_TOUCH). Any other touch kernel is refused."""
     from .img4 import wrap
     require(project.research and project.profile['device']['cpid'] in A9_CPIDS, 'This builder is for the A9 research targets.')
     require(kernel_target != project.target, 'Pick another target for the kernel.')
@@ -1332,6 +1338,9 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     other = Project(project.root, kernel_target)
     require(other.research and other.profile['device'] == project.profile['device'], 'The kernel target is for another device.')
     kstage = other.stage('kernel')
+    from .kernel_touch_17 import recorded_touch, require_touch_allowed
+    touch = recorded_touch(other, kstage)
+    require_touch_allowed(touch, allow_touch, f'The {kernel_target} kernel')
     im4p = Path(kstage['im4p'])
     payload = im4p.read_bytes()
     require(hashlib.sha256(payload).hexdigest() == kstage['im4p_sha256'], f'{kernel_target} kernel IM4P changed.')
@@ -1426,7 +1435,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
     raw.unlink()
     record = receipt(project, images, 'ios16-sshrd', ticket, identity,
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
-                      'userland': userland,
+                      'userland': userland, 'touch': touch,
                       'devicetree_patches': [p['id'] for p in swap_dt], 'ibec_patches': [p['id'] for p in swap_ibec],
                       'ramdisk_restamped': [{'id': r['id'], 'cdhash': r['cdhash']} for r in restamped],
                       'base_bundle': str(source), 'research_unverified': True,

@@ -177,7 +177,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
                        pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
-                       sep_unlock: bool = True, acm_nowait: bool = True) -> dict:
+                       sep_unlock: bool = True, acm_nowait: bool = True, touch: str | None = None) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -192,6 +192,12 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                 '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
+    if touch is not None:     # 56-touch-plan.md: pinned on the last clean display boot (d5d), e3 storage kernel only
+        from .kernel_touch_17 import require_touch_display
+        require_touch_display(display, touch)
+        require(pcie == 'e3' and userland == '17' and fmt == 'lzss',
+                '--touch is pinned on the d5d storage kernel: add --pcie e3 --pmu --sn2400 --charging --gpu --gpu-shims '
+                '--display d5d --userland 17.')
     # F1 (2026-12-06): an e3 kernel built with the CLI default `--trailer none` was refused by iBEC (no monitor after the
     # LZSS stream -> straight back to Recovery, blank screen, kernel never ran). Every kernel that ever booted on the
     # phone carried monitor16 (the app always passes it), so the storage (e3) kernel gets it automatically.
@@ -331,6 +337,16 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             from .kernel_fbmark import apply_fb_marker
             marker = apply_fb_marker(patched, kc, slice_offset=offset, colour=marker_colour)
             patched = marker.pop('patched')
+        # Research (touch, docs/ios17-logs/56-touch-plan.md Stage 0a): one AppleMultitouchSPI personality in the prelink
+        # XML, no code bytes. LAST, after display and every e3 code patch (none of them touch the prelink XML), so its
+        # input is byte for byte the kernel that booted cleanly with display d5d (touch-17.json input_raw_sha256).
+        touch_record = None
+        if touch:
+            from .kernel_touch_17 import apply_touch_17
+            sliced, touch_record = apply_touch_17(project, patched[offset:offset + size], work, touch)
+            patched = patched[:offset] + sliced + patched[offset + size:]
+            say(f"Touch {touch}: {touch_record['personality']} in {touch_record['bundle']} "
+                f"(prelink XML +{touch_record['output_gates']['prelink_xml_growth']} bytes; RAM-only, not a tested kernel).", 'info')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -352,7 +368,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
                 'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'gpu': gpu_record, 'display': display_record,
-                'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
+                'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
             require(header['size'] == len(expected) and header['adler32'] == zlib.adler32(expected),
