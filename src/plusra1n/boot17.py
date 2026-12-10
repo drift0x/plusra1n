@@ -573,8 +573,9 @@ def capture_boot_kernel_log(project: Project, port: int) -> dict:
     result = {'saved': None, 'lines': 0, 'touch_lines': 0, 'msgbuf': None}
     try:
         phone = Phone(project, port)
-        pushed = subprocess.run(phone.base() + [push_script()], stdin=open(helper_binary(project), 'rb'),
-                                capture_output=True, text=True, errors='replace', timeout=60, env=phone.env()).stdout
+        with open(helper_binary(project), 'rb') as helper:
+            pushed = subprocess.run(phone.base() + [push_script()], stdin=helper, capture_output=True, text=True,
+                                    errors='replace', timeout=60, env=phone.env()).stdout
         found = re.search(r'PUSHED (\S+)', pushed)
         if not found:
             say('Early kernel log: could not copy the log helper (skipped).', 'warning')

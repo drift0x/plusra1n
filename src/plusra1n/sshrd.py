@@ -228,7 +228,9 @@ def build_ios16_a9(project: Project, *, replace=False):
     if (project.target_dir / 'devicetree-patches.json').is_file():
         spec = load_json(project.profile_path('devicetree-patches.json'))
         require(spec.get('schema') == 1, 'Unexpected devicetree-patches.json.')
-        dt_patches = [p for p in spec['patches'] if p.get('enabled', True)]
+        # Never a requires_touch_power entry (the Chestnut touch patch): this bundle never carries a touch kernel that
+        # powers the chip (kernel_touch_17.POWERED_TOUCH_VARIANTS), so the patch would only change panel power sharing.
+        dt_patches = [p for p in spec['patches'] if p.get('enabled', True) and not p.get('requires_touch_power')]
     parent = project.work / 'build'
     parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix='ios16-a9-', dir=parent))
