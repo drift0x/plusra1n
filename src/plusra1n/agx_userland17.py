@@ -10,6 +10,12 @@ This stage builds the bundle for the full system:
   no longer exports (`_copyAndNullifyRefsInDescriptor`) is bound to that dylib, so every process that loads the driver
   loads the shim with it (no DYLD_* variables, works for launchd daemons). Every changed byte is checked against the
   pinned profile before it is written;
+- two loads in the driver are moved from MTLTextureDescriptorPrivate+0xb8 to +0xc0 (`code_patches`): Metal 17 inserted
+  colorSpaceConversionMatrix before resolvedUsage/cpuCacheMode/storageMode, so storageMode moved from +0xb8 to +0xc0
+  (-[MTLTextureDescriptorInternal setStorageMode:] stores at +0xb8 in Metal 16 0x181a30e78, at +0xc0 in Metal 17
+  0x187a72a10). Unpatched, the 16 driver reads cpuCacheMode as the storage mode, never sees a memoryless texture, and
+  puts memoryless attachments (resource ID 0) into the kernel resource list: AGXG5P rejects the whole command buffer
+  (kIOGPUCommandBufferCallbackErrorInvalidResource, metaltest -R R8b/R8d, CoreAnimation on boot 59);
 - the driver is re-signed ad hoc (ldid) and its cdhash must equal the pinned one; the shim is used as is (pinned);
 - the result is a root-owned tar of one NEW folder, /System/Library/Extensions/AGXMetalA9.bundle. Nothing the iOS 17
   system already has is replaced; removing that folder undoes the change.
@@ -101,8 +107,45 @@ def _undefined_symbol(data: bytes, symbol: str) -> list:
     return hits
 
 
+def _text_section(data: bytes) -> tuple:
+    """(file offset, size, vm address) of __TEXT,__text."""
+    for off, cmd, _ in _commands(data):
+        if cmd == LC_SEGMENT_64:
+            for i in range(struct.unpack_from('<I', data, off + 64)[0]):
+                sect = off + 72 + i * 80
+                if data[sect:sect + 16].rstrip(b'\0') == b'__text' and data[sect + 16:sect + 32].rstrip(b'\0') == b'__TEXT':
+                    addr, size, fileoff = struct.unpack_from('<QQI', data, sect + 32)
+                    return fileoff, size, addr
+    require(False, 'No __TEXT,__text section.')
+
+
+LDR_X_UIMM = 0xf9400000     # LDR Xt, [Xn, #imm12*8] (64-bit, unsigned offset)
+
+
+def _ldr_fields(word: int) -> tuple:
+    """(Rt, Rn, byte offset) of LDR Xt, [Xn, #off]; refuses any other instruction."""
+    require(word & 0xffc00000 == LDR_X_UIMM, f'{word:#010x} is not LDR Xt, [Xn, #imm].')
+    return word & 0x1f, (word >> 5) & 0x1f, ((word >> 10) & 0xfff) * 8
+
+
+def _apply_load_offset_patch(out: bytearray, patch: dict):
+    """Move one LDR from the 16 descriptor field offset to the 17 one. Only the immediate may change."""
+    at, vaddr = int(patch['offset'], 16), int(patch['vaddr'], 16)
+    old, new = int(patch['old'], 16), int(patch['new'], 16)
+    fileoff, size, addr = _text_section(bytes(out))
+    require(fileoff <= at and at + 4 <= fileoff + size and at % 4 == 0 and addr + at - fileoff == vaddr,
+            f"Code patch {patch['offset']}: not the pinned instruction at {patch['vaddr']} in __TEXT,__text.")
+    found = struct.unpack_from('<I', out, at)[0]
+    require(found == old, f"Code patch {patch['offset']}: found {found:#010x}, expected {old:#010x}.")
+    (rt, rn, from_off), (rt2, rn2, to_off) = _ldr_fields(old), _ldr_fields(new)
+    require((rt, rn) == (rt2, rn2) and from_off == int(patch['from_field'], 16) and to_off == int(patch['to_field'], 16),
+            f"Code patch {patch['offset']}: the new word changes more than the field offset.")
+    struct.pack_into('<I', out, at, new)
+
+
 def patch_driver(data: bytes, spec: dict) -> bytes:
-    """The unsigned patched driver: shim linked, the one import re-bound to it. Every changed byte is checked first."""
+    """The unsigned patched driver: shim linked, the one import re-bound to it, the texture storage-mode loads moved to
+    the Metal 17 descriptor layout. Every changed byte is checked first."""
     require(sha256_bytes(data) == spec['input_sha256'],
             f"{spec['name']} is not the pinned 16.7.16 driver (sha256 {sha256_bytes(data)[:16]}…).")
     out, ordinal = add_load_dylib(data, spec['add_dylib'])
@@ -124,6 +167,8 @@ def patch_driver(data: bytes, spec: dict) -> bytes:
     new_desc = int(nlist['new_desc'], 16)
     require(new_desc >> 8 == ordinal and new_desc & 0xff == ndesc & 0xff, 'The new n_desc changes more than the library.')
     struct.pack_into('<H', out, entry + 6, new_desc)
+    for patch in spec['code_patches']:
+        _apply_load_offset_patch(out, patch)
     result = bytes(out)
     require(sha256_bytes(result) == spec['patched_sha256_unsigned'],
             f'Patched driver sha256 {sha256_bytes(result)[:16]}… differs from the pinned result.')
@@ -201,8 +246,11 @@ def build_agx17(project: Project, source: Path = None) -> dict:
 
 
 def installed_cdhashes(project: Project) -> dict:
-    """The cdhashes to trust on the storage boot: only while install17 `gpu` is recorded and not removed."""
+    """The cdhashes to trust on the storage boot: only while install17 `gpu` is recorded and not removed.
+    Keyed `name=cdhash`: the storage-boot record keeps only these keys (boot17 `agx_userland`) and the boot compares
+    them, so a storage bundle built before a re-install with new cdhashes is refused instead of booting with
+    AGXMetalA9 untrusted (no Metal device)."""
     record = project.read_state()['stages'].get(STAGE)
     if not record or record.get('removed'):
         return {}
-    return dict(record.get('cdhashes') or {})
+    return {f'{name}={digest}': digest for name, digest in (record.get('cdhashes') or {}).items()}

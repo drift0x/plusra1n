@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "A9 Metal user driver for the iOS 17 storage boot: the iOS 16.7.16 AGXMetalA9.bundle (extracted from the 16 shared cache, AggregateDictionary load weak; the same files that passed metaltest 30/0 RAM-only on 2026-12-05) plus libagxshim.dylib inside the bundle. The driver gets LC_LOAD_DYLIB @loader_path/libagxshim.dylib and its one import Metal 17 no longer exports (_copyAndNullifyRefsInDescriptor) is bound to the shim, so every process that loads the driver (backboardd, SpringBoard, apps, MTLCompilerService) gets the shim without environment variables. Installed as a NEW folder /System/Library/Extensions/AGXMetalA9.bundle on disk1s8; nothing on the iOS 17 system is replaced.",
+  "note": "A9 Metal user driver for the iOS 17 storage boot: the iOS 16.7.16 AGXMetalA9.bundle (extracted from the 16 shared cache, AggregateDictionary load weak; the same files that passed metaltest 30/0 RAM-only on 2026-12-05) plus libagxshim.dylib inside the bundle. The driver gets LC_LOAD_DYLIB @loader_path/libagxshim.dylib and its one import Metal 17 no longer exports (_copyAndNullifyRefsInDescriptor) is bound to the shim, so every process that loads the driver (backboardd, SpringBoard, apps, MTLCompilerService) gets the shim without environment variables. Two loads of the texture descriptor's storage mode are moved from +0xb8 to +0xc0 (Metal 17 layout; code_patches) so memoryless textures stay out of the kernel resource list as on iOS 16 (inferred; confirmed only when metaltest -R R8b/R8d pass). Effect on other textures: the texture impl storage mode (impl+0x30) for private textures becomes 2 as on iOS 16 instead of 0; its readers found compare it with 3 (memoryless) or pack it into IOGPUDeviceTraceEvent (0x207d8b5a4). Installed as a NEW folder /System/Library/Extensions/AGXMetalA9.bundle on disk1s8; nothing on the iOS 17 system is replaced.",
   "source": {
     "research_stage": "2026-12-05-gpu/userland/stage",
     "bundle_tar": "System_Library_Extensions.tar",
@@ -29,8 +29,29 @@
       "new_desc": "0x0e00",
       "why": "two-level library ordinal in n_desc: Metal (9) -> libagxshim (14); keeps the symbol table in step with the bind"
     },
-    "patched_sha256_unsigned": "fe572c8f5103ddf09d521a58a55c6e0fcee163a634011124ecd56d9067f8a502",
-    "output_cdhash": "f92f1bada4e7a71c64c7e03a29d366e179b71c8f"
+    "code_patches_why": "MTLTextureDescriptorPrivate.storageMode moved: Metal 16 type encoding ends resolvedUsage, cpuCacheMode, storageMode (+0xa8, +0xb0, +0xb8); Metal 17 inserts colorSpaceConversionMatrix before them (+0xb0, +0xb8, +0xc0). setStorageMode: stores +0xb8 in Metal 16 (0x181a30e78) and +0xc0 in Metal 17 (0x187a72a10), same ivar as descriptorPrivate. AGXMetalA9 reads the struct at 0..0x98 (unchanged) and +0xb8 only at these two loads. Unpatched on 17 it reads cpuCacheMode (0) as the storage mode: memoryless textures are not seen as memoryless, skip the 0xEEEE0000 binding (0x207dd970c) and the memoryless-attachment mask (0x207d1963c/0x207d19f4c/0x207d1a038), and reach the kernel resource list with resource ID 0 (IOGPU initMemoryless, ID 0 in 16 and 17): AGXG5P 'bogus texture handle 0', Code=9 (metaltest -R R8b/R8d).",
+    "code_patches": [
+      {
+        "offset": "0xf17dc",
+        "vaddr": "0x207d897dc",
+        "old": "0xf9405f2a",
+        "new": "0xf940632a",
+        "from_field": "0xb8",
+        "to_field": "0xc0",
+        "why": "-[AGXA9FamilyTexture initImplWithDevice:Descriptor:iosurface:...] (0x207d89584): ldr x10,[x25,#0xb8] -> [x25,#0xc0]; x25 = [descriptor descriptorPrivate] (0x207d895d4); the value goes as x5 to the texture-impl constructor 0x207dc7e4c, which stores it at impl+0x30 (0x207dc8010), the storage mode isMemoryless (0x207d8b428) tests for 3"
+      },
+      {
+        "offset": "0x13159c",
+        "vaddr": "0x207dc959c",
+        "old": "0xf9405ec5",
+        "new": "0xf94062c5",
+        "from_field": "0xb8",
+        "to_field": "0xc0",
+        "why": "-[AGXTextureLayout initWithDevice:descriptor:isHeapOrBufferBacked:]: ldr x5,[x22,#0xb8] -> [x22,#0xc0]; x22 = [descriptor descriptorPrivate] (0x207dc94f4); x5 is the same constructor argument (storage mode)"
+      }
+    ],
+    "patched_sha256_unsigned": "3c1f8fa4f73649a06ad433f088baf7ef95ae6884156fac92024dbc476699cf02",
+    "output_cdhash": "56fb8dc788097ca872859f3790dced42cd3bc1a0"
   },
   "shim": {
     "name": "libagxshim.dylib",

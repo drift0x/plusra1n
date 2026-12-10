@@ -30,6 +30,17 @@ DYLD_INSERT_LIBRARIES alone does not fix a two-level bind.
 
 Weak-binding the symbol is wrong: it is called at 6 sites (ray tracing), and each site releases the result.
 
+## Texture storage mode (memoryless): fixed in the driver packaging, not in the shim (2026-12-10)
+Metal 17 inserted `colorSpaceConversionMatrix` into `MTLTextureDescriptorPrivate` before `resolvedUsage`, `cpuCacheMode`,
+`storageMode`, so `storageMode` moved from +0xb8 to +0xc0 (`-[MTLTextureDescriptorInternal setStorageMode:]` stores at
++0xb8 in Metal 16 0x181a30e78, at +0xc0 in Metal 17 0x187a72a10). AGXMetalA9 reads +0xb8 through `descriptorPrivate` at
+two sites (0x207d897dc, 0x207dc959c), so on 17 it took `cpuCacheMode` (0) as the storage mode and never treated a
+memoryless texture as memoryless. Those textures have resource ID 0 in IOGPU (16 and 17 alike), and the 16 driver keeps
+them out of the kernel resource list only when it knows they are memoryless (inferred; confirmed only when metaltest -R
+R8b/R8d pass); on 17 they went in and AGXG5P rejected the
+command buffer ("bogus texture handle 0", Code=9: metaltest -R R8b/R8d, CoreAnimation). `agx_userland17.patch_driver`
+moves both loads to +0xc0 (`code_patches` in `agx-userland-17.json`, old and new words checked). No shim change.
+
 ## What the shim provides (evidence in `evidence/`)
 | item | 16 behaviour (16.7.16 cache) | shim on 17 |
 |---|---|---|
