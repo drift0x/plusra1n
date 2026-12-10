@@ -79,11 +79,11 @@ class Boot17Tests(unittest.TestCase):
         self.assertIn('post_boot_usb_mode', src)
 
     def test_storage_boot_requires_gpu_and_display(self):
-        # 28-gpudisp: the storage-boot kernel must carry the GPU (with shims) and display d5b stacks.
+        # 28-gpudisp: the storage-boot kernel must carry the GPU (with shims) and display stacks (d5c since boot 55).
         from plusra1n import boot17
         from pathlib import Path
         src = Path(__file__).resolve().parents[1].joinpath('src/plusra1n/boot17.py').read_text()
-        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5b')
+        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5c')
         self.assertIn("(kstage.get('gpu') or {}).get('shims')", src)
         self.assertIn("(kstage.get('display') or {}).get('variant') == STORAGE_DISPLAY", src)
 

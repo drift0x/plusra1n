@@ -175,7 +175,9 @@ def build_launchd(project: Project, original: Path, out: Path) -> tuple:
 # entries use it). The originals stay on disk as launchd.plist.orig / launchd.plist.sig.orig.
 LAUNCHD_CACHE = 'System/Library/xpc/launchd.plist'
 # 28-gpudisp: display stage the storage-boot kernel must carry (route (c), d5b = B8b, proven RAM-only).
-STORAGE_DISPLAY = 'd5b'
+# 2026-12-09 (boots 52-55, 55-verify-swap-analysis.md): d5c = d5b + VLOG-* (verify_swap sub-checks log) + NOCOMP
+# (IOMFBCompressionSupport=false on AppleMobileADBE0, so CoreAnimation does not submit compressed frames H9P rejects).
+STORAGE_DISPLAY = 'd5c'
 HOLDBACK_SERVICES = (
     # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
     # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
@@ -289,7 +291,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     cache plus the first-boot programs' cdhashes. Mac only.
 
     With --replace, rebuild the iOS 17 kernel first (under the kernel target) with the storage profile — e3 + PMU +
-    SN2400 + charging + GPU + GPU shims + display d5b, userland 17, sep-unlock on by default. This guarantees that
+    SN2400 + charging + GPU + GPU shims + display d5c, userland 17, sep-unlock on by default. This guarantees that
     every `build ios17 --replace` on the storage profile tests the current source of the kernel patches; without it,
     step 2 would silently reuse whatever kernel was last built (which is why three boots on 2026-12-07 ran
     pre-lockstate kernels)."""
@@ -306,7 +308,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         from .kernel_ios17 import build_ios17_kernel
         from .console import say
         say(f"Rebuilding iOS 17 kernel under {other.target} with the storage profile "
-            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5b, userland 17, sep-unlock + acm-nowait on)…", 'info')
+            "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5c, userland 17, sep-unlock + acm-nowait on)…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
                            gpu=True, gpu_shims=True, display=STORAGE_DISPLAY)
     kstage = other.stage('kernel')

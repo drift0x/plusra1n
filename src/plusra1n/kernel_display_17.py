@@ -68,7 +68,8 @@ VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH'
             'd2': ('D0', 'PINOT', 'TOUCH', 'ADBE'), 'd3': ('D0', 'PINOT', 'TOUCH'),
             'd4': ('D0', 'TOUCH'),             # B6: d3 with the Pinot panel driver released (b6-check: no patch needed)
             'd5': ('TOUCH',),                  # B8: d4 with AppleARMBacklight released (it waits for IONVRAM forever)
-            'd5b': ('TOUCH',)}                 # B8b: d5 + NVWAIT (b7b8-2 study; quiet boot, no framebuffer client)
+            'd5b': ('TOUCH',),                 # B8b: d5 + NVWAIT (b7b8-2 study; quiet boot, no framebuffer client)
+            'd5c': ('TOUCH',)}                 # 55-verify-swap: d5b + VLOG-* words + NOCOMP personality key
 # Pinned code words applied after the holds and after check_result, per variant: (bundle, va, old, new, gate {va: word},
 # gate strings {va: bytes}). Each is refused unless every gate word/string and the old word match.
 WORDS = {
@@ -81,13 +82,38 @@ WORDS = {
 # NVWAIT: AppleARMBacklight::start's waitForService(resourceMatching("IONVRAM")) (bl 0x5a7e300, NULL timeout = forever)
 # becomes a nop; x0 stays the non-null matching dict, so it falls through to the IODTNVRAM wait (0x5a6f03c, kept), which
 # returns at once. IONVRAM is never published here because hold H5a keeps NVRAM RAM-only (never release H5a for this).
-VARIANT_WORDS = {'d5b': ('NVWAIT',)}
+# VLOG-*: docs/ios17-logs/55-verify-swap-analysis.md. AppleMobileDispH9P's verify_swap sub-checks log their failure
+# through stub 0x5d24a60, whose GOT entry is an empty function, so a rejected swap (0xe00002c2) never says which check
+# failed. Each word re-targets one of those `bl 0x5d24a60` to the IOLog stub 0x5d249c4 (same variadic arguments), so
+# the failing check shows as its own IOLog frame in a stackshot; the return address names it. Behaviour is unchanged.
+_LOG_STUBS = {0xfffffff005d24a60: 0xf00081b0, 0xfffffff005d24a64: 0xf9455e10, 0xfffffff005d24a68: 0xd61f0200,
+              0xfffffff005d249c4: 0xf00081b0, 0xfffffff005d249c8: 0xf9452610, 0xfffffff005d249cc: 0xd61f0200}
+VLOG = {  # id: (call site, old `bl 0x5d24a60`, new `bl 0x5d249c4`), check named by the call site's return address
+    'VLOG-planes': (0xfffffff005cf7c28, 0x9400b38e, 0x9400b367),     # verify_surface plane count
+    'VLOG-srcrect': (0xfffffff005cf80e8, 0x9400b25e, 0x9400b237),    # source rect / max input
+    'VLOG-bufsize': (0xfffffff005cf8204, 0x9400b217, 0x9400b1f0),    # buffer size, under 32x32, height
+    'VLOG-yuvpitch': (0xfffffff005cf836c, 0x9400b1bd, 0x9400b196),   # YUV pitch
+    'VLOG-scaling': (0xfffffff005cf84ac, 0x9400b16d, 0x9400b146),    # scaling ratio outside 1/4..4
+    'VLOG-format': (0xfffffff005d01c00, 0x94008b98, 0x94008b71),     # unsupported pixel format
+    'VLOG-layers': (0xfffffff005d01c98, 0x94008b72, 0x94008b4b),     # more than 2 active layers
+    'VLOG-downscale': (0xfffffff005d01dc4, 0x94008b27, 0x94008b00),  # video downscale width
+}
+for _wid, (_va, _old, _new) in VLOG.items():
+    WORDS[_wid] = (H9P, _va, _old, _new, dict(_LOG_STUBS), {})
+VARIANT_WORDS = {'d5b': ('NVWAIT',), 'd5c': ('NVWAIT', *VLOG)}
+# Personality keys added after the words, per variant: (bundle, personality, key, plist XML value, parsed value).
+# NOCOMP: with a Metal renderer QuartzCore turns IOSurface compression on unless the framebuffer publishes
+# IOMFBCompressionSupport (read at 0x18958ebd0; a CFBoolean is taken as != kCFBooleanFalse, 0x1895394c8). H9P's format
+# table has no compressed formats, so those frames fail verify_swap. The carrier's AppleADBE0-S8000 personality creates
+# AppleMobileADBE0 and its keys are published on it (BacklightMatching is, on boot 55), so the key goes there.
+KEYS = {'NOCOMP': ('com.plusra1n.driver.H8DisplayLeaves', 'AppleADBE0-S8000', 'IOMFBCompressionSupport', '<false/>', False)}
+VARIANT_KEYS = {'d5c': ('NOCOMP',)}
 # variants that run display-rehost.json's stages (only these, in profile order) before their holds
 VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'), 'd4': ('DP1', 'DP2'),
-                  'd5': ('DP1', 'DP2'), 'd5b': ('DP1', 'DP2')}
+                  'd5': ('DP1', 'DP2'), 'd5b': ('DP1', 'DP2'), 'd5c': ('DP1', 'DP2')}
 STAGED = set(VARIANT_STAGES)
 # variants that graft the H8 leaves (kernel_display_graft_17, display-graft.json) after the stages, before the holds
-GRAFTED = {'d2', 'd3', 'd4', 'd5', 'd5b'}
+GRAFTED = {'d2', 'd3', 'd4', 'd5', 'd5b', 'd5c'}
 CARRIER = 'com.plusra1n.driver.H8DisplayLeaves'
 # d2 holds the carrier's AppleADBE0-S8000 personality (the only one naming the phone's disp0); d3 releases it
 HOLDS['ADBE'] = (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0')
@@ -505,6 +531,39 @@ def apply_word(data: bytes, kc, wid: str) -> bytes:
     return bytes(out)
 
 
+def add_personality_key(kernel: bytes, kc, bundle: str, personality: str, key: str, xml_value: str, value) -> bytes:
+    """Add one key to one IOKit personality of the prelink XML (inserted first in that personality's dict). The XML
+    may grow into __PRELINK_INFO's zero padding; every other prelink entry and every other key decode unchanged."""
+    import re
+    from .kc import plist
+    from .kernel_d2255_17 import json_copy
+    from .kernel_pmu import entry_range
+    seg = next(s for s in kc.segments if s['name'] == '__PRELINK_INFO')
+    at = kc.offset(seg['addr'])
+    xml = kernel[at:at + seg['size']].rstrip(b'\0')
+    a, z = entry_range(xml, bundle)
+    entry = xml[a:z]
+    opens = list(re.finditer(rb'<key>' + re.escape(personality.encode()) + rb'</key>\s*<dict(?: [^>]*)?>', entry))
+    require(len(opens) == 1, f'{bundle}: personality {personality} not found exactly once.')
+    insert = b'<key>' + key.encode() + b'</key>' + xml_value.encode()
+    patched = xml[:a] + entry[:opens[0].end()] + insert + entry[opens[0].end():] + xml[z:]
+    require(len(patched) < seg['size'], f'{key}: no room left in __PRELINK_INFO.')
+    before, after = plist(xml)['_PrelinkInfoDictionary'], plist(patched)['_PrelinkInfoDictionary']
+    require(len(before) == len(after), 'Prelink entry count changed.')
+    for x, y in zip(before, after):
+        if x['CFBundleIdentifier'] != bundle:
+            require(x == y, 'An unrelated prelink entry changed.')
+            continue
+        require(key not in x['IOKitPersonalities'][personality], f'{bundle} {personality} already has {key}.')
+        expect = json_copy(x)
+        expect['IOKitPersonalities'][personality][key] = value
+        require(y == expect, f'{bundle}: more than {personality}.{key} changed.')
+    out = bytearray(kernel)
+    out[at:at + seg['size']] = patched + b'\0' * (seg['size'] - len(patched))
+    require(len(out) == len(kernel), 'Kernel size changed.')
+    return bytes(out)
+
+
 def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str = 'd0') -> tuple[bytes, dict]:
     from .kc import KC, plist
     from .kernel_d2255_17 import hold_personality
@@ -550,6 +609,9 @@ def apply_display_17(project: Project, kernel: bytes, work: Path, variant: str =
         for wid in VARIANT_WORDS.get(variant, ()):
             data = apply_word(data, kc, wid)
             record.setdefault('words', []).append(wid)
+        for kid in VARIANT_KEYS.get(variant, ()):
+            data = add_personality_key(data, kc, *KEYS[kid])
+            record.setdefault('keys', []).append(kid)
         adbe = ('ADBE AppleMobileDispH9P unchanged (not grafted)' if variant not in GRAFTED else
                 None if 'ADBE' in VARIANTS[variant] else 'ADBE released: carrier AppleADBE0-S8000 matches adbe0,s8000')
         record.update(variant=variant, holds=[f'{hid} {" ".join((HOLDS.get(hid) or LIST_HOLDS[hid])[:3])} '
