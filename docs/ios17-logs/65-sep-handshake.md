@@ -79,6 +79,22 @@ requires that path to be on an APFS xART volume, a gigalocker file on a RAM tmpf
 APFS mount problem would not matter. To check on the Mac: the path seputil uses (seputil from the iOS 16.1 SSH ramdisk)
 and what `gl_initialize` checks about the file.
 
+### seputil's gigalocker path (Mac only, read from the iOS 16.1 SSH ramdisk's `/usr/libexec/seputil`)
+
+The ramdisk (HFS+, attached read-only on the Mac) carries seputil 186,400 bytes. Its strings show how the gigalocker
+is found:
+
+- Folder paths: `/private/xarts` and `/mnt7`; file name format `%s/%s.gl` (the `<uuid>.gl` inside the folder).
+- Messages: `Gigalocker file (%s) doesn't exist: %s`, `Gigalocker file (%s) exists`, `Gigalocker initialization
+  completed`, `Failed to initialize gigalocker: %d`, `xART OS UUID setup failed: %d`, `Gigalocker partition does not
+  exist`, `xART is not supported on platform, skipping initialization`. Also `xart_os_uuid` and the devicetree path
+  `IODeviceTree:/arm-io/sep/iop-sep-nub/xART`.
+
+So seputil works with a gigalocker **file at a folder path**; nothing in these strings mounts a volume. The read-write
+APFS mount of 12-06 was a choice of our run, not a seputil requirement. A writable RAM folder (tmpfs) holding the
+`<uuid>.gl` file could stand in, provided the kernel side accepts it. Still open: what `AppleSEPXART::gl_initialize`
+checks about that path or file, and what "Gigalocker partition does not exist" is tested against.
+
 ## Also recorded today
 
 - Owner check on boot 60's "Hello" screen: pressing Home goes to the passcode page, not activation or setup. Setup is
