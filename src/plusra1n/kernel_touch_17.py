@@ -23,9 +23,11 @@ Variants (explicit replace/add maps on the donor dict; kernel_personality.with_o
   t4f fallback: t4 + the C1F5C,1 keys of the phone's own stock N66.mtprops (firmware in the personality, unproven route)
   t3f power hold: t4f + PowerOnly = true (61-touch-stage0.md plan change 1b: firmware present so the probe can succeed
       and registerService runs, then the bootload TIMER (0x6059b50, PowerOnly's only traced reader) skips the bootload,
-      leaving the chip powered; inferred, not run). NOT traced: whether the boot-time mtmergeprops driver request 1
-      (user client 0x6061300..0x6061710; candidate reset 0x6060608) can start a bootload outside that PowerOnly check.
-      t3f carries the full Constructed Firmware, so a firmware bootload (t4f's hardware action) is possible.
+      leaving the chip powered; inferred, not run). Traced offline (64-touch-powered-prep.md "Request 1 traced"): the
+      boot-time mtmergeprops driver request 1 (user client selector 4 -> 0x6060608 -> slot 0x758 0x605cc30 -> gated
+      Z2 resetDevice 0x6065288) is one reset-line pulse of the powered chip, then a 1 ms bootload schedule that the same
+      timer skips under PowerOnly. Every path to the firmware download (bootloader slot 0xd0, 0x6068724) runs through
+      that timer, so t3f loads no firmware even though it carries the full Constructed Firmware.
 A built kernel is not a tested one, and t2..t3f touch hardware (D2255 rail 0x19, Chestnut LDO2, GPIO/TCLK, the touch
 controller): each stage needs the owner's approvals listed in the plan before it boots.
 
@@ -87,11 +89,11 @@ STAGE_HARDWARE = {
           '(coprocessor contact, no firmware).',
     't3f': 'Stage 3 (t4f + PowerOnly): Chestnut LDO2 on with options 0 (bit 0x10 only, never the panel\'s shared bits) and '
            'D2255 rail 0x19 on, reset released, the HBPP probe of the powered touch controller (first powered contact '
-           'with the touch controller), registerService (HID Bootloadable visible, so the boot-time mtmergeprops sends '
-           'driver request 1). The bootload TIMER (0x6059b50) skips the bootload under PowerOnly and the chip stays '
-           'powered (inferred). NOT traced: whether mtmergeprops\' request 1 can start a bootload outside that '
-           'PowerOnly check, so a FIRMWARE BOOTLOAD into the touch controller from the personality\'s own Constructed '
-           'Firmware MAY follow (t4f\'s hardware action). With options 0, touch power relies on the panel already holding '
+           'with the touch controller), registerService (HID Bootloadable visible). The bootload TIMER (0x6059b50) skips the bootload under PowerOnly '
+           'and the chip stays powered (inferred). The boot-time mtmergeprops then sends driver request 1: one more '
+           'reset-line pulse of the powered chip (assert, hold, one dummy SPI transfer, release; traced offline), and its bootload is skipped by '
+           'the same PowerOnly check. No firmware is loaded into the touch controller: every path to the download runs '
+           'through that check (traced in d5d). With options 0, touch power relies on the panel already holding '
            'display-PMU register 0x05 bits 0x03/0x04 on (inferred): no "detected HBPP" with a lit screen may be a supply '
            'dependency, not a dead chip.',
     't4': 'Stage 4, full personality: rail 0x19 and Chestnut LDO2 (options 0) on, the HBPP probe, then the touch-controller '

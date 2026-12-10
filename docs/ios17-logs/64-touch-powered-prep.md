@@ -17,14 +17,17 @@ Data, xART or Preboot, nothing was built against the runtime copy, and the owner
   to boot such a kernel without it. Normal, t1 and t2 boots do not get it and are unchanged.
 - **Early kernel log capture is built in.** On Stage 2 the driver's own messages were lost. Every storage boot now saves
   the kernel log to the Mac as soon as SSH answers (about 20 s into the boot), then makes the phone keep a much bigger log.
-- **One honest uncertainty: t3f might still load the touch firmware.** The "power only" flag is known to stop the
-  driver's own timed firmware load. A boot-time helper, mtmergeprops, also pokes the driver once (request 1) when it sees
-  it, and nobody has traced whether that poke can start a firmware load that ignores the flag. If it does, t3f would
-  also do Stage 4's firmware load. The safest order is to trace that offline first (Mac only, no approval). Otherwise
-  the owner decides between accepting it and holding the helper back (a disk write).
+- **Settled offline (2:11 PM ET): t3f does not load the touch firmware.** The boot-time helper mtmergeprops pokes the
+  driver once (request 1). Traced in the d5d kernel, that poke is a reset of the touch chip: the reset line is pulled
+  and released once more, and the firmware load it then asks for goes through the same "power only" check, which
+  skips it. Every route to the firmware download goes through that one check. So the firmware approval moves back to
+  t4f, and nothing needs to be held back. Details: "Request 1 traced" below.
+- **Correction to the pass rules:** the driver's "power only" and bootload messages are not printed in the kernel log
+  on a normal boot (the 16.1 boot with working touch printed none of them). Whether a firmware load happened is now
+  read from the touch driver's registry entry instead (`Driver is Ready = No` and no `Family ID` means no load).
 - **What t3f needs from the owner:** the Mac administrator password for the rebuild, two DFUs, the first powered
   contact with the touch controller (Chestnut LDO2 and D2255 rail 0x19 switched on and off, reset/CS/clock, the
-  HBPP probe), and acceptance of the mtmergeprops poke and of the firmware load it might start. The full list is in
+  HBPP probe), and acceptance of the mtmergeprops poke (one more reset pulse of the powered chip). The full list is in
   "Owner approvals" below.
 
 ## What was built (Mac only)
@@ -192,31 +195,28 @@ this kernel.
    260 ms in total.
 5. If the chip answers: `detected HBPP. driver will be kept alive`, `registerService` (0x6058a00), and
    `HID Bootloadable` becomes visible to user space.
-6. Firmware is present in the personality, so the bootload timer is armed. Its handler 0x6059b50 sees PowerOnly, logs
-   `not bootloading device.. PowerOnly flag is enabled`, and skips the bootload. The chip stays powered and out of reset.
+6. Firmware is present in the personality, so instead of powering off, the end of start (0x6058ab8) calls
+   `resetDevice` (0x6065288): one reset-line pulse, then a bootload scheduled 1 ms later. The timer handler 0x6059b38
+   first checks PowerOnly (0x6059b50) and skips the bootload (its log line is private, see "Request 1 traced"). The
+   chip stays powered and out of reset.
 7. The boot-time `com.apple.mtmergeprops` job (RunAtLoad, waits up to 60 s) finds the driver through `HID Bootloadable`.
    It merges nothing (the iOS 17 system has only J71b/J72b `.mtprops` and no `.dycal` in the RAM `/var`), sends an empty
    dict and issues driver request 1 (selector 4), then exits 0.
-   - **NOT traced:** what request 1 does. The candidate is the externally started reset (0x6060608), in the user client
-     at 0x6061300..0x6061710. If it can start a bootload without going through the PowerOnly check at 0x6059b50, the
-     driver would load the personality's own firmware into the touch controller (t4f's hardware action).
-   - If firmware does run, MultitouchHID may publish the proximity sensor, and backboardd may then abort as on 16.1
-     (the proximity patch is not installed). This is inferred: the phone is an iPhone (MobileGestalt DeviceClassNumber
-     1), so backboardd's iPhone path applies.
+   - **Traced (Mac only, 2026-12-10):** request 1 is the externally started reset. It runs the same `resetDevice` as
+     step 6: one more reset-line pulse of the powered chip, then a bootload that PowerOnly skips. ResetCount does not
+     change. No firmware is loaded (see "Request 1 traced").
 
 ## Recommended next phone stage: t3f, step by step
 
 ### Before asking for any approval (Mac only, no approval needed)
 
-1. **Recommended: trace request 1 offline** (user client 0x6061300..0x6061710, selector 4, candidate 0x6060608) and
-   check whether every path that starts a bootload goes through the PowerOnly check at 0x6059b50.
-   - If it does: the t3f confirmation text can say "no firmware load", and the firmware approval moves back to t4f.
-   - If it does not, or the trace cannot settle it: the owner picks one option at step 3 below.
-2. Commit the working-copy review fixes, after the owner has looked at them.
+1. **Done (2:11 PM ET): request 1 traced offline.** Every path that starts a bootload goes through the PowerOnly check
+   at 0x6059b50 (see "Request 1 traced"). The t3f confirmation text now says "no firmware load", and the firmware
+   approval moved back to t4f.
+2. Commit the working-copy review fixes, after the owner has looked at them. (Done in aefdb38.)
 3. Owner decisions:
-   - **mtmergeprops at t3f.** Either accept that request 1 may start a firmware bootload, or hold the job back for
-     t3f. Holding it back is a write to the launchd service cache on disk1s8 (typed "yes, write"; not built yet). The
-     powered study recommends accepting and watching, not holding back.
+   - **mtmergeprops at t3f.** Accept request 1 (one more reset pulse of the powered chip, no firmware load). Holding the
+     job back (a disk1s8 launchd cache write) is no longer needed for t3f.
    - **t3.** Keep it (it is safe now: it can only boot with the protection) or remove it from `VARIANTS`.
    - **Battery.** At or above about 50 % (charge in stock 15.8.8 first); stop under about 20 %.
 
@@ -261,16 +261,24 @@ this kernel.
 - **Kernel log:**
   - an `AppleDisplayPMUFunctionLDOEnable` line with `dpmuLDOSelect=0x2 options=0x0`, and **no** line with
     `options=0x3`;
-  - `detected HBPP. driver will be kept alive`;
-  - `not bootloading device.. PowerOnly flag is enabled`;
-  - no `Bootload attempt`, `successfully bootloaded`, `Killing device` or `Couldn't bootload device after` line.
-- **IORegistry:**
+  - `detected HBPP. driver will be kept alive` (printed through IOLog, as in the stock logs);
+  - no `Killing device` or `Couldn't bootload device after` line (both IOLog).
+  - Not expected in the kernel log: `not bootloading device.. PowerOnly flag is enabled`, `scheduling bootloading`,
+    `Bootload attempt`, `successfully bootloaded`. They go through the driver's private log (0x60590d8), which reaches
+    the kernel log only with boot-arg `mt-strings` on a debug-enabled kernel. The 16.1 boot with working touch printed
+    none of them. Their absence is not a failure.
+- **IORegistry (the firmware check):**
   - `AppleMultitouchN1SPI` attached under `multi-touch@0`, with `IONameMatched = multi-touch,n66`,
     `HID Bootloadable = Yes` and `ResetCount = 0`;
+  - **no firmware load:** `Driver is Ready = No` still present, and no `Family ID`, `Sensor Rows` or
+    `Interface Version` key on the driver (stock 15.8.8 and 16.1 SSH ramdisks, chip probed but no firmware, read
+    exactly this; the 16.1 full boot after a firmware load had no `Driver is Ready` and `Family ID = 92`,
+    `Sensor Rows = 45`, `Interface Version = 1`). `Constructed Firmware Version` is present either way (it is a
+    personality key);
   - `Critical Errors` stays at its first reading (16.1 read 131072 on a working boot, so a non-zero value is fine);
   - the spi2 transfer count rises once, then stays flat; `intrTimeouts` and `pollTimeouts` do not change.
-- **mtmergeprops:** it ran and exited (no process after about 60 s). Record what, if anything, request 1 did in the
-  kernel log.
+- **mtmergeprops:** it ran and exited (no process after about 60 s). Its request 1 leaves no kernel log line; the
+  registry checks above must read the same before and after it.
 - **Screen and backlight:** the same as boot 62 for the whole run. This is the main safety check.
 - **Power:** InstantAmperage within about 50 mA of the t2 boot at the same time point (a small steady step is expected:
   the chip is now powered). Temperature rises no more than 1 °C per minute. Battery above the floor.
@@ -281,9 +289,9 @@ this kernel.
 - A panic or a hang (the TCLK spin has no timeout).
 - **The screen or backlight changes** (dims, goes dark or flickers): the panel supply may have been cut.
 - An `LDOEnable` line with `options=0x3` (the patch was not applied), or any LDO select other than 0x2.
-- `Bootload attempt`, `successfully bootloaded`, `Killing device`, `ResetCount` climbing or `Critical Errors` changing.
-  A firmware load the owner did not accept is a stop. If it was accepted, keep watching backboardd and stop on an abort
-  or a restart loop.
+- Any sign of a firmware load: `Driver is Ready` gone, or `Family ID` / `Sensor Rows` / `Interface Version` appearing on
+  the driver, or MultitouchHID logging a firmware version. Also `Killing device`, `ResetCount` climbing or
+  `Critical Errors` changing. The trace says this cannot happen in t3f; if it does, the trace is wrong: stop.
 - spi2 interrupt or poll timeouts rising, or transfers that keep rising.
 - kernel_task CPU above the baseline for more than a minute, or a log flood.
 - InstantAmperage more than about 50 mA above the t2 boot, temperature up more than 1 °C per minute, the phone warm to
@@ -297,6 +305,74 @@ this kernel.
   is not proof that the patch failed: the bundle check already proved the patch is in the devicetree that was sent.
   The screen stays the main check.
 
+## Request 1 traced (Mac only, 2026-12-10, 2:11 PM ET)
+
+Static disassembly of the pinned d5d kernel (raw sha256 `f87d94ec…a30a`; t3f differs only in prelink XML, so the code
+is the same). Addresses omit the 0xfffffff0 prefix. Driver vtables (function slot 0, file offsets): AppleMultitouchSPI
+0x2513b80, AppleMultitouchZ2SPI 0x2515180, AppleMultitouchN1SPI 0x2515d98 (its slot 0x588 builds MTSPIBootloader_N1).
+
+**What request 1 is.**
+1. AppleMultitouchSPIUserClient's method table (0x6e28b10, 5 entries): selector 4 -> 0x6060518, a 0x204-byte struct
+   whose first word is the request code, switched through the byte table at 0x54f6908 (codes 0-12).
+2. Code 1 -> 0x6060608: logs "Performing externally initiated reset" and calls driver slot 0x758 with w1 = 1, with no
+   check. (Code 10 is the "conditional" reset that refuses unless the chip is bootloaded.)
+3. Slot 0x758 = 0x605cc30 (all three classes): runs driver slot 0x760 through the command gate (`[this+0x98]`, gate
+   slot 0x100).
+4. Slot 0x760 for Z2/N1 = 0x6065288, `AppleMultitouchZ2SPI::resetDevice`:
+   - returns early if `[+0x9f5]` (awake) is 0 ("avoiding reset while sleeping");
+   - powers the chip on through slot 0x720 only if slot 0x710 says it is off (in t3f it is already on);
+   - pulses the reset line: 0x6064e84(1), a delay from slot 0x8c8 (0x60657e8, `min-reset-interval` /
+     `reset-deassert-delay`), 0x6064e84(0);
+   - before the pulse, slot 0x780(0) (0x605d0c0) cancels the reset-recovery timer and clears the ready flag `[+0xcc]`
+     (never set under PowerOnly, so no property change);
+   - the reset-line function 0x6064e84 also calls slot 0x8c0 (0x6065714, `function-enable_download`) on both edges.
+     Neither phone devicetree (20B82, 20H392) has a `function-enable_download` property, so this should do nothing
+     here (inferred). On release it first sends one dummy SPI transfer ("ensuring S_CLK is high", 0x6065090), as the
+     start-time sequence does;
+   - then, because its argument is non-zero, calls slot 0x560(1). ResetCount (`[+0x3dc]`, only in killDevice 0x605cd80)
+     is not touched.
+5. Slot 0x560 = 0x6059938 gates slot 0x568 = 0x6059968: if the bootloader has firmware and the chip is not yet
+   bootloaded, it arms a timer (1 ms here) whose action is slot 0x578 = 0x6059b38.
+6. 0x6059b38 (bootloadTimerFiredHandler) starts with `ldrb w8, [x0, #0x9f8]` at 0x6059b50. PowerOnly (stored at
+   0x60587a4) is set, so it logs "not bootloading device.. PowerOnly flag is enabled" and returns.
+
+**Every other way in to a firmware load was checked.**
+- The download itself is only the bootloader object's slot 0xd0 = 0x6068724 (MTSPIBootloader_Z2::bootloadDevice,
+  shared by N1). It has no direct callers; its only pointers are in the two bootloader vtables.
+- Slot-0xd0 calls on a bootloader object exist only in the driver's slot-0x590 functions (base 0x6059dc4 at 0x6059e34,
+  Z2/N1 0x6065938 at 0x60659a0). The other eight slot-0xd0 calls in the kext are property calls on the driver or a
+  field load (checked one by one; 0x6063250's object is the driver: it is passed to the driver log at 0x6063288).
+- Slot 0x590 is loaded only at 0x6059908, inside slot 0x598 (0x60598f4). Slot 0x598 is loaded only at 0x6059c28,
+  inside 0x6059b38 after the PowerOnly check. Neither function has a direct caller.
+- The bootloader object (`[+0x3e8]`, getter slot 0x580) is reached at exactly these sites: 0x6058acc (end of start:
+  has-firmware, then resetDevice), 0x6059988 (schedule: has-firmware), 0x6059df0 and 0x606597c (the two bootload
+  functions), 0x605d1b0 (reset clock: ResetInterval getter), 0x60614a4 (the user-client merge path that mtmergeprops'
+  dict goes through: bootloader slots 0xf0, 0xf8, 0xa8) and 0x60645e0 (Z2 power-state change: has-firmware, then power
+  on/off).
+- The merge-path bootloader methods (0xf0 0x6062d7c, 0xf8 0x6062fa0, 0xa8 0x606a010 -> base 0x60621b0 -> 0xb0/0xb8/0xc0,
+  and 0x100 0x606a710) only read and copy properties (retain/release, dictionary, OSData and registry slots). None
+  makes an SPI transfer (the SPI object's slot 0x578) or reaches slot 0xd0.
+- Register-offset virtual calls in the kext were listed too; none resolves to slots 0x560/0x568/0x578/0x590/0x598/0x760.
+- Result: under PowerOnly no path loads firmware. Request 1's only hardware effect on the powered chip is one more
+  reset-line pulse.
+
+**What can be seen on the phone.** The driver's own log function 0x60590d8 does nothing unless `[+0x88]` is non-zero or
+bit 0 of `[+0x9fc]` is set, and prints to the kernel log ("mtlog: %s") only with that bit. The bit comes from boot-arg
+`mt-strings`, which start parses only if 0x606ceac (`PE_i_can_has_debugger`, inferred from its shape) returns 1. So the
+PowerOnly, scheduling and bootload-attempt lines are normally invisible. IOLog lines (`detected HBPP`, `Killing device`,
+`Couldn't bootload`) do print. The registry shows a bootload: before one, `Driver is Ready = No` (set at 0x60586e8); after
+one, it is removed (0x6059d24) and `Family ID`, `Sensor Rows`, `Interface Version` are set.
+
+**Independent check.** A separate reviewer agent (Mac only, same kernel) tried to refute this and could not: verdict
+CONFIRMED, no bypass. It also checked user-client selectors 0-3 and requests 0-12 one by one, the power-management and
+reset-recovery timers, every indirect call in the kext and every reference from outside it, and that PowerOnly
+(`[+0x9f8]`, written only at 0x60587a4) cannot be cleared after start. Its additions are in the resetDevice list above.
+One more: the driver's private log also goes to a registered user-space log client (`[+0x88]`, user-client selectors
+0/3), so a tool that registers could see the PowerOnly line. Nothing on the phone does that by default.
+
+Still inferred: the IOCommandGate argument order at 0x605cc30 (`resetDevice` receives either the driver pointer or 1;
+both are non-zero, so the outcome is the same), and the name of 0x606ceac.
+
 ## After t3f: t4f (firmware load)
 
 Only after t3f passes. Mac-only preparation first:
@@ -307,9 +383,12 @@ Only after t3f passes. Mac-only preparation first:
   - add the cdhash to `trustcache-extra.json`;
   - write tests.
   Installing it is a disk1s8 write. It is needed once firmware runs (inferred, as on 16.1).
-- Decide on mtmergeprops (accept its request 1, or hold it back) based on what t3f showed.
+- mtmergeprops at t4f: request 1 is a reset (traced). Under t4f (no PowerOnly) that reset's scheduled bootload is
+  real, so the boot-time job adds one more bootload attempt on top of the start-time one; decide whether that is fine
+  (it is the stock behaviour).
 - Then a t4f boot (`STORAGE_TOUCH = 't4f'`) with the same checks as t3f, plus:
-  - expected: `successfully bootloaded`, `Constructed Firmware Version = 0x0670.mihu`, `ResetCount = 0`;
+  - expected (registry, since the bootload log lines are private): `Driver is Ready` removed, `Family ID = 92`,
+    `Sensor Rows = 45`, `Interface Version` present, `ResetCount = 0`, as on the 16.1 full boot;
   - the backboardd/HID view: an `IOHIDService name:AppleMultitouchN1SPI` match, then either the digitizer acquired or
     the proximity abort.
 
@@ -327,13 +406,12 @@ Each needs the owner's own yes. None is given by this document.
 5. **Switching Chestnut (the display PMU, shared with the panel) LDO2 on and off**, with options 0 (bit 0x10 only).
 6. **The first powered contact with the touch controller:** GPIO reset/CS, TCLK, the wake-up and dummy transfers and the
    HBPP probe of a live chip. Afterwards the chip stays powered.
-7. **The boot-time mtmergeprops request 1**, and the **firmware bootload into the touch controller** that it may start
-   (coprocessor firmware load), unless the offline trace rules it out first.
+7. **The boot-time mtmergeprops request 1:** one more reset-line pulse of the powered touch controller. The offline
+   trace rules out a firmware load in t3f, so no firmware approval is needed for this stage.
 8. The early kernel log capture: it copies the log helper into the RAM `/private/var` and raises `kern.msgbuf`. Both are
    RAM-only and now happen on every storage boot.
 
-**Optional for t3f, only if the owner chooses it:** holding back `com.apple.mtmergeprops`. This is a disk1s8 launchd
-service cache write (typed "yes, write"); it is not built.
+**Not needed for t3f any more:** holding back `com.apple.mtmergeprops` (request 1 cannot load firmware under PowerOnly).
 
 **Later, for t4f:**
 1. The touch-controller firmware bootload from the personality (coprocessor bring-up).
@@ -347,7 +425,8 @@ firmware updater runs.
 
 ## Still open
 
-- Request 1: whether it can start a bootload outside the PowerOnly check (above).
+- Request 1: closed (traced offline, "Request 1 traced"). Still inferred: the IOCommandGate argument order; either
+  reading gives the same answer.
 - Whether the touch start lines survive until the early capture at about +20 s.
 - Two inferred links in the byte-9 trace: `[this+0x30]` is the property value, and `vtable+0x548` is setLDO.
 - Whether touch power needs the panel's shared bits (seen only if there is no HBPP while the screen is lit).
