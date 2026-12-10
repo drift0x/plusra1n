@@ -241,6 +241,26 @@ OUTPUT = 'ios17-storage'
 
 
 NOSLEEP_PATCH = 'NOSLEEP-1_defaults_sleep_disabled'
+STORAGE_TESTS = 'storage-test-cdhashes.json'
+
+
+def storage_test_cdhashes(other) -> dict:
+    """{id: cdhash} of the enabled research test programs for the storage-boot trust cache (2026-12-09, metaltest render
+    matrix). Missing file = none. Each entry: id, cdhash (40 hex), enabled (default False: a program is trusted only when
+    it is switched on explicitly)."""
+    import re
+    from .core import load_json
+    spec_file = other.target_dir / STORAGE_TESTS
+    if not spec_file.is_file():
+        return {}
+    spec = load_json(spec_file)
+    require(spec.get('schema') == 1, f'Unexpected {STORAGE_TESTS}.')
+    out = {}
+    for e in spec['programs']:
+        require(re.fullmatch(r'[0-9a-f]{40}', e['cdhash'] or ''), f"{STORAGE_TESTS}: bad cdhash for {e['id']!r}.")
+        if e.get('enabled', False):
+            out[e['id']] = e['cdhash']
+    return out
 
 
 def enabled_swap_devicetree_patches(other: Project, kstage: dict) -> list:
@@ -377,8 +397,11 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         # A9 Metal user driver (install17 gpu): AGXMetalA9 + libagxshim, only while it is recorded as installed.
         from .agx_userland17 import installed_cdhashes
         gpu_userland = installed_cdhashes(other)
+        # Research test programs (storage-test-cdhashes.json, each opt-in): trusted in this RAM trust cache only; the
+        # programs themselves are copied into the RAM /private/var over SSH, never onto disk1s8.
+        storage_tests = storage_test_cdhashes(other)
         extra = [{'id': name, 'cdhash': cdhash, 'hash_type': 2, 'flags': 0, 'category': 0}
-                 for name, cdhash in {**installed['cdhashes'], **gpu_userland}.items()]
+                 for name, cdhash in {**installed['cdhashes'], **gpu_userland, **storage_tests}.items()]
         merged, report = merge_trustcaches([(media_folder17(other) / 'trustcache-merged.bin').read_bytes()], extra,
                                            version=2)
         tc = work / 'trustcache.bin'
@@ -390,6 +413,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                           'boot_args': arguments, 'root_volume': '/dev/disk1s8',
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
                           'agx_userland': sorted(gpu_userland),
+                          'storage_tests': sorted(storage_tests),
                           'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
                           'ibec_patches': [p['id'] for p in spec['patches']],
                           'devicetree_patches': source.get('devicetree_patches', []), 'research_unverified': True})

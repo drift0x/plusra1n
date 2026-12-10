@@ -2,13 +2,14 @@
 # Build + sign metaltest for arm64 iOS (deployment 16.0). Signed like plusra1n-battery (ldid -S<entitlements>):
 # gpu-entitlements.plist = platform-application, container-required false, iokit-user-client-class for the GPU /
 # IOSurface user clients (the battery-entitlements.plist pattern; without the class list the iOS 17 sandbox denies
-# iokit-open-user-client). libagxshim.dylib is weak-linked as @loader_path/libagxshim.dylib.
+# iokit-open-user-client). libagxshim.dylib is weak-linked as @loader_path/libagxshim.dylib. IOSurface.framework is
+# linked for the -R render matrix (IOSurface-backed textures).
 # kernels.metallib is built and embedded only when the Xcode Metal toolchain is installed
 # (xcodebuild -downloadComponent MetalToolchain); otherwise the precompiled step is SKIPped unless -L is given.
 set -eu
 cd "$(dirname "$0")"
-SHIM=../shim/libagxshim.dylib
-[ -f "$SHIM" ] || ../shim/build.sh
+SHIM=../agxshim/libagxshim.dylib
+[ -f "$SHIM" ] || ../agxshim/build.sh
 xxd -i -n kernels_metal kernels.metal > kernels_src.h
 if xcrun --sdk iphoneos metal --version >/dev/null 2>&1; then
   xcrun --sdk iphoneos metal -std=ios-metal2.4 -mios-version-min=16.0 -c kernels.metal -o kernels.air
@@ -21,7 +22,7 @@ else
   echo "metallib: Metal toolchain not installed -> precompiled variant not embedded"
 fi
 xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -O2 -Wall -Wno-unused-parameter -fobjc-arc \
-  -framework Foundation -framework Metal -Wl,-weak_library,"$SHIM" -o metaltest metaltest.m
+  -framework Foundation -framework Metal -framework IOSurface -Wl,-weak_library,"$SHIM" -o metaltest metaltest.m
 ldid -S${ENTS:-gpu-entitlements.plist} metaltest
 codesign -dvvv metaltest 2>&1 | grep -E '^(Identifier|CDHash)='
 ldid -e metaltest | grep -c iokit-user-client-class >/dev/null && echo "entitlements: embedded"

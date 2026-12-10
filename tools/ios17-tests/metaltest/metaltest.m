@@ -6,6 +6,11 @@
  *
  * Usage: metaltest [-t gpu_timeout_s (10)] [-W watchdog_s (180)] [-L file.metallib] [-S] (skip runtime compile)
  *                  [-P] (skip precompiled) [-n] (do not call agxshim_install)
+ *                  [-R] (render matrix only) [-E] (-R: request encoder error info) [-V] (-R: dump resource ivars + gpuResourceID/gpuAddress)
+ * -R runs environment -> devices -> queue -> render-library -> R1..R10 -> summary and nothing else: render passes into
+ * plain / IOSurface / compressed IOSurface / heap / view / depth / MSAA targets, sampling plain and IOSurface textures,
+ * and blit-only IOSurface copies, one command buffer per case (isolates CoreAnimation's "Invalid Resource" rejects).
+ * The render library is compiled from the embedded source (-S skips that; -L / embedded metallib is the fallback).
  * Each GPU submit uses a completion handler + timeout before waitUntilCompleted, so a dead GPU gives
  * "FAIL ... GPU timeout" instead of a hang; after a GPU timeout all remaining GPU steps are SKIPped. A watchdog (alarm)
  * ends the process on a hang outside GPU waits (e.g. inside MTLCreateSystemDefaultDevice). Fatal signals print
@@ -15,6 +20,7 @@
  * loaded at launch; absent, metaltest still runs (INFO line). DYLD_INSERT_LIBRARIES works as well. */
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
+#import <IOSurface/IOSurfaceRef.h>
 #import <objc/runtime.h>
 #import <mach-o/dyld.h>
 #import <sys/utsname.h>
@@ -239,19 +245,604 @@ static void run_fill_tex(id<MTLDevice> dev, id<MTLCommandQueue> q, id<MTLLibrary
     else PASS("%s: 4096/4096 texels = (x, y, 0.5, 1)", tag);
 }
 
+/* ---------------------------------------------------------------- render matrix (-R)
+ * Each case is its own STEP, creates everything it needs and commits ONE command buffer. A failing case does not stop
+ * the others (exceptions are caught per case); only a GPU timeout (g_gpu_dead) SKIPs the rest. On a failed command
+ * buffer: status, error (domain, code, userInfo) and, with -E, the MTLCommandBufferEncoderInfoErrorKey list. */
+#define RW 64
+#define RH 64
+static id<MTLDevice> g_rdev;
+static id<MTLCommandQueue> g_rq;
+static id<MTLLibrary> g_rlib;
+static BOOL g_encinfo, g_ivars;
+static const float kDraw[4] = { 0.2f, 0.4f, 0.6f, 1.0f };            /* RGBA -> BGRA8 bytes 153,102,51,255 */
+static const uint8_t kDrawPx[4] = { 153, 102, 51, 255 }, kClearPx[4] = { 0, 0, 255, 255 };
+static MTLClearColor clear_colour(void) { return MTLClearColorMake(1, 0, 0, 1); }   /* red -> BGRA8 0,0,255,255 */
+#define FOURCC_BGRA 0x42475241u   /* 'BGRA' */
+#define FOURCC_CBGA 0x26424741u   /* '&BGA' (compressed BGRA, what CoreAnimation asks for) */
+
+typedef void (*expect_fn)(int x, int y, uint8_t o[4]);
+/* draws use a viewport over the left half: x < 32 = draw colour, x >= 32 = clear colour (checks load action + draw) */
+static void exp_half(int x, int y, uint8_t o[4]) { memcpy(o, x < RW / 2 ? kDrawPx : kClearPx, 4); }
+/* CPU pattern (BGRA bytes) for sampled / blitted sources */
+static void exp_pattern(int x, int y, uint8_t o[4]) {
+    o[0] = (uint8_t)(x * 4); o[1] = (uint8_t)(y * 4); o[2] = (uint8_t)(x * 3 + y * 5 + 17); o[3] = 255;
+}
+
+static const char *status_name(MTLCommandBufferStatus s) {
+    static const char *n[] = { "NotEnqueued", "Enqueued", "Committed", "Scheduled", "Completed", "Error" };
+    return (unsigned long)s < 6 ? n[s] : "?";
+}
+
+static void cf_release_surface(IOSurfaceRef *p) { if (*p) CFRelease(*p); }
+#define AUTO_SURFACE __attribute__((cleanup(cf_release_surface))) IOSurfaceRef
+
+/* scalar ivars of a resource object (class chain), -V only: compare plain vs IOSurface vs heap textures */
+static void dump_ivars(const char *what, id o) {
+    size_t size = class_getInstanceSize(object_getClass(o));
+    for (Class c = object_getClass(o); c && c != [NSObject class]; c = class_getSuperclass(c)) {
+        unsigned n = 0; Ivar *iv = class_copyIvarList(c, &n);
+        for (unsigned i = 0; i < n; i++) {
+            const char *t = ivar_getTypeEncoding(iv[i]) ?: "?";
+            ptrdiff_t off = ivar_getOffset(iv[i]);
+            if (t[0] == '@' || t[0] == '#' || off < 0 || (size_t)off >= size) continue;
+            uint64_t v = 0; memcpy(&v, (const char *)(__bridge const void *)o + off, MIN((size_t)8, size - (size_t)off));
+            INFO("  %s ivar %s.%s +0x%lx [%.24s] = 0x%llx", what, class_getName(c), ivar_getName(iv[i]), (long)off, t, v);
+        }
+        free(iv);
+    }
+}
+
+static void describe(const char *what, id<MTLResource> r) {
+    if (!r) { INFO("%s: nil", what); return; }
+    char extra[192] = "";
+    @try {
+        id o = r;
+        if (g_ivars && [o respondsToSelector:@selector(gpuResourceID)])
+            snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " gpuResourceID 0x%llx",
+                     [(id<MTLTexture>)o gpuResourceID]._impl);
+        if (g_ivars && [o conformsToProtocol:@protocol(MTLBuffer)] && [o respondsToSelector:@selector(gpuAddress)])
+            snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " gpuAddress 0x%llx", [(id<MTLBuffer>)o gpuAddress]);
+        if ([o conformsToProtocol:@protocol(MTLTexture)]) {
+            id<MTLTexture> t = o;
+            snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " %lux%lu pf %lu type %lu samples %lu usage 0x%lx%s%s",
+                     (unsigned long)t.width, (unsigned long)t.height, (unsigned long)t.pixelFormat,
+                     (unsigned long)t.textureType, (unsigned long)t.sampleCount, (unsigned long)t.usage,
+                     t.iosurface ? " iosurface" : "", t.parentTexture ? " view" : "");
+        }
+        if (r.heap) snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " heap %s", object_getClassName(r.heap));
+    } @catch (NSException *x) {
+        snprintf(extra + strlen(extra), sizeof extra - strlen(extra), " (raised %s)", x.name.UTF8String);
+    }
+    INFO("%s: %s storage %lu allocatedSize %lu%s", what, object_getClassName(r), (unsigned long)r.storageMode,
+         (unsigned long)r.allocatedSize, extra);
+    if (g_ivars) dump_ivars(what, r);
+}
+
+static void describe_surface(const char *what, IOSurfaceRef s) {
+    uint32_t f = IOSurfaceGetPixelFormat(s);
+    INFO("%s: IOSurface id %u %zux%zu bpr %zu bpe %zu alloc %zu planes %zu fourcc '%c%c%c%c' (0x%08x)", what,
+         IOSurfaceGetID(s), IOSurfaceGetWidth(s), IOSurfaceGetHeight(s), IOSurfaceGetBytesPerRow(s),
+         IOSurfaceGetBytesPerElement(s), IOSurfaceGetAllocSize(s), IOSurfaceGetPlaneCount(s),
+         (char)(f >> 24), (char)(f >> 16), (char)(f >> 8), (char)f, f);
+}
+
+/* full = width/height/bytesPerElement 4/bytesPerRow/pixelFormat; !full = width/height/pixelFormat only */
+static IOSurfaceRef make_surface(uint32_t fourcc, BOOL full) {
+    NSMutableDictionary *p = [@{ (__bridge id)kIOSurfaceWidth: @RW, (__bridge id)kIOSurfaceHeight: @RH,
+                                 (__bridge id)kIOSurfacePixelFormat: @(fourcc) } mutableCopy];
+    if (full) {
+        p[(__bridge id)kIOSurfaceBytesPerElement] = @4;
+        p[(__bridge id)kIOSurfaceBytesPerRow] = @(IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, RW * 4));
+    }
+    return IOSurfaceCreate((__bridge CFDictionaryRef)p);
+}
+
+static BOOL fill_surface(IOSurfaceRef s, expect_fn ex) {
+    kern_return_t kr = IOSurfaceLock(s, 0, NULL);
+    if (kr) { FAIL("IOSurfaceLock (write) = 0x%x", kr); return NO; }
+    uint8_t *b = IOSurfaceGetBaseAddress(s); size_t bpr = IOSurfaceGetBytesPerRow(s);
+    for (int y = 0; y < RH; y++) for (int x = 0; x < RW; x++) ex(x, y, b + y * bpr + x * 4);
+    IOSurfaceUnlock(s, 0, NULL);
+    return YES;
+}
+
+static BOOL verify(const char *what, const uint8_t *p, size_t bpr, expect_fn ex) {
+    int bad = 0, fx = -1, fy = -1;
+    for (int y = 0; y < RH; y++) for (int x = 0; x < RW; x++) {
+        uint8_t e[4]; ex(x, y, e); const uint8_t *g = p + y * bpr + x * 4;
+        for (int c = 0; c < 4; c++) if (abs((int)g[c] - (int)e[c]) > 1) { if (fx < 0) { fx = x; fy = y; } bad++; break; }
+    }
+    if (!bad) { PASS("%s: %d/%d pixels match", what, RW * RH, RW * RH); return YES; }
+    uint8_t e[4]; ex(fx, fy, e); const uint8_t *g = p + fy * bpr + fx * 4;
+    FAIL("%s: %d/%d pixels wrong, first (%d,%d) = BGRA %u,%u,%u,%u expected %u,%u,%u,%u", what, bad, RW * RH, fx, fy,
+         g[0], g[1], g[2], g[3], e[0], e[1], e[2], e[3]);
+    static const int pts[][2] = { { 0, 0 }, { RW - 1, 0 }, { 0, RH - 1 }, { RW - 1, RH - 1 }, { RW / 2 - 1, RH / 2 }, { RW / 2, RH / 2 } };
+    for (unsigned i = 0; i < sizeof pts / sizeof *pts; i++) {
+        g = p + pts[i][1] * bpr + pts[i][0] * 4; ex(pts[i][0], pts[i][1], e);
+        INFO("  (%d,%d) = BGRA %u,%u,%u,%u expected %u,%u,%u,%u", pts[i][0], pts[i][1], g[0], g[1], g[2], g[3], e[0], e[1], e[2], e[3]);
+    }
+    return NO;
+}
+
+static BOOL verify_surface(const char *what, IOSurfaceRef s, expect_fn ex) {
+    kern_return_t kr = IOSurfaceLock(s, kIOSurfaceLockReadOnly, NULL);
+    if (kr) { FAIL("%s: IOSurfaceLock (read) = 0x%x", what, kr); return NO; }
+    BOOL ok = verify(what, IOSurfaceGetBaseAddress(s), IOSurfaceGetBytesPerRow(s), ex);
+    IOSurfaceUnlock(s, kIOSurfaceLockReadOnly, NULL);
+    return ok;
+}
+
+static BOOL verify_texture(const char *what, id<MTLTexture> t, expect_fn ex) {
+    static uint8_t px[RW * RH * 4];
+    memset(px, 0xEE, sizeof px);
+    [t getBytes:px bytesPerRow:RW * 4 fromRegion:MTLRegionMake2D(0, 0, RW, RH) mipmapLevel:0];
+    return verify(what, px, RW * 4, ex);
+}
+
+static MTLTextureDescriptor *tdesc(MTLPixelFormat pf, MTLStorageMode sm, MTLTextureUsage u) {
+    MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:pf width:RW height:RH mipmapped:NO];
+    d.storageMode = sm; d.usage = u;
+    return d;
+}
+
+static id<MTLTexture> plain_texture(const char *what, MTLStorageMode sm, MTLTextureUsage u) {
+    id<MTLTexture> t = [g_rdev newTextureWithDescriptor:tdesc(MTLPixelFormatBGRA8Unorm, sm, u)];
+    if (!t) FAIL("%s: newTextureWithDescriptor BGRA8Unorm %dx%d storage %lu = nil", what, RW, RH, (unsigned long)sm);
+    else describe(what, t);
+    return t;
+}
+
+/* IOSurface-backed BGRA8Unorm texture; *surf receives the surface (+1). optional: refusals are SKIPs (compressed) */
+static id<MTLTexture> surface_texture(const char *what, uint32_t fourcc, MTLTextureUsage u, IOSurfaceRef *surf, BOOL optional) {
+    IOSurfaceRef s = make_surface(fourcc, YES);
+    if (!s && optional) {
+        INFO("%s: IOSurfaceCreate(fourcc 0x%08x, width/height/bpe/bpr/pixelFormat) = NULL; retrying width/height/pixelFormat only",
+             what, fourcc);
+        s = make_surface(fourcc, NO);
+    }
+    if (!s) {
+        if (optional) SKIP("%s: IOSurfaceCreate(fourcc 0x%08x) refused (NULL)", what, fourcc);
+        else FAIL("%s: IOSurfaceCreate(fourcc 0x%08x) = NULL", what, fourcc);
+        return nil;
+    }
+    *surf = s;
+    describe_surface(what, s);
+    MTLTextureDescriptor *td = tdesc(MTLPixelFormatBGRA8Unorm, MTLStorageModeShared, u);
+    id<MTLTexture> t = nil;
+    @try { t = [g_rdev newTextureWithDescriptor:td iosurface:s plane:0]; }
+    @catch (NSException *x) {
+        if (optional) { SKIP("%s: newTextureWithDescriptor:iosurface: raised %s: %s", what, x.name.UTF8String, x.reason.UTF8String); return nil; }
+        @throw;
+    }
+    if (!t) {
+        if (optional) SKIP("%s: newTextureWithDescriptor:iosurface:plane:0 refused (nil) for fourcc 0x%08x", what, fourcc);
+        else FAIL("%s: newTextureWithDescriptor:iosurface:plane:0 = nil", what);
+        return nil;
+    }
+    describe(what, t);
+    return t;
+}
+
+static id<MTLRenderPipelineState> make_pipeline(const char *frag, MTLPixelFormat depth, NSUInteger samples) {
+    if (!g_rlib) { SKIP("no shader library (render-library step failed or -S)"); return nil; }
+    id<MTLFunction> vf = [g_rlib newFunctionWithName:@"mt_fs_vert"], ff = [g_rlib newFunctionWithName:@(frag)];
+    if (!vf || !ff) { FAIL("newFunctionWithName mt_fs_vert %s, %s %s", vf ? "ok" : "nil", frag, ff ? "ok" : "nil"); return nil; }
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.vertexFunction = vf; d.fragmentFunction = ff;
+    d.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+    d.depthAttachmentPixelFormat = depth;
+    d.rasterSampleCount = samples;
+    NSError *e = nil; CFTimeInterval t0 = now_s();
+    id<MTLRenderPipelineState> ps = [g_rdev newRenderPipelineStateWithDescriptor:d error:&e];
+    print_error("newRenderPipelineStateWithDescriptor", e);
+    if (!ps) { FAIL("render pipeline mt_fs_vert+%s (depth pf %lu, %lu samples) = nil", frag, (unsigned long)depth, (unsigned long)samples); return nil; }
+    INFO("pipeline mt_fs_vert+%s: %s in %.0f ms", frag, object_getClassName(ps), (now_s() - t0) * 1000);
+    return ps;
+}
+
+static id<MTLSamplerState> nearest_sampler(void) {
+    MTLSamplerDescriptor *d = [MTLSamplerDescriptor new];
+    d.minFilter = d.magFilter = MTLSamplerMinMagFilterNearest;
+    d.sAddressMode = d.tAddressMode = MTLSamplerAddressModeClampToEdge;
+    id<MTLSamplerState> s = [g_rdev newSamplerStateWithDescriptor:d];
+    if (!s) FAIL("newSamplerStateWithDescriptor = nil");
+    else INFO("sampler: %s", object_getClassName(s));
+    return s;
+}
+
+static id<MTLCommandBuffer> new_cb(const char *label) {
+    id<MTLCommandBuffer> cb = nil;
+    if (g_encinfo) {
+        @try {
+            MTLCommandBufferDescriptor *d = [MTLCommandBufferDescriptor new];
+            d.errorOptions = MTLCommandBufferErrorOptionEncoderExecutionStatus;
+            cb = [g_rq commandBufferWithDescriptor:d];
+        } @catch (NSException *x) { INFO("commandBufferWithDescriptor raised %s: %s", x.name.UTF8String, x.reason.UTF8String); }
+        if (!cb) INFO("commandBufferWithDescriptor(EncoderExecutionStatus) = nil; plain commandBuffer");
+    }
+    if (!cb) cb = [g_rq commandBuffer];
+    cb.label = @(label);
+    return cb;
+}
+
+static MTLRenderPassDescriptor *pass_into(id<MTLTexture> t) {
+    MTLRenderPassDescriptor *rp = [MTLRenderPassDescriptor renderPassDescriptor];
+    rp.colorAttachments[0].texture = t;
+    rp.colorAttachments[0].loadAction = MTLLoadActionClear;
+    rp.colorAttachments[0].clearColor = clear_colour();
+    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
+    return rp;
+}
+
+static id<MTLRenderCommandEncoder> render_encoder(id<MTLCommandBuffer> cb, MTLRenderPassDescriptor *rp) {
+    id<MTLRenderCommandEncoder> re = [cb renderCommandEncoderWithDescriptor:rp];
+    if (!re) FAIL("renderCommandEncoderWithDescriptor = nil");
+    else re.label = [cb.label stringByAppendingString:@" render"];
+    return re;
+}
+
+/* solid colour over the left-half viewport */
+static void encode_solid(id<MTLRenderCommandEncoder> re, id<MTLRenderPipelineState> ps) {
+    [re setRenderPipelineState:ps];
+    [re setViewport:(MTLViewport){ 0, 0, RW / 2, RH, 0, 1 }];
+    [re setFragmentBytes:kDraw length:sizeof kDraw atIndex:0];
+    [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+}
+
+static const char *cb_error_name(NSInteger c) {
+    switch (c) {
+        case 0: return "None"; case 1: return "Internal"; case 2: return "Timeout"; case 3: return "PageFault";
+        case 4: return "AccessRevoked"; case 7: return "NotPermitted"; case 8: return "OutOfMemory";
+        case 9: return "InvalidResource"; case 10: return "Memoryless"; case 11: return "DeviceRemoved";
+        case 12: return "StackOverflow"; default: return "?";
+    }
+}
+
+static void print_cb_detail(id<MTLCommandBuffer> cb) {
+    if (cb.status == MTLCommandBufferStatusNotEnqueued) return;   /* not committed (GPU already dead) */
+    NSError *e = cb.error;
+    INFO("command buffer \"%s\" (%s): status %ld %s, error %s", cb.label.UTF8String, object_getClassName(cb),
+         (long)cb.status, status_name(cb.status), e ? "set" : "nil");
+    if (e && [e.domain isEqualToString:MTLCommandBufferErrorDomain])
+        INFO("MTLCommandBufferError %ld = %s%s", (long)e.code, cb_error_name(e.code),
+             e.code == MTLCommandBufferErrorInvalidResource
+                 ? " <== INVALID RESOURCE (CoreAnimation reject signature: kernel 'bogus texture handle')" : "");
+    int depth = 0;
+    for (NSError *u = e.userInfo[NSUnderlyingErrorKey]; [u isKindOfClass:[NSError class]] && depth < 8;
+         u = u.userInfo[NSUnderlyingErrorKey], depth++)
+        INFO("underlying[%d]: domain=%s code=%ld %s", depth, u.domain.UTF8String, (long)u.code,
+             u.localizedDescription.UTF8String ?: "");
+    NSArray *infos = e.userInfo[MTLCommandBufferEncoderInfoErrorKey];
+    if (infos.count) {
+        static const char *st[] = { "Unknown", "Completed", "Affected", "Pending", "Faulted" };
+        INFO("MTLCommandBufferEncoderInfoErrorKey: %lu encoder(s)", (unsigned long)infos.count);
+        for (id<MTLCommandBufferEncoderInfo> i in infos)
+            INFO("  encoder \"%s\" errorState %ld (%s) signposts [%s]", i.label.UTF8String, (long)i.errorState,
+                 (unsigned long)i.errorState < 5 ? st[i.errorState] : "?",
+                 [[i.debugSignposts componentsJoinedByString:@","] UTF8String]);
+    } else if (e) INFO("no MTLCommandBufferEncoderInfoErrorKey in userInfo%s", g_encinfo ? "" : " (run with -E to request it)");
+    @try { for (id<MTLFunctionLog> l in cb.logs) INFO("log: %s", [[l description] UTF8String]); }
+    @catch (NSException *x) { INFO("cb.logs raised %s", x.name.UTF8String); }
+}
+
+static BOOL rsubmit(id<MTLCommandBuffer> cb, const char *what) {
+    if (!cb) { FAIL("%s: command buffer = nil (not committed)", what); return NO; }
+    if (submit(cb, what)) return YES;
+    print_cb_detail(cb);
+    return NO;
+}
+
+/* ---- R1 / R2 / R3: solid draw into a target */
+enum { T_PRIVATE, T_SHARED, T_IOSURFACE, T_IOSURFACE_COMPRESSED };
+static void r_solid(int kind) {
+    static const char *names[] = { "private BGRA8 texture", "shared BGRA8 texture",
+                                   "IOSurface 'BGRA' texture", "IOSurface '&BGA' (compressed) texture" };
+    AUTO_SURFACE s = NULL;
+    MTLTextureUsage u = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    id<MTLTexture> t = kind == T_PRIVATE ? plain_texture("target", MTLStorageModePrivate, u)
+                     : kind == T_SHARED ? plain_texture("target", MTLStorageModeShared, u)
+                     : surface_texture("target", kind == T_IOSURFACE ? FOURCC_BGRA : FOURCC_CBGA, u, &s,
+                                       kind == T_IOSURFACE_COMPRESSED);
+    if (!t) return;
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_solid", MTLPixelFormatInvalid, 1);
+    if (!ps) return;
+    id<MTLBuffer> rb = nil;
+    if (kind == T_PRIVATE) {
+        rb = [g_rdev newBufferWithLength:RW * RH * 4 options:MTLResourceStorageModeShared];
+        if (!rb) { FAIL("readback buffer %d bytes = nil", RW * RH * 4); return; }
+        memset(rb.contents, 0xEE, RW * RH * 4);
+    }
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, pass_into(t));
+    if (!re) return;
+    encode_solid(re, ps);
+    [re endEncoding];
+    if (rb) {
+        id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder]; be.label = @"readback blit";
+        [be copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(RW, RH, 1)
+                   toBuffer:rb destinationOffset:0 destinationBytesPerRow:RW * 4 destinationBytesPerImage:RW * RH * 4];
+        [be endEncoding];
+    }
+    char what[128]; snprintf(what, sizeof what, "clear + solid draw into %s%s", names[kind], rb ? " + blit to buffer" : "");
+    if (!rsubmit(cb, what)) return;
+    if (rb) verify("pixels (blit readback)", rb.contents, RW * 4, exp_half);
+    else if (s) {
+        if (kind == T_IOSURFACE_COMPRESSED) describe_surface("target after render", s);
+        if (!verify_surface("pixels (IOSurfaceLock)", s, exp_half) && kind == T_IOSURFACE_COMPRESSED)
+            INFO("compressed surface: the CPU view may not be linear BGRA; the command buffer completing is the key result");
+    } else verify_texture("pixels (getBytes)", t, exp_half);
+}
+
+/* ---- R4 / R5 / R10: sample a CPU-filled pattern texture into a target */
+static id<MTLTexture> pattern_texture(BOOL iosurf, IOSurfaceRef *surf) {
+    if (iosurf) {
+        id<MTLTexture> t = surface_texture("source", FOURCC_BGRA, MTLTextureUsageShaderRead, surf, NO);
+        if (t && !fill_surface(*surf, exp_pattern)) return nil;
+        return t;
+    }
+    id<MTLTexture> t = plain_texture("source", MTLStorageModeShared, MTLTextureUsageShaderRead);
+    if (!t) return nil;
+    static uint8_t px[RW * RH * 4];
+    for (int y = 0; y < RH; y++) for (int x = 0; x < RW; x++) exp_pattern(x, y, px + (y * RW + x) * 4);
+    [t replaceRegion:MTLRegionMake2D(0, 0, RW, RH) mipmapLevel:0 withBytes:px bytesPerRow:RW * 4];
+    return t;
+}
+
+static void r_sample(BOOL srcIOSurface, BOOL dstIOSurface) {
+    AUTO_SURFACE ss = NULL; AUTO_SURFACE ds = NULL;
+    id<MTLTexture> src = pattern_texture(srcIOSurface, &ss);
+    if (!src) return;
+    MTLTextureUsage u = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    id<MTLTexture> dst = dstIOSurface ? surface_texture("target", FOURCC_BGRA, u, &ds, NO)
+                                      : plain_texture("target", MTLStorageModeShared, u);
+    if (!dst) return;
+    id<MTLSamplerState> smp = nearest_sampler();
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_sample", MTLPixelFormatInvalid, 1);
+    if (!smp || !ps) return;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, pass_into(dst));
+    if (!re) return;
+    [re setRenderPipelineState:ps];
+    [re setFragmentTexture:src atIndex:0];
+    [re setFragmentSamplerState:smp atIndex:0];
+    [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [re endEncoding];
+    char what[128]; snprintf(what, sizeof what, "sample %s texture into %s texture", srcIOSurface ? "IOSurface" : "plain",
+                             dstIOSurface ? "IOSurface" : "plain");
+    if (!rsubmit(cb, what)) return;
+    if (ds) verify_surface("pixels (IOSurfaceLock) = source pattern", ds, exp_pattern);
+    else verify_texture("pixels (getBytes) = source pattern", dst, exp_pattern);
+}
+
+/* ---- R6: render into a texture allocated from an MTLHeap, blit it into a heap buffer, then to a plain buffer */
+static void r_heap(BOOL useHeap) {
+    MTLTextureDescriptor *td = tdesc(MTLPixelFormatBGRA8Unorm, MTLStorageModePrivate,
+                                     MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+    MTLSizeAndAlign ta = [g_rdev heapTextureSizeAndAlignWithDescriptor:td];
+    MTLSizeAndAlign ba = [g_rdev heapBufferSizeAndAlignWithLength:RW * RH * 4 options:MTLResourceStorageModePrivate];
+    MTLHeapDescriptor *hd = [MTLHeapDescriptor new];
+    hd.storageMode = MTLStorageModePrivate;
+    hd.hazardTrackingMode = MTLHazardTrackingModeTracked;   /* render -> blit -> blit in one command buffer */
+    hd.size = (ta.size + ba.align - 1) / ba.align * ba.align + ba.size + 65536;
+    id<MTLHeap> h = [g_rdev newHeapWithDescriptor:hd];
+    if (!h) { FAIL("newHeapWithDescriptor(private, tracked, %lu bytes) = nil", (unsigned long)hd.size); return; }
+    INFO("heap %s size %lu (texture %lu/%lu, buffer %lu/%lu)", object_getClassName(h), (unsigned long)h.size,
+         (unsigned long)ta.size, (unsigned long)ta.align, (unsigned long)ba.size, (unsigned long)ba.align);
+    id<MTLTexture> t = [h newTextureWithDescriptor:td];
+    if (!t) { FAIL("heap newTextureWithDescriptor = nil (maxAvailable %lu)", (unsigned long)[h maxAvailableSizeWithAlignment:ta.align]); return; }
+    describe("heap texture", t);
+    id<MTLBuffer> hb = [h newBufferWithLength:RW * RH * 4 options:MTLResourceStorageModePrivate];
+    if (!hb) { FAIL("heap newBufferWithLength = nil (maxAvailable %lu)", (unsigned long)[h maxAvailableSizeWithAlignment:ba.align]); return; }
+    describe("heap buffer", hb);
+    id<MTLBuffer> rb = [g_rdev newBufferWithLength:RW * RH * 4 options:MTLResourceStorageModeShared];
+    if (!rb) { FAIL("readback buffer %d bytes = nil", RW * RH * 4); return; }
+    memset(rb.contents, 0xEE, RW * RH * 4);
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_solid", MTLPixelFormatInvalid, 1);
+    if (!ps) return;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, pass_into(t));
+    if (!re) return;
+    if (useHeap) {
+        [re useHeap:h stages:MTLRenderStageVertex | MTLRenderStageFragment];
+        [re useResource:hb usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+    }
+    encode_solid(re, ps);
+    [re endEncoding];
+    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder]; be.label = @"heap readback blit";
+    [be copyFromTexture:t sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(RW, RH, 1)
+               toBuffer:hb destinationOffset:0 destinationBytesPerRow:RW * 4 destinationBytesPerImage:RW * RH * 4];
+    [be copyFromBuffer:hb sourceOffset:0 toBuffer:rb destinationOffset:0 size:RW * RH * 4];
+    [be endEncoding];
+    if (!rsubmit(cb, useHeap ? "render into heap texture (useHeap + useResource) + blits" : "render into heap texture + blits")) return;
+    verify("pixels (heap texture -> heap buffer -> buffer)", rb.contents, RW * 4, exp_half);
+}
+
+/* ---- R7: render into a texture view (BGRA8Unorm view of a BGRA8Unorm_sRGB texture); read the parent */
+static void r_view(void) {
+    id<MTLTexture> base = [g_rdev newTextureWithDescriptor:tdesc(MTLPixelFormatBGRA8Unorm_sRGB, MTLStorageModeShared,
+        MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead | MTLTextureUsagePixelFormatView)];
+    if (!base) { FAIL("BGRA8Unorm_sRGB texture = nil"); return; }
+    describe("parent", base);
+    id<MTLTexture> v = [base newTextureViewWithPixelFormat:MTLPixelFormatBGRA8Unorm];
+    if (!v) { FAIL("newTextureViewWithPixelFormat:BGRA8Unorm = nil"); return; }
+    describe("view", v);
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_solid", MTLPixelFormatInvalid, 1);
+    if (!ps) return;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, pass_into(v));
+    if (!re) return;
+    encode_solid(re, ps);
+    [re endEncoding];
+    if (!rsubmit(cb, "clear + solid draw into texture view")) return;
+    verify_texture("pixels (parent getBytes)", base, exp_half);
+}
+
+/* ---- R8: depth attachment / 4x MSAA, private or memoryless */
+static BOOL memoryless_ok(void) {
+    if ([g_rdev supportsFamily:MTLGPUFamilyApple2]) return YES;
+    SKIP("device does not report MTLGPUFamilyApple2 (memoryless render targets)");
+    return NO;
+}
+
+static void r_depth(MTLStorageMode sm) {
+    if (sm == MTLStorageModeMemoryless && !memoryless_ok()) return;
+    id<MTLTexture> c = plain_texture("colour", MTLStorageModeShared, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+    if (!c) return;
+    id<MTLTexture> d = [g_rdev newTextureWithDescriptor:tdesc(MTLPixelFormatDepth32Float, sm, MTLTextureUsageRenderTarget)];
+    if (!d) { FAIL("Depth32Float texture storage %lu = nil", (unsigned long)sm); return; }
+    describe("depth", d);
+    MTLDepthStencilDescriptor *dd = [MTLDepthStencilDescriptor new];
+    dd.depthCompareFunction = MTLCompareFunctionLess; dd.depthWriteEnabled = YES;
+    id<MTLDepthStencilState> ds = [g_rdev newDepthStencilStateWithDescriptor:dd];
+    if (!ds) { FAIL("newDepthStencilStateWithDescriptor = nil"); return; }
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_solid", MTLPixelFormatDepth32Float, 1);
+    if (!ps) return;
+    MTLRenderPassDescriptor *rp = pass_into(c);
+    rp.depthAttachment.texture = d;
+    rp.depthAttachment.loadAction = MTLLoadActionClear;
+    rp.depthAttachment.clearDepth = 1.0;
+    rp.depthAttachment.storeAction = sm == MTLStorageModeMemoryless ? MTLStoreActionDontCare : MTLStoreActionStore;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, rp);
+    if (!re) return;
+    [re setDepthStencilState:ds];
+    encode_solid(re, ps);
+    [re endEncoding];
+    if (!rsubmit(cb, sm == MTLStorageModeMemoryless ? "colour + memoryless Depth32Float" : "colour + private Depth32Float")) return;
+    verify_texture("pixels (getBytes)", c, exp_half);
+}
+
+static void r_msaa(MTLStorageMode sm) {
+    if (sm == MTLStorageModeMemoryless && !memoryless_ok()) return;
+    if (![g_rdev supportsTextureSampleCount:4]) { SKIP("supportsTextureSampleCount:4 = NO"); return; }
+    MTLTextureDescriptor *md = tdesc(MTLPixelFormatBGRA8Unorm, sm, MTLTextureUsageRenderTarget);
+    md.textureType = MTLTextureType2DMultisample; md.sampleCount = 4;
+    id<MTLTexture> m = [g_rdev newTextureWithDescriptor:md];
+    if (!m) { FAIL("4x MSAA BGRA8Unorm texture storage %lu = nil", (unsigned long)sm); return; }
+    describe("msaa colour", m);
+    id<MTLTexture> r = plain_texture("resolve", MTLStorageModeShared, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+    if (!r) return;
+    id<MTLRenderPipelineState> ps = make_pipeline("mt_solid", MTLPixelFormatInvalid, 4);
+    if (!ps) return;
+    MTLRenderPassDescriptor *rp = pass_into(m);
+    rp.colorAttachments[0].resolveTexture = r;
+    rp.colorAttachments[0].storeAction = MTLStoreActionMultisampleResolve;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLRenderCommandEncoder> re = render_encoder(cb, rp);
+    if (!re) return;
+    encode_solid(re, ps);
+    [re endEncoding];
+    if (!rsubmit(cb, sm == MTLStorageModeMemoryless ? "4x MSAA memoryless colour, resolve" : "4x MSAA private colour, resolve")) return;
+    verify_texture("pixels (resolve getBytes)", r, exp_half);
+}
+
+/* ---- R9: blit only (no render, no shaders): IOSurface texture -> plain texture, plain texture -> IOSurface texture */
+static void r_blit(BOOL fromIOSurface) {
+    AUTO_SURFACE s = NULL;
+    id<MTLTexture> src = pattern_texture(fromIOSurface, &s);
+    if (!src) return;
+    id<MTLTexture> dst = fromIOSurface ? plain_texture("target", MTLStorageModeShared, MTLTextureUsageShaderRead)
+                                       : surface_texture("target", FOURCC_BGRA, MTLTextureUsageShaderRead, &s, NO);
+    if (!dst) return;
+    id<MTLCommandBuffer> cb = new_cb((const char *)g_step);
+    id<MTLBlitCommandEncoder> be = [cb blitCommandEncoder]; be.label = @"texture copy";
+    [be copyFromTexture:src sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(RW, RH, 1)
+              toTexture:dst destinationSlice:0 destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [be endEncoding];
+    if (!rsubmit(cb, fromIOSurface ? "blit IOSurface texture -> plain texture" : "blit plain texture -> IOSurface texture")) return;
+    if (fromIOSurface) verify_texture("pixels (getBytes) = source pattern", dst, exp_pattern);
+    else verify_surface("pixels (IOSurfaceLock) = source pattern", s, exp_pattern);
+}
+
+static void run_case(const char *name, void (^body)(void)) {
+    STEP(name);
+    if (g_gpu_dead) { SKIP("GPU already timed out"); return; }
+    @autoreleasepool {
+        @try { body(); }
+        @catch (NSException *x) { FAIL("raised %s: %s", x.name.UTF8String, x.reason.UTF8String); }
+    }
+}
+
+static void run_render_matrix(id<MTLDevice> dev, id<MTLCommandQueue> q, BOOL skipSrc, BOOL skipLib, const char *libPath) {
+    g_rdev = dev; g_rq = q;
+    STEP("render-library");
+    if (skipSrc) INFO("-S given: runtime compile skipped");
+    else {
+        NSError *e = nil;
+        NSString *code = [[NSString alloc] initWithBytes:kernels_metal length:kernels_metal_len encoding:NSUTF8StringEncoding];
+        CFTimeInterval t0 = now_s();
+        @try { g_rlib = [dev newLibraryWithSource:code options:[MTLCompileOptions new] error:&e]; }
+        @catch (NSException *x) { FAIL("newLibraryWithSource raised %s: %s", x.name.UTF8String, x.reason.UTF8String); }
+        print_error("newLibraryWithSource", e);
+        if (g_rlib) PASS("newLibraryWithSource: %s in %.0f ms, functions %s", object_getClassName(g_rlib), (now_s() - t0) * 1000,
+                         [[g_rlib.functionNames componentsJoinedByString:@","] UTF8String]);
+        else FAIL("newLibraryWithSource = nil after %.0f ms", (now_s() - t0) * 1000);
+    }
+    if (!g_rlib && !skipLib && (libPath || kernels_metallib_len)) {   /* fallback: precompiled (-L or embedded) */
+        NSError *e = nil; dispatch_data_t dd = nil;
+        if (libPath) {
+            NSData *d = [NSData dataWithContentsOfFile:@(libPath) options:0 error:&e];
+            print_error("read -L file", e); e = nil;
+            if (d) dd = dispatch_data_create(d.bytes, d.length, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
+        } else dd = dispatch_data_create(kernels_metallib, kernels_metallib_len, NULL, DISPATCH_DATA_DESTRUCTOR_DEFAULT);
+        if (dd) {
+            @try { g_rlib = [dev newLibraryWithData:dd error:&e]; }
+            @catch (NSException *x) { FAIL("newLibraryWithData raised %s: %s", x.name.UTF8String, x.reason.UTF8String); }
+            print_error("newLibraryWithData", e);
+            if (g_rlib) PASS("newLibraryWithData(%s): %s, functions %s", libPath ?: "embedded", object_getClassName(g_rlib),
+                             [[g_rlib.functionNames componentsJoinedByString:@","] UTF8String]);
+            else FAIL("newLibraryWithData(%s) = nil", libPath ?: "embedded");
+        }
+    }
+    if (!g_rlib) SKIP("no shader library: shader cases SKIP, blit-only cases (R9) still run");
+    INFO("memoryless (Apple2+): %s, 4x MSAA: %s, encoder error info (-E): %s, ivar dump (-V): %s",
+         [dev supportsFamily:MTLGPUFamilyApple2] ? "yes" : "no", [dev supportsTextureSampleCount:4] ? "yes" : "no",
+         g_encinfo ? "on" : "off", g_ivars ? "on" : "off");
+
+    run_case("R1a render-private-texture", ^{ r_solid(T_PRIVATE); });
+    run_case("R1b render-shared-texture", ^{ r_solid(T_SHARED); });
+    run_case("R2 render-iosurface-BGRA", ^{ r_solid(T_IOSURFACE); });
+    run_case("R3 render-iosurface-&BGA-compressed", ^{ r_solid(T_IOSURFACE_COMPRESSED); });
+    run_case("R4 sample-iosurface-into-plain", ^{ r_sample(YES, NO); });
+    run_case("R5 sample-plain-into-plain", ^{ r_sample(NO, NO); });
+    run_case("R6a render-heap-texture", ^{ r_heap(NO); });
+    run_case("R6b render-heap-texture-useHeap", ^{ r_heap(YES); });
+    run_case("R7 render-texture-view", ^{ r_view(); });
+    run_case("R8a depth-private", ^{ r_depth(MTLStorageModePrivate); });
+    run_case("R8b depth-memoryless", ^{ r_depth(MTLStorageModeMemoryless); });
+    run_case("R8c msaa4-private-resolve", ^{ r_msaa(MTLStorageModePrivate); });
+    run_case("R8d msaa4-memoryless-resolve", ^{ r_msaa(MTLStorageModeMemoryless); });
+    run_case("R9a blit-iosurface-to-plain", ^{ r_blit(YES); });
+    run_case("R9b blit-plain-to-iosurface", ^{ r_blit(NO); });
+    run_case("R10 sample-iosurface-into-iosurface", ^{ r_sample(YES, YES); });
+}
+
+static int summary(id<MTLDevice> dev, const char *(*shimStatus)(void)) {
+    STEP("summary");
+    if (shimStatus) INFO("libagxshim: %s", shimStatus());
+    INFO("device currentAllocatedSize %lu", (unsigned long)dev.currentAllocatedSize);
+    printf("SUMMARY pass=%d fail=%d skip=%d%s\n", g_pass, g_fail, g_skip, g_gpu_dead ? " (GPU timed out)" : "");
+    g_done = 1; alarm(0);
+    return g_fail > 99 ? 99 : g_fail;
+}
+
 /* ---------------------------------------------------------------- main */
 int main(int argc, char **argv) {
     @autoreleasepool {
         setvbuf(stdout, NULL, _IOLBF, 0);
-        int watchdog = 180, ch; BOOL skipSrc = NO, skipLib = NO, noInstall = NO; const char *libPath = NULL;
-        while ((ch = getopt(argc, argv, "t:W:L:SPnh")) != -1) switch (ch) {
+        int watchdog = 180, ch; BOOL skipSrc = NO, skipLib = NO, noInstall = NO, renderOnly = NO; const char *libPath = NULL;
+        while ((ch = getopt(argc, argv, "t:W:L:SPnREVh")) != -1) switch (ch) {
             case 't': g_timeout = atof(optarg); break;
             case 'W': watchdog = atoi(optarg); break;
             case 'L': libPath = optarg; break;
             case 'S': skipSrc = YES; break;
             case 'P': skipLib = YES; break;
             case 'n': noInstall = YES; break;
-            default: printf("usage: %s [-t gpu_timeout_s] [-W watchdog_s] [-L file.metallib] [-S] [-P] [-n]\n", argv[0]);
+            case 'R': renderOnly = YES; break;
+            case 'E': g_encinfo = YES; break;
+            case 'V': g_ivars = YES; break;
+            default: printf("usage: %s [-t gpu_timeout_s] [-W watchdog_s] [-L file.metallib] [-S] [-P] [-n] [-R [-E] [-V]]\n", argv[0]);
                      return 100;
         }
         int sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP, SIGFPE, SIGALRM };
@@ -322,6 +913,11 @@ int main(int argc, char **argv) {
         id<MTLCommandBuffer> cb0 = [q commandBuffer];
         if (cb0) { PASS("commandBuffer: %s", object_getClassName(cb0)); submit(cb0, "empty command buffer"); }
         else FAIL("commandBuffer = nil");
+
+        if (renderOnly) {
+            run_render_matrix(dev, q, skipSrc, skipLib, libPath);
+            return summary(dev, shimStatus);
+        }
 
         STEP("buffer");
         id<MTLBuffer> buf = [dev newBufferWithLength:N * 4 options:MTLResourceStorageModeShared];
@@ -519,11 +1115,6 @@ int main(int argc, char **argv) {
             }
         }
 
-        STEP("summary");
-        if (shimStatus) INFO("libagxshim: %s", shimStatus());
-        INFO("device currentAllocatedSize %lu", (unsigned long)dev.currentAllocatedSize);
-        printf("SUMMARY pass=%d fail=%d skip=%d%s\n", g_pass, g_fail, g_skip, g_gpu_dead ? " (GPU timed out)" : "");
-        g_done = 1; alarm(0);
-        return g_fail > 99 ? 99 : g_fail;
+        return summary(dev, shimStatus);
     }
 }

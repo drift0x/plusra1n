@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "note": "Research test programs trusted in the iOS 17 STORAGE-boot trust cache (RAM, built per boot). The programs are copied over SSH into the RAM /private/var and run there; nothing is written to disk1s8. enabled=false (or absent) leaves a program out.",
+  "programs": [
+    {
+      "id": "gpu-test: metaltest -R render matrix (2026-12-09, plain build, iOS 17 system frameworks; find the resource the kernel sees as ID 0)",
+      "cdhash": "313f605a543a559f357e307545e1c77a7db6ca2a",
+      "sha256": "e699107017b1d621554a28f04f68adc07c9572f96cd11c4771256adf3eb09c3c",
+      "enabled": true
+    }
+  ]
+}
