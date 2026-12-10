@@ -2,6 +2,29 @@
 
 All notable changes to Plusra1n are documented in this file.
 
+## v0.1.5 (Beta) — 2026-12-10
+
+> **Everything iOS 17 here is EXPERIMENTAL.** It runs on the iPhone 6s Plus (Samsung A9 / N66AP) from storage without the
+> Secure Enclave: no touch, no passcode/Keychain/Touch ID, the setup screen shows, the screen appears about 6 minutes
+> after the boot, and the battery does not charge. Not for everyday use. The iOS 16.1 full system is unchanged.
+
+### Added
+- **iOS 17 draws its real screen through the GPU:** the lock screen, the passcode page, the setup "Hello" screen and the
+  power-off menu render cleanly (fixed A9 Metal driver: Metal 17 moved a texture-descriptor field; the 16.7.16 driver
+  now reads it at the new place).
+- **Install GPU driver / Remove GPU driver** cards (iOS 16 SSH ramdisk; typed confirmation; writes only the
+  AGXMetalA9.bundle folder on disk1s8; rebuilds the iOS 17 boot files afterwards).
+- **GPU render test** after the iOS 17 full-system boot (`ios17-test render`), over a second SSH on phone port 2223 that
+  runs as a normal launchd service, so Metal's shader compiler works.
+- **SEP test · handshake only** card (not tried on hardware yet; asks before it contacts the Secure Enclave).
+- iOS 17 storage boot: display stages d5c/d5d, no idle sleep (NOSLEEP-1), setup and lock-state workarounds for running
+  without the Secure Enclave, the read-only system check, and a USB timeline after every boot.
+
+### Changed
+- **Updates:** when the app is up to date on normal builds and a newer experimental test build exists, it says
+  "Experimental update available" (marked experimental) instead of "up to date". Installing one asks first, with a
+  warning. A newer normal build always takes priority.
+
 ## v0.1.4 (Beta) — 2026-12-06
 
 ### Added

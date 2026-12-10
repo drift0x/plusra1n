@@ -18,6 +18,8 @@ struct ReleaseInfo: Equatable {
     let prerelease: Bool
     let pageURL: URL?
     let asset: Asset
+    /// From the experimental repo: an unproven test build (offered only when there is no normal update, with a warning).
+    var experimental: Bool = false
 
     var version: String { tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag }
 }
@@ -34,6 +36,11 @@ final class Updater: ObservableObject {
     enum Phase: Equatable { case idle, checking, downloading, installing }
 
     nonisolated static let repo = "drift0x/plusra1n"
+    /// Experimental test builds (e.g. the iOS 17 work) live in their own repo, so apps older than 0.1.5, which offer
+    /// every pre-release in `repo`, never see them. Versions there are the next normal patch + `-exp.N`.
+    nonisolated static let experimentalRepo = "drift0x/plusra1n-experimental"
+    /// The running app is an experimental build.
+    nonisolated static var runningExperimental: Bool { currentVersion.contains("-exp") }
     /// A same-tag release counts as newer only when its DMG was updated this much after the running build was made
     /// (the DMG is built, checked and uploaded after the app inside it, sometimes hours later).
     nonisolated static let buildTolerance: TimeInterval = 12 * 3600
@@ -118,12 +125,17 @@ final class Updater: ObservableObject {
         defer { phase = .idle; lastChecked = Date() }
         do {
             let releases = try await Self.fetchReleases()
-            guard let latest = Self.newest(of: releases) else {
-                if !silent { message = "No release with a download was found." }
-                return
-            }
-            if Self.isUpdate(latest) {
+            // A failed experimental check never hides a normal update or stops the check.
+            let experimental = (try? await Self.fetchReleases(repo: Self.experimentalRepo, experimental: true)) ?? []
+            if let latest = Self.newest(of: releases), Self.isUpdate(latest) {
                 withAnimation(.easeInOut(duration: 0.25)) { available = latest; message = nil }
+            } else if let test = Self.newest(of: experimental), Self.isUpdate(test), !silent || Self.runningExperimental {
+                // Up to date on the normal builds: say an experimental one exists instead of "up to date" (at launch
+                // only when already running an experimental build). Installing it asks first.
+                withAnimation(.easeInOut(duration: 0.25)) { available = test; message = nil }
+            } else if releases.isEmpty && experimental.isEmpty {
+                available = nil
+                if !silent { message = "No release with a download was found." }
             } else {
                 available = nil
                 if !silent { message = "Plusra1n \(Self.currentVersion) is up to date." }
@@ -140,7 +152,7 @@ final class Updater: ObservableObject {
         let tag_name: String, name: String?, draft: Bool, prerelease: Bool, html_url: String?, assets: [APIAsset]
     }
 
-    nonisolated static func fetchReleases() async throws -> [ReleaseInfo] {
+    nonisolated static func fetchReleases(repo: String = Updater.repo, experimental: Bool = false) async throws -> [ReleaseInfo] {
         // /releases, not /releases/latest: "latest" skips pre-releases, and Plusra1n publishes those.
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -162,7 +174,8 @@ final class Updater: ObservableObject {
             let sha = pick.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil }
             return ReleaseInfo(tag: release.tag_name, name: release.name ?? release.tag_name, prerelease: release.prerelease,
                                pageURL: release.html_url.flatMap(URL.init(string:)),
-                               asset: .init(id: pick.id, name: pick.name, size: pick.size, updatedAt: updated, url: url, sha256: sha))
+                               asset: .init(id: pick.id, name: pick.name, size: pick.size, updatedAt: updated, url: url, sha256: sha),
+                               experimental: experimental)
         }
     }
 
@@ -217,6 +230,16 @@ final class Updater: ObservableObject {
             return
         }
         guard Self.isAppBundle else { message = "This is a development build; it can't update itself."; return }
+        if release.experimental {
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Install experimental build \(release.tag)?"
+            alert.informativeText = "This is an experimental test build (for example the iOS 17 work). It is unproven, may not "
+                + "boot the phone, and is not for everyday use. A newer normal build replaces it as soon as one is released."
+            alert.addButton(withTitle: "Install Experimental")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
         message = nil
         downloadTask = Task { await install(release) }
     }

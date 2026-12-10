@@ -28,9 +28,13 @@ struct UpdateBanner: View {
                     Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text("Update available").fontWeight(.semibold)
+                            Text(release.experimental ? "Experimental update available" : "Update available").fontWeight(.semibold)
                             Pill(text: release.tag, color: Theme.accent)
-                            if release.prerelease { Pill(text: "pre-release", color: Theme.warn) }
+                            if release.experimental {
+                                Pill(text: "experimental", color: Theme.warn)
+                            } else if release.prerelease {
+                                Pill(text: "pre-release", color: Theme.warn)
+                            }
                         }
                         Text(subtitle(release)).font(.caption).foregroundStyle(.secondary)
                     }
@@ -73,6 +77,9 @@ struct UpdateBanner: View {
 
     private func subtitle(_ release: ReleaseInfo) -> String {
         let installed = "You have \(Updater.currentVersion)"
+        if release.experimental {
+            return "\(installed), the newest normal build. \(release.tag) is an unproven test build; it may not boot. Installing asks first."
+        }
         if Updater.compareVersions(release.version, Updater.currentVersion) == 0 {
             return "\(installed); the \(release.tag) download was updated \(release.asset.updatedAt.formatted(date: .abbreviated, time: .shortened))."
         }
