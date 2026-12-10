@@ -61,8 +61,16 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   SSH: GPU Metal (`gpu --mode blit|compile`), display probe / colour bands / splash (`display`, on the d3 "panel held"
   kernel; swaps refused unless backlight/panel/soft power are still held), battery reading (`battery`), charging monitor
   (`charge`), and the RAM-only Secure Enclave test in three cards: capture on the 16.1 SSH ramdisk (`sep-capture`), run on
-  the storage-link kernel (`sep-run`, asks `LOAD SEP` first), check on the 16.1 SSH ramdisk (`sep-verify`). None of them
-  writes the phone's storage. Pressing Boot first runs the target's `prepare` calls on the Mac (no DFU needed yet):
+  the storage-link kernel (`sep-run`, asks `LOAD SEP` first), check on the 16.1 SSH ramdisk (`sep-verify`), plus the
+  handshake-only card (`sep-handshake`: seputil --load only, no xART; not tried on hardware yet). None of them
+  writes the phone's storage.
+- iOS 17 full system from storage (`boot ios17`, 2026-12-10: the GPU draws the lock screen and setup screen cleanly; no
+  touch, no Secure Enclave): after the boot it runs `ios17-test system`, then `ios17-test render` (the GPU render matrix,
+  `metaltest -R`, over the launchd SSH on phone port 2223; only the program the boot's trust cache lists, copied into the
+  RAM /private/var/tmp and removed after). Its GPU driver has its own cards: **Install GPU driver** (`install17 check`,
+  `install17 gpu` with the typed `INSTALL A9 METAL DRIVER`, then `build ios17 --replace`) and **Remove GPU driver**
+  (`install17 gpu-remove`, then the same rebuild); both boot the iOS 16 SSH ramdisk and write only the
+  AGXMetalA9.bundle folder on disk1s8. Pressing Boot first runs the target's `prepare` calls on the Mac (no DFU needed yet):
   `--target <board>-21H461 ios17-kernel --trailer monitor16 --fb-ladder <options>`, then
   `--target <board>-20B82 build ios16-sshrd --kernel-from <board>-21H461 --replace` (macOS may ask for a password for the
   root-owned ramdisk), then waits for DFU and runs `boot ios16-sshrd --kernel-from <board>-21H461`. Choosing another iOS 17

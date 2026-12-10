@@ -244,10 +244,10 @@ class Phone:
         require('TMPFS' in status, f'{mount_point} is not a RAM tmpfs ({status.strip()}); refusing to use it.')
 
 
-def connect(project: Project, port: int, clear_leftover=True):
+def connect(project: Project, port: int, clear_leftover=True, remote_port=22):
     """The USB forward. The SEP steps pass clear_leftover=False: a busy port is refused, never cleared, so no iproxy that
     this run did not start is ever stopped."""
-    return forward(project, port, clear_leftover=clear_leftover)
+    return forward(project, port, clear_leftover=clear_leftover, remote_port=remote_port)
 
 
 def require_ios17(phone: Phone):
@@ -281,6 +281,64 @@ def summary_ok(text: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------------------------ GPU
+
+RENDER_TEST = '2026-12-09-metaltest-R/metaltest'   # under RESEARCH: the owner's private build (not in git)
+LAUNCHD_SSH = 2223                                 # the iOS 17 storage boot's launchd SSH (com.plusra1n.dropbear-svc)
+RENDER_DIR = '/private/var/tmp'
+
+
+def storage_test_programs(project: Project) -> dict:
+    """cdhash -> id of the enabled storage-boot test programs (the ones the storage boot's trust cache includes)."""
+    board = project.target.split('-')[0]
+    path = project.root / 'profiles/targets' / f'{board}-21H461' / 'storage-test-cdhashes.json'
+    require(path.is_file(), f'No iOS 17 storage-test profile for {board} ({path.name}).')
+    data = json.loads(path.read_text())
+    require(data.get('schema') == 1, f'Unexpected {path.name}.')
+    return {e['cdhash']: e['id'] for e in data['programs'] if e.get('enabled', False)}
+
+
+def render_test(project: Project, source: Path = None, port=2224, wait=240):
+    """After the iOS 17 storage boot (full system): run the GPU render matrix (metaltest -R) the way iOS draws, over
+    the launchd SSH on phone port 2223 (port 22's SSH is a boot task, which iOS refuses the shader compiler). The program
+    must be the one the boot trusts (cdhash in storage-test-cdhashes.json). Its only write is the program itself, into
+    the RAM /private/var/tmp, removed afterwards; refuses if /private/var is not a RAM tmpfs."""
+    binary = Path(source).expanduser() if source else RESEARCH / RENDER_TEST
+    if binary.is_dir():
+        binary = binary / 'metaltest'
+    require(binary.is_file(), f'Render test program not found: {binary}. Pass --from <file or folder>.')
+    programs = storage_test_programs(project)
+    cd = cdhash_of(binary)
+    require(cd in programs, f'{binary.name} (cdhash {(cd or "none")[:12]}…) is not a test program this storage boot '
+            'trusts (storage-test-cdhashes.json). Rebuild the boot after enabling it, or use the pinned build.')
+    local_sha = sha256(binary)
+    with connect(project, port, remote_port=LAUNCHD_SSH):
+        phone = Phone(project, port)
+        for _ in range(6):
+            rc, text = phone.sh('uname -r', 20)
+            if rc == 0 and text.strip():
+                break
+            time.sleep(10)
+        require(rc == 0 and text.strip().split('.')[0] == '23',
+                'The phone did not answer as iOS 17 on its launchd SSH (port 2223). Boot the iOS 17 full system '
+                '(installed with the current boot programs) first.')
+        mounts = phone.out('/sbin/mount', 20)
+        require(re.search(r' on /private/var \((tmpfs|mount_tmpfs)', mounts),
+                '/private/var is not the RAM tmpfs on this boot; refusing to copy anything.')
+        remote = RENDER_DIR + '/metaltest'
+        phone.push(binary, f'/bin/cat > {remote} && /bin/chmod 755 {remote}')
+        require(phone.remote_sha256(remote) == local_sha, 'The copy on the phone does not match; not running it.')
+        say(f'Running the GPU render matrix (up to {wait} s)…', 'info')
+        _, text = phone.sh(f'cd {RENDER_DIR} && ./metaltest -R -t 10 -W {wait} 2>&1; echo EXIT=$?; /bin/rm -f {remote}',
+                           wait + 60)
+    path = save_run(project, 'render', text)
+    show(text, r'^(FAIL|PASS)|SUMMARY|EXIT=')
+    found = re.search(r'SUMMARY pass=(\d+) fail=(\d+)', text)
+    if found and summary_ok(text):
+        say(f'GPU render matrix: all {found.group(1)} checks passed. Log: {path.name}', 'success')
+    else:
+        say('GPU render matrix: ' + (f'{found.group(2)} of {int(found.group(1)) + int(found.group(2))} checks failed'
+            if found else 'no summary (the program did not finish)') + f'. Log: {path}', 'error')
+    return text
 
 def gpu_test(project: Project, mode='blit', port=2222):
     """Stage the Metal test files into a RAM tmpfs and run metaltest (blit = stock path, compile = in-process compiler)."""

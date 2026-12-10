@@ -402,8 +402,9 @@ class Boot17Tests(unittest.TestCase):
         for forbidden in ('mount_', 'nvram', 'kill', 'launchctl', 'tmpfs ', '/mnt'):
             self.assertNotIn(forbidden, body, forbidden)
         models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
-        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
-        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"])]', full)
+        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-gpu-install"')]
+        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"]),\n'
+                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "render"])]', full)
 
     def test_console_helper_uses_only_commands_the_ios17_system_has(self):
         from plusra1n import phone_console as c

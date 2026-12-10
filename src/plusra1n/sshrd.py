@@ -526,8 +526,9 @@ def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True, 
 
 
 @contextmanager
-def forward(project: Project, port: int, *, use_existing=False, clear_leftover=True):
-    require(1 <= port <= 65535, "Invalid local port.")
+def forward(project: Project, port: int, *, use_existing=False, clear_leftover=True, remote_port=22):
+    """USB forward 127.0.0.1:<port> -> phone:<remote_port> (22 = the boot SSH; 2223 = the iOS 17 launchd SSH)."""
+    require(1 <= port <= 65535 and 1 <= remote_port <= 65535, "Invalid port.")
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=0.3):
             occupied = True
@@ -536,7 +537,7 @@ def forward(project: Project, port: int, *, use_existing=False, clear_leftover=T
     if occupied and not use_existing and clear_leftover:
         # A leftover of our own (an engine run that was stopped can leave its `iproxy <port> 22` behind): clear it.
         # Anything else on the port is left alone.
-        own = subprocess.run(['pgrep', '-f', f'iproxy {port} 22$'], capture_output=True, text=True).stdout.split()
+        own = subprocess.run(['pgrep', '-f', f'iproxy {port} {remote_port}$'], capture_output=True, text=True).stdout.split()
         if own:
             subprocess.run(['kill', *own], capture_output=True)
             time.sleep(1)
@@ -551,7 +552,7 @@ def forward(project: Project, port: int, *, use_existing=False, clear_leftover=T
         require(use_existing, f"Port {port} is already in use. Keep its owner untouched; choose another port or explicitly use --existing-forward.")
         yield
         return
-    process = subprocess.Popen([project.tool("iproxy"), str(port), "22"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([project.tool("iproxy"), str(port), str(remote_port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         deadline = time.monotonic() + 8
         while time.monotonic() < deadline:
