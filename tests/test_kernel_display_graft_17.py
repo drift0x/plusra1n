@@ -176,8 +176,8 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(VARIANTS['d5'], ('TOUCH',))
         self.assertEqual(VARIANTS['d5b'], ('TOUCH',))
         self.assertEqual(VARIANT_WORDS['d5b'], ('NVWAIT',))
-        self.assertEqual(set(VARIANT_WORDS), {'d5b', 'd5c'})
-        self.assertTrue({'d5', 'd5b', 'd5c'} <= GRAFTED)
+        self.assertEqual(set(VARIANT_WORDS), {'d5b', 'd5c', 'd5d'})
+        self.assertTrue({'d5', 'd5b', 'd5c', 'd5d'} <= GRAFTED)
         self.assertEqual(VARIANT_STAGES['d5b'], VARIANT_STAGES['d4'])
         bundle, va, old, new, gate, strings = WORDS['NVWAIT']
         self.assertEqual((bundle, va, old, new), ('com.apple.driver.AppleARMPlatform', 0xfffffff005a6f020, 0x94003cb8, 0xd503201f))

@@ -69,7 +69,8 @@ VARIANTS = {'d0': ('D0',), 'd1a': ('D0', 'TOUCH'), 'd1': ('D0', 'PINOT', 'TOUCH'
             'd4': ('D0', 'TOUCH'),             # B6: d3 with the Pinot panel driver released (b6-check: no patch needed)
             'd5': ('TOUCH',),                  # B8: d4 with AppleARMBacklight released (it waits for IONVRAM forever)
             'd5b': ('TOUCH',),                 # B8b: d5 + NVWAIT (b7b8-2 study; quiet boot, no framebuffer client)
-            'd5c': ('TOUCH',)}                 # 55-verify-swap: d5b + VLOG-* words + NOCOMP personality key
+            'd5c': ('TOUCH',),                 # 55-verify-swap: d5b + VLOG-* words + NOCOMP personality key
+            'd5d': ('TOUCH',)}                 # 56-compression: d5c + NOSETMAX word + MAXSRC personality key
 # Pinned code words applied after the holds and after check_result, per variant: (bundle, va, old, new, gate {va: word},
 # gate strings {va: bytes}). Each is refused unless every gate word/string and the old word match.
 WORDS = {
@@ -100,20 +101,44 @@ VLOG = {  # id: (call site, old `bl 0x5d24a60`, new `bl 0x5d249c4`), check named
 }
 for _wid, (_va, _old, _new) in VLOG.items():
     WORDS[_wid] = (H9P, _va, _old, _new, dict(_LOG_STUBS), {})
-VARIANT_WORDS = {'d5b': ('NVWAIT',), 'd5c': ('NVWAIT', *VLOG)}
+# NOSETMAX (docs/ios17-logs/56-compression-analysis.md): AppleDisplayPipe::setSizeProperties (0x5cf63a4) builds
+# IOMFBMaxSrcPixels in code (7 numeric limits) and publishes it with this->setProperty (vt+0xc0, blr x8 at 0x5cf64d4),
+# replacing whatever the personality put there. QuartzCore reads IOMFBCompressionSupport only INSIDE that dictionary
+# (CFDictionaryGetValue at 0x18958ebd0 on the IOMFBMaxSrcPixels value fetched at 0x18958e8a0), so d5c's top-level key
+# was never seen. The nop drops only that publish: w21=1 is still returned and both exits (0x5cf6514, 0x5cf64ec) release
+# the builder's own dictionary and symbol, so nothing leaks. MAXSRC then supplies the dictionary from the personality.
+WORDS['NOSETMAX'] = (H9P, 0xfffffff005cf64d4, 0xd63f0100, 0xd503201f,
+                     {0xfffffff005cf63dc: 0xd0ffbaa0, 0xfffffff005cf63e0: 0x91074400,      # x19 = OSSymbol 'IOMFBMaxSrcPixels'
+                      0xfffffff005cf64c0: 0xf94002a8, 0xfffffff005cf64c4: 0xf9406108,      # x8 = this->vt[0xc0]
+                      0xfffffff005cf64c8: 0xaa1503e0, 0xfffffff005cf64cc: 0xaa1303e1,      # (this, symbol,
+                      0xfffffff005cf64d0: 0xaa1403e2, 0xfffffff005cf64d8: 0x52800035,      #  dict); w21 = 1
+                      0xfffffff005cf64dc: 0x1400000e, 0xfffffff005cf6514: 0xf9400288,      # b release; dict->release
+                      0xfffffff005cf6518: 0xf9401508, 0xfffffff005cf651c: 0xaa1403e0, 0xfffffff005cf6520: 0xd63f0100},
+                     {0xfffffff00544c1d1: b'IOMFBMaxSrcPixels\0'})
+VARIANT_WORDS = {'d5b': ('NVWAIT',), 'd5c': ('NVWAIT', *VLOG), 'd5d': ('NVWAIT', *VLOG, 'NOSETMAX')}
 # Personality keys added after the words, per variant: (bundle, personality, key, plist XML value, parsed value).
 # NOCOMP: with a Metal renderer QuartzCore turns IOSurface compression on unless the framebuffer publishes
 # IOMFBCompressionSupport (read at 0x18958ebd0; a CFBoolean is taken as != kCFBooleanFalse, 0x1895394c8). H9P's format
 # table has no compressed formats, so those frames fail verify_swap. The carrier's AppleADBE0-S8000 personality creates
 # AppleMobileADBE0 and its keys are published on it (BacklightMatching is, on boot 55), so the key goes there.
 KEYS = {'NOCOMP': ('com.plusra1n.driver.H8DisplayLeaves', 'AppleADBE0-S8000', 'IOMFBCompressionSupport', '<false/>', False)}
-VARIANT_KEYS = {'d5c': ('NOCOMP',)}
+# MAXSRC: the 7 limits exactly as AppleDisplayPipe published them on boot 56 (registry), plus IOMFBCompressionSupport =
+# false where QuartzCore reads it (a CFBoolean false clears display+0x6d28 bit 9, helper 0x1895394c8; with bit 9 clear
+# the framebuffer format chooser 0x18951da54 keeps plain 'BGRA' instead of mapping it to '&BGA' at 0x189520324).
+_MAXSRC = {'MaxSrcRectWidth': 4096, 'MaxSrcRectTotal': 16777216, 'MaxSrcBufferWidth': 65536, 'MaxSrcBufferHeight': 65536,
+           'MaxVideoSrcDownscalingWidth': 3888, 'VideoClock': 200000000, 'PixelClock': 360000000}
+KEYS['MAXSRC'] = ('com.plusra1n.driver.H8DisplayLeaves', 'AppleADBE0-S8000', 'IOMFBMaxSrcPixels',
+                  '<dict>' + ''.join(f'<key>{k}</key><integer>{v}</integer>' for k, v in _MAXSRC.items()) +
+                  '<key>IOMFBCompressionSupport</key><false/></dict>',
+                  {**_MAXSRC, 'IOMFBCompressionSupport': False})
+VARIANT_KEYS = {'d5c': ('NOCOMP',), 'd5d': ('NOCOMP', 'MAXSRC')}
 # variants that run display-rehost.json's stages (only these, in profile order) before their holds
 VARIANT_STAGES = {'d1a': ('DP1',), 'd1': ('DP1', 'DP2'), 'd2': ('DP1', 'DP2'), 'd3': ('DP1', 'DP2'), 'd4': ('DP1', 'DP2'),
-                  'd5': ('DP1', 'DP2'), 'd5b': ('DP1', 'DP2'), 'd5c': ('DP1', 'DP2')}
+                  'd5': ('DP1', 'DP2'), 'd5b': ('DP1', 'DP2'), 'd5c': ('DP1', 'DP2'),
+                  'd5d': ('DP1', 'DP2')}
 STAGED = set(VARIANT_STAGES)
 # variants that graft the H8 leaves (kernel_display_graft_17, display-graft.json) after the stages, before the holds
-GRAFTED = {'d2', 'd3', 'd4', 'd5', 'd5b', 'd5c'}
+GRAFTED = {'d2', 'd3', 'd4', 'd5', 'd5b', 'd5c', 'd5d'}
 CARRIER = 'com.plusra1n.driver.H8DisplayLeaves'
 # d2 holds the carrier's AppleADBE0-S8000 personality (the only one naming the phone's disp0); d3 releases it
 HOLDS['ADBE'] = (CARRIER, 'AppleADBE0-S8000', 'IONameMatch', 'adbe0,s8000', 'adbe0-hold0')

@@ -25,7 +25,7 @@ class TableTests(unittest.TestCase):
         self.assertIn('d5c', D.GRAFTED)
         self.assertEqual(D.VARIANT_WORDS['d5c'], ('NVWAIT', *D.VLOG))
         self.assertEqual(len(D.VLOG), 8)
-        self.assertEqual(D.VARIANT_KEYS, {'d5c': ('NOCOMP',)})
+        self.assertEqual(D.VARIANT_KEYS['d5c'], ('NOCOMP',))
         self.assertEqual(D.KEYS['NOCOMP'], ('com.plusra1n.driver.H8DisplayLeaves', 'AppleADBE0-S8000',
                                             'IOMFBCompressionSupport', '<false/>', False))
 
@@ -39,9 +39,25 @@ class TableTests(unittest.TestCase):
             self.assertEqual((bundle, wva, wold, wnew), (D.H9P, va, old, new))
             self.assertEqual(set(gate), {EMPTY, EMPTY + 4, EMPTY + 8, IOLOG, IOLOG + 4, IOLOG + 8})
 
-    def test_storage_boot_uses_d5c(self):
+    def test_d5d_is_d5c_plus_nosetmax_and_maxsrc(self):
+        self.assertEqual(D.VARIANTS['d5d'], D.VARIANTS['d5c'])
+        self.assertEqual(D.VARIANT_STAGES['d5d'], D.VARIANT_STAGES['d5c'])
+        self.assertIn('d5d', D.GRAFTED)
+        self.assertEqual(D.VARIANT_WORDS['d5d'], (*D.VARIANT_WORDS['d5c'], 'NOSETMAX'))
+        self.assertEqual(D.VARIANT_KEYS['d5d'], ('NOCOMP', 'MAXSRC'))
+        bundle, va, old, new, gate, strings = D.WORDS['NOSETMAX']
+        self.assertEqual((bundle, va, old, new), (D.H9P, 0xfffffff005cf64d4, 0xd63f0100, 0xd503201f))   # blr x8 -> nop
+        self.assertEqual(strings, {0xfffffff00544c1d1: b'IOMFBMaxSrcPixels\0'})
+        _, personality, key, xml, value = D.KEYS['MAXSRC']
+        self.assertEqual((personality, key), ('AppleADBE0-S8000', 'IOMFBMaxSrcPixels'))
+        self.assertIs(value['IOMFBCompressionSupport'], False)
+        self.assertEqual(len(value), 8)
+        import plistlib
+        self.assertEqual(plistlib.loads(f'<plist version="1.0">{xml}</plist>'.encode()), value)
+
+    def test_storage_boot_uses_d5d(self):
         from plusra1n import boot17
-        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5c')
+        self.assertEqual(boot17.STORAGE_DISPLAY, 'd5d')
 
 
 @unittest.skipUnless(BUILT.is_file(), 'booted kernel not on this Mac')
@@ -74,6 +90,20 @@ class RealKernelTests(unittest.TestCase):
         adbe = next(e for e in info if e['CFBundleIdentifier'] == D.CARRIER)['IOKitPersonalities']['AppleADBE0-S8000']
         self.assertIs(adbe['IOMFBCompressionSupport'], False)
         self.assertEqual(adbe['IONameMatch'], 'adbe0,s8000')
+
+    def test_nosetmax_and_maxsrc_apply(self):
+        from plusra1n.kc import plist
+        out = D.apply_word(self.kc.data, self.kc, 'NOSETMAX')
+        diff = [i for i, (a, b) in enumerate(zip(out, self.kc.data)) if a != b]
+        o = self.kc.offset(0xfffffff005cf64d4)
+        self.assertTrue(diff and all(o <= i < o + 4 for i in diff))
+        out = D.add_personality_key(out, self.kc, *D.KEYS['MAXSRC'])
+        seg = next(s for s in self.kc.segments if s['name'] == '__PRELINK_INFO')
+        p = self.kc.offset(seg['addr'])
+        info = plist(out[p:p + seg['size']].rstrip(b'\0'))['_PrelinkInfoDictionary']
+        adbe = next(e for e in info if e['CFBundleIdentifier'] == D.CARRIER)['IOKitPersonalities']['AppleADBE0-S8000']
+        self.assertIs(adbe['IOMFBMaxSrcPixels']['IOMFBCompressionSupport'], False)
+        self.assertEqual(adbe['IOMFBMaxSrcPixels']['MaxSrcRectWidth'], 4096)
 
     def test_nocomp_twice_is_refused(self):
         from plusra1n.kc import KC
