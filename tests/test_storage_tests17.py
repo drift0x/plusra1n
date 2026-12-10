@@ -38,7 +38,7 @@ class StorageTestCdhashes(unittest.TestCase):
 
     def test_build_merges_them(self):
         text = (ROOT / 'src/plusra1n/boot17.py').read_text()
-        self.assertIn('**installed[\'cdhashes\'], **gpu_userland, **storage_tests', text)
+        self.assertIn('**installed[\'cdhashes\'], **gpu_userland, **system_patches, **storage_tests', text)
         self.assertIn("'storage_tests': sorted(storage_tests)", text)
 
     def test_profile_parses(self):

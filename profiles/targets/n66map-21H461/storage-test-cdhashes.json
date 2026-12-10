@@ -7,6 +7,12 @@
       "cdhash": "313f605a543a559f357e307545e1c77a7db6ca2a",
       "sha256": "e699107017b1d621554a28f04f68adc07c9572f96cd11c4771256adf3eb09c3c",
       "enabled": true
+    },
+    {
+      "id": "touch-test: hidwatch, receive-only HID digitizer event monitor (2026-12-10, 67-touch-t4f-plan.md; tools/ios17-tests/hidwatch)",
+      "cdhash": "6d86ee3df84b90f168da8f18ff6912bdfad814d1",
+      "sha256": "6dbab525eeeed479a8b3986b215f51f91b2f1b0855aaea91af2e5fe5c19d1f45",
+      "enabled": true
     }
   ]
 }

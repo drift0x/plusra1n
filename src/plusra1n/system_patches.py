@@ -10,6 +10,11 @@ wrapper is created as for a top-placed sensor.
   - iOS 16.1  (20B82):  block ~0x100043680; NOP at file 0x436c4 (cbz) and 0x436d4 (b.ne)
   - iOS 16.7.16 (20H392): block ~0x100047134; NOP at file 0x47178 (cbz) and 0x47188 (b.ne)
     (same instruction words; only the file offsets moved)
+  - iOS 17.7.11 (21H461): block ~0x10005972c; NOP at file 0x59770 (cbz) and 0x59780 (b.ne), both to the same nil tail
+    0x100059864 (67-touch-t4f-plan.md: instruction-for-instruction the same block; iOS 17 also sends
+    updateCharacteristics: to every wrapper, so the nil slot crashes there too). On the iOS 17 storage boot the
+    re-signed file must be in the RAM trust cache: install17 `prox` records its cdhash (installed_cdhashes), build ios17
+    adds it, and boot ios17 refuses a bundle that does not match (boot17).
 
 virtualaudio-haptics (2026-11-30, PORTING_NOTES "Taptic Engine"): no vibration. The HAL plug-in VirtualAudio maps the
 MGGetProductType code to a product enum and switches on it to build the actuator settings. iOS 16 dropped the case for
@@ -81,6 +86,16 @@ PATCHES_BY_BUILD = {
             # setup the 20B82 patch uses. Word 0x4992bc = entries 108..111.
             'edits': [(0x4992bc, 0x7f697f7f, 0x7f697f69)],
             'restart': 'mediaserverd',
+        },
+    },
+    '21H461': {
+        'backboardd-proximity': {
+            'path': 'usr/libexec/backboardd',
+            'identifier': 'com.apple.backboardd',
+            'original_sha256': '6e362a46a2b46eb2741ecc6fcb50ffecb2fbc299641159045475361e62b34634',
+            'edits': [(0x59770, 0xb40007a0, NOP),    # cbz x0, 0x100059864 (Placement missing)
+                      (0x59780, 0x54000721, NOP)],   # b.ne 0x100059864    (Placement != 1)
+            'restart': 'backboardd',
         },
     },
 }
@@ -172,10 +187,40 @@ def build(project: Project, name: str) -> dict:
     out.write_bytes(signed)
     receipt = {'name': name, 'path': spec['path'], 'build': build_id,
                'original_sha256': spec['original_sha256'],
-               'patched_sha256': hashlib.sha256(signed).hexdigest(), 'edits': [hex(o) for o, _, _ in spec['edits']]}
+               'patched_sha256': hashlib.sha256(signed).hexdigest(), 'edits': [hex(o) for o, _, _ in spec['edits']],
+               'cdhash': file_cdhash(out)}
     say(f"{name}: patched and re-signed for {version}/{build_id} ({receipt['patched_sha256'][:16]}…), "
         f"original {spec['original_sha256'][:16]}…", 'success')
     return receipt
+
+
+def file_cdhash(path: Path) -> str:
+    """The 40-hex cdhash of a signed file (what a trust cache holds)."""
+    from .sshrd import parse_cdhash
+    info = subprocess.run(['codesign', '-dvvv', str(path)], capture_output=True, text=True, timeout=60)
+    return parse_cdhash(info.stderr + info.stdout)
+
+
+def installed_cdhashes(project) -> dict:
+    """{'system-patch:<name>=<cdhash>': cdhash} for every system patch recorded as installed with a cdhash (iOS 17
+    storage boot: the patched file is ad hoc signed, so it must be in the RAM trust cache). Keyed name=digest like
+    agx_userland17.installed_cdhashes: boot17 stores and compares the keys, so a bundle built before an install, a
+    re-install with a new cdhash or a restore is refused instead of booting an untrusted system binary."""
+    stages = project.read_state()['stages']
+    out = {}
+    for name in sorted({n for table in PATCHES_BY_BUILD.values() for n in table}):
+        record = stages.get(f'system-patch-{name}') or {}
+        unfinished = {'installing': 'install17 prox', 'restoring': 'install17 prox-restore'}.get(record.get('state'))
+        require(unfinished is None,
+                f'system-patch-{name}: an earlier `{unfinished}` did not finish, so the file on disk1s8 is unknown. Run '
+                f'`{unfinished}` again from the iOS 16 SSH ramdisk (it re-checks the file by sha256) before building or '
+                'booting iOS 17.')
+        digest = record.get('cdhash')
+        if record.get('state') == 'installed' and digest:
+            require(len(digest) == 40 and all(c in '0123456789abcdef' for c in digest),
+                    f'system-patch-{name}: bad recorded cdhash.')
+            out[f'system-patch:{name}={digest}'] = digest
+    return out
 
 
 def remote_sha256(ssh, path: str) -> str | None:
@@ -189,14 +234,19 @@ def remote_sha256(ssh, path: str) -> str | None:
     return hashlib.sha256(result.stdout).hexdigest()
 
 
-def install(project: Project, ssh, name: str, *, restore=False):
-    """From the target SSHRD: put the patched file in place (original kept as <file>.plusra1n-orig), or restore it."""
+def install(project: Project, ssh, name: str, *, restore=False, verify=None, after='', restore_command=None):
+    """From the target SSHRD: put the patched file in place (original kept as <file>.plusra1n-orig), or restore it.
+    `verify` checks the phone and mounts /mnt8 read-write (default: the iOS 16 install.verify_target; iOS 17 passes
+    install17.verify_target17). `after` is appended to the success message."""
     from .install import verify_target, TARGET
     version = project.profile['target']['version']
     build_id = project.profile['target']['build']
     spec = {**patch_spec(project, name), 'build_label': f'{version} / {build_id}'}
     receipt = None if restore else build(project, name)
-    verify_target(project, ssh)                 # identity, ramdisk root, recorded install, /mnt8 mounted rw
+    if verify is None:
+        verify_target(project, ssh)             # identity, ramdisk root, recorded install, /mnt8 mounted rw
+    else:
+        verify()
     live = f'{TARGET}/{spec["path"]}'
     backup = live + '.plusra1n-orig'
     current, saved = remote_sha256(ssh, live), remote_sha256(ssh, backup)
@@ -204,13 +254,16 @@ def install(project: Project, ssh, name: str, *, restore=False):
         require(saved == spec['original_sha256'], 'No verified original backup on the phone; nothing to restore.')
         confirm_action(f'Put the original {spec["path"]} back on the installed {version} system.',
                        'RESTORE ' + name.upper())
+        # Fail closed (review 2026-12-10): mark the change unfinished before touching the live file, so an interrupted
+        # restore blocks build/boot ios17 (installed_cdhashes) until this command is run again.
+        project.record(f'system-patch-{name}', {'state': 'restoring', 'build': build_id})
         ssh.script(f'cp -p {shlex.quote(backup)} {shlex.quote(live)}\nsync\n')
         require(remote_sha256(ssh, live) == spec['original_sha256'], 'Restore did not produce the original file.')
         project.record(f'system-patch-{name}', {'state': 'restored', 'build': build_id})
-        say(f'{spec["path"]} restored to the original.', 'success')
+        say(f'{spec["path"]} restored to the original.{after}', 'success')
         return
     if current == receipt['patched_sha256']:
-        say(f'{spec["path"]} is already patched. Nothing to do.', 'success')
+        say(f'{spec["path"]} is already patched. Nothing to do.{after}', 'success')
         project.record(f'system-patch-{name}', {'state': 'installed', **receipt})
         return
     # An earlier build of this patch is fine to replace when the verified original is backed up beside it
@@ -223,14 +276,18 @@ def install(project: Project, ssh, name: str, *, restore=False):
     say(f'PATCH: {spec["path"]} on the installed {version} ({build_id}) system '
         f'({4 * len(spec["edits"])} bytes, re-signed); original kept as {Path(backup).name}.', 'warning')
     confirm_action(f'Replace {spec["path"]} on the installed {version} system with the patched build. The original is kept '
-                   f'beside it and `install {name}-restore` puts it back.', 'PATCH ' + name.upper())
+                   f'beside it and `{restore_command or f"install {name}-restore"}` puts it back.', 'PATCH ' + name.upper())
     if saved is None:
         ssh.script(f'cp -p {shlex.quote(live)} {shlex.quote(backup)}\nsync\n')
         require(remote_sha256(ssh, backup) == spec['original_sha256'], 'Backup copy does not match the original.')
     staging = live + '.plusra1n-new'
     ssh.upload(folder(project) / f'{name}.patched', staging)
+    require(remote_sha256(ssh, staging) == receipt['patched_sha256'], 'The uploaded file does not match the patched build.')
+    # Fail closed (review 2026-12-10): recorded as unfinished before the live file is replaced, so a failure between the
+    # mv and the final record blocks build/boot ios17 instead of booting an unrecorded ad hoc binary.
+    project.record(f'system-patch-{name}', {'state': 'installing', **receipt})
     ssh.script(f'chmod 755 {shlex.quote(staging)}\nchown 0:0 {shlex.quote(staging)}\n'
                f'mv {shlex.quote(staging)} {shlex.quote(live)}\nsync\n')
     require(remote_sha256(ssh, live) == receipt['patched_sha256'], 'The installed file does not match the patched build.')
     project.record(f'system-patch-{name}', {'state': 'installed', **receipt})
-    say(f'{spec["path"]} patched (original kept as {Path(backup).name}).', 'success')
+    say(f'{spec["path"]} patched (original kept as {Path(backup).name}).{after}', 'success')

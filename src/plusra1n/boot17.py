@@ -479,8 +479,11 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         # Research test programs (storage-test-cdhashes.json, each opt-in): trusted in this RAM trust cache only; the
         # programs themselves are copied into the RAM /private/var over SSH, never onto disk1s8.
         storage_tests = storage_test_cdhashes(other)
+        # Re-signed system binaries on disk1s8 (install17 prox: backboardd proximity patch), only while recorded installed.
+        from .system_patches import installed_cdhashes as patched_cdhashes
+        system_patches = patched_cdhashes(other)
         extra = [{'id': name, 'cdhash': cdhash, 'hash_type': 2, 'flags': 0, 'category': 0}
-                 for name, cdhash in {**installed['cdhashes'], **gpu_userland, **storage_tests}.items()]
+                 for name, cdhash in {**installed['cdhashes'], **gpu_userland, **system_patches, **storage_tests}.items()]
         merged, report = merge_trustcaches([(media_folder17(other) / 'trustcache-merged.bin').read_bytes()], extra,
                                            version=2)
         tc = work / 'trustcache.bin'
@@ -493,6 +496,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
                           'touch': (kstage.get('touch') or {}).get('variant'),
                           'agx_userland': sorted(gpu_userland),
+                          'system_patches': sorted(system_patches),
                           'storage_tests': sorted(storage_tests),
                           'launchd_cache_cdhash': installed['cdhashes'].get('launchd-cache'),
                           'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
@@ -640,6 +644,13 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     require(sorted(record.get('agx_userland') or []) == sorted(installed_cdhashes(other)),
             'The storage-boot trust cache does not match the A9 Metal user driver recorded on disk1s8 '
             f"(bundle: {sorted(record.get('agx_userland') or []) or 'none'}; disk: {sorted(installed_cdhashes(other)) or 'none'}). "
+            'Rebuild it with build ios17 --replace.')
+    # Same for re-signed system binaries (install17 prox / prox-restore): an untrusted ad hoc backboardd would not start
+    # (launchd: unexpected exec of non-platform binary), so the bundle must match what is recorded on disk1s8.
+    from .system_patches import installed_cdhashes as patched_cdhashes
+    require(sorted(record.get('system_patches') or []) == sorted(patched_cdhashes(other)),
+            'The storage-boot trust cache does not match the patched system binaries recorded on disk1s8 '
+            f"(bundle: {sorted(record.get('system_patches') or []) or 'none'}; disk: {sorted(patched_cdhashes(other)) or 'none'}). "
             'Rebuild it with build ios17 --replace.')
     require_cache_trusted(record, other.read_state()['stages'].get('install17-patches') or {})
     cpid = project.profile['device']['cpid']

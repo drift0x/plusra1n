@@ -124,7 +124,9 @@ def install_rootfs17(project: Project, ssh, writer: Project, media: dict) -> dic
         confirm_action('Create disk1s8 and install iOS 17.7.11. Nothing else on the phone is written.', 'INSTALL DISK1S8')
     require(inspect(ssh) == info, 'The storage layout changed during confirmation. Run the command again.')
     state = project.read_state()
-    if any(state['stages'].pop(name, None) is not None for name in RECORDS17):
+    # A new disk1s8 has the stock system files, so earlier system-patch records (install17 prox) no longer apply.
+    stale = list(RECORDS17) + [name for name in state['stages'] if name.startswith('system-patch-')]
+    if any(state['stages'].pop(name, None) is not None for name in stale):
         save_json(project.work / 'state.json', state)
     unmount_container(ssh)
     for volume in old:
@@ -354,6 +356,17 @@ def check17(project: Project, ssh, writer: Project):
             remote = ssh.run(f'wc -c < {parent}/{name}').strip()
             require(remote == str(size), f'{name} on disk1s8 is {remote} bytes, expected {size} (install17 gpu).')
         say(f"A9 Metal user driver in place ({len(gpu['sizes'])} files).", 'success')
+    prox = project.read_state()['stages'].get(f'system-patch-{PROX}') or {}
+    from .system_patches import PATCHES_BY_BUILD, remote_sha256
+    spec = PATCHES_BY_BUILD.get(project.profile['target']['build'], {}).get(PROX)
+    if spec:   # backboardd proximity patch: the file on disk1s8 must be what the record says (stock when none), by sha256
+        state = prox.get('state') or 'stock'
+        require(state in ('installed', 'restored', 'stock'),
+                f"install17 {'prox' if state == 'installing' else 'prox-restore'} did not finish; run it again.")
+        want = prox['patched_sha256'] if state == 'installed' else spec['original_sha256']
+        require(remote_sha256(ssh, f"{TARGET}/{spec['path']}") == want,
+                f"{spec['path']} on disk1s8 is not the {state} file the records expect.")
+        say(f"backboardd: {state} ({spec['path']} matches the record).", 'success')
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 
@@ -428,9 +441,35 @@ def remove_gpu17(project: Project, ssh, writer: Project):
         'success')
 
 
+PROX = 'backboardd-proximity'
+
+
+def build_prox17(project: Project) -> dict:
+    """Mac only: the 21H461 backboardd with the proximity Placement branches NOPed, re-signed ad hoc, and its cdhash
+    (system_patches; original from install-media/root.dmg mounted read-only). No phone."""
+    from .system_patches import build
+    receipt = build(project, PROX)
+    say(f"backboardd (proximity patch) for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash {receipt['cdhash']}.",
+        'success')
+    return receipt
+
+
+def install_prox17(project: Project, ssh, writer: Project, *, restore=False):
+    """Replace /usr/libexec/backboardd on disk1s8 with the proximity-patched build (original kept beside it as
+    backboardd.plusra1n-orig), or put the original back. Only that one file on disk1s8 is written. Its cdhash is recorded
+    (system-patch-backboardd-proximity); boot ios17 refuses until build ios17 --replace has put it in the trust cache."""
+    from .system_patches import install
+    install(project, ssh, PROX, restore=restore, verify=lambda: verify_target17(project, writer, ssh),
+            restore_command='install17 prox-restore',
+            after=' Rebuild the storage boot (build ios17 --replace) so its trust cache matches; boot ios17 refuses until then.')
+
+
 def run(project: Project, step: str, port=2222):
     if step == 'gpu-build':
         build_gpu17(project)
+        return
+    if step == 'prox-build':
+        build_prox17(project)
         return
     writer = writer_project(project)
     media = media17(project)
@@ -448,6 +487,10 @@ def run(project: Project, step: str, port=2222):
             install_gpu17(project, ssh, writer)
         elif step == 'gpu-remove':
             remove_gpu17(project, ssh, writer)
+        elif step == 'prox':
+            install_prox17(project, ssh, writer)
+        elif step == 'prox-restore':
+            install_prox17(project, ssh, writer, restore=True)
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)
