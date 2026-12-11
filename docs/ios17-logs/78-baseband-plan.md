@@ -524,3 +524,22 @@ needed** (the install from 4:30 PM is unchanged).
 
 **Next (each with the owner's OK):** owner DFU + battery check, boot S2 + modem; over port 2223 read the kernel log for
 `SEP cmd(10)~… acmErr=0` after `SEP/OS is alive`, then what cmd 36 returns; then the owner retries activation in Setup.
+
+## 14. Boot with ACM-SCRD-RETRY: the init is delivered, the other ACM commands are still refused (2026-12-11)
+
+- **Before:** the phone was still on the 4:33 PM S2 + modem boot (Setup back at Hello). Read-only over port 2223 (owner
+  OK, 5:49 PM ET; `uname` and `ioreg` only, nothing copied): Darwin 23.6.0, battery 68 %, **charging** (+723 mA, 4.11 V,
+  28.7 °C), so charging works on this boot.
+- **Boot (owner DFU 5:53 PM ET, owner OK):** `boot ios17` with the bundle of section 13 (kernel `a474a3a3440c…`), tokens
+  `BOOT IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`; Recovery +0 s, iOS +24 s, SSH OK.
+- **sep-check (5:55 PM, uptime 93 s): STOP-RULE ALARMS none.** SEP UP, RAM xART on disk5s1, no-passcode system keybag
+  (lock state 3, unlocked since boot), NVMe xid 3489 unchanged, modem `radio alive`.
+- **ACM (kernel log in the sep-check run file):** `SEP/OS is alive` +78.7 s, `SEPEndpoint enabled` +79.5 s, then
+  **`SEP cmd(10)~0 … acmErr=0` (+79.5 s): the init is now delivered** (lost on every earlier S2 boot). But every other ACM
+  command is still refused: cmd 25 (+79.6, +90.6, +119.8 s), **cmd 36 (+111.3 s)** and cmd 51 (+120.1 s), all `acmErr=-3`.
+  Same pattern as the 3c RAM boot (init accepted, cmd 25 refused).
+- **Reading:** the lost init was real (and the fix stays: any later fix needs the init delivered), but it is not what
+  blocks activation. Leading hypothesis now: the iOS 16.7 sepOS does not accept these requests in the form the iOS 17
+  kext / libACM sends them (request header or payload layout). Activation not retried (it would fail the same way).
+- **Next (owner OK, Mac only):** compare how the 20H392 and 21H461 kexts build req=4 commands (header, version fields,
+  per-command payloads for 25 / 36 / 51) and whether the difference sits in the kernel or in iOS 17's userland.

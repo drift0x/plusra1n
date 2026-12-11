@@ -481,6 +481,13 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   a failed init is sent again on the next command. Kernel `a474a3a3440c…` = previous modem build `916f7723…` + that word.
   No disk1s8 write needed. Not booted yet. Details: 78-baseband-plan.md section 13.
 
+## 2026-12-11 — 78: boot with ACM-SCRD-RETRY (5:54 PM ET): init delivered, ACM still refused
+- Owner DFU 5:53 PM, S2 + modem boot with kernel `a474a3a3440c…`; sep-check STOP-RULE ALARMS none, keybag lock state 3,
+  xid 3489, modem radio alive. Battery 68 % and charging before the boot.
+- `SEP cmd(10) … acmErr=0` right after the SEP came up: **the init now reaches the SEP**. But commands 25, 36 (context
+  create, activation's key) and 51 are still refused with -3, as on the 3c RAM boot. So the lost init was not the whole
+  cause. Next (Mac only): compare how the iOS 16.7 and iOS 17 kexts build these requests. Details: 78 section 14.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -494,8 +501,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - **S2 booted (9:58 AM): SEP + no-passcode RAM system keybag, lock state 3; the phone reaches Setup.** Next (owner's
   choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
 - **Afternoon (78):** Wi-Fi and keyboard work in Setup; the cellular modem boots under iOS 17 (4:33 PM). Activation is
-  blocked because every ACM command fails: the SEP init is lost at boot (ACM-NOWAIT timing). ACM-SCRD-RETRY kernel built
-  (~5:25 PM), not booted yet. Next: the S2 + modem boot with it (78-baseband-plan.md section 13).
+  blocked because every ACM command fails. ACM-SCRD-RETRY (5:54 PM boot) fixed the lost SEP init, but commands 25 / 36 /
+  51 are still refused with -3. Next: Mac-only comparison of the iOS 16.7 and iOS 17 ACM requests (78 section 14).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

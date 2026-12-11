@@ -1,9 +1,10 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~5:30 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~6:05 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
-> SEP credential manager, and a one-word kernel fix (ACM-SCRD-RETRY) is built but not booted. **Read section 3a first,
-> newest bullets at its end.** Re-check any state marked "last known" before acting on it.
+> SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
+> still refused. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
+> acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
 
@@ -126,12 +127,16 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   again on the next command. Built: kernel `a474a3a3440c…` = the previous modem build `916f7723…` + that word; bundle in
   `output/` is S2 + modem (sep_stage keybag, h6r, modem). **No disk1s8 write is needed for it.** Tests 1082, only the
   known STORAGE_TOUCH failure; engine copy identical. **Not booted.**
-- **Next (each with the owner's OK):** ask what the phone shows (last known: on the 4:33 PM modem boot at "Unable to
-  Activate", not charging since then; a force reset clears it), owner DFU, battery check (tell the owner if under 40 %),
-  `boot ios17` with the usual tokens incl. `START MODEM`, sep-check. Then over port 2223 read the kernel log for
-  `SEP cmd(10)~… acmErr=0` after `SEP/OS is alive`, and what `cmd(36)` returns; then the owner retries activation. If
-  cmd 10 succeeds but cmd 36 still gets -3, the iOS 17 kext's context-create request may not suit the iOS 16.7 sepOS:
-  research that next. Separate, later: MobileGestalt reads no IMEI from CommCenter (78 section 12).
+- **ACM-SCRD-RETRY booted (owner DFU 5:53 PM, boot 5:54 PM ET; 78 section 14):** sep-check STOP-RULE ALARMS none, xid
+  3489, keybag lock state 3, modem radio alive. `SEP cmd(10) … acmErr=0` right after the SEP came up (init delivered),
+  **but cmds 25, 36 and 51 are still refused with -3** (same as the 3c RAM boot). Activation not retried. Battery was
+  68 % and **charging** before the boot (read over port 2223 with `ioreg`; this boot does charge).
+  **Phone last known: on this 5:54 PM boot (Setup), charging.**
+- **Next (Mac only, owner OK given ~6:00 PM):** compare how the 20H392 and 21H461 AppleSEPCredentialManager build req=4
+  commands (header, version fields, per-command payloads of 25 / 36 / 51) and whether the mismatch sits in the kernel or
+  in iOS 17's libACM. Read-only kext disassembly helper: a small script that wraps the kext's `__TEXT_EXEC` in a Mach-O
+  for `xcrun llvm-objdump` and annotates adrp/add string refs (rebuild it if the scratch copy is gone). Separate, later:
+  MobileGestalt reads no IMEI from CommCenter (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
