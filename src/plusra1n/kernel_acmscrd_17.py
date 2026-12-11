@@ -19,7 +19,8 @@ SEP was already up at the first command and `cmd(10) ... acmErr=0`.
 Change (one word): the error path's `b <flag store>` becomes `b <flag store + 4>`, so a failed init leaves the flag
 clear and the next command sends it again. Before the SEP is up each retry fails fast as before (ACM-NOWAIT); the first
 command after it is up delivers the init. The success path is untouched, and the message bytes do not depend on when
-it is sent (byte 5, [this+0x170], has no writer after the object is set up). Fail-closed: nothing reports success.
+it is sent (byte 5, [this+0x170], is set to 0x28 when the object is set up, as iOS 16.7's [this+0x178], and has no
+writer after that). Fail-closed: nothing reports success.
 
 Sites are pinned in profiles/targets/<target>/acm-scrd-retry-17.json; find_sites() re-derives the site from the code
 shape so the pin can be checked against the kernel. Applied on the e3 kernel together with ACM-NOWAIT (without

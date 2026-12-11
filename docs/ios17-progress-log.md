@@ -505,6 +505,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   unsandboxed daemons use; coreauthd has the sandbox-exception form); cdhash `6359cf3d…`, bundle rebuilt, kernel
   unchanged. Not run yet.
 
+## 2026-12-11 — 78: second probe boot (6:38 PM ET): the SEP refuses every ACM command, even ping
+- Battery 62 % (not charging), owner DFU 6:37 PM; sep-check STOP-RULE ALARMS none. The re-signed probe reaches the SEP:
+  ping (cmd 29), 46 variable reads (cmd 25) and context create (cmd 36) all get -3 (bad parameter); only the init is
+  accepted. So the SEP's session is incomplete, not the requests. Lead: EDU-mode detection right after the init fails
+  on every boot (`_COMM_PAGE_MULTIUSER_CONFIG not available yet`). Details: 78 section 17.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -519,8 +525,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
 - **Afternoon (78):** Wi-Fi and keyboard work in Setup; the cellular modem boots under iOS 17 (4:33 PM). Activation is
   blocked because every ACM command fails. ACM-SCRD-RETRY (5:54 PM boot) fixed the lost SEP init, but commands 25 / 36 /
-  51 are still refused with -3; the kernel builds them as on iOS 16.7. The read-only ACM probe (6:21 PM boot) was refused
-  at the user-client open (MACF); next: give it the entitlement the system's ACM clients use (78 section 16).
+  51 are still refused with -3; the kernel builds them as on iOS 16.7. The read-only ACM probe (6:38 PM boot) shows the SEP
+  refuses every ACM command, even ping; only the init is accepted. Next: the EDU-mode / multiuser lead (78 section 17).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

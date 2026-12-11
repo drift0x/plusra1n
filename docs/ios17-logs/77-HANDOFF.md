@@ -1,10 +1,10 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~6:30 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~6:45 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
-> still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The read-only ACM probe (6:21 PM
-> boot) was refused at the user-client open (MACF) and needs another entitlement. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
+> still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
+> boot) shows the SEP refuses every ACM command, even ping; only the init is accepted. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
 > acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
@@ -147,10 +147,16 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **Entitlement fix done (~6:27-6:35 PM ET, Mac only, owner OK; 78 section 16):** the probe now also carries
   `com.apple.security.iokit-user-client-class = [AppleCredentialManagerUserClient]`; cdhash `6359cf3d…`, pin updated,
   bundle rebuilt (kernel `a474a3a3440c…` unchanged, trust cache 2602). root.dmg detached.
-- **Next (each with the owner's OK):** battery over port 2223 (`/usr/sbin/ioreg
-  -w0 -l`, grep CurrentCapacity; no sort/uniq on the phone), owner DFU, `boot ios17` (tokens `BOOT IOS17`, `SEP KEYBAG`,
-  `START MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, `ios17-test acm-probe`. Separate, later: MobileGestalt reads no
-  IMEI from CommCenter (78 section 12).
+- **Second probe boot (owner DFU 6:37 PM, boot 6:38 PM ET; 78 section 17):** sep-check STOP-RULE ALARMS none. The
+  probe reaches the SEP: ping (cmd 29), 46 variable reads and context create all -3; only the init is accepted. The init
+  bytes match iOS 16.7 (`SCRD 0a 28`). **Phone last known: on this 6:38 PM boot; 62 % and not charging at 6:35 PM.**
+- **Next (Mac only, owner OK given ~6:42 PM):** the lead in 78 section 17: EDU-mode detection right after the init
+  fails on every boot (`_COMM_PAGE_MULTIUSER_CONFIG not available yet`). Read what the kernel does after it (20H392 vs
+  21H461), whether the SEP session needs it, and what sets the multiuser commpage in a normal boot. Reading the value on
+  the phone is a separate step (owner OK). For a probe boot: battery over port 2223 (`/usr/sbin/ioreg -w0 -l`, grep
+  CurrentCapacity; no sort/uniq on the phone), owner DFU, `boot ios17` (tokens `BOOT IOS17`, `SEP KEYBAG`, `START
+  MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, `ios17-test acm-probe`. Separate, later: MobileGestalt reads no IMEI from
+  CommCenter (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from

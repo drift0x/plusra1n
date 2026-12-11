@@ -503,8 +503,8 @@ Read-only work ~4:50-5:05 PM ET (S2 and 3c logs, 21H461 and 20H392 kernels), the
   `cmd(10)` ever (checked: 10:45 AM and 4:33 PM boots). On 3c the SEP was already up at the first command, so the init
   went through.
 - Ruled out: `apple-coprocessor-version` (new in 17) is read from `/efi/platform` for T2 Macs only; `kernel_lockstate_17`
-  patches only the kernel's lock-state report, not the SEP command path. Byte [this+0x170] has no writer after object setup,
-  so a later init sends the same bytes.
+  patches only the kernel's lock-state report, not the SEP command path. Byte [this+0x170] is set to 0x28 at object
+  setup (as iOS 16.7's [this+0x178]; see section 17) and has no later writer, so a later init sends the same bytes.
 
 **Fix built (ACM-SCRD-RETRY, `kernel_acmscrd_17.py`, pin `acm-scrd-retry-17.json` in both boards):** one word,
 0xfffffff0068eddec `0x17ffffbb` -> `0x17ffffbc` (`b <flag store + 4>`): a failed init leaves the flag clear and the next
@@ -602,3 +602,25 @@ AppleKeyStoreUserClient]` next to `applecredentialmanager.allow`; unsandboxed da
 also carries `com.apple.security.iokit-user-client-class = [AppleCredentialManagerUserClient]` (nothing else changed):
 cdhash `6359cf3d…` (was `40c0cfb3…`), pin updated in both boards, bundle rebuilt (kernel `a474a3a3440c…` unchanged,
 trust cache 2602 with the new cdhash, the old one gone). Not run yet.
+
+## 17. Second probe boot: the SEP refuses every ACM command, even ping (2026-12-11, owner OK at each step)
+
+- **6:35 PM ET:** battery over port 2223: 62 %, not charging (-5 points in ~20 min on battery). Owner DFU 6:37 PM; boot
+  6:38 PM with the section 16 bundle (probe `6359cf3d…`), same five tokens; iOS +24 s, SSH OK.
+- **sep-check (6:40 PM, uptime 87 s): STOP-RULE ALARMS none**, SEP UP, lock state 3, xid 3489.
+- **acm-probe (6:40 PM): the probe now reaches the SEP** (no MACF refusals; the user-client entitlement works).
+  `ACMPing` -> **cmd 29 sent (inLen 36 = 28 header + 8), SEP answer -3**. 46 of 48 variable reads reached the SEP
+  (cmd 25), all -3; variables 32 and 39 were refused inside the library (-7, -1) and never sent. `ACMContextCreate` ->
+  cmd 36, -3. **48 of 48 commands that reached the SEP were refused with kACMErrorBadParameter.** The system's own
+  traffic shows the same (init `cmd(10)` accepted, everything after it -3).
+- **Reading:** the requests are not the problem (section 15), and a ping has nothing to get wrong: the SEP's credential
+  manager accepts the init and then refuses every req=4 command. The init goes through the same shared buffer
+  (`writeToSEPBuffer`), so the transport works. Something the session needs between the init and the first command is
+  missing on our boot.
+- **Init bytes identical to iOS 16.7:** byte 5 is 0x28 in both (iOS 16.7: `mov w8, #0x28; strh w8, [x19, #0x178]`;
+  iOS 17: `mov w8, #0x28; strh w8, [x19, #0x170]` at 0xfffffff0068eb71c, object setup). Section 13 corrected.
+- **Lead (unproven):** right after the init, `performSCRDInitialization` runs EDU-mode detection, which fails on every
+  SEP boot with `_COMM_PAGE_MULTIUSER_CONFIG not available yet` (err -14). That commpage value is normally set during
+  boot (usermanagerd); with a RAM /var and no Data volume it may never be. **Next (owner OK, Mac only):** read what the
+  kernel does after EDU detection in 20H392 and 21H461, whether it sends the SEP anything the session needs, and what
+  sets the multiuser commpage value in a normal boot. Reading the value on the phone is a separate step (owner OK).
