@@ -123,4 +123,28 @@ gives "Failed to retrieve IMEI." — today's failure), an obfuscated key `xRyzf9
 SUPPORTED: SEP-backed, the SEP now runs) and a collection library. Ingest URL `https://tbsc.apple.com/ingest/register`.
 So the modem (IMEI, MEID) is the missing input. Whether Apple's server then accepts iPhone8,2 + 17.7.11 stays R5.
 
-M4 (Baseband Data volume) not started. No code changed for this plan.
+### M4 result: the modem's file system lives on the Baseband Data volume (SUPPORTED)
+
+- The 21H461 shared cache (streamed, not unpacked) uses `/private/var/wireless/baseband_data`, a "bbfs" folder
+  ("failed changing owner of bbfs directory", "bbfs backup directory", "Failed to prepare bbfs path") and the restore
+  path `/mnt3/bbfs/`; nothing on root.dmg itself names it. AppleBasebandManager has `commCenterNVMSync` and
+  `RemoteFSSyncError`; libBBUpdaterDynamic has NVM backup/restore of the modem's NV items (restore flow).
+- So the modem's file system (bbfs) is served from the phone's `Baseband Data` APFS volume (`disk1s4`, seen in the
+  volume roles), normally mounted at `/private/var/wireless/baseband_data`. On our boots nothing mounts it and H6 keeps
+  every NVMe volume read-only. Unknowns: whether the modem reports its IMEI without bbfs, and what ABM does with an
+  empty or read-only bbfs (create a fresh one? sync writes?).
+- Design candidate (same idea as the RAM xART): read disk1s4 read-only on the iOS 16 ramdisk, keep a verified copy on
+  the Mac, and on the modem boot serve a **RAM copy** at `/private/var/wireless/baseband_data`, so the modem sees its
+  own data and every write it makes stays in RAM. The real volume is never mounted read-write.
+
+## 6. Next steps (each with the owner's OK)
+
+1. **Read-only look at Baseband Data** on the next iOS 16 ramdisk boot: mount disk1s4 read-only, list files, sizes and
+   hashes, copy them to the Mac (like the xART backup). No write.
+2. Mac: design and test the RAM bbfs copy (boot program, gates, stop lines), the firmware-file block (move
+   `Mav13.Release.bbfw` aside), the kernel H2 release and the devicetree `P1-hold-baseband` release for a new stage.
+3. Owner-approved disk1s8 writes and one modem boot; read-only checks (port-2 link, ABM state, IMEI in the logs, no
+   updater command lines, NVMe xid and NVRAM unchanged).
+4. If the IMEI is present: activation in Setup.
+
+No code changed for this plan yet.
