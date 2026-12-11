@@ -61,6 +61,8 @@ def convert(text: str, build: str) -> str:
     text = text.replace(old, new)
     for a, b in TEXT:
         text = text.replace(a, b)
+    # 70-cpu-pin-plan.md: the CPU speed pin was traced on the Samsung S8000 kernel and DVFM table only; never carried over.
+    text = re.sub(r'\s*ApplePMGRCPUFixedFreq=[^\s"]*', '', text)
     for old_path, new_path, old_sha, old_size, new_sha, new_size in STOCK:
         text = text.replace(old_path, new_path)
         # A size always directly follows its sha256 / source_sha256 in these profiles.
@@ -77,7 +79,7 @@ def derive(source: str, dest: str) -> dict[str, str]:
             out[path.name] = convert(path.read_text(), build)
     _, pointer = limitation(build)
     leftovers = [name for name, text in out.items()
-                 if re.search(r'board N66AP\b|N66AP-Info|jetsamproperties\.N66\.plist|"n66ap"|j71sap|0x8000\b|Samsung', text.replace(pointer, ''))]
+                 if re.search(r'board N66AP\b|N66AP-Info|jetsamproperties\.N66\.plist|"n66ap"|j71sap|0x8000\b|Samsung|FixedFreq', text.replace(pointer, ''))]
     if leftovers:
         sys.exit(f'Samsung-only values remain after conversion in: {", ".join(leftovers)}')
     return out

@@ -184,6 +184,13 @@ STORAGE_DISPLAY = 'd5d'
 # a touch storage boot refuses any other STORAGE_DISPLAY (never change display and touch in the same boot). Set it only
 # for an owner-approved touch stage; t2 and later touch the D2255 rail, Chestnut LDO2 and the touch controller.
 STORAGE_TOUCH = 't4f'
+# 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
+# perf domain; no CLPC is loaded, so without it the CPU stays at 396 MHz). Only these table states may ever be set: the
+# kernel maps any value above 1848 to 1848 MHz at 1125 mV, and nothing manages CPU heat on this boot. 396 = no change.
+CPU_FIXED_FREQ_ARG = 'ApplePMGRCPUFixedFreq'
+CPU_FIXED_MHZ = (396, 600, 912)
+# The iBEC copies boot-args into a 608-byte (0x260) buffer and panics when they do not fit; it may append backlight-level.
+BOOT_ARGS_MAX = 560
 HOLDBACK_SERVICES = (
     # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
     # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
@@ -355,6 +362,54 @@ def storage_boot_args(project: Project) -> str:
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
+    require(len(arguments) <= BOOT_ARGS_MAX,
+            f'Storage-boot arguments are {len(arguments)} characters; the iBEC buffer allows {BOOT_ARGS_MAX} here.')
+    if cpu_fixed_mhz(arguments) is not None:
+        require(project.profile['device']['cpid'] == '0x8000',
+                'The CPU speed pin was traced on the Samsung S8000 (cpid 0x8000) table only.')
+    return arguments
+
+
+def cpu_fixed_mhz(arguments: str):
+    """The CPU speed pin in the profile's boot-args (70-cpu-pin-plan.md): None when absent, else one of CPU_FIXED_MHZ.
+    Refuses any other speed or spelling, a repeated pin, CLPC speed args, and CPU-count / idle args (cpus=1 wfi=0 come
+    only from the iBEC patch IB17-2, never from the profile)."""
+    for word in _boot_words(arguments):
+        name = word.split('=', 1)[0].lower()
+        require(not name.startswith('clpc') and 'cpu-mhz' not in name,
+                f'{word}: CLPC speed arguments are not allowed on the storage boot (no CLPC is loaded).')
+        require(name not in ('cpus', 'cpumask', 'wfi'),
+                f'{word}: CPU count and idle arguments come only from the iBEC patch IB17-2.')
+    return pin_in(arguments)
+
+
+def pin_in(arguments: str):
+    """The pin as the kernel will read it, from any boot-args string (also the post-IB17 iBEC one). The value must be
+    exactly the ASCII text of an allowed state: PE_parse_boot_argn reads a leading 0 as octal and copies anything it
+    cannot parse as a number into the 4-byte value, which the PMGR then treats as a huge MHz (1848 MHz, 1125 mV)."""
+    pins = [w for w in _boot_words(arguments) if 'fixedfreq' in w.lower()]
+    if not pins:
+        return None
+    require(len(pins) == 1, f'More than one CPU speed pin in the storage-boot arguments: {pins}.')
+    name, _, value = pins[0].partition('=')
+    require(name == CPU_FIXED_FREQ_ARG and value in {str(mhz) for mhz in CPU_FIXED_MHZ},
+            f'{pins[0]}: only {CPU_FIXED_FREQ_ARG}=' + '/'.join(map(str, CPU_FIXED_MHZ)) + ' is allowed.')
+    return int(value)
+
+
+def _boot_words(arguments: str) -> list:
+    # The kernel splits boot-args only on space, tab and NUL; anything else (newline, NBSP, non-ASCII) stays in a value.
+    require(re.fullmatch(r'[!-~]+( +[!-~]+)*', arguments) is not None,
+            'Boot-args must be printable ASCII words separated by spaces.')
+    return [w for w in arguments.split(' ') if w]
+
+
+def effective_ibec_args(arguments: str, patches: list) -> str:
+    """The boot-args as the patched iBEC holds them: the profile string after the same-length IB17 string patches."""
+    for patch in patches:
+        if 'find_ascii' in patch:
+            require(arguments.count(patch['find_ascii']) == 1, f"Boot-args do not contain {patch['find_ascii']!r} once.")
+            arguments = arguments.replace(patch['find_ascii'], patch['replace_ascii'])
     return arguments
 
 
@@ -468,6 +523,12 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         project.run([project.tool('iBoot64Patcher'), stock_ibec(project), ibec, '-b', arguments, '-n'])
         spec = load_json(other.target_dir / 'ibec-patches.json')
         ibec.write_bytes(apply_ibec_patches(ibec.read_bytes(), spec['patches']))
+        # Read back: the exact boot-args (with the CPU speed pin, if any) are in the patched iBEC once, NUL-terminated.
+        effective = effective_ibec_args(arguments, spec['patches']).encode()
+        patched = ibec.read_bytes()
+        require(patched.count(effective + b'\0') == 1,
+                'The patched iBEC does not hold the expected boot-args string exactly once; refusing to build.')
+        require(pin_in(effective.decode()) == cpu_fixed_mhz(arguments), 'CPU speed pin changed in the iBEC.')
         make_image(project, ibec, images / 'iBEC.img4', ticket, 'ibec', raw=True)
         for name in ('iBSS.img4', 'devicetree.img4', 'sep.img4', 'kernelcache.img4'):
             shutil.copyfile(swap / name, images / name)
@@ -493,6 +554,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         record = receipt(project, images, STAGE, ticket, identity,
                          {'version': other.profile['target']['version'], 'build': other.profile['target']['build'],
                           'boot_args': arguments, 'root_volume': '/dev/disk1s8',
+                          'cpu_fixed_mhz': cpu_fixed_mhz(arguments),
                           'kernel_raw_sha256': kstage['raw_sha256'], 'pcie': 'e3',
                           'touch': (kstage.get('touch') or {}).get('variant'),
                           'agx_userland': sorted(gpu_userland),
@@ -653,11 +715,19 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
             f"(bundle: {sorted(record.get('system_patches') or []) or 'none'}; disk: {sorted(patched_cdhashes(other)) or 'none'}). "
             'Rebuild it with build ios17 --replace.')
     require_cache_trusted(record, other.read_state()['stages'].get('install17-patches') or {})
+    # 70-cpu-pin-plan.md: the recorded pin is re-checked against the allowed table states before anything is sent.
+    pin = cpu_fixed_mhz(record.get('boot_args') or '')
+    require(pin == record.get('cpu_fixed_mhz'), 'The bundle receipt and its boot-args disagree on the CPU speed pin.')
+    require(pin is None or project.profile['device']['cpid'] == '0x8000',
+            'The CPU speed pin was traced on the Samsung S8000 (cpid 0x8000) table only.')
     cpid = project.profile['device']['cpid']
     steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
     say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, no SEP start):', 'title')
     for number, (kind, value) in enumerate(steps, 1):
         say(f'  {number:2}. {kind} {value if kind != "send" else Path(value).name}', 'info')
+    if pin:
+        say(f'CPU speed pinned at {pin} MHz ({CPU_FIXED_FREQ_ARG}); no CLPC, so heat and drain are watched by hand.',
+            'warning')
     if plan:
         say('Plan only: nothing was sent to the phone.', 'success')
         return steps
@@ -665,6 +735,10 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                    'never mounts Data; the first boot is text-only with SSH. A panic stays on screen.', 'BOOT IOS17')
     if touch:
         confirm_action(*touch_confirmation(touch))
+    if pin and pin != 396:
+        confirm_action(f'The CPU runs pinned at {pin} MHz for this whole boot (more drain and heat; the battery does not '
+                       'charge on iOS 17). Stop at the plan\'s first limit: current, temperature, voltage, charge or time.',
+                       f'CPU {pin}')
     identity = query_device(project, require_dfu=True)
     require(identity['ECID'] == record['ecid'], 'Boot artifacts were created for another phone.')
     project.run([project.tool('gaster'), 'pwn'], private=True, timeout=90)
