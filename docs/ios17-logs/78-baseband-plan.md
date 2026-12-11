@@ -547,7 +547,7 @@ needed** (the install from 4:30 PM is unchanged).
 ## 15. The refusal is not in the kernel's requests; ACM probe built (2026-12-11, Mac only, owner OK)
 
 Read-only comparison of AppleSEPCredentialManager in 20H392 (iOS 16.7, S8000 kernel: built with the sepOS the phone
-runs) and 21H461 (~6:05-6:40 PM ET):
+runs) and 21H461 (~5:58-6:15 PM ET):
 - **-3 = `kACMErrorBadParameter`** (`cmn w0, #3` before the `err != kACMErrorBadParameter` assert).
 - **Command numbers unchanged:** every LibCall command both kexts share has the same ID (ContextCreate 36,
   GetEnvironmentVariable 25, KernelControl 26, ContextCreateWithExternalForm 37, ...). iOS 17's new commands (14, 50,
@@ -577,3 +577,20 @@ buffer); ping OK but create -3 -> specific to context create; some variables OK 
 retry activation.
 
 **Next (each with the owner's OK):** battery over port 2223, owner DFU, boot (same five tokens), sep-check, acm-probe.
+
+## 16. Probe boot: the probe was not allowed to open the credential manager (2026-12-11, owner OK at each step)
+
+- **6:16 PM ET:** battery over port 2223 (`uname`, `ioreg` only): 67 %, **not charging** at that moment (no external
+  power reported, ~333 mA draw). Owner DFU 6:20 PM; `boot ios17` with the section 15 bundle (kernel `a474a3a3440c…`,
+  trust cache 2602), same five tokens; iOS +24 s, SSH OK.
+- **sep-check (6:22 PM, uptime 88 s): STOP-RULE ALARMS none**, SEP UP, lock state 3, xid 3489, `radio alive`.
+- **The system's own ACM traffic repeats the 5:54 PM boot exactly:** `cmd(10) acmErr=0` at +56.3 s (init delivered),
+  then cmd 25 (+56.4, +78.8, +91.6 s), cmd 36 (+83.8 s) and cmd 51 (+92.0 s) all `acmErr=-3`. The refusal reproduces.
+- **acm-probe (6:23 PM): no answer from the SEP.** All four LocalAuthentication symbols were found, but every call
+  (`ACMPing`, the 48 variable reads, `ACMContextCreate`) returned 0xE00002E2 (not permitted) before any command was sent:
+  the kernel logged `IOUC AppleCredentialManagerUserClient failed MACF in process ... plusra1n-acmprob` 70 times. A MAC
+  policy refused the user-client open; `com.apple.private.applecredentialmanager.allow` alone is not enough for an
+  unsandboxed process started over SSH. Only RAM writes (the probe and the log reader in /private/var).
+- **Next (owner OK, Mac only):** read the entitlements of the system's own ACM clients (mobileactivationd, coreauthd)
+  from the iOS 17 system image, attached read-only and detached afterwards; re-sign the probe with what lets them open
+  the user client; rebuild the trust cache. Another boot only with the owner's OK.

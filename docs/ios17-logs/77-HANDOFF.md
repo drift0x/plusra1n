@@ -1,10 +1,10 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~6:50 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~6:30 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
-> still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7; a read-only ACM probe is built
-> and in the bundle, not run. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
+> still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The read-only ACM probe (6:21 PM
+> boot) was refused at the user-client open (MACF) and needs another entitlement. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
 > acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
@@ -133,17 +133,23 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   **but cmds 25, 36 and 51 are still refused with -3** (same as the 3c RAM boot). Activation not retried. Battery was
   68 % and **charging** before the boot (read over port 2223 with `ioreg`; this boot does charge).
   **Phone last known: on this 5:54 PM boot (Setup), charging.**
-- **Kernel comparison done, ACM probe built (~6:05-6:50 PM ET, Mac only, owner OK; 78 section 15):** -3 =
+- **Kernel comparison done, ACM probe built (~5:58-6:15 PM ET, Mac only, owner OK; 78 section 15):** -3 =
   kACMErrorBadParameter; command numbers, request header, cmd 25 / cmd 36 payloads and the shared-buffer setup are the
   same in the 20H392 and 21H461 kexts. New read-only probe `tools/ios17-tests/acmprobe` (ping, get-environment-variable
   0..47, one context create deleted at once, via iOS 17 LocalAuthentication) and `ios17-test acm-probe`; pinned in
   `storage-test-cdhashes.json`; bundle rebuilt: kernel `a474a3a3440c…` unchanged, trust cache 2602. Binary also kept in
   plusra1n-research `ios17/tools/acmprobe/`. Kext disassembly helper: wrap the kext's `__TEXT_EXEC` in a Mach-O for
   `xcrun llvm-objdump` and annotate adrp/add string refs (rebuild it if the scratch copy is gone).
-- **Next (each with the owner's OK):** read the battery over port 2223 (`/usr/sbin/ioreg -w0 -l`, grep
-  CurrentCapacity; the phone has no sort/uniq), owner DFU, `boot ios17` (tokens `BOOT IOS17`, `SEP KEYBAG`, `START
-  MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, then `ios17-test acm-probe`. Read it as 78 section 15 says. Separate,
-  later: MobileGestalt reads no IMEI from CommCenter (78 section 12).
+- **Probe boot (owner DFU 6:20 PM, boot 6:21 PM ET; 78 section 16):** sep-check STOP-RULE ALARMS none; the system's ACM
+  traffic repeats 5:54 PM (init OK; 25 / 36 / 51 -3). `acm-probe`: every call 0xE00002E2, kernel `IOUC
+  AppleCredentialManagerUserClient failed MACF` (70x): the probe never reached the SEP.
+  **Phone last known: on this 6:21 PM boot; 67 % and not charging at 6:16 PM.**
+- **Next (Mac only, owner OK given ~6:25 PM):** read mobileactivationd's and coreauthd's entitlements from the iOS 17
+  system image (attach read-only, detach afterwards: a leftover root.dmg attach blocks installs), re-sign the probe with
+  what lets them open the user client, rebuild the trust cache. Then (owner OK) battery over port 2223 (`/usr/sbin/ioreg
+  -w0 -l`, grep CurrentCapacity; no sort/uniq on the phone), owner DFU, `boot ios17` (tokens `BOOT IOS17`, `SEP KEYBAG`,
+  `START MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, `ios17-test acm-probe`. Separate, later: MobileGestalt reads no
+  IMEI from CommCenter (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from

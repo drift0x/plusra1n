@@ -488,13 +488,19 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   create, activation's key) and 51 are still refused with -3, as on the 3c RAM boot. So the lost init was not the whole
   cause. Next (Mac only): compare how the iOS 16.7 and iOS 17 kexts build these requests. Details: 78 section 14.
 
-## 2026-12-11 — 78: the kernel's ACM requests match iOS 16.7; ACM probe built (Mac only, ~6:05-6:50 PM ET)
+## 2026-12-11 — 78: the kernel's ACM requests match iOS 16.7; ACM probe built (Mac only, ~5:58-6:15 PM ET)
 - -3 is `kACMErrorBadParameter`. Command numbers, the request header, command 25's payload, context create's payload
   and the shared-buffer setup are the same in the iOS 16.7 and iOS 17 kexts, so the refusal is more likely the SEP's
   state or how the bytes reach it than the request format.
 - New read-only probe `acmprobe` (ping, get-environment-variable 0..47, one context create deleted at once, via iOS 17's
   LocalAuthentication) and `ios17-test acm-probe`; pinned in the trust cache, bundle rebuilt (kernel unchanged
   `a474a3a3440c…`, trust cache 2602). Not run yet. Details: 78 section 15.
+
+## 2026-12-11 — 78: probe boot (6:21 PM ET): the probe could not open the credential manager
+- Battery 67 % (not charging at 6:16 PM), owner DFU 6:20 PM, boot with the probe bundle; sep-check STOP-RULE ALARMS
+  none. The system's ACM traffic repeats the 5:54 PM boot (init accepted; 25 / 36 / 51 refused with -3).
+- `acm-probe`: every call returned 0xE00002E2; the kernel refused the user-client open (`failed MACF`), so no command
+  reached the SEP. Next (Mac only): the entitlements the system's own ACM clients carry. Details: 78 section 16.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
@@ -510,8 +516,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
 - **Afternoon (78):** Wi-Fi and keyboard work in Setup; the cellular modem boots under iOS 17 (4:33 PM). Activation is
   blocked because every ACM command fails. ACM-SCRD-RETRY (5:54 PM boot) fixed the lost SEP init, but commands 25 / 36 /
-  51 are still refused with -3; the kernel builds them as on iOS 16.7. Next: boot and run the new read-only ACM probe
-  (78 section 15).
+  51 are still refused with -3; the kernel builds them as on iOS 16.7. The read-only ACM probe (6:21 PM boot) was refused
+  at the user-client open (MACF); next: give it the entitlement the system's ACM clients use (78 section 16).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
