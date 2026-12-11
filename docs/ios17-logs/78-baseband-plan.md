@@ -256,3 +256,26 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   page-hash layout (as the iOS 16 NR1/TH1/SC3 cache patches did). The cache is on disk1s8
   (`/System/Library/Caches/com.apple.dyld/`), so installing it is an owner-approved disk1s8 write.
 
+### M6 continued (Mac only, ~12:45-1:30 PM ET): the product table decoded, the patch specified
+
+- **Key:** `TelephonyRadiosGetRadioVendor` -> once-block 0x196118eb0 -> device record from MobileGestalt
+  (`IsVirtualDevice`, `HasBaseband`, **`HWModelStr`**, `DeviceName`) via `TelephonyUtilParseHardwareModel` (number by
+  strtoul in bytes 0-3, letter prefix in byte 4, variant/suffix after) -> table function 0x1961160d8.
+- **Table decoded** by a small emulator over the otool text (scratch `emu_table.py`, output `table-21H461.txt`, both in
+  plusra1n-research `2026-12-11-s2-modem/`): 97 entries. **No N66 (6s Plus) and no N71 (6s).** Every Mav13-family
+  model is `radio 1, vendor 1`: `J72` (iPad 6, this build's own device) product 57 (also 68), `J128` (iPad Pro 9.7"
+  cellular, the iOS 16 donor) product 38, `J99` product 33. Unknown models fall to 0x1961187ac (no match after the last
+  compare) and store product 0, radio 0, vendor 0 -> no CommandDriver library.
+- **Patch (proposed, not built):** in subcache `dyld_shared_cache_arm64.07` (21H461; code mapping at 0x1948b4000, file
+  offset 0), the unknown-model path 0x1961187ac-0x1961187c8 becomes
+  `adrp x9 (kept); mov w10,#57; str w10,[x9,#0x628]; mov w10,#1; str w10,[x9,#0x62c]; str w10,[x9,#0x630];
+  str wzr,[x8,#0x748] (kept); b 0x1961189b8 (kept)` — words at 0x1961187b0..0x1961187c0: `5280072a b906292a 5280002a
+  b9062d2a b906312a` (were `b906293f 90000c09(adrp) b9062d3f 90000c09(adrp) b906313f`; to be re-read before building).
+  Only models missing from the table take this path; ProductType, serial and IMEI are the phone's own.
+- **Signature:** `.07`'s blob = one SHA-256 CodeDirectory (`com.apple.dyld.cache.arm64.universal`, 16 KiB pages, 4619
+  code pages) + CMS. The patched code is in page 1561 (file 0x1864000; stored hash verified = computed). The patch
+  rewrites that page hash, so `.07`'s cdhash (now `ca5fbff4…`) changes and the new one must go into the storage-boot
+  trust cache, as the iOS 16 cache patches (NR1/TH1/SC3) and our boot programs are handled.
+- Open: whether dyld or the kernel also checks `.07` against the main cache header's subcache UUID/cdhash list (it did
+  not block the iOS 16 patches); to be read before building.
+
