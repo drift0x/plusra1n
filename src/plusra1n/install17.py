@@ -395,6 +395,8 @@ def check17(project: Project, ssh, writer: Project):
         say(f"backboardd: {state} ({spec['path']} matches the record).", 'success')
     from .wifi17 import check_wifi17
     check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
+    from .keyboard17 import check_keyboard17
+    check_keyboard17(project, ssh)             # KBLayouts_iPhone.dat (install17 keyboard), when recorded: its sha256
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 
@@ -503,6 +505,10 @@ def run(project: Project, step: str, port=2222):
         from .wifi17 import build_wifi17
         build_wifi17(project, writer_project(project))
         return
+    if step == 'keyboard-build':
+        from .keyboard17 import build_keyboard17
+        build_keyboard17(project)
+        return
     writer = writer_project(project)
     media = media17(project)
     ssh = InstallSSH(writer, port)
@@ -529,6 +535,12 @@ def run(project: Project, step: str, port=2222):
         elif step == 'wifi-remove':
             from .wifi17 import remove_wifi17
             remove_wifi17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step == 'keyboard':
+            from .keyboard17 import install_keyboard17
+            install_keyboard17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step == 'keyboard-remove':
+            from .keyboard17 import remove_keyboard17
+            remove_keyboard17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)

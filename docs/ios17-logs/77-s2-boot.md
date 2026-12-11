@@ -78,3 +78,24 @@ files added, all hashes match; `install17 check` "Wi-Fi files in place (34, hash
   `kBootCheckPointPostDriverAvailable`; `en0` enabled, IPv6 link-local DAD complete.
 - **Owner: Setup's Wi-Fi screen now lists networks.** No on-screen keyboard to type a password (next item).
 
+## Keyboard: why the Wi-Fi password field shows no keyboard, and the fix (10:25-10:45 AM)
+
+Owner-approved read-only reads on the 10:22 boot: `kbd` running (launchd spawned it on demand at 07:25:38 PST, no
+crash reports); the only HID input service is AppleM68Buttons (usage page 11, telephony), so no hardware keyboard.
+Owner-approved read-only copy of `/private/var/db/{diagnostics,uuidtext}` (157 MB, plusra1n-research
+`2026-12-11-s2-keyboard/`), opened on the Mac as a logarchive (Info.plist time refs from the timesync boot UUID), 239k
+lines. Setup, on focusing the password field:
+```
+_inputViewsForResponder, useKeyboard 1 (allowsSystemInputView: 1, !inputView (null), responderRequiresKeyboard 1)
+[com.apple.UIKit:Warning] Error: LayoutStar keyboardName iPhone-Portrait-QWERTY resulted in (null)
+API error: <_UIKBCompatInputView …; frame = (0 0; 0 0)> returned 0 width
+```
+TextInputUI builds `KBLayouts_%@.dat` from the device family (strings in the 21H461 shared cache: `KBLayouts_iPhone.dat`,
+`KBLayouts_iPad.dat`, …). The iPad image has only `KBLayouts_iPad.dat` and `KBLayouts_Dynamic.dat`, so on this iPhone
+the keyboard comes out 0x0 (also the cause of the Dec 9 passcode prompt with no keyboard). The 21H461 `KBLayouts_iPad.dat`
+(sha `8e51afcd…`) holds 922 `iPhone-*` layouts including `iPhone-Portrait-QWERTY`, in the same format as iOS 16's
+`KBLayouts_iPhone.dat` (identical header). New `install17 keyboard` (`src/plusra1n/keyboard17.py`, pin
+`profiles/targets/*-21H461/keyboard-files.json`): adds that file as `TextInputUI.framework/KBLayouts_iPhone.dat` on
+disk1s8 (uploaded as `.plusra1n-part`, size-checked, renamed only if the target is absent), verified by `install17
+check`, removable. Data file only, no rebuild. Not yet on the phone.
+

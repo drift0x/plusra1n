@@ -98,6 +98,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   pinotnoir board config (77-s2-boot.md, Wi-Fi section). `install17 wifi` built and tested on the Mac (34 pinned files,
   add-only). Next, each with the owner's OK: ramdisk DFU, typed `INSTALL WIFI FILES`, `install17 check`, re-read the xid,
   boot S2 again (no rebuild) and look for networks in Setup.
+- **Keyboard (owner OK, 10:25 AM): no on-screen keyboard** because the iPad image lacks `KBLayouts_iPhone.dat`
+  (77-s2-boot.md, Keyboard section). `install17 keyboard` built and tested on the Mac (one pinned file, add-only).
+  Next, each with the owner's OK: ramdisk DFU, typed `INSTALL KEYBOARD LAYOUTS`, check, xid re-read, S2 boot again.
+  Note: the Mac's disk was full during this work (my 3 GB shared-cache extraction, deleted); about 3 GB free now.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.

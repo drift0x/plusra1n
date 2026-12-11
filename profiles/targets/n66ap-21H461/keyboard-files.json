@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "note": "iOS 17 keyboard on the N66 (S2 boot, 2026-12-11, 77-s2-boot.md): TextInputUI opens KBLayouts_%@.dat by device family, so on this iPhone it asks for KBLayouts_iPhone.dat, which the iPad 21H461 image does not ship (\"LayoutStar keyboardName iPhone-Portrait-QWERTY resulted in (null)\"; the keyboard is 0x0). The 21H461 KBLayouts_iPad.dat carries all the iPhone-* layouts too (922, incl. iPhone-Portrait-QWERTY), same build and format, so it is added under the iPhone name. install17 keyboard only ADDS this file; nothing iOS 17 ships is replaced.",
+  "files": [
+    {
+      "path": "/System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPhone.dat",
+      "sha256": "8e51afcd10c51aeba3e7980031e8b11ee73908b4711466509b320e9a07a9061f",
+      "size": 3953766,
+      "source": "root.dmg:/System/Library/PrivateFrameworks/TextInputUI.framework/KBLayouts_iPad.dat"
+    }
+  ]
+}
