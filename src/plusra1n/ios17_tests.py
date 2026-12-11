@@ -1856,8 +1856,11 @@ def status(project: Project):
 
 # ------------------------------------------------------------------------------------- SEP on the storage boot (77)
 
+# The kernel log as plusra1n-sep started (about 1 s after disk1's mount): keeps the H6 "hibernate-lock" line that the live
+# buffer had lost by sep-check time on the second S1 boot (2026-12-11). Read together with the live log.
+SEP_DMESG_COPY = '/private/var/log/plusra1n-sep-dmesg.txt'
 SEP_BOOT_LOGS = ('/private/var/log/plusra1n-sep.log', '/private/var/log/plusra1n-sep-init.txt',
-                 '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log')
+                 '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log', SEP_DMESG_COPY)
 MKBSTATE = 'mkbstate'                                # tools/ios17-tests/mkbstate (pinned in storage-test-cdhashes.json)
 MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpfs)
 # NVMe container baseline: the newest checkpoint xid after the last owner-approved disk1s8 write; the SEP stages must leave
@@ -1998,7 +2001,9 @@ def sep_check(project: Project, port=2224):
         phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
         kernel_log = phone.out(f'{helper} 2>/dev/null', 60)
         saved['kernel-log'] = kernel_log
-        found = sep_boot_findings(kernel_log, mounts, hdix, roles)
+        early = saved.get(SEP_DMESG_COPY.rsplit('/', 1)[-1], '')
+        early = '' if early.startswith('cat: ') else early               # 'cat: ...: No such file' when it was not kept
+        found = sep_boot_findings(early + '\n' + kernel_log, mounts, hdix, roles)
         probe = mkbstate_binary(project)
         if probe:
             phone.push(probe, f'cat > {MKBSTATE_COPY} && chmod 755 {MKBSTATE_COPY}')

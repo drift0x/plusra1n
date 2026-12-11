@@ -1,5 +1,6 @@
 """77-sep-storage-plan.md: the SEP stages of the iOS 17 storage boot (S1 'sep', S2 'keybag'), Mac only."""
 import re
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -122,8 +123,22 @@ class SepProgramSourceTests(unittest.TestCase):
 
     def test_load_only_after_the_gigalocker_was_accepted(self):
         code = self.code()
-        self.assertLess(code.index('Gigalocker initialization completed'), code.index('"--load"'))
+        main = code[code.index('int main(void)'):]
+        self.assertLess(main.index('sep_init_refusal(rc, out'), main.index('"--load"'))
+        self.assertLess(main.index('if (sep_booted()) return stop("AppleSEPManager reports sep-booted = Yes after'),
+                        main.index('"--load"'))
         self.assertLess(code.index('MNT_RDONLY'), code.index('init_data_protection", init_argv'))
+        rule = (ROOT / 'tools/ios17-boot/sep-init-rule.h').read_text()
+        self.assertIn('"Gigalocker initialization completed"', rule)
+
+    def test_kernel_log_kept_before_anything_runs(self):
+        code = self.code()
+        main = code[code.index('int main(void)'):]
+        self.assertLess(main.index('boot_arg_present(GATE_ARG)'), main.index('keep_kernel_log();'))
+        self.assertLess(main.index('keep_kernel_log();'), main.index('run('))
+        self.assertIn('#define DMESG_COPY "/private/var/log/plusra1n-sep-dmesg.txt"', self.source)
+        self.assertIn(ios17_tests.SEP_DMESG_COPY, ios17_tests.SEP_BOOT_LOGS)
+        self.assertIn(f'#define DMESG_COPY "{ios17_tests.SEP_DMESG_COPY}"', self.source)
 
     def test_never_takes_a_disk_number(self):
         code = self.code()
@@ -133,6 +148,87 @@ class SepProgramSourceTests(unittest.TestCase):
 
     def test_share_path_matches_engine(self):
         self.assertIn(f'#define SHARE "{boot17.SEP_SHARE}"', self.source)
+
+
+# What init_data_protection printed on the second S1 boot (2026-12-11 7:05 AM ET, plusra1n-sep-init.txt), verbatim.
+INIT_S1 = ("init_data_protection: Gigalocker file (/private/xarts/EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl) exists\n"
+           "init_data_protection: Gigalocker initialization completed\n"
+           "init_data_protection: can't open '/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/standalone/"
+           "firmware/sep-firmware.img4', errno: No such file or directory(2)\n"
+           "AssertMacros:(value = 0x0),  file: seputil.c, line: 3705\n")
+GL_EXISTS = 'Gigalocker file (/private/xarts/EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl) exists'
+
+
+class SepCheckEarlyLogTests(unittest.TestCase):
+    """sep-check reads plusra1n-sep's early kernel-log copy with the live log, so the H6 line survives a wrapped buffer."""
+
+    def test_source_joins_the_copy_before_the_findings(self):
+        import inspect
+        text = inspect.getsource(ios17_tests.sep_check)
+        self.assertIn("found = sep_boot_findings(early + '\\n' + kernel_log, mounts, hdix, roles)", text)
+        self.assertIn("early = '' if early.startswith('cat: ') else early", text)
+
+    def test_h6_line_only_in_the_copy_clears_the_alarm(self):
+        h6 = [l for l in KLOG_GOOD.splitlines() if 'hibernate-lock' in l and 'disk1' in l]
+        self.assertTrue(h6)
+        live = '\n'.join(l for l in KLOG_GOOD.splitlines() if l not in h6)
+        alarms = ios17_tests.sep_boot_findings(live, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms']
+        self.assertTrue(any('hibernate-lock' in a for a in alarms))
+        joined = '\n'.join(h6) + '\n' + live
+        alarms = ios17_tests.sep_boot_findings(joined, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms']
+        self.assertFalse(any('hibernate-lock' in a for a in alarms), alarms)
+
+
+class SepInitRuleTests(unittest.TestCase):
+    """tools/ios17-boot/sep-init-rule.h, compiled for the Mac and run on real and altered init_data_protection output."""
+
+    def verdict(self, rc, out):
+        import shutil
+        import subprocess
+        if not shutil.which('clang'):
+            self.skipTest('no clang')
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'rule.c'
+            src.write_text('#include <stdio.h>\n#include <stdlib.h>\n#include "sep-init-rule.h"\n'
+                           'int main(int c, char **v) { static char b[65536]; size_t n = fread(b, 1, sizeof b - 1, stdin);'
+                           ' b[n] = 0; const char *r = sep_init_refusal(atoi(v[1]), b, v[2]);'
+                           ' puts(r ? r : "GO"); return 0; }\n')
+            subprocess.run(['clang', '-I', str(ROOT / 'tools/ios17-boot'), '-o', str(Path(tmp) / 'rule'), str(src)],
+                           check=True, capture_output=True)
+            return subprocess.run([str(Path(tmp) / 'rule'), str(rc), GL_EXISTS], input=out, capture_output=True,
+                                  text=True, check=True).stdout.strip()
+
+    def test_the_phone_output_goes_on(self):
+        self.assertEqual(self.verdict(5, INIT_S1), 'GO')
+
+    def test_the_predicted_lookup_failure_goes_on(self):
+        out = INIT_S1.split("init_data_protection: can't open")[0] + 'error while retrieving path for personalized data\n'
+        self.assertEqual(self.verdict(5, out), 'GO')
+
+    def test_everything_else_stops(self):
+        enoent = INIT_S1.split('\n')[2]
+        cases = {
+            'exit 0': (0, INIT_S1),
+            'exit 1': (1, INIT_S1),
+            'no gigalocker line': (5, INIT_S1.replace(GL_EXISTS, 'Gigalocker file (/private/xarts/OTHER.gl) exists')),
+            'not completed': (5, INIT_S1.replace('Gigalocker initialization completed', 'Gigalocker initialization')),
+            'no preboot failure': (5, INIT_S1.replace(enoent + '\n', '')),
+            'other errno': (5, INIT_S1.replace('No such file or directory(2)', 'Permission denied(13)')),
+            'other file': (5, INIT_S1.replace('sep-firmware.img4', 'sep-firmware.im4p')),
+            'other folder': (5, INIT_S1.replace('/private/preboot/D21E5FAD', '/private/preboot/../D21E5FAD')),
+            'lower-case hex': (5, INIT_S1.replace('D21E5FAD36B11763981856231181B83AA78D863E',
+                                                   'd21e5fad36b11763981856231181b83aa78d863e')),
+            'not a line start': (5, INIT_S1.replace(enoent, 'x ' + enoent)),
+            'trailing text': (5, INIT_S1.replace('directory(2)\n', 'directory(2) but loaded\n')),
+            'preloaded': (5, INIT_S1 + 'init_data_protection: SEP firmware preloaded\n'),
+            'gigalocker failed': (5, INIT_S1 + 'Failed to initialize gigalocker\n'),
+            'xART unsupported': (5, INIT_S1 + 'xART is not supported\n'),
+            'skipped load': (5, INIT_S1 + 'Skipping SEP firmware load\n'),
+            'timeout': (5, INIT_S1 + 'Timeout trying to connect\n'),
+        }
+        for name, (rc, out) in cases.items():
+            self.assertNotEqual(self.verdict(rc, out), 'GO', name)
+
 
 
 

@@ -28,6 +28,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,7 @@
 #include <CommonCrypto/CommonDigest.h>
 
 #include "../xart/ramdisk-iokit.h"
+#include "sep-init-rule.h"
 
 extern char **environ;
 
@@ -61,6 +63,8 @@ extern char **environ;
 #define PREBOOT "/private/preboot"
 #define GL_TARGET XARTS "/" PLUSRA1N_GL_NAME
 #define LOG "/private/var/log/plusra1n-sep.log"
+#define DMESG_COPY "/private/var/log/plusra1n-sep-dmesg.txt"   /* kernel log as plusra1n-sep starts (H6 line) */
+#define MSGBUF_BYTES 1048576
 /* Markers live in /private/var/db/plusra1n, not /var/run: the stock dirs_cleaner boot task (after usermanagerd) wipes
    /var/run (seputil verifier). Both are diagnostics plus the once-per-boot guard; plusra1n-keybag gates on the live SEP. */
 #define MARKS "/private/var/db/plusra1n"
@@ -244,6 +248,27 @@ static int platform_uuid(char *out, size_t size)
     return 0;
 }
 
+extern int proc_kmsgbuf(void *buffer, uint32_t buffersize);   /* libSystem, not in the iOS SDK headers */
+
+/* Keep the evidence that H6 holds: copy the kernel log into RAM /private/var/log as soon as this boot task starts
+   (about 1 s after mount-phase-1 mounted disk1 and logged "disk1 hibernate-lock mount, mount r/o"), then make the kernel
+   buffer larger so later lines stop pushing early ones out. Read-only on storage; RAM only. S1 2026-12-11: the second
+   boot's sep-check log started at +42 s and had lost the H6 line. */
+static void keep_kernel_log(void)
+{
+    static char buffer[MSGBUF_BYTES];
+    int got = proc_kmsgbuf(buffer, sizeof buffer);
+    int fd = open(DMESG_COPY, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    if (fd >= 0 && got > 0) {
+        for (int i = 0; i < got; i++) if (buffer[i]) write(fd, &buffer[i], 1);
+        fsync(fd);
+    }
+    if (fd >= 0) close(fd);
+    int size = MSGBUF_BYTES;
+    int rc = sysctlbyname("kern.msgbuf", NULL, NULL, &size, sizeof size);
+    say("kernel log kept: %d bytes in " DMESG_COPY "; kern.msgbuf %d -> %s", got, size, rc == 0 ? "set" : "unchanged");
+}
+
 static int stop(const char *why)
 {
     say("REFUSED: %s. The boot goes on without the SEP; nothing was written outside RAM.", why);
@@ -258,6 +283,7 @@ int main(void)
 
     /* 0. Gates. */
     if (!boot_arg_present(GATE_ARG)) { say("boot-arg " GATE_ARG " not set: SEP not started (normal SEP-less boot)"); return 0; }
+    keep_kernel_log();
     /* Run this sequence at most once per boot: an O_EXCL marker in RAM. A second run would hand the kernel a second
        gigalocker path and a second load once the SEP is up (seputil-order lane). */
     mkdir("/private/var/db", 0755);
@@ -370,14 +396,13 @@ int main(void)
                      sizeof out);
     say("init_data_protection exit %d (5 expected: Preboot not mounted, so its own load fails after the path is stored)", rc);
     if (rc == -1 || rc == -2) return stop("init_data_protection did not finish");
-    /* Accept ONLY exit 5 with the Preboot-lookup failure line: exit 0 means it loaded a sepOS by itself (Preboot mounted
-       or sepfw-loaded), and our --load would be a second load (seputil verifier). A missing xART node also exits 5 but
-       prints no gigalocker lines, so all four conditions are needed. */
-    if (rc != 5) return stop("init_data_protection did not exit 5 (0 = it loaded a sepOS itself); seputil --load not run");
-    if (!strstr(out, "while retrieving path for personalized data"))
-        return stop("init_data_protection did not report the expected Preboot-lookup failure; seputil --load not run");
-    if (!strstr(out, "Gigalocker file (" GL_TARGET ") exists") || !strstr(out, "Gigalocker initialization completed"))
-        return stop("init_data_protection did not report the RAM gigalocker initialised; seputil --load not run");
+    /* Accept ONLY exit 5, the RAM gigalocker lines and its own Preboot load failing (sep-init-rule.h): exit 0 means it
+       loaded a sepOS by itself (Preboot mounted or sepfw-loaded), and our --load would be a second load (seputil
+       verifier). A missing xART node also exits 5 but prints no gigalocker lines, so every condition is needed.
+       Gigalocker initialization completed is required inside the rule. */
+    const char *refused = sep_init_refusal(rc, out, "Gigalocker file (" GL_TARGET ") exists");
+    if (refused) return stop(refused);
+    if (sep_booted()) return stop("AppleSEPManager reports sep-booted = Yes after init_data_protection; seputil --load not run");
     char *load_argv[] = {"seputil", "--load", SEPOS, NULL};
     rc = run_capture("/usr/libexec/seputil", load_argv, 90, "/private/var/log/plusra1n-sep-load.txt", out, sizeof out);
     say("seputil --load exit %d", rc);
