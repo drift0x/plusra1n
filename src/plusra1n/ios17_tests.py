@@ -1773,8 +1773,14 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
                                               'AppleCredentialManager; do echo "== $c"; ioreg -r -c $c -w0 | head -4; '
                                               'done', 120))
                     note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
-                    phone.pull(target, folder / 'gl-after.bin')
-                    after_sha = sha256(folder / 'gl-after.bin')
+                    try:
+                        phone.pull(target, folder / 'gl-after.bin')
+                        after_sha = sha256(folder / 'gl-after.bin')
+                    except PortError as error:
+                        # 2026-12-11 on E1: once the kernel serves the file in bypass mode it cannot be read back
+                        # through the file system; that is not a failed run.
+                        summary['gl_after'] = 'unreadable while served (bypass mode)'
+                        note('gl-after', str(error))
             finally:
                 if stream:
                     stream.stop(remote=not summary['ssh_lost'])
@@ -1818,6 +1824,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
         + ('; SSH was lost' if summary['ssh_lost'] else '')
         + (f'; stopped on {summary["live_stop"]}' if summary.get('live_stop') else '')
         + '; the RAM gigalocker was ' + {True: 'changed by the SEP', False: 'not changed', None: 'not read back'}[changed]
+        + (' (held by the kernel in bypass mode)' if summary.get('gl_after') else '')
         + f'. Logs: {folder}', 'success' if served else 'warning')
     if summary['verdict'] == 'lost-after-load':
         say('SSH was lost after the load with no bypass line: read the panic screen. If it says "Failed to initialize '

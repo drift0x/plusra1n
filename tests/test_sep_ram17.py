@@ -260,6 +260,18 @@ class RamRunTests(unittest.TestCase):
         self.assertEqual(summary['verdict'], 'xart-served')
         self.assertEqual((summary['gl_blocks'], summary['gl_data_blocks']), (13248, 12288))
 
+    def test_gigalocker_held_by_the_kernel_is_not_a_failed_run(self):
+        class HeldPhone(FakePhone):
+            def pull(self, remote_path, local, timeout=300):
+                self.commands.append('cat ' + remote_path)
+                raise PortError(f'Copy from the phone failed ({remote_path}).')
+        phone = HeldPhone(ram_answers(RamDiskState()), stream_text=FORMAT_LINE + SERVED_LOG)
+        _, _, summary = self.run_ram(phone)
+        self.assertEqual(summary['verdict'], 'xart-served')
+        self.assertIsNone(summary['ram_gl_changed'])
+        self.assertEqual(summary['gl_after'], 'unreadable while served (bypass mode)')
+        self.assertNotIn('stopped', summary)
+
     def test_sparse_short_or_foreign_copy_still_stops(self):
         for stat in (f'{t.GL_SIZE} 12287 0 0 100600\n', f'{t.GL_SIZE} x 0 0 100600\n', f'{t.GL_SIZE} 13248 0 501 100600\n',
                      f'{t.GL_SIZE - 1} 13248 0 0 100600\n'):

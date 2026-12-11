@@ -335,9 +335,37 @@ static reading; a skeptic confirmed 10 of 12 claims, and corrected the other 2 b
   kernel AKS rewrite the BAG1/Dkey locker. That is not cleared by the userland reading. Keep H3 and
   `no-effaceable-storage`, and do not run any create step until the kernel side is read and you approve it.
 
+## 9. Step 3c result (2026-12-11, about 4:51 AM ET; owner-approved DFU, E1 boot): SEP UP, xART SERVED FROM RAM
+
+One E1 boot (kernel raw `70dde81a7d25…`, iOS 17.7.11 ramdisk, no storage reachable; battery 100% on the charger before
+and after). The owner told Claude in the chat to type `BOOT IOS16 RAMDISK` and `LOAD SEP` for this run.
+
+- First `sep-ram` (4:40 AM ET) built the RAM xART and stopped before the SEP: its copy check wanted exactly 12288 blocks,
+  and APFS on the RAM disk gave the 6 MiB copy 13248 after sync (same sha `de81b1a5…`, size, inode 16, uid 0, not
+  compressed). Fixed in `14123e5` (at least the full size allocated, count recorded) with `--reuse-ram-xart`: the same
+  boot, no write, the RAM xART re-proven, then on to `LOAD SEP`.
+- Second run (`ram-20261211-045059`), verdict **xart-served**:
+  - `seputil --gigalocker-init`: "Gigalocker file (/mnt7/EAC0D29E-….gl) exists … initialization completed".
+  - Kernel: `SEP accepted Tz0` → `SEP accepted IMG4` → `SEP/OS is alive`.
+  - **`apfs_rawdev_create:704: disk1s1 Enable bypass mode on inode 16 on xART@disk1 as 2.0, tidemark 1820`**: the
+    kernel opened the gigalocker on the RAM volume (disk1s1 is the RAM disk; nothing else existed).
+  - AppleSEPXART: `Fetched SEP-xART` (CRC 0xc991), `Fetched USER-xART` (0x46dd), `Fetched SEP-xART Locker` (0xdbe6),
+    replies to the xART app. The 15.8.8 sepOS reads this phone's own xART under iOS 17.
+  - `AppleSEPKeyStore`: IPC negotiated v2, PRNG re-seeded. SEP endpoints 8, 10, 18 enabled. `IOSEPBiometricService`
+    started and powered on.
+  - `sep-booted = Yes` for the whole 120 s watch. SSH kept. No section 6 alarm, no `e00002d8`, no Effaceable, no
+    obliteration line. `AppleSEPManager: Didn't find oblit-inprogress in NVRAM`.
+  - Expected on a ramdisk with no keybag or user: AppleCredentialManager cmd 25 returns acmErr -3 (`e00002c9`),
+    "multiuser config not available yet", "Failed to detect EDU mode"; `AppleBiometricServices::message` `e00002c7`.
+  - The gigalocker cannot be read back while the kernel serves it (bypass mode): the final pull failed. That is now
+    recorded as "unreadable while served", not a failed run.
+- This answers the open question "does the 15.8.8 sepOS answer 17's AP→SEP requests": yes, it boots and serves xART.
+- Next (each needs the owner's OK): the storage-boot variant needs a writable RAM xART there, so H6R or another way
+  (paused, section 8); then phase 5 (keybag), after the kernel AKS Effaceable side is read.
+
 ## Open questions
 
-- Does the 15.8.8 sepOS answer 17's new AP→SEP requests (SEPEpoch, SEPApNonce/bncn)? Answered by R1-E1.
+- Does the 15.8.8 sepOS answer 17's new AP→SEP requests (SEPEpoch, SEPApNonce/bncn)? **Yes: R1-E1, section 9.**
 - Does the sepOS accept AKS's "fake key" request (`no-effaceable-storage`)? Answered in phase 5.
 - Is a passcode set in the iOS 16 Data keybag? The docs say a passcode persisted on 16.x; the task says the phone has
   none. **Please confirm.** It does not change the RAM-only plan, but it matters for any future iOS 16 reinstall.

@@ -364,6 +364,12 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
   one E1 boot, owner-approved DFU + `LOAD SEP`.
 - `tools/xart/plusra1n-ramdisk`: guarded RAM-disk helper for the storage boot (IOKit-resolved, never a disk number).
 - H6R research stopped by Anthropic's real-time cyber safeguards: paused, back to the owner.
+
+## 2026-12-11 — 76 step 3c: SECURE ENCLAVE UP ON iOS 17, xART SERVED FROM RAM (E1, RAM only)
+- One E1 boot (owner-approved DFU). `sep-ram --reuse-ram-xart` after a too-strict copy check (`14123e5`).
+- `SEP/OS is alive`; kernel opened the RAM gigalocker (`Enable bypass mode on inode 16 on xART@disk1`); AppleSEPXART
+  fetched SEP-xART, USER-xART and the Locker; AppleSEPKeyStore negotiated v2. `sep-booted = Yes` for 120 s, no alarms,
+  no `e00002d8`. Details: `docs/ios17-logs/76-sep-xart-plan.md` section 9.
 - Keybag research: no-passcode system bag = one `MKBKeyBagCreateSystem(NULL, dir)` call (restore model). The kernel
   Effaceable side is still open. 76-sep-xart-plan.md section 8.
 
