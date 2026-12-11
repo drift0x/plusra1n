@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "folder": "/usr/local/standalone/firmware/Baseband/Mav13",
+  "folder": "/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/standalone/firmware/Baseband/Mav13",
   "source": "2026-12-11-baseband-fw/Mav13",
-  "note": "78-baseband-plan.md M8: the modem (Mav13, flashless) is booted by the modem manager with performBootup from /usr/local/standalone/firmware/Baseband/Mav13 (radio 2, patch v2). These are the phone's own personalized Mav13-12.00.00 files from its Preboot volume (Dec 2 15.8.8 restore), read only on the iOS 16 ramdisk 2026-12-11 (two reads identical); 9 of 10 images equal the 15.8.8 bbfw, sbl1.mbn personalized; bbticket.der is this modem's ticket. Kept in the private research folder (source, relative to plusra1n-research/ios17), never in git. install17 baseband-fw only ADDS them on disk1s8.",
+  "note": "78-baseband-plan.md M8: the modem (Mav13, flashless) is booted by the modem manager with performBootup from /private/preboot/<iOS 17 boot hash>/usr/local/standalone/firmware/Baseband/Mav13 (radio 2, patch v2; 2026-12-11 log). These are the phone's own personalized Mav13-12.00.00 files from its Preboot volume (Dec 2 15.8.8 restore), read only on the iOS 16 ramdisk 2026-12-11 (two reads identical); 9 of 10 images equal the 15.8.8 bbfw, sbl1.mbn personalized; bbticket.der is this modem's ticket. Kept in the private research folder (source, relative to plusra1n-research/ios17), never in git. install17 baseband-fw only ADDS them on disk1s8.",
   "files": [
     {
       "name": "acdb.mbn",

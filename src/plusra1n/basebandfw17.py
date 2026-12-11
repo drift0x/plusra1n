@@ -1,14 +1,18 @@
 """iOS 17 modem stage: the phone's own personalized Mav13 modem firmware on disk1s8 (docs/ios17-logs/78-baseband-plan.md M8).
 
 The modem is flashless: at every boot the modem manager (BootControllerLegacy::prepare -> BBUpdater `performBootup`)
-loads its images into the modem's RAM from /usr/local/standalone/firmware/Baseband/<chip>, and for radio 2 (patch v2,
-telephony-modem-vendor) the chip folder is Mav13. A normal iOS keeps that folder on the Preboot volume; our storage
-boots never mount Preboot, so the modem manager stopped with "Baseband Firmware Path Not Found".
+loads its images into the modem's RAM from <firmwarePrefix>/usr/local/standalone/firmware/Baseband/<chip>; for radio 2
+(patch v2, telephony-modem-vendor) the chip folder is Mav13, and the prefix is /private/preboot/<iOS 17 boot-manifest
+hash> (2026-12-11 log: 'FW path "/private/preboot/D21E5FAD…/usr/local/standalone/firmware/Baseband/Mav13" does not
+exist'). A normal iOS has the Preboot volume mounted there; our storage boots never mount Preboot, so /private/preboot is
+the system volume's own empty mount-point folder, and the files go into it on disk1s8 (the real Preboot, disk1s6, is
+never written; the SEP's usr/standalone is not created there).
 
 These are the phone's own files from its Preboot (Mav13-12.00.00, personalized by the Dec 2 15.8.8 restore,
 bbticket.der included), read only on the iOS 16 ramdisk and pinned by sha256 in the 21H461 profile (baseband-fw.json).
 `install17 baseband-fw` only ADDS them on disk1s8 (root:wheel 0644 in 0755 folders); a file is never overwritten unless
-it is already the pinned copy. Data files: no storage-boot rebuild. `install17 baseband-fw-remove` takes exactly these
+it is already the pinned copy. It refuses unless /mnt8/private/preboot is a plain folder (no volume mounted on it) that
+holds nothing but this hash folder, and it removes the pinned copies an earlier version put at LEGACY_FOLDER. Data files: no storage-boot rebuild. `install17 baseband-fw-remove` takes exactly these
 away again. Preboot itself is never written.
 """
 import re
@@ -20,7 +24,10 @@ from .core import Project, load_json, require
 
 STAGE = 'install17-baseband-fw'
 PIN = 'baseband-fw.json'
-FOLDER = '/usr/local/standalone/firmware/Baseband/Mav13'
+BOOT_HASH = 'D21E5FAD36B11763981856231181B83AA78D863E'       # iOS 17 boot-manifest hash on this phone's storage boot
+PREBOOT = '/private/preboot'
+FOLDER = f'{PREBOOT}/{BOOT_HASH}/usr/local/standalone/firmware/Baseband/Mav13'
+LEGACY_FOLDER = '/usr/local/standalone/firmware/Baseband/Mav13'   # 2026-12-11 2:00 PM install (wrong prefix)
 NAMES = {'acdb.mbn', 'apps.mbn', 'bbcfg.mbn', 'bbticket.der', 'dsp3.mbn', 'mba.mbn', 'qdsp6sw.mbn', 'rpm.mbn', 'sbl1.mbn',
          'tz.mbn', 'wdt.mbn'}
 TOKEN = 'INSTALL MODEM FIRMWARE'
@@ -44,19 +51,17 @@ def load_pins(project: Project) -> dict:
 
 def build_basebandfw17(project: Project) -> dict:
     """Mac only: copy the pinned files from the research folder into a tree laid out like the target folder, check every
-    size and sha256, and pack them root-owned into one tar (paths relative to /usr/local/standalone). No phone."""
+    size and sha256, and pack them root-owned into one tar (paths relative to the volume root). No phone."""
     from .ios17_tests import RESEARCH, sha256 as file_sha256
     spec = load_pins(project)
     source = (RESEARCH / spec['source']).resolve()
     require(source.is_relative_to(RESEARCH.resolve()) and source.is_dir(), f"The firmware copy {source} is missing.")
     out = project.work / 'basebandfw17'
     shutil.rmtree(out, ignore_errors=True)
-    rel = FOLDER.removeprefix('/usr/local/standalone/')
+    rel = FOLDER.lstrip('/')
     tree = out / 'tree'
     target = tree / rel
     target.mkdir(parents=True)
-    for folder in [p for p in tree.rglob('*') if p.is_dir()]:
-        folder.chmod(0o755)
     for entry in spec['files']:
         dst = target / entry['name']
         shutil.copyfile(source / entry['name'], dst)
@@ -83,6 +88,32 @@ def remote_states(ssh, folder: str, files: dict) -> dict:
     return out
 
 
+def require_preboot_folder(ssh, target: str):
+    """/mnt8/private/preboot must be a plain folder on disk1s8: no volume mounted on it, and nothing in it but our hash
+    folder. Writes nothing."""
+    path = target + PREBOOT
+    mounted = ssh.run('/sbin/mount').splitlines()
+    require(not any(f' on {path} ' in line or line.rstrip().endswith(f' on {path}') for line in mounted),
+            f'A volume is mounted on {path}; refusing (the real Preboot must never be written).')
+    listing = ssh.run(f'[ -d {path} ] && [ ! -L {path} ] && ls -A {path} || echo __NOTDIR__').split()
+    require('__NOTDIR__' not in listing, f'{path} is not a plain folder on disk1s8.')
+    require(set(listing) <= {BOOT_HASH}, f'{path} on disk1s8 holds unexpected entries: {listing}')
+
+
+def remove_legacy(ssh, target: str, files: dict):
+    """Remove the pinned copies an earlier version installed at LEGACY_FOLDER (only files that hash to their pins), then
+    its now-empty folders up to /usr/local/standalone. Anything else there is left alone."""
+    legacy = target + LEGACY_FOLDER
+    ours = sorted(n for n, s in remote_states(ssh, legacy, files).items() if s == 'ours')
+    if not ours:
+        return
+    lines = [f'rm {legacy}/{n}' for n in ours]
+    lines += [f'rmdir {target}{d} 2>/dev/null || true' for d in (LEGACY_FOLDER, '/usr/local/standalone/firmware/Baseband',
+                                                                  '/usr/local/standalone/firmware', '/usr/local/standalone')]
+    ssh.script('\n'.join(lines + ['sync', '']), label='ssh: remove the earlier modem firmware copy from /mnt8/usr/local')
+    say(f'Removed the earlier copy at {LEGACY_FOLDER} ({len(ours)} files).', 'info')
+
+
 def install_basebandfw17(project: Project, ssh, writer: Project, verify):
     """Add the pinned firmware files under /usr/local/standalone/firmware/Baseband/Mav13 on disk1s8. verify(): install17's
     target check. Only disk1s8 is written, only that folder (and its missing parents), only new (or identical) files."""
@@ -90,8 +121,7 @@ def install_basebandfw17(project: Project, ssh, writer: Project, verify):
     built = build_basebandfw17(project)
     stage = verify()
     folder = TARGET + FOLDER
-    require(ssh.run(f'[ -d {TARGET}/usr/local/bin ] && echo ok || echo no').strip() == 'ok',
-            f'{TARGET}/usr/local does not look like the plusra1n storage payload (no usr/local/bin).')
+    require_preboot_folder(ssh, TARGET)
     states = remote_states(ssh, folder, built['files'])
     foreign = [n for n, s in states.items() if s == 'foreign']
     require(not foreign, f'These exist on disk1s8 and are not the pinned copies; refusing to touch them: {foreign}')
@@ -99,27 +129,30 @@ def install_basebandfw17(project: Project, ssh, writer: Project, verify):
     if not new:
         say('The modem firmware is already on disk1s8 (every hash matches); nothing to write.', 'success')
     else:
-        confirm_action(f'Add {len(new)} modem firmware files to the iOS 17 system (disk1s8) in {FOLDER}: your phone\'s own '
-                       'personalized Mav13 12.00.00 firmware, copied read-only from its Preboot volume. Only new files; '
-                       'nothing iOS 17 ships is replaced. Data, xART and Preboot are not touched.', TOKEN)
+        confirm_action(f'Add {len(new)} modem firmware files to the iOS 17 system (disk1s8) in {FOLDER} (inside the '
+                       'system volume\'s own empty /private/preboot folder; the Preboot volume is not mounted and not '
+                       'touched): your phone\'s own personalized Mav13 12.00.00 firmware. Only new files; nothing iOS 17 '
+                       'ships is replaced; the earlier copy in /usr/local/standalone is removed. Data and xART are not '
+                       'touched.', TOKEN)
         remote_tar = TARGET + '/plusra1n-basebandfw.tar'
         ssh.upload(built['tar'], remote_tar)
         size = built['tar'].stat().st_size
-        rel = FOLDER.removeprefix('/usr/local/standalone/')
+        rel = FOLDER.lstrip('/')
         names = ' '.join(f'{rel}/{n}' for n in new)
+        top = f'{TARGET}{PREBOOT}/{BOOT_HASH}'
         ssh.script(f"""[ "$(wc -c < {remote_tar})" -eq {size} ]
-mkdir -p {TARGET}/usr/local/standalone
-chmod 755 {TARGET}/usr/local/standalone
-/usr/bin/tar -xpf {remote_tar} -C {TARGET}/usr/local/standalone {names}
+/usr/bin/tar -xpf {remote_tar} -C {TARGET} {names}
 rm {remote_tar}
-chown -R 0:0 {TARGET}/usr/local/standalone/firmware
+chown -R 0:0 {top}
+find {top} -type d -exec chmod 755 {{}} +
 sync
-""", label='ssh: add the Mav13 modem firmware to /mnt8/usr/local/standalone')
+""", label='ssh: add the Mav13 modem firmware under /mnt8/private/preboot/<boot hash>')
     after = remote_states(ssh, folder, built['files'])
     bad = [n for n, s in after.items() if s != 'ours']
     require(not bad, f'These firmware files are not in place after the write: {bad}')
+    remove_legacy(ssh, TARGET, built['files'])
     project.record(STAGE, {'installation_id': stage['installation_id'], 'files': built['files'],
-                           'tar_sha256': built['tar_sha256']})
+                           'tar_sha256': built['tar_sha256'], 'folder': FOLDER})
     say(f'Modem firmware on disk1s8: {len(after)} files checked by sha256. Data files only: no storage-boot rebuild.',
         'success')
 
@@ -130,9 +163,11 @@ def check_basebandfw17(project: Project, ssh):
     stage = project.read_state()['stages'].get(STAGE) or {}
     if not stage or stage.get('removed'):
         return
-    bad = [n for n, s in remote_states(ssh, TARGET + FOLDER, stage['files']).items() if s != 'ours']
+    folder = stage.get('folder', LEGACY_FOLDER)     # records before 2026-12-11 2:30 PM have no folder: the old place
+    require(folder in (FOLDER, LEGACY_FOLDER), f'Unexpected recorded firmware folder {folder!r}.')
+    bad = [n for n, s in remote_states(ssh, TARGET + folder, stage['files']).items() if s != 'ours']
     require(not bad, f'Modem firmware on disk1s8 does not match the record: {bad}')
-    say(f"Modem firmware in place ({len(stage['files'])}, hashes match).", 'success')
+    say(f"Modem firmware in place ({len(stage['files'])}, hashes match, {folder}).", 'success')
 
 
 def remove_basebandfw17(project: Project, ssh, writer: Project, verify):
@@ -145,7 +180,9 @@ def remove_basebandfw17(project: Project, ssh, writer: Project, verify):
     if ours:
         confirm_action(f'Remove the {len(ours)} plusra1n modem firmware files from {FOLDER} on disk1s8 (only files that '
                        'match their pins). Nothing else is touched.', REMOVE_TOKEN)
-        lines = [f'rm {folder}/{n}' for n in ours] + [f'rmdir {folder} 2>/dev/null || true']
+        parts = FOLDER.split('/')                      # Mav13, Baseband, firmware, standalone, local, usr, <boot hash>
+        dirs = ['/'.join(parts[:i]) for i in range(len(parts), len(PREBOOT.split('/')), -1)]
+        lines = [f'rm {folder}/{n}' for n in ours] + [f'rmdir {TARGET}{d} 2>/dev/null || true' for d in dirs]
         ssh.script('\n'.join(lines + ['sync', '']), label='ssh: remove the plusra1n modem firmware from /mnt8')
     left = [n for n, s in remote_states(ssh, folder, files).items() if s == 'ours']
     require(not left, f'Still on disk1s8: {left}')

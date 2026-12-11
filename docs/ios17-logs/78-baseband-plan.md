@@ -414,4 +414,11 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   `/private/preboot` folder (`D21E5FAD…/usr/local/standalone/firmware/Baseband/Mav13`), and take them away from
   `/usr/local/standalone` (nothing there uses it). Real Preboot (disk1s6) is never written; `usr/standalone` (sep's
   path) is not created there.
+- **Built on the Mac (owner OK, ~2:15-2:35 PM ET):** `basebandfw17` now targets
+  `/private/preboot/D21E5FAD…/usr/local/standalone/firmware/Baseband/Mav13` on disk1s8 (tar paths from the volume root,
+  `c14fa453…`). Guards: refuses if any volume is mounted on `/mnt8/private/preboot` or it holds anything but the hash
+  folder; removes the earlier pinned copy under `/usr/local/standalone` (pinned files only, empty parents up to
+  `/usr/local/standalone`); remove step deletes at most up to the hash folder, never `/private/preboot`; the record now
+  stores its folder (older records = the old place). sep-check lists `/private/preboot/*/…/Mav13`. Tests: 1068, only
+  the known failure. Not on the phone yet.
 

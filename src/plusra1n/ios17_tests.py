@@ -2119,11 +2119,12 @@ def sep_check(project: Project, port=2224):
         saved['abm-logs'] = phone.out(f"find {ABM_LOGS} -type f 2>/dev/null | head -50 | while read f; do echo \"== $f\"; "
                                       f"tail -n 400 \"$f\"; done", 60)
         saved['modem-firmware'] = phone.out('ls -la /usr/standalone/update/ 2>&1', 20)
-        saved['modem-boot-fw'] = phone.out('ls -la /usr/local/standalone/firmware/Baseband/Mav13/ 2>&1; '
+        saved['modem-boot-fw'] = phone.out('ls -la /private/preboot/*/usr/local/standalone/firmware/Baseband/Mav13/ 2>&1; '
                                            'cat /private/var/wireless/Library/Logs/log-bb-live-stats.txt 2>&1', 20)
         found['alarms'] += modem_findings(bootargs, saved['plusra1n-bbfs.log'], saved['abm-logs'], saved['modem-firmware'])
         if 'plusra1n-modem=1' in bootargs.split() and 'bbticket.der' not in saved['modem-boot-fw']:
-            found['alarms'].append('modem boot firmware folder /usr/local/standalone/firmware/Baseband/Mav13 is missing')
+            found['alarms'].append('modem boot firmware folder /private/preboot/<hash>/usr/local/standalone/firmware/'
+                                   'Baseband/Mav13 is missing')
         found['modem_kernel'] = [l.strip()[:200] for l in (early + '\n' + kernel_log).splitlines()
                                  if re.search(MODEM_KERNEL, l)][-40:]
         probe = mkbstate_binary(project)

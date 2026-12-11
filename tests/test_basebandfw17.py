@@ -18,7 +18,9 @@ def spec(board='n66ap'):
 class PinTests(unittest.TestCase):
     def test_both_boards_pin_the_same_eleven_files(self):
         self.assertEqual(spec('n66ap'), spec('n66map'))
-        self.assertEqual(spec()['folder'], '/usr/local/standalone/firmware/Baseband/Mav13')
+        self.assertEqual(spec()['folder'], '/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/'
+                                           'standalone/firmware/Baseband/Mav13')
+        self.assertEqual(spec()['folder'], bf.FOLDER)
         self.assertEqual({f['name'] for f in spec()['files']}, bf.NAMES)
         ticket = next(f for f in spec()['files'] if f['name'] == 'bbticket.der')
         self.assertEqual(ticket['sha256'], '3591c549c49458661c76111e828463f2c49fa5807e6fb14ed79815fdac81e801')
@@ -67,8 +69,12 @@ class InstallTests(unittest.TestCase):
         seq = iter([before, after or dict.fromkeys(self.FILES, 'ours')])
         with mock.patch.object(bf, 'build_basebandfw17', return_value=built), \
                 mock.patch.object(bf, 'remote_states', side_effect=lambda *a: next(seq)), \
+                mock.patch.object(bf, 'require_preboot_folder') as guard, \
+                mock.patch.object(bf, 'remove_legacy') as legacy, \
                 mock.patch.object(bf, 'confirm_action') as confirm:
             bf.install_basebandfw17(project, ssh, mock.MagicMock(), verify=lambda: {'installation_id': 'x'})
+        guard.assert_called_once()
+        legacy.assert_called_once()
         return ssh, confirm, project
 
     def test_adds_only_absent_files_inside_the_folder(self):
@@ -76,11 +82,12 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(confirm.call_args[0][1], bf.TOKEN)
         script = ssh.scripts[0]
         tar_line = next(l for l in script.splitlines() if l.startswith('/usr/bin/tar'))
-        self.assertEqual(tar_line, '/usr/bin/tar -xpf /mnt8/plusra1n-basebandfw.tar -C /mnt8/usr/local/standalone '
+        self.assertEqual(tar_line, '/usr/bin/tar -xpf /mnt8/plusra1n-basebandfw.tar -C /mnt8 '
+                                   'private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/standalone/'
                                    'firmware/Baseband/Mav13/sbl1.mbn')
+        self.assertIn('chown -R 0:0 /mnt8/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E', script)
         self.assertEqual([l for l in script.splitlines() if l.startswith('rm ')], ['rm /mnt8/plusra1n-basebandfw.tar'])
-        self.assertNotIn('preboot', script.lower())
-        self.assertNotRegex(script, r'/mnt6|disk1s6|rm -r')
+        self.assertNotRegex(script, r'/mnt6|disk1s6|rm -r|usr/standalone')
         self.assertEqual(project.record.call_args[0][0], bf.STAGE)
 
     def test_refuses_a_foreign_file(self):
@@ -97,6 +104,70 @@ class InstallTests(unittest.TestCase):
             self.run_install(dict.fromkeys(self.FILES, 'absent'), {'sbl1.mbn': 'ours', 'bbticket.der': 'absent'})
 
 
+class FakeRun:
+    def __init__(self, answers):
+        self.answers, self.scripts = answers, []
+
+    def run(self, command, timeout=60):
+        for key, answer in self.answers.items():
+            if key in command:
+                return answer
+        return ''
+
+    def script(self, script, timeout=180, label=None, live=False):
+        self.scripts.append(script)
+
+
+class PrebootGuardTests(unittest.TestCase):
+    def test_plain_empty_or_our_folder_passes(self):
+        for listing in ('', bf.BOOT_HASH + '\n'):
+            bf.require_preboot_folder(FakeRun({'/sbin/mount': '/dev/disk1s8 on /mnt8 (apfs)\n', 'ls -A': listing}), '/mnt8')
+
+    def test_refuses_a_mounted_preboot_foreign_entries_or_no_folder(self):
+        cases = [{'/sbin/mount': '/dev/disk1s6 on /mnt8/private/preboot (apfs)\n', 'ls -A': ''},
+                 {'/sbin/mount': '', 'ls -A': 'Cryptexes\n'},
+                 {'/sbin/mount': '', 'ls -A': '__NOTDIR__\n'}]
+        for answers in cases:
+            with self.assertRaises(PortError, msg=str(answers)):
+                bf.require_preboot_folder(FakeRun(answers), '/mnt8')
+
+
+class LegacyAndRemoveTests(unittest.TestCase):
+    def test_legacy_removes_only_pinned_copies_and_empty_parents(self):
+        ssh = FakeRun({})
+        with mock.patch.object(bf, 'remote_states', return_value={'sbl1.mbn': 'ours', 'tz.mbn': 'foreign'}):
+            bf.remove_legacy(ssh, '/mnt8', {'sbl1.mbn': 'a', 'tz.mbn': 'b'})
+        lines = ssh.scripts[0].splitlines()
+        self.assertIn('rm /mnt8/usr/local/standalone/firmware/Baseband/Mav13/sbl1.mbn', lines)
+        self.assertFalse(any('tz.mbn' in l for l in lines))
+        for line in lines:
+            if line.startswith('rmdir'):
+                self.assertTrue(line.split()[1].startswith('/mnt8/usr/local/standalone'), line)
+                self.assertNotEqual(line.split()[1], '/mnt8/usr/local')
+
+    def test_remove_never_touches_preboot_itself(self):
+        ssh = FakeRun({})
+        seq = iter([{'sbl1.mbn': 'ours'}, {'sbl1.mbn': 'absent'}])
+        pins = {'files': [{'name': 'sbl1.mbn', 'sha256': 'a' * 64}]}
+        with mock.patch.object(bf, 'load_pins', return_value=pins), \
+                mock.patch.object(bf, 'remote_states', side_effect=lambda *a: next(seq)), \
+                mock.patch.object(bf, 'confirm_action'):
+            bf.remove_basebandfw17(mock.MagicMock(), ssh, mock.MagicMock(), verify=lambda: {'installation_id': 'x'})
+        rmdirs = [l.split()[1] for l in ssh.scripts[0].splitlines() if l.startswith('rmdir')]
+        self.assertEqual(rmdirs[-1], '/mnt8/private/preboot/' + bf.BOOT_HASH)
+        self.assertNotIn('/mnt8/private/preboot', rmdirs)
+
+
+class CheckTests(unittest.TestCase):
+    def test_check_uses_the_recorded_folder(self):
+        for record, expected in (({'files': {'a': 'x'}}, bf.LEGACY_FOLDER), ({'files': {'a': 'x'}, 'folder': bf.FOLDER}, bf.FOLDER)):
+            project = mock.MagicMock()
+            project.read_state.return_value = {'stages': {bf.STAGE: record}}
+            with mock.patch.object(bf, 'remote_states', return_value={'a': 'ours'}) as states:
+                bf.check_basebandfw17(project, mock.MagicMock())
+            self.assertEqual(states.call_args[0][1], '/mnt8' + expected)
+
+
 class WiringTests(unittest.TestCase):
     def test_install17_cli_and_sep_check(self):
         install17 = (ROOT / 'src/plusra1n/install17.py').read_text()
@@ -107,6 +178,7 @@ class WiringTests(unittest.TestCase):
         self.assertIn('check_basebandfw17(project, ssh)', install17)
         tests = (ROOT / 'src/plusra1n/ios17_tests.py').read_text()
         self.assertIn("'bbticket.der' not in saved['modem-boot-fw']", tests)
+        self.assertIn("ls -la /private/preboot/*/usr/local/standalone/firmware/Baseband/Mav13/", tests)
 
 
 if __name__ == '__main__':
