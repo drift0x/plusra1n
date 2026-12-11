@@ -54,7 +54,7 @@ Labels: **PROVEN** = read in the binaries / images / logs; **SUPPORTED** = stron
 | R4 | PCIe port 2 bring-up on the re-hosted S8000PCIe | first time the modem port links under iOS 17 | RAM-only effects; a stuck link is a hang, force reset. Watch link/AER lines. |
 | R5 | Apple's activation server refuses iOS 17.7.11 on `iPhone8,2` | not a shipped combination | Unknown until tried; not fixable from the phone side. |
 
-## 3. Mac-only research before any phone step
+## 3. Mac-only research before any phone step ("M" = Mac-only item, not "modem")
 
 - **M1 AppleBasebandManager update path (blocks everything else).** In the 21H461 shared cache: when ABM decides to
   update the modem at boot, which file it reads (`/usr/standalone/update/*.bbfw`?), which version checks it makes, and
@@ -97,4 +97,30 @@ root.dmg (read-only).
 - Proposed hard block anyway (belt and braces; owner decides): move `Mav13.Release.bbfw` aside on disk1s8 before the
   first modem boot (reversible, typed approval), so no path on the phone has a firmware image to write.
 
-M2-M5 not started. No code changed for this plan.
+### M2 result: the modem runs Mav13-12.00.00 (PROVEN)
+
+The phone's own `iPhone_5.5_15.8.8_19H422_Restore.ipsw` (inputs/ipsw, `iPhone8,2`) carries
+`Firmware/Mav13-12.00.00.Release.bbfw`, the firmware its last restore put on the modem. The file on disk1s8 is
+`Mav13-11.00.01` (21H461, iPad7,5): **older**, so any update attempt would be a downgrade. Same family (Mav13).
+
+### M3 result: the devicetree side is complete (PROVEN, phone dtb n66ap-20B82)
+
+`/device-tree/baseband` (`baseband,n41`, `device_type baseband`) has PMU GPIO functions on the D2255
+(`/arm-io/i2c0/pmu`, `pmu,d2255`): `pmu_exton` GPIO 1 (+ `pmu_exton_config`), `bb_on` GPIO 2, `bb_ldo` GPIO 0xe; SoC GPIOs
+(`/arm-io/gpio`, `gpio,s8000`): `bb_rst` 0x48, `radio_on` 0x8c, `coredump` 0x93, `reset_det` 0x79, `bb_ap_time_sync`
+0x77; interrupts SoC GPIO 0x79 and PMU IRQ 0x31; `function-pcie_port_control` -> `/arm-io/apcie` ('CtrP') for
+`pci-bridge2`. `pci-bridge2`: `apcie-port 2`, `manual-enable`, `maximum-link-speed 1` (Gen1), `perst` GPIO 0xa2,
+`clkreq` 0xa6; child `baseband-pcie` with its own mapper (`dart-apcie2`). This is the stock iPhone 6s layout the
+re-hosted 16.7.16 AppleS8000PCIe was written for; its port-control import is already rebound for AppleBasebandN71
+(kernel_pcie_17 PC1). Still to see on the phone: the port-2 link coming up.
+
+### M5 result: what activation needs (PROVEN, 21H461 mobileactivationd)
+
+`-[MACollectionInterface copyIngestData:]` (0x10000df44) builds the request body from MobileGestalt answers:
+`InternationalMobileEquipmentIdentity` and `MobileEquipmentIdentifier` (only when `is_product_cellular`; a nil IMEI
+gives "Failed to retrieve IMEI." — today's failure), an obfuscated key `xRyzf9zFE/ycr/wJPweZvQ`, `SerialNumber`,
+`ProductType`, `ProductVersion`, `UniqueDeviceID`, `BuildVersion`, then `collectSIK:` (a signing identity key,
+SUPPORTED: SEP-backed, the SEP now runs) and a collection library. Ingest URL `https://tbsc.apple.com/ingest/register`.
+So the modem (IMEI, MEID) is the missing input. Whether Apple's server then accepts iPhone8,2 + 17.7.11 stays R5.
+
+M4 (Baseband Data volume) not started. No code changed for this plan.
