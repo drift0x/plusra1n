@@ -35,6 +35,12 @@ def stock_cache():
             '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist': {
                 'Label': 'com.apple.DumpPanic', 'ProgramArguments': ['/usr/libexec/DumpPanic'], 'RunAtLoad': True,
                 'KeepAlive': {'Crashed': True}},
+            '/System/Library/LaunchDaemons/com.apple.mobile.obliteration.plist': {
+                'Label': 'com.apple.mobile.obliteration', 'ProgramArguments': ['/usr/libexec/mobile_obliterator'],
+                'MachServices': {'com.apple.mobile.obliteration': True}},
+            '/System/Library/LaunchDaemons/com.apple.SepUpdateTimer.plist': {
+                'Label': 'com.apple.SepUpdateTimer', 'ProgramArguments': ['/usr/libexec/seputil', '--daemonize-update-timer'],
+                'LaunchEvents': {'com.apple.xpc.activity': {'com.apple.SepUpdateTimer': {'Interval': 3600}}}},
         },
         'AppExtensions': {}, 'AppRemovalServices': {}, 'SystemLibraryTreeState': {}, 'Symlinks': {}, 'VersionNumber': 7,
     }
@@ -70,12 +76,15 @@ class DropbearServiceJobTests(unittest.TestCase):
     def test_extra_daemons_is_the_dropbear_job_only(self):
         self.assertEqual(boot17.EXTRA_DAEMONS, {JOB_PATH: boot17.dropbear_service_job()})
 
-    def test_holdback_is_cryptexd_and_dumppanic_never_bluetoothd(self):
+    def test_holdback_is_the_owner_approved_four_never_bluetoothd(self):
         # 74-holdback-boot.md: without bluetoothd, audiomxd's BTAudioHALPlugin spins and launchd serves its lookups.
+        # 77-HANDOFF.md step A (2026-12-11): mobile_obliterator and SepUpdateTimer join cryptexd and DumpPanic.
         self.assertNotIn('/System/Library/LaunchDaemons/com.apple.bluetoothd.plist', boot17.HOLDBACK_SERVICES)
         self.assertEqual(boot17.HOLDBACK_SERVICES, (
             '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',
-            '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist'))
+            '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist',
+            '/System/Library/LaunchDaemons/com.apple.mobile.obliteration.plist',
+            '/System/Library/LaunchDaemons/com.apple.SepUpdateTimer.plist'))
         for critical in ('backboardd', 'SpringBoard', 'cfprefsd', 'launchd', 'logd', 'osanalyticshelper', 'ReportCrash',
                          'containermanagerd', 'lsd', 'dropbear'):
             self.assertFalse(any(critical.lower() in path.rsplit('/', 1)[1].lower() for path in boot17.HOLDBACK_SERVICES),

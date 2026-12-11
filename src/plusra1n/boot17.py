@@ -252,6 +252,12 @@ HOLDBACK_SERVICES = (
     '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',
     # DumpPanic: no Mach services; traps every ~2 min (no NVMe panic-log namespace service on this boot).
     '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist',
+    # 2026-12-11 (owner decision, 77-HANDOFF.md step A): kept off once the SEP runs on the storage boot.
+    # mobile_obliterator: Mach service started on demand; with a live SEP it can ask the SEP to obliterate the
+    #   gigalockers / class D key (77-research verify-aks-kernel-0, research-keybag-userland).
+    '/System/Library/LaunchDaemons/com.apple.mobile.obliteration.plist',
+    # SepUpdateTimer: seputil --daemonize-update-timer, an hourly SEP update activity (firmware updaters stay blocked).
+    '/System/Library/LaunchDaemons/com.apple.SepUpdateTimer.plist',
 )
 
 
