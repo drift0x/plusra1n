@@ -76,8 +76,11 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **F, Mac work done (~9:00-9:40 AM ET, owner OK "Yes"; plan 77 section 8):** fixed the never-passing key-store check
   (the class is `AppleKeyStore`, not `AppleSEPKeyStore`; new `aks-ready.h`), AppleSEPManager-matched gate and hang
   stackshot in plusra1n-sep, NOEFF-1 in both profiles, the plusra1n-keybag create step + `keybag-entitlements.plist`,
-  usermanagerd read, sep-check stop lines + NVRAM watch + stage checks. **Still open in F:** the owner's decision on
-  `kernel_lockstate_17` for SEP stages, and hand-checks of the AKS lane claims the hang skeptic did not reach.
+  usermanagerd read, sep-check stop lines + NVRAM watch + stage checks. **F hand-checks done** (plan section 9): the
+  create path never unlocks, NOEFF-1 stops both Effaceable writers, and selector 5 needs only root +
+  com.apple.keystore.device, all re-verified in the 21H461 MobileKeyBag and k17.raw. **Owner's decision:** keep
+  `kernel_lockstate_17` on the first S2 boot (harmless with a no-passcode bag; it is on the ACM path, not what mkbstate
+  reads). **F is complete.** Next is the S2 build/install/boot, each with the owner's OK.
 - **DO NOT run `build ios17 --replace` until the next approved `install17 patches`:** plusra1n-sep and plusra1n-keybag
   changed on main, so a rebuilt trust cache would not match disk1s8 (which has plusra1n-sep `40fef8b5…`). The current
   S1 bundle in `output/` still matches disk1s8 and can be booted again as is.

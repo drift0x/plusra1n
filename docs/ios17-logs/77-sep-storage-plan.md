@@ -370,3 +370,42 @@ answer is the stop lines and the NVRAM watch below. Volume-crypto imports confir
 plusra1n-sep's and plusra1n-keybag's cdhashes changed, so a rebuilt trust cache would no longer match the copies on
 disk1s8 (the next S1 boot would lose plusra1n-sep).
 
+## 9. Step F hand-checks (2026-12-11, ~9:40-10:10 AM ET; primary binaries, no phone command)
+
+The hang skeptic's review (`verify-aks-kernel-1`) was cut short, so most AKS-lane claims had one reviewer. I re-checked the
+three that the S2 code depends on, against the real binaries (not the earlier session's listings):
+
+- **The create path never unlocks (Q4-nopasscode).** `MKBKeyBagCreateSystem` in the 21H461 dyld-cache MobileKeyBag
+  (`bf46fd4e…`, from rd17.dmg) tail-calls `_MKBKeyBagCreateSystem`, whose complete call list is: MKBDeviceSupportsEnhancedAPFS,
+  stat, snprintf, CFDataGetLength/BytePtr, **aks_create_bag, aks_set_system, KBSaveSystemBagHandle, KBMapDeviceBag,
+  aks_unload_bag**, convertAKSErrorToMKB, debuglog. No `aks_unlock_bag`, no `aks_unlock_device`, no passcode call. PROVEN.
+- **NOEFF-1 is the data guard (Q1-fakekey/Q2-guards, userland half).** In the same binary, `KBSaveKeyBag` (0x3b40) calls
+  `_effaceBlastableBytes` (0x3c48, 'BAG1') only after `MKBDeviceTreeContainsKey(":/defaults","no-effaceable-storage")`
+  returns 0 (the guard `cbnz w0, 0x3c4c` skips it when the property is present) **and** the bag is xART-based (`cbz w19`);
+  `_storeBlastableBytes` (0x4080, writes a new 'BAG1') sits on the `tbz w8,#0, 0x3d48` path taken only when the property
+  is absent. Both `storeBlastableBytes` and `effaceBlastableBytes` open `AppleEffaceableStorage` and call
+  `IOConnectCallMethod`. So with NOEFF-1 present, neither runs: the on-NAND BAG1 the iOS 16 Data volume needs is never
+  written or erased. PROVEN. (This is the userland half; the kernel half, AKS leaving the Effaceable pointer +0x90 NULL,
+  is the lane's Q1/Q2 and was not re-disassembled here. H3 keeps AppleEffaceableStorage absent as the independent guard.)
+- **Selector 5 needs root + com.apple.keystore.device (Q2-sel5perm).** In `k17.raw` the gate
+  `ldrh w8,[x22,#0xf0]; mov w9,#9; bic w8,w9,w8; cbnz w8,<deny>` appears 10 times (the externalMethod permission sites);
+  `mov w9,#9` = require bits 0 (root) and 3 (keystore.device). Apple's own `usermanagerd` (sha `33caaa27…`) holds exactly
+  `com.apple.keystore.device` for its AKS identity work; `keybagd`'s extra keystore entitlements (escrow.create, stash,
+  filevault, config) are for duties plusra1n-keybag never performs. So the single entitlement is correct and sufficient
+  for create(2)+set_system(5)+save(3)+unload(4). PROVEN.
+
+**usermanagerd fatal path (keybag skeptic's "missed" item).** Read directly: the fatal handler `0x10003703c` prints
+"FATAL:Entering RECOVERYMODE due to: %s", sets NVRAM `usermanagerd` then `auto-boot=false`, and reboots; its three
+callers are UpdateInstall, EraseInstall and **RegularBoot** ("RegularBoot-FATAL OTI LOAD ERROR", after "AKSLoadIdentity
+failed"). The shared-iPad test `[x21+0x190]==1` (0x10003a6d8) branches away on this phone. Whether RegularBoot's
+AKSLoadIdentity runs on S2 is still not provable statically; the answer is sep-check's UMD stop lines and the NVRAM
+watch (both added in section 8).
+
+**Decision (owner, 2026-12-11): keep `kernel_lockstate_17` on the first S2 boot.** It forces the ACM device-lock-state
+store to Unlocked, which is harmless with a real no-passcode bag and is on the ACM path, not SpringBoard's MobileKeyBag
+path; `mkbstate` reads the SEP's lock state through MobileKeyBag, so the patch does not hide what sep-check reports.
+Fewer variables change on the first SEP+keybag boot. Remove it before any passcode work (it would mask a genuine Locked
+result then). Recorded here; no code change (`kernel_lockstate_17` stays enabled).
+
+**Still open before S2 build (owner):** nothing code-side from F remains. The S2 build/install/boot each need the owner's
+OK, and before the build the next approved `install17 patches` must carry the new plusra1n-sep and plusra1n-keybag.

@@ -435,8 +435,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
 - SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
-- S2 code is on the Mac (step F). Open: the owner's `kernel_lockstate_17` decision and the AKS lane hand-checks, then
-  the S2 build, install and boot, each with the owner's OK. Exact steps and every rule: 77-HANDOFF.md.
+- S2 code is on the Mac (step F, complete): hand-checks done (create never unlocks, NOEFF-1 stops the Effaceable
+  writers, the entitlement is right; plan section 9), and `kernel_lockstate_17` is kept for the first S2 boot (owner's
+  decision). Next: the S2 build, install and boot, each with the owner's OK. Exact steps and rules: 77-HANDOFF.md.
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
