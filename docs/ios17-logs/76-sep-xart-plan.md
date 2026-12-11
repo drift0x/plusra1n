@@ -223,6 +223,21 @@ Each boot starts again from the same copy, and the real disk1s3 file stays exact
 same one accepted for doc 65: if the 15.8.8 sepOS kept a hidden counter anywhere, simply running it could matter. There
 is no evidence of one. The iOS 16 SEP-up runs logged only "Fetched" lines, and no Effaceable activity.
 
+### Backup result (2026-12-10, about 11:07 PM ET; owner-approved DFU)
+
+The phone was already in DFU, so the battery could not be read before the boot. It was read first thing on the ramdisk:
+100 %, charging. Then:
+- Boot: plain iOS 16.1 SSH ramdisk (`output/targets/n66ap-20B82/ios16-sshrd`, unchanged since Dec 1; Darwin 22.1.0).
+  `sep-booted = No`, nothing from disk1 mounted before or after.
+- `ios17-test sep-backup` (commit `f22e29f`): `EAC0D29E-4680-53DA-B52F-8B4BC16B9FB4.gl`, 6291456 bytes, inode 16,
+  0600 root:wheel, mtime Dec 2 22:06, no snapshots. Read three times (cat, dd, cat after a read-only remount): all equal,
+  **sha256 `de81b1a5…` = the Dec 6 copy**, all 5 slot CRCs good. So xART is exactly as iOS 16 left it.
+- Container xids before and after the backup: block 0 3458, newest checkpoint 3461, unchanged. For comparison, Dec 6 P0
+  had 3263; the install and the ramdisk attaches since then account for the difference.
+- Copies (local only, mode 600): `work/targets/n66ap-20B82/ios17-tests/sep/backup-20261210-230710-*` and
+  `plusra1n-research/ios17/2026-12-10-xart-backup/`, plus the Dec 6 copies. `xart-baseline.json` records the hash every
+  later backup is compared with.
+
 ## 6. Stop rules (any one → no further command, force reset, report)
 
 Before any boot:

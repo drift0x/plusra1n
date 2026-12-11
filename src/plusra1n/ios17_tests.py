@@ -672,8 +672,7 @@ def sep_backup(project: Project, port=2222):
             name = gls[0][1]
             require(name == uuid.group(1) + '.gl', f'The gigalocker {name} is not named after this boot\'s IOPlatformUUID.')
             (folder / 'xart-metadata.txt').write_text(
-                phone.out('ls -laeO@iR /mnt7; echo; stat -x /mnt7/' + shlex.quote(name) + '; echo; snaputil -l /mnt7; '
-                          'echo; df -k /mnt7', 60))
+                phone.out('ls -laeO@iR /mnt7; echo; stat -x /mnt7/' + shlex.quote(name) + '; echo; echo snapshots:; snaputil -l /mnt7', 60))
             phone.pull(f'/mnt7/{name}', folder / 'read1.gl')
             (folder / 'read2.gl').write_bytes(phone.read_bytes(f'dd if=/mnt7/{shlex.quote(name)} bs=1048576 2>/dev/null'))
             phone.out('umount /mnt7', 30)
