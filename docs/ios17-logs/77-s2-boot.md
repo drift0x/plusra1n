@@ -41,3 +41,24 @@ STOP-RULE ALARMS: none
 
 Notes: everything S2 wrote is in RAM (`/private/var` tmpfs: systembag.kb; RAM xART). At the next reboot it is rebuilt
 fresh, so any choice made in Setup on this boot is lost. No passcode and no Touch ID may be set (owner rule).
+
+## Wi-Fi: why Setup lists no networks, and the fix (Mac, ~10:20-10:45 AM)
+
+From this boot's saved kernel log (no phone command): iOS 17's AppleBCMWLAN dext still has
+`AppleBCMWLANChipManagerPCIe4350`; it found the chip (`productID 0x43a3`) and read the Wi-Fi MAC address, then:
+```
+Failed to open .../com.apple.DriverKit-AppleBCMWLAN.dext/PlatformConfig/iOS/pinotnoir-PlatformConfig.plist: No such file or directory
+Failed to open .../com.apple.DriverKit-AppleBCMWLAN.dext/Firmware/C-4350__s-C5/pinotnoir.trx: No such file or directory
+wlan0:Invalid FW resource: 'Firmware/C-4350__s-C5/pinotnoir.trx'
+driverKitChipBoot@5357:Failed to prepare the ChipImage, iorc[0xe00002bd]
+```
+The iPad 21H461 dext ships only `Firmware/C-4355__s-C1` and the `figaroa/figarob` board configs (root.dmg, read-only).
+Same gap as iOS 16 (WL1 firmware + WL2 board config). New `install17 wifi` (`src/plusra1n/wifi17.py`, pins
+`profiles/targets/*-21H461/wifi-files.json`): adds exactly the iOS 16 port's 34 files (33 BCM4350 C2/C5 firmware files
+from the phone's own stock 15.8.8 resources, re-verified against stock; the one-key board config from
+`resources/rootfs`), root-owned 0644, into the dext folder on disk1s8. Only new files; refuses if any target path
+holds a non-pinned file; extracts only absent names; `install17 check` verifies every sha256; `wifi-remove` takes
+exactly these away again. Data files only, so the S2 bundle needs no rebuild. WL3 (the 16.1 firmware allowlist edit)
+is not applied: `ioimageloader.debug.csr-access=1` is in the storage boot-args, as on 16.7.16 where WL3 was not needed.
+Not yet on the phone; the next step is a ramdisk DFU and the owner's typed approval (`INSTALL WIFI FILES`).
+

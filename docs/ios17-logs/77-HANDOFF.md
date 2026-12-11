@@ -94,6 +94,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   keybag created (lock state 3, unlocked since boot), STOP-RULE ALARMS none, **screen Hello -> Setup** (77-s2-boot.md).
   Phone last known: on this S2 boot at Setup, not charging (started 100 %). Next is the owner's call: Setup -> home
   screen with no passcode and no Touch ID.
+- **Wi-Fi (owner asked, 10:20 AM): Setup lists no networks** because the iPad dext lacks the BCM4350 firmware and the
+  pinotnoir board config (77-s2-boot.md, Wi-Fi section). `install17 wifi` built and tested on the Mac (34 pinned files,
+  add-only). Next, each with the owner's OK: ramdisk DFU, typed `INSTALL WIFI FILES`, `install17 check`, re-read the xid,
+  boot S2 again (no rebuild) and look for networks in Setup.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.

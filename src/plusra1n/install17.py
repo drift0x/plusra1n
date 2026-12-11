@@ -393,6 +393,8 @@ def check17(project: Project, ssh, writer: Project):
         require(remote_sha256(ssh, f"{TARGET}/{spec['path']}") == want,
                 f"{spec['path']} on disk1s8 is not the {state} file the records expect.")
         say(f"backboardd: {state} ({spec['path']} matches the record).", 'success')
+    from .wifi17 import check_wifi17
+    check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
 
 
@@ -497,6 +499,10 @@ def run(project: Project, step: str, port=2222):
     if step == 'prox-build':
         build_prox17(project)
         return
+    if step == 'wifi-build':
+        from .wifi17 import build_wifi17
+        build_wifi17(project, writer_project(project))
+        return
     writer = writer_project(project)
     media = media17(project)
     ssh = InstallSSH(writer, port)
@@ -517,6 +523,12 @@ def run(project: Project, step: str, port=2222):
             install_prox17(project, ssh, writer)
         elif step == 'prox-restore':
             install_prox17(project, ssh, writer, restore=True)
+        elif step == 'wifi':
+            from .wifi17 import install_wifi17
+            install_wifi17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step == 'wifi-remove':
+            from .wifi17 import remove_wifi17
+            remove_wifi17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)
