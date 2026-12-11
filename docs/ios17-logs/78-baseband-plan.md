@@ -1,0 +1,81 @@
+# 78 — Cellular modem (baseband) on the iOS 17 storage boot: research and plan
+
+> **EXPERIMENTAL (iOS 17).** Mac only so far: no DFU, no phone write, nothing booted for this plan. Written 2026-12-11,
+> about 11:00–11:20 AM ET, after the S2 boot reached Setup with Wi-Fi and a working keyboard.
+
+## Why
+
+Setup's activation fails on the phone before any request is sent (77-s2-boot.md, "Activation"): `BBNotAnswering`, "No
+IMEI in CT mobile equipment info dictionary", MobileActivation "Failed to copy ingest data". The activation request
+needs the phone's IMEI, which only the cellular modem provides, and the modem is held off on every iOS 17 boot. Goal:
+bring the modem up so the phone's own IMEI is available and Apple's servers can activate it normally. **Never flash the
+modem** (owner rule: peripheral firmware updaters stay blocked).
+
+Labels: **PROVEN** = read in the binaries / images / logs; **SUPPORTED** = strong static evidence; **GUESS**.
+
+## 1. What is already there (findings, 2026-12-11)
+
+- **Kernel drivers: present, no transplant needed (PROVEN).** The iOS 17 kernel we boot (k17, iPad 7 `ipad7b`) carries
+  `com.apple.driver.AppleBasebandN71`, `AppleBasebandPCI`, `AppleBasebandPCIMAVControl`, `AppleBasebandPCIMAVPDP`, the
+  same four the iOS 16 plan (docs/research/CELLULAR.md) had to transplant from the iPad Pro 9.7". Match strings
+  `baseband,n41` and `baseband-pcie` are in k17; the phone's devicetree has `/device-tree/baseband` (`baseband,n41`) and
+  `/arm-io/apcie/pci-bridge2/baseband-pcie`.
+- **Two holds keep it off (PROVEN):**
+  - devicetree `P1-hold-baseband` (`baseband,n41` -> `baseband,h41`; enabled, `requires_pmu`): a staged PMU hold
+    ("Re-enable one per later step"; Lightning and the gauge were released this way). AppleBasebandN71 would drive PMU
+    GPIOs `pmu_exton`, `bb_ldo`, `bb_on` (modem power) and enable PMU IRQ 0x31.
+  - kernel `kernel_pcie_17` hold **H2** (`AppleBasebandPCI` IONameMatch `baseband-pcie` -> `baseband-hold`). The PCIe
+    re-host already rebinds AppleBasebandN71's port-control import (+0x1f8), so the kernel side was prepared for this.
+- **PCIe today (PROVEN, S2 kernel log):** only port 0 (NVMe, `pci-bridge0/s3e`) and port 1 (Wi-Fi, `dart-apcie1`)
+  come up; nothing on `pci-bridge2`.
+- **Userland: full cellular stack in the iPad image (PROVEN, 21H461 root.dmg):** CommCenter (26 MB), `abm-helper`,
+  AppleBasebandManager / AppleBasebandServices / ABMHelper frameworks, WirelessRadioManager, DumpBasebandCrash.
+  launchd cache: `com.apple.CommCenter` (cellular) loads with `_LimitLoadToDeviceTree: baseband`, the non-cellular one
+  with `_LimitLoadFromDeviceTree: baseband`. Our hold renames only the compatible, not the node, so the cellular
+  CommCenter already runs on our boots and sees no modem (SUPPORTED; check its process on the next boot).
+- **Modem firmware IS on disk1s8 (PROVEN): `/usr/standalone/update/Mav13.Release.bbfw`.** The 21H461 manifest
+  (`iPad7,5`) names `Mav13-11.00.01.Release.bbfw`; the iOS 16 iPad Pro 9.7" (same modem family as the 6s, whose kernel
+  driver is called AppleBasebandN71) used `Mav13-10.00.00`. So **Mav13 is this phone's modem family** and the file on
+  disk1s8 is newer than what the modem has run since its iOS 15.8.8 restore (exact current version: open, M2). This is
+  the main risk below.
+- bbmasks: only `J72b_*.dmc` (iPad 6) in the image; the phone's `N66_*.dmc` are in the 15.8.8 IPSW (diagnostic log
+  masks only; optional).
+- **Baseband Data volume:** `/dev/disk1s4  Baseband Data` exists in the phone's container (sep-check volume roles).
+  On a normal iPhone it is mounted at `/private/var/wireless/baseband_data`. Under H6 every NVMe volume stays read-only;
+  nothing mounts it on our boots today.
+
+## 2. Risks, worst first
+
+| # | Risk | Why | Guard (before any boot) |
+|---|---|---|---|
+| R1 | **Modem flashed** with Mav13-11.00.01 (irreversible; a failed flash could lose the IMEI/calibration for good) | AppleBasebandManager may update a modem whose version differs from `/usr/standalone/update/Mav13.Release.bbfw` | M1: read ABM's update decision; then a hard block (e.g. the firmware file not visible to it, and/or ABM's update entry held) plus stop lines on any update/flash log line. Owner decides the exact block. |
+| R2 | PMU rails | AppleBasebandN71 switches modem power GPIOs on the D2255 | Normal iPhone behaviour; PMU driver proven since P1/P5. Watch PMU faults; stop on any. |
+| R3 | NVMe writes via Baseband Data | ABM/CommCenter may want `baseband_data` writable | H6 keeps NVMe read-only; never mount disk1s4 rw. M4: what ABM needs there. |
+| R4 | PCIe port 2 bring-up on the re-hosted S8000PCIe | first time the modem port links under iOS 17 | RAM-only effects; a stuck link is a hang, force reset. Watch link/AER lines. |
+| R5 | Apple's activation server refuses iOS 17.7.11 on `iPhone8,2` | not a shipped combination | Unknown until tried; not fixable from the phone side. |
+
+## 3. Mac-only research before any phone step
+
+- **M1 AppleBasebandManager update path (blocks everything else).** In the 21H461 shared cache: when ABM decides to
+  update the modem at boot, which file it reads (`/usr/standalone/update/*.bbfw`?), which version checks it makes, and
+  every log string on that path (for stop lines). Outcome: the exact block to propose.
+- **M2 The modem's current firmware version.** From the iPhone8,2 15.8.8 BuildManifest (a manifest-only fetch) or the
+  phone's own records; compare with Mav13-11.00.01.
+- **M3 Kernel bring-up.** AppleBasebandN71's PMU GPIO functions on this devicetree (`function-*` on the baseband node),
+  the PCIe port-2 enable path through the re-hosted AppleS8000PCIe, and AppleBasebandPCI/MAV attach order.
+- **M4 Baseband Data.** What CommCenter/ABM read or write under `/private/var/wireless/baseband_data`, and whether IMEI
+  is available without it (QMI DMS from the modem itself is expected).
+- **M5 Activation ingest data.** Read `createTunnel1SessionInfo` / "Failed to copy ingest data" in mobileactivationd to
+  list everything it needs besides the IMEI.
+
+## 4. Steps after the research (each needs the owner's OK; same cycle as S2)
+
+1. Build: release devicetree `P1-hold-baseband` and kernel hold H2 for a new stage, with the R1 block and new stop
+   lines in sep-check; disk1s8 changes (if the block needs any) only with typed approval.
+2. One storage boot (S2 + modem): read-only checks — kernel attach lines, CommCenter's modem state and IMEI (logs),
+   no ABM update line, NVMe xid unchanged, NVRAM unchanged.
+3. If the IMEI is present: Setup's activation, on Wi-Fi, with the owner at the phone.
+
+## 5. Status
+
+Research M1-M5 not started. No code changed for this plan.
