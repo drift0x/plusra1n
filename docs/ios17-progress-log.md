@@ -433,6 +433,14 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   NVRAM watch. Tests: 1008 run, only the known STORAGE_TOUCH failure. Details: 77-sep-storage-plan.md section 8.
 - Not installed; the S1 bundle must not be rebuilt before the next approved install (cdhashes changed).
 
+## 2026-12-11 — session close (about 10:15 AM ET)
+- Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
+  was left on S1 boot 3 (not charging there); a force reset clears it.
+- disk1s8 holds plusra1n-sep `40fef8b5…` (the S1 build). Main now has newer plusra1n-sep and plusra1n-keybag, so the
+  next approved `install17 patches` must carry them before any rebuild. NVMe xid baseline 3471.
+- Commits today after S1: `83a75a4` (step F code), `71f42ed` + `5b1696b` (step F docs, hand-checks, owner's decision to
+  keep `kernel_lockstate_17` on the first S2 boot). All pushed; engine copy identical.
+
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
 - SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
 - S2 code is on the Mac (step F, complete): hand-checks done (create never unlocks, NOEFF-1 stops the Effaceable
