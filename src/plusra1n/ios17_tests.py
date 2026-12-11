@@ -1884,7 +1884,9 @@ MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpf
 # 3483: after the 12:39 PM ET install17 modem-vendor (shared-cache patch), read twice (block 0 3480, newest 3483).
 # 3484: after the 1:01 PM ET install17 modem-vendor v2 (radio-2 branch), read twice (block 0 3483, newest 3484).
 # 3485: after the 2:00 PM ET install17 baseband-fw (Mav13 firmware), read twice (block 0 3484, newest 3485).
-NVME_XID_BASELINE = 3485
+# 3489: after the 4:30 PM ET install17 baseband-fw at /private/preboot/<hash> (4:21 PM refused attempt included), read
+#       twice (block 0 3485, newest 3489).
+NVME_XID_BASELINE = 3489
 HIBERNATE_LOCK = r'nx_mount:\d+: (disk\d+) hibernate-lock mount, mount r/o'
 NX_CHECKPOINT = r'nx_mount:\d+: (disk\d+) checkpoint search: largest xid (\d+)'
 # Kernel lines that mean an AKS request was refused: e00002d8 is AKS's "SEP not available" on these boots.

@@ -431,3 +431,7 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   `/mnt8/private/preboot` and `/mnt8/private/preboot/<hash>` are not symlinks, creates the hash folder `mkdir -m 755` if
   absent, then extracts with `-C` into it. Tests require every member name to be at most 100 characters. Proven on the
   phone: a probe tar with the same names, piped on stdin (nothing written), list-matched by tar 1.17 with rc 0.
+- **4:30 PM ET:** corrected `install17 baseband-fw` (owner OK, typed): 11 files at `/private/preboot/<hash>/usr/local/
+  standalone/firmware/Baseband/Mav13` on disk1s8 (root, 0644 in 0755 folders), the legacy copy and the uploaded tar
+  removed; `install17 check` OK (firmware, modem-vendor, held .bbfw, Wi-Fi, keyboard). xid read twice: block 0 3485,
+  newest 3489; baseline 3489 (owner OK).
