@@ -287,6 +287,54 @@ During the boot:
 No step writes xART, Preboot or disk1s8. If R1 fails on the phone (the sepOS rejects the served xART, or SEPEpoch/ApNonce
 are not answered), the plan stops at the findings and comes back to you. It does not escalate to the real xART.
 
+## 8. Overnight 2026-12-10/11 (Mac only, owner-approved; no phone, no DFU)
+
+**3a/3b done.** `ios17-test sep-ram` (commits `5e30325`, `8d50bb9`) and the E1 bundle for it: kernel raw
+`70dde81a7d25…` (as expected), devicetree P1 holds + NOSLEEP-1 and **no NOSEP-1** (as doc 65). NOSEP-1 was off in the
+working copy for that build only and is back on (profile = git). The bundle is built and not booted. Do not rebuild the
+`n66ap-21H461` kernel or the kernel-swap bundle before 3c, or `sep-ram` refuses to run.
+
+**Independent pre-flight review of `sep-ram`** (three lenses, each finding re-checked by a separate skeptic against the
+real 17.7.11 ramdisk binaries and k17). No blocker: no command can reach anything but the RAM disk and tmpfs. Confirmed
+on the binaries: `hdik` takes `ram://` (KDIRAMBackingStore, size = sectors × 512); `newfs_apfs` formats a whole disk;
+the media sits under IOHDIXController; payload `stat` is BSD stat; seputil uses an existing `/mnt7/<UUID>.gl` as-is
+(size ≥ 6 MiB, no truncate), then selector 44; `apfs_rawdev_create` refuses only snapshots and clones, with no check on
+media type or role; E1 has no H6. Six real issues were fixed in `8d50bb9`:
+- every run ended with a false storage ALARM (its own `newfs` note was scanned as kernel log);
+- the bypass line was never checked: verdict `xart-served` now needs `apfs_rawdev_create … Enable bypass mode … on
+  xART@` naming the RAM volume, a bypass on anything else is a stop, and SSH lost after the load without it is
+  `lost-after-load` (with the errno table), never GO;
+- section 6 stop lines are watched live (on kernel lines newer than a pre-SEP baseline);
+- the command guard now refuses `>|`, `>&file`, `xxd`, `tar`, `gzip`, `sed -i`, `img4`, … and `apfs.util` other than `-p`;
+- the three RAM-disk checks keep separate log files.
+
+**3d, part 1 done:** `tools/xart/plusra1n-ramdisk` (commit `2d0c9a2`), the guarded RAM-disk helper for the storage
+boot. It never takes a disk number. It finds the one whole, writable IOMedia of the exact size with an IOHDIXController
+ancestor and no PCI/NVMe ancestor, checks the opened raw node's `st_rdev` against that media's BSD major/minor and
+re-runs every check before writing, then reads back. Its unit test caught a real bug before commit (the whole-disk name
+check rejected every disk). On the Mac, `resolve` refuses every real disk, as it should.
+
+**3d, part 2 (H6R kernel stage): not done.** The research agent for it was stopped by Anthropic's real-time cyber
+safeguards, so this work is paused and goes back to the owner. H6R, as designed in section 3, is unchanged and
+unbuilt. E1 (`sep-ram`) does not need it.
+
+**Phase 5 research: how a system keybag is created** (MobileKeyBag / keybagd / restored / mobile_obliterator 17.7.11,
+static reading; a skeptic confirmed 10 of 12 claims, and corrected the other 2 below):
+- `keybagd --init` never creates a system bag. A missing or unloadable `systembag.kb` is fatal (NVRAM `auto-boot=false`,
+  reboot to recovery) unless the device uses ephemeral storage. So stock keybagd must not run on a SEP boot before a
+  bag exists.
+- The restore ramdisk's model is one call: `MKBKeyBagCreateSystem(NULL secret = no passcode, base dir)`. That creates
+  the bag in AKS (`aks_create_bag`), makes it the system bag (`aks_set_system`), and writes
+  `<dir>/keybags/systembag.kb` (tag `BAG1`). It refuses if a bag file already exists. `mobile_obliterator` uses the same
+  call, but its obliteration (SEP gigalocker obliterate, class-D key, volume keys) is in separate functions. A plusra1n
+  RAM step would copy only the one create call, never anything else from those binaries.
+- The userland Effaceable write in the save path is skipped for a non-xART bag, and is also gated by the `/defaults`
+  key **`no-effaceable-storage`** (string proven). That confirms the property name planned in section 4.
+- Corrections from the skeptic: "the bag is BAG1/non-xART on this phone" is **supported, not proven** (it is decided at
+  run time on the phone). The decisive risk is in the **kernel**: whether `aks_create_bag` / `aks_set_system` make the
+  kernel AKS rewrite the BAG1/Dkey locker. That is not cleared by the userland reading. Keep H3 and
+  `no-effaceable-storage`, and do not run any create step until the kernel side is read and you approve it.
+
 ## Open questions
 
 - Does the 15.8.8 sepOS answer 17's new AP→SEP requests (SEPEpoch, SEPApNonce/bncn)? Answered by R1-E1.

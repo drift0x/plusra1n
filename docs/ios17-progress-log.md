@@ -357,6 +357,16 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
   `no-effaceable-storage` (keep H3) and a RAM keybag step. Backup is file-level (a volume image does not exist on APFS;
   the container is 14.9 GiB). 76-sep-xart-plan.md.
 
+## 2026-12-11 — 76 overnight (Mac only)
+- Backup done read-only (Dec 10, about 11:07 PM ET): xART gigalocker unchanged since Dec 6 (sha `de81b1a5…`, 3 reads).
+- `ios17-test sep-ram` written and reviewed by independent skeptics against the real binaries; 6 fixes, no blocker.
+  E1 bundle for it built (kernel `70dde81a7d25…`, NOSEP-1 off for that build only, back on in the profile). Next: 3c,
+  one E1 boot, owner-approved DFU + `LOAD SEP`.
+- `tools/xart/plusra1n-ramdisk`: guarded RAM-disk helper for the storage boot (IOKit-resolved, never a disk number).
+- H6R research stopped by Anthropic's real-time cyber safeguards: paused, back to the owner.
+- Keybag research: no-passcode system bag = one `MKBKeyBagCreateSystem(NULL, dir)` call (restore model). The kernel
+  Effaceable side is still open. 76-sep-xart-plan.md section 8.
+
 ## Where it stands (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
