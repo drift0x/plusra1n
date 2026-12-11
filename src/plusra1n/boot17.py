@@ -265,7 +265,7 @@ STORAGE_SEP = 'keybag'   # 2026-12-11: S2 build (S1 proven on boot 3; step F don
 # 78-baseband-plan.md: None = the modem stays held (devicetree P1-hold-baseband + kernel H2). 'modem' = both released on
 # the S2 (keybag) storage boot, boot-arg plusra1n-modem=1 (plusra1n-bbfs serves the modem file system from RAM), and the
 # iOS 17 modem firmware held aside on disk1s8 (install17 modem-block). Never on without the owner's approval.
-STORAGE_MODEM = None
+STORAGE_MODEM = 'modem'   # 2026-12-11: first modem-stage build (owner OK; 78-baseband-plan.md section 7)
 MODEM_ARG = 'plusra1n-modem=1'
 MODEM_PATCH = 'P1-hold-baseband'
 SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}

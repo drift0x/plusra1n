@@ -199,3 +199,18 @@ No code changed for this plan yet.
 3. DFU for the S2 + modem boot (tokens `BOOT IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`); sep-check
    (modem section, no updater lines), then Setup's activation with the owner at the phone.
 
+### Step 1 and step 2 done (2026-12-11, owner OK at each)
+
+- **11:35 AM ET, on the still-running iOS 16 ramdisk (battery 82 %, charging):** typed `install17 patches` (new
+  launchd `76c6de8a…` with plusra1n-bbfs in finish-obliteration; plusra1n-bbfs sha `4d70c6c3…` verified on disk1s8; the
+  bbfs copy) and typed `install17 modem-block` (Mav13.Release.bbfw held aside, by sha256). `install17 check`: modem
+  file-system copy in place, firmware held, Wi-Fi and keyboard files in place. NVMe xid 3476 -> 3480 (two reads);
+  baseline 3480 with the owner's OK.
+- **Build:** `STORAGE_MODEM = 'modem'`. First try refused at the display-graft input gate (releasing H2 inside the PCIe
+  stage changed the bytes that gate pins). Fixed the H6R way: the PCIe stage keeps H2 and `release_modem_hold_17` reverses
+  only H2 as the **last** kernel stage, after H6R (hold_personality: exactly that one value changes). Bundle: kernel
+  `916f7723…`, kernel receipt `modem = {released: H2, AppleBasebandPCI IONameMatch baseband-pcie}`, devicetree without
+  `P1-hold-baseband` (NOEFF on, NOSEP off), boot-args `… plusra1n-sep=1 plusra1n-keybag=1 plusra1n-modem=1` (no
+  `aks-endpoint=0`), trust cache with plusra1n-bbfs and the new launchd; `--plan` OK. Tests: 1052, only the known failure.
+- **Next:** DFU for the S2 + modem boot (tokens `BOOT IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`).
+

@@ -194,8 +194,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     # H6R (77-sep-storage-plan.md): only on the e3 storage kernel, on top of H6. The variant passed down becomes 'e3r';
     # every other `pcie == 'e3'` decision below (rootful, lockstate, trailer, touch) is unchanged.
     require(not h6r or pcie == 'e3', '--h6r is an e3 storage-kernel stage (it needs H6): add --pcie e3.')
-    # 78-baseband-plan.md: the modem stage releases kernel hold H2 (AppleBasebandPCI) on the e3 storage kernel with H6R
-    # (it only runs on the SEP + keybag storage boot); the devicetree hold P1-hold-baseband follows the receipt's 'modem'.
+    # 78-baseband-plan.md: the modem stage releases kernel hold H2 (AppleBasebandPCI) as the LAST stage, after H6R, on the
+    # e3 storage kernel (it only runs on the SEP + keybag storage boot); the devicetree hold P1-hold-baseband follows the
+    # receipt's 'modem'.
     require(not modem or (pcie == 'e3' and h6r), '--modem is an e3 storage-kernel option with H6R: add --pcie e3 --h6r.')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
@@ -267,7 +268,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         if pcie:
             require(sn2400 and charging, '--pcie is profiled on the P5 charging kernel: add --pmu --sn2400 --charging.')
             from .kernel_pcie_17 import apply_pcie_17
-            patched, pcie_record = apply_pcie_17(project, patched, work, pcie, release_modem=modem)
+            patched, pcie_record = apply_pcie_17(project, patched, work, pcie)
         # F0 blocker B2 (2026-12-06): sealed-root auth in bsd_init. Same three sites as iOS 16 kernel_base.rootful();
         # only on e3 (storage boot), after H6. XNU + APFS code is untouched by the PCIe re-host; KC is rebuilt from the
         # current bytes so file offsets match any earlier same-size edits.
@@ -366,6 +367,15 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             h6r_path.unlink(missing_ok=True)
             say(f"e3 H6R: {len(h6r_record['sites'])} sites, {h6r_record['pins']} pins; only an exactly-32 MiB external "
                 'APFS container may mount read-write, every NVMe container stays read-only (H6).', 'info')
+        modem_record = None
+        if modem:   # after H6R: the last stage, so no earlier input-sha gate sees it
+            from .kernel_pcie_17 import release_modem_hold_17
+            modem_path = work / 'modem-input.raw'
+            modem_path.write_bytes(patched)
+            patched, modem_record = release_modem_hold_17(patched, KC(modem_path))
+            modem_path.unlink(missing_ok=True)
+            say(f"Modem: hold H2 released last ({modem_record['bundle'].rsplit('.', 1)[-1]} {modem_record['key']} "
+                f"{modem_record['value']}); the devicetree drops P1-hold-baseband with it.", 'info')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -386,7 +396,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'modem': bool(modem), 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

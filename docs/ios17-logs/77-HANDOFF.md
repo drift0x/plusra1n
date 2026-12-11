@@ -109,6 +109,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   resets); activation needs IMEI/MEID; the modem's file system lives on the `Baseband Data` volume (disk1s4).
   Next with the owner's OK: a read-only look at disk1s4 on the iOS 16 ramdisk. Phone last known: on the S2 boot at
   "Unable to Activate", not charging.
+- **Modem stage (78) installed and built (11:35-11:55 AM ET, owner OK):** new launchd + plusra1n-bbfs + bbfs copy on
+  disk1s8, modem firmware held aside, baseline 3480, `STORAGE_MODEM = 'modem'`, bundle built (kernel `916f7723…`, H2
+  released last). Next: the S2 + modem boot DFU (token `START MODEM`), sep-check's modem section, then activation. To go
+  back to plain S2: `STORAGE_MODEM = None` and `build ios17 --replace` (no install needed).
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.

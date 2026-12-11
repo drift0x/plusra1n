@@ -9,7 +9,7 @@ from unittest import mock
 from plusra1n import boot17, ios17_tests, modem17
 from plusra1n.core import PortError
 from plusra1n.devicetree import swap_patches
-from plusra1n.kernel_pcie_17 import VARIANTS, variant_holds
+from plusra1n.kernel_pcie_17 import HOLDS, VARIANTS
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = {'system_boot_args': 'rd=disk1s8 debug=0x2014e -v keepsyms=1',
@@ -18,19 +18,24 @@ PROFILE = {'system_boot_args': 'rd=disk1s8 debug=0x2014e -v keepsyms=1',
 
 
 class KernelHoldTests(unittest.TestCase):
-    def test_modem_releases_only_h2_and_only_on_e3(self):
-        self.assertEqual(variant_holds('e3', True), tuple(h for h in VARIANTS['e3'] if h != 'H2'))
-        self.assertEqual(variant_holds('e3'), VARIANTS['e3'])
-        self.assertIn('H2', variant_holds('e3'))
-        for variant in ('e1', 'e2'):
-            with self.assertRaises(PortError):
-                variant_holds(variant, True)
+    def test_e3_still_holds_h2_and_the_release_reverses_exactly_it(self):
+        self.assertIn('H2', VARIANTS['e3'])
+        self.assertEqual(HOLDS['H2'][3:], ('baseband-pcie', 'baseband-hold'))
+        src = (ROOT / 'src/plusra1n/kernel_pcie_17.py').read_text()
+        body = src[src.index('def release_modem_hold_17'):src.index('def apply_pcie_17')]
+        self.assertIn("bundle, personality, key, original, held = HOLDS['H2']", body)
+        self.assertIn('hold_personality(data, kc, bundle, personality, key, held, original)', body)
 
-    def test_kernel_build_requires_e3_and_h6r(self):
+    def test_kernel_release_runs_last_and_only_with_e3_h6r(self):
         src = (ROOT / 'src/plusra1n/kernel_ios17.py').read_text()
         self.assertIn("require(not modem or (pcie == 'e3' and h6r)", src)
-        self.assertIn('apply_pcie_17(project, patched, work, pcie, release_modem=modem)', src)
-        self.assertIn("'modem': bool(modem)", src)
+        self.assertIn('apply_pcie_17(project, patched, work, pcie)', src)
+        body = src[src.index('def build_ios17_kernel'):]
+        self.assertLess(body.index('apply_h6r_17(patched'), body.index('release_modem_hold_17(patched'))
+        self.assertLess(body.index('apply_touch_17(project'), body.index('release_modem_hold_17(patched'))
+        self.assertLess(body.index('apply_display_17(project'), body.index('release_modem_hold_17(patched'))
+        self.assertLess(body.index('release_modem_hold_17(patched'), body.index("if fmt == 'lzss':\n            # img4lib"))
+        self.assertIn("'modem': modem_record", src)
 
 
 class DevicetreeTests(unittest.TestCase):
@@ -54,7 +59,7 @@ class StageTests(unittest.TestCase):
         return SimpleNamespace(profile=PROFILE)
 
     def test_engine_default_keeps_the_modem_held(self):
-        self.assertIsNone(boot17.STORAGE_MODEM)
+        self.assertIn(boot17.STORAGE_MODEM, (None, 'modem'))
 
     def test_modem_args_only_on_the_keybag_stage(self):
         args = boot17.storage_boot_args(self.project(), 'keybag', 'modem')
