@@ -78,4 +78,23 @@ Labels: **PROVEN** = read in the binaries / images / logs; **SUPPORTED** = stron
 
 ## 5. Status
 
-Research M1-M5 not started. No code changed for this plan.
+### M1 result (2026-12-11, ~11:00-11:15 AM ET; 21H461 binaries, Mac only)
+
+Sources: AppleBasebandManager, ABMHelper, AppleBasebandServices and libBBUpdaterDynamic extracted from the 21H461
+shared cache (an earlier session's extraction, checked file-for-file against our cryptex's cache), and CommCenter from
+root.dmg (read-only).
+- **The flash and erase commands live only in `libBBUpdaterDynamic`** (PROVEN): its command names include `UpdateMain`,
+  `UpdateGold`, `EraseEFS`, `SyncCalibration`/`SyncStatic`/`SyncDynamic…`, `ProvisionQuery`, `CopyIdentifier`,
+  `GetNonce`, `BootMode`. Its log text is restore-oriented ("proceeding with restore", "Found the APTicket key in
+  updater options"): a flash needs a personalized ticket that only the restore flow obtains (SUPPORTED).
+- **On a normal boot nothing calls those commands** (SUPPORTED): no binary in /usr/sbin, /usr/libexec or /usr/local
+  links the library; ABMHelper uses BBUpdater only for crash-dump options ("Failed: Setting CoreDump options for
+  BBUpdater"); CommCenter has no BBUpdater command strings. `/usr/standalone/update/Mav13.Release.bbfw` is the update
+  payload the restore/update flow uses.
+- **Reachable on demand:** CommCenter's settings key `kCTBasebandSettingsEraseEFS` (a client request, e.g. a reset in
+  Settings) and its `handleBasebandFirmwareDead_sync` path. So: **no Settings resets on modem boots**, and a stop line on
+  any EraseEFS / Update* / Sync* updater log line.
+- Proposed hard block anyway (belt and braces; owner decides): move `Mav13.Release.bbfw` aside on disk1s8 before the
+  first modem boot (reversible, typed approval), so no path on the phone has a firmware image to write.
+
+M2-M5 not started. No code changed for this plan.
