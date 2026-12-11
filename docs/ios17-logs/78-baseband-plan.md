@@ -299,3 +299,23 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   kept beside it), check, xid baseline, `build ios17 --replace` (trust cache gains `d88e2233…`), the modem boot, then
   sep-check (CommCenter should load `libCommCenterMCommandDrivers`) and Setup's activation.
 
+## 9. Second modem boot with the modem-vendor patch (2026-12-11, owner OK at each step)
+
+- **12:38-12:40 PM ET:** ramdisk DFU (battery 100 %, charging); `.07` on the phone = original `f76a51ec…`; typed
+  `install17 modem-vendor` (original kept as `.07.plusra1n-orig`); `install17 check`: "Modem-vendor cache patch:
+  installed". NVMe xid 3480 -> 3483 (two reads), baseline 3483 (`f22e78f`). `build ios17 --replace`: trust cache 2601
+  entries incl. the patched `.07` cdhash `d88e2233…`; plan OK.
+- **12:43 PM boot:** SSH OK, sep-check STOP-RULE ALARMS none (bbfs served, SEP + keybag, xid 3483, no updater line).
+- **CommCenter now takes the modem path** (decoded logs, plusra1n-research `2026-12-11-s2-modem2/`):
+  `QMIAttachApnCommandDriver created`, `[reg.qmi] Initializing command driver`, `Starting C2KRadioModule`,
+  `QMIDormancyCommandDriver`, `[pp.qmi] Initializing Mav13 command driver` — the patch did what it was built to do.
+- **But it crash-loops:** every run (10+ PIDs, ~2 s each, launchd "crashed 4 times in a row", throttled respawn) dies
+  right after `[sig] Bootstrapping` (SignalStrengthController). Crash reports (copied read-only): `EXC_BAD_ACCESS
+  KERN_INVALID_ADDRESS at 0x0`, thread `SignalStrengthController`, CommCenter (UUID F1D178CF…) offset 0x993398:
+  `ldr x19,[x8,#0x180]; …; ldr x8,[x19]` with x19 = NULL — a virtual call on a missing member object.
+- The base `CommandDriversFactory::createSignalStrengthCommandDriver` returns null (0x203c5b9fc), and the Qualcomm "M"
+  factory exports only `MCommandDriversFactory::create`, so on this product the signal-strength driver is likely never
+  created and CommCenter does not expect that. Open (M7): which product value gives a radio module whose drivers are all
+  present (J72a 57 starts `C2KRadioModule`; candidates J72t 68/73, J128 38, J99 33), or which member at +0x180 is null.
+- Nothing written outside RAM on this boot; the crash loop is CommCenter only (SpringBoard etc. running).
+
