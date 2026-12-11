@@ -393,11 +393,26 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Nothing built into a bundle, nothing installed, no DFU. Waiting on the owner: hold-backs (cryptexd/DumpPanic,
   mobile.obliteration, SepUpdateTimer), the ramdisk DFU + typed write for `install17 patches`, then the S1 boot.
 
+## 2026-12-11 — 77 S1: first SEP-stage storage boot; plusra1n-sep refused, volume-name bug fixed
+Details: `docs/ios17-logs/77-s1-boot.md`.
+- Hold-backs (owner): cryptexd, DumpPanic, mobile.obliteration, SepUpdateTimer. Engine synced (755 files identical).
+- **H6R ran on the real e3 storage kernel for the first time: `e3 H6R: 2 sites, 44 pins`** (kernel `03ca11fa…`).
+- Ramdisk DFU 6:29 AM (battery 100 %), owner-approved `install17 patches` 6:31 AM (plusra1n-sep/keybag, sepOS + `.gl`
+  copies, 4 hold-backs), checks OK; S1 bundle built (`sep_stage 'sep'`, `h6r`, `plusra1n-sep=1`, `aks-endpoint=0` kept).
+- S1 boot 6:45 AM: USB +24 s, SSH OK, Hello screen. **plusra1n-sep made the 32 MiB RAM disk and formatted it, then
+  refused "no volume on the RAM disk"; the boot went on SEP-less, nothing written outside RAM** (fail-safe held).
+- Cause (PROVEN, read-only reads on the boot + Mac repro): `volume_refusal` split the BSD name at the first `s`, the
+  one in "disk", so every volume (`disk5s1`) was refused. Never unit-tested, never run on the phone (E1 did it by hand).
+  Fixed with tests (`0ad19f1`). sep-check's xid alarm (3465 > 3461) predates the boot: this morning's approved
+  install; the baseline needs updating after each install.
+- Also: `plusra1n-dmesg` (sep-check's kernel-log reader) pinned in the storage trust cache (`ffe060b`).
+- Next: ramdisk DFU + approved `install17 patches` with the fixed plusra1n-sep, rebuild, S1 boot again.
+
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
-- SEP proven on the phone in RAM (76 step 3c). SEP on the normal storage boot: code written and tested on the Mac
-  (plan 77), not built into a bundle, not installed, not booted. Engine copy `~/Plusra1n` not yet synced.
-- Next: owner's hold-back decision, sync, S1 build, then (each with the owner's OK) ramdisk DFU + typed
-  `install17 patches`, then the S1 boot. Exact steps and every rule: 77-HANDOFF.md.
+- SEP proven on the phone in RAM (76 step 3c). SEP on the normal storage boot: S1 installed and booted once
+  (77-s1-boot.md); plusra1n-sep refused on a volume-name bug, now fixed on the Mac (`0ad19f1`), not yet installed.
+- Next (each with the owner's OK): ramdisk DFU + approved `install17 patches`, rebuild, S1 boot, `sep-check`.
+  Exact steps and every rule: 77-HANDOFF.md.
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

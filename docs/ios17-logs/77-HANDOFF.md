@@ -1,7 +1,8 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Everything below was true at
-> commit `9d289ec` plus this file. Re-check any state marked "last known" before acting on it.
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7 AM ET
+> after steps A-E ran once (commit `0ad19f1` + docs): **read section 3a first.** Re-check any state marked "last known"
+> before acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
 
@@ -50,7 +51,30 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **Files.** Phone photos and videos stay local in `plusra1n-research`, never in git. `work/build/stock-sshrd-chain-*`
   holds the decrypted iBEC: don't delete it.
 
-## 3. State at handoff
+## 3a. Progress on 2026-12-11 morning (details: [`77-s1-boot.md`](77-s1-boot.md))
+
+- **A done:** owner held back cryptexd, DumpPanic, mobile.obliteration, SepUpdateTimer (`b3567d3`).
+- **B done:** engine copy synced, all tracked files identical (re-sync after every commit: copy each tracked file that
+  differs, then compare sha256 of all of them).
+- **C done:** `STORAGE_SEP = 'sep'` (`ffe060b`). H6R passed on the real e3 storage kernel (`03ca11fa…`). The bundle step
+  refuses until disk1s8 has plusra1n-sep/keybag (guard in `build_ios17_storage`), so the bundle checks belong after D.
+- **D done once:** ramdisk DFU, battery 100 %, `install17 patches` approved and written 6:31 AM ET, checks OK, rebuild OK.
+- **E done once: SEP NOT STARTED.** plusra1n-sep refused "no volume on the RAM disk" (fail-safe held, Hello screen).
+  Cause: `volume_refusal` split `disk5s1` at the s in "disk". **Fixed on the Mac in `0ad19f1`, NOT yet on the phone:**
+  disk1s8 still has the broken plusra1n-sep. Next = D again (ramdisk DFU, typed approval, `install17 patches`,
+  `install17 check`, rebuild) then E again.
+- **Before the next E:** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
+  install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
+  the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.
+- **How the engine's typed tokens were given:** the owner approves in chat, then `~/f2log/77-s1/confirm-multi.exp`
+  types only the listed tokens at the engine's own prompts and aborts on any other (S1 boot: `BOOT IOS17`, `START SEP`,
+  `TOUCH T4F`, `CPU 912`; ramdisk: `BOOT IOS16 RAMDISK`; install: `INSTALL IOS17 BOOT PROGRAMS`).
+- **Before any install DFU:** dry-run the Mac half of `install17 patches` (`build_storage_payload` + `build_launchd_cache`)
+  and check `hdiutil info` has no leftover attach of the iOS 17 `root.dmg` (it blocked the attach today).
+- **Battery on the iOS 16 ramdisk:** `/usr/sbin/ioreg -w0 -l | grep CurrentCapacity` (full path; it is not on PATH,
+  and there is no AppleSmartBattery class on that kernel).
+
+## 3. State at handoff (original, before 3a)
 
 | Item | State |
 |---|---|
@@ -169,7 +193,7 @@ inside the normal boot.
 |---|---|
 | Boot-task order: data-protection before keybag, usermanagerd and every LaunchDaemon | PROVEN (lane plus two skeptics, from launchd code) |
 | H6R words, encoding, pins, register safety | PROVEN (lane, 2 skeptics, re-checked by hand on k17 and e3; 10 tests run the real bytes) |
-| A ram:// disk reads "external" to APFS | **SUPPORTED only.** Never captured; the first S1 boot answers it. Fail-safe: plusra1n-sep refuses, the boot goes on SEP-less. |
+| A ram:// disk reads "external" to APFS | **PROVEN on the S1 boot (2026-12-11):** `dev_init:306: disk4 … features 0 external`, `disk4 probe of external device`, `disk4 storage is untrusted`. |
 | The RAM container's first open is read-write (no line 2129) | **Unproven.** Fail-safe. `sep-check` alarms on it. The fix is a second cave at `nx_rw_update`, which needs owner approval. |
 | init_data_protection exits 5 with the Preboot-lookup line on the storage boot | PROVEN statically (lane plus skeptic). Never run on the phone in this mode. |
 | `no-effaceable-storage` keeps AKS and userland off Effaceable | PROVEN for AKS, SUPPORTED for APFS (Effaceable skeptic). Userland BAG1 writers stopped only by this property plus H3. |
