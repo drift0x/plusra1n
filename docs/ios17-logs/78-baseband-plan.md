@@ -359,3 +359,24 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   for this radio (what "Baseband Firmware Path" feeds, BBUpdater boot vs update commands, version check), and whether
   the phone's own `Mav13-12.00.00.Release.bbfw` (15.8.8 IPSW, same version as the modem) could be served instead.
 
+### M8 (Mac only, 2026-12-11 ~1:10-1:45 PM ET): how the modem manager boots this modem
+
+- `BootControllerLegacy::prepare` (libBasebandManager) `stat`s the firmware folder ("Baseband Firmware Path Not Found"
+  if missing), logs "Booting modem", creates a BBUpdaterExtreme and runs **`performBootup`** with
+  `-l 0xffffffdf -v 0 -N` — a boot command, not an update.
+- The folder comes from `libTelephonyCapabilities` (0x228b57188): `table[TelephonyRadiosGetRadio() - 2]` (radio 2..13),
+  table at 0x22bb012e0 = Mav13, Mav16, IBIS18, Mav16, Mav16, ICE18, ICE19, Mav20, Mav21, Mav30, Mav22, Mav23 ->
+  **radio 2 = `/usr/local/standalone/firmware/Baseband/Mav13`**. So patch v2's radio 2 is exactly this modem family.
+- The modem is **flashless**: both `.bbfw` files hold only RAM-boot images (sbl1, tz, rpm, mba, qdsp6sw, apps, dsp3,
+  acdb, bbcfg, wdt, restoresbl1; Info.plist ChipId 0x009210E1); its EFS is the AP-served `bbfs/efs1.bin`. performBootup
+  loads images into the modem's RAM each boot (Sahara/Eureka loader); nothing in those files is a flash image.
+- **The phone's own personalized firmware is on its Preboot volume** (saved listing, plusra1n-research
+  `2026-12-06-e3/P0/preboot-ls.txt`): `DC69CDE1…/usr/local/standalone/firmware/Baseband/Mav13/` with `bbticket.der`
+  (1399 B) and the 11 images at the **12.00.00** sizes (qdsp6sw 55,668,232), written by the Dec 2 15.8.8 restore. That is
+  what iOS loads at every boot. Our boots never mount Preboot, hence the missing path. iOS 17's held `Mav13.Release.bbfw`
+  (11.00.01) is the update payload and is not needed to boot; it stays held.
+- **Next (proposed):** (1) iOS 16 ramdisk, owner OK: mount Preboot (disk1s6) **read-only**, copy that `Mav13` folder to
+  the Mac, hash everything (no write). (2) Mac: `install17` step that adds those exact files (pinned) at
+  `/usr/local/standalone/firmware/Baseband/Mav13` on disk1s8 (data files, no rebuild), plus a sep-check check. (3) Modem
+  boot: performBootup loads the same 12.00.00 personalized images the modem ran under 15.8.8.
+
