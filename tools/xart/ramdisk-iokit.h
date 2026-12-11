@@ -51,8 +51,10 @@ static const char *volume_refusal(const struct candidate *c, long long ram_size)
     if (!c->has_hdix) return "no IOHDIXController ancestor (not on the hdik disk image)";
     if (c->has_forbidden) return "has a PCI / NVMe ancestor (the phone's storage)";
     if (c->size < 0 || c->size > ram_size) return "larger than the RAM disk";
-    const char *s = strchr(c->bsd, 's');
-    if (strncmp(c->bsd, "disk", 4) != 0 || !s || s == c->bsd + 4 || !s[1]) return "not a volume BSD name (diskMsN)";
+    /* The slice 's' is searched after the "disk" prefix: "disk" itself has an 's' (S1 boot 2026-12-11 refused disk5s1). */
+    if (strncmp(c->bsd, "disk", 4) != 0) return "not a volume BSD name (diskMsN)";
+    const char *s = strchr(c->bsd + 4, 's');
+    if (!s || s == c->bsd + 4 || !s[1]) return "not a volume BSD name (diskMsN)";
     for (const char *p = c->bsd + 4; p < s; p++)
         if (*p < '0' || *p > '9') return "not a volume BSD name (diskMsN)";
     for (const char *p = s + 1; *p; p++)

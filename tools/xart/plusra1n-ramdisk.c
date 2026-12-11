@@ -47,6 +47,20 @@ int main(void)
     c = ok; strcpy(c.bsd, "disk12"); CHECK(refusal(&c, 33554432) == NULL);
     c = ok; c.size = 33554432 + 4096; CHECK(refusal(&c, 33554432) != NULL);
     c = ok; c.has_hdix = 1; c.has_forbidden = 1; CHECK(refusal(&c, 33554432) != NULL);
+    /* The volume rule (plusra1n-sep step 3), on the names the phone really gives (S1 boot 2026-12-11: disk5s1). */
+    struct candidate vol = {0, 1, 1, 0, 33554432, "disk5s1"};
+    CHECK(volume_refusal(&vol, 33554432) == NULL);
+    c = vol; strcpy(c.bsd, "disk1s1"); CHECK(volume_refusal(&c, 33554432) == NULL);
+    c = vol; strcpy(c.bsd, "disk12s34"); CHECK(volume_refusal(&c, 33554432) == NULL);
+    c = vol; c.size = 33554432 - 4096; CHECK(volume_refusal(&c, 33554432) == NULL);
+    const char *bad[] = {"disk5", "disks1", "disk5s", "disk5s1s2", "disk5x1", "rdisk5s1", "dis5s1", "disk", "", NULL};
+    for (int i = 0; bad[i]; i++) { c = vol; strcpy(c.bsd, bad[i]); CHECK(volume_refusal(&c, 33554432) != NULL); }
+    c = vol; c.whole = 1; CHECK(volume_refusal(&c, 33554432) != NULL);
+    c = vol; c.writable = 0; CHECK(volume_refusal(&c, 33554432) != NULL);
+    c = vol; c.has_hdix = 0; CHECK(volume_refusal(&c, 33554432) != NULL);
+    c = vol; c.has_forbidden = 1; CHECK(volume_refusal(&c, 33554432) != NULL);
+    c = vol; c.size = 33554432 + 4096; CHECK(volume_refusal(&c, 33554432) != NULL);
+    c = vol; c.size = -1; CHECK(volume_refusal(&c, 33554432) != NULL);
     printf("OK\n");
     return 0;
 }
