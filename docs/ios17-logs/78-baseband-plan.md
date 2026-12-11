@@ -147,4 +147,17 @@ So the modem (IMEI, MEID) is the missing input. Whether Apple's server then acce
    updater command lines, NVMe xid and NVRAM unchanged).
 4. If the IMEI is present: activation in Setup.
 
+### Step 1 done: Baseband Data read (2026-12-11, 11:17-11:22 AM ET, owner OK)
+
+iOS 16 ramdisk (battery 100 %, charging). Volume roles confirm `disk1s4 = Baseband Data`. `mount_apfs -o ro` on `/mnt4`
+(mount line `read-only`), listing, two reads, `umount`. NVMe xids before and after: block 0 3475, newest 3476
+(unchanged). Contents: `bbfs/` (`_wireless`, 0710), `bbfs/backup/` (empty), **`bbfs/efs1.bin`** (1 MiB, `_wireless`
+0600, Dec 2 22:10 = the 15.8.8 restore). `efs1.bin` = an `IMGEFS1` header plus an encrypted body (entropy 8.0, every
+4 KiB block used): the modem's own file system, kept by the AP. Copy (sha256 `f91c4959…`, both reads identical) in
+plusra1n-research `ios17/2026-12-11-baseband-data/` (local only).
+
+So the RAM-copy design holds: on the modem boot, serve `bbfs/efs1.bin` (and an empty `backup/`) from RAM at
+`/private/var/wireless/baseband_data`, with the owner and mode the phone had; the real volume is never mounted
+read-write, so whatever the modem writes stays in RAM and is gone at the next boot.
+
 No code changed for this plan yet.
