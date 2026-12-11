@@ -90,6 +90,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   NOSEP-1 off. The S1 bundle in `output/` no longer matches the engine stage: an S1 re-boot needs `STORAGE_SEP = 'sep'`
   back. **Next (each with the owner's OK):** ramdisk DFU + battery, typed approval for `install17 patches`, xid
   re-read, `build ios17 --replace`, S2 DFU (token `SEP KEYBAG`), sep-check.
+- **S2 DONE (owner OK at each step): install 9:54 AM, baseline 3474 (`00f9642`), S2 boot 9:58 AM.** No-passcode system
+  keybag created (lock state 3, unlocked since boot), STOP-RULE ALARMS none, **screen Hello -> Setup** (77-s2-boot.md).
+  Phone last known: on this S2 boot at Setup, not charging (started 100 %). Next is the owner's call: Setup -> home
+  screen with no passcode and no Touch ID.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.

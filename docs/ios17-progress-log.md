@@ -433,6 +433,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   NVRAM watch. Tests: 1008 run, only the known STORAGE_TOUCH failure. Details: 77-sep-storage-plan.md section 8.
 - Not installed; the S1 bundle must not be rebuilt before the next approved install (cdhashes changed).
 
+## 2026-12-11 — 77 S2: SEP + NO-PASSCODE SYSTEM KEYBAG; PAST HELLO TO SETUP
+- Owner-approved install 9:54 AM (new plusra1n-sep + plusra1n-keybag), baseline 3474, S2 boot 9:58 AM: SEP up and AKS
+  negotiated 1.5 s after the load; `MKBKeyBagCreateSystem(NULL, "/private/var")` returned 0; **lock state 3 (no
+  passcode), unlocked since boot, 0 failed attempts**. STOP-RULE ALARMS none; NVMe read-only, xid unchanged; NVRAM
+  unchanged. **Screen: Hello, then Setup** (first time past Hello on iOS 17). Details: 77-s2-boot.md.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -443,9 +449,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
 - SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
-- S2 code is on the Mac (step F, complete): hand-checks done (create never unlocks, NOEFF-1 stops the Effaceable
-  writers, the entitlement is right; plan section 9), and `kernel_lockstate_17` is kept for the first S2 boot (owner's
-  decision). Next: the S2 build, install and boot, each with the owner's OK. Exact steps and rules: 77-HANDOFF.md.
+- **S2 booted (9:58 AM): SEP + no-passcode RAM system keybag, lock state 3; the phone reaches Setup.** Next (owner's
+  choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
