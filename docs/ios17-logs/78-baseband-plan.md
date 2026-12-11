@@ -380,3 +380,13 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   `/usr/local/standalone/firmware/Baseband/Mav13` on disk1s8 (data files, no rebuild), plus a sep-check check. (3) Modem
   boot: performBootup loads the same 12.00.00 personalized images the modem ran under 15.8.8.
 
+### Step 1 done: personalized Mav13 firmware copied read-only (2026-12-11 ~1:47-1:52 PM ET, owner OK)
+
+iOS 16 ramdisk (100 %, charging). `apfs.util -p disk1s6` = Preboot; `mount_apfs -o ro` on `/mnt6` (mount line read-only);
+`DC69CDE1…/usr/local/standalone/firmware/Baseband/Mav13/` = 11 files (acdb, apps, bbcfg, bbticket.der, dsp3, mba,
+qdsp6sw, rpm, sbl1, tz, wdt; root 0644, Dec 2 22:07); two reads identical; `umount` (mount table clean). NVMe xids
+before/after: block 0 3483, newest 3484. Copy + SHA256SUMS + README in plusra1n-research
+`ios17/2026-12-11-baseband-fw/` (local only). Against the 15.8.8 `Mav13-12.00.00.Release.bbfw`: 9 of 10 images
+identical, only `sbl1.mbn` differs (personalized at restore); against iOS 17's 11.00.01: 5 differ. So this is the modem's
+own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
+
