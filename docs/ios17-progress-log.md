@@ -454,6 +454,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   `BBNotAnswering`, "No IMEI in CT mobile equipment info dictionary", MobileActivation "Failed to copy ingest data".
   The cellular modem is held on these boots (`P1-hold-baseband`) and not brought up under iOS 17. Details: 77-s2-boot.md.
 
+## 2026-12-11 — 78 first modem boot: modem on PCIe, CommCenter loads no modem driver
+- Owner-approved install (11:35 AM: new launchd, plusra1n-bbfs, bbfs copy, firmware held aside), baseline 3480, modem
+  build (H2 released as the last kernel stage), boot 12:02 PM: STOP-RULE ALARMS none. **The modem enumerates on PCIe and
+  AppleBasebandPCI attaches**; the status bar shows "Searching". But CommCenter loads no CommandDriver library
+  (`kNoBaseband`), so the modem stays at boot stage 1 and activation still fails. Details: 78-baseband-plan.md section 8.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

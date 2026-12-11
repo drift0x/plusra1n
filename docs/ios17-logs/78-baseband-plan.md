@@ -214,3 +214,26 @@ No code changed for this plan yet.
   `aks-endpoint=0`), trust cache with plusra1n-bbfs and the new launchd; `--plan` OK. Tests: 1052, only the known failure.
 - **Next:** DFU for the S2 + modem boot (tokens `BOOT IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`).
 
+## 8. First modem boot (2026-12-11, 12:02 PM ET; owner OK, tokens incl. START MODEM)
+
+USB +24 s, SSH OK. sep-check (twice, +36 s and +277 s): **STOP-RULE ALARMS none**; plusra1n-bbfs passed every gate and
+served `efs1.bin` from RAM (hash = backup); SEP up, keybag created, lock state 3; NVMe xid 3480 = baseline; no updater
+line; `ios17-test system`: no crash loops (bluetoothd stable), crash reports imagent 1, SiriSearchFeedback 1.
+Screen (owner photo, local only): Setup "Unable to Activate", status bar **"Searching"** (cellular indicator).
+
+Owner-approved read-only reads:
+- **Registry: the modem is on PCIe.** `pci-bridge2@2` link status `4113` (Gen1 x1, active) -> `IOPP` ->
+  `baseband-pcie@0` (IOPCIDevice) -> **`AppleBasebandPCI` attached**. `AppleBasebandN71` (matched `baseband,n41`) ->
+  `AppleBasebandPCIMAVControl` (`chipsetDeviceMap mav13 = MHIDeviceLegacy`, `dart_limits mav13`), **`bootstage = 1`**.
+  Kernel: `AppleBasebandN71::enablePCIPort: enable: 1, ret: 0x00000000` at +57.5 s.
+- **Logs (copied read-only, plusra1n-research `2026-12-11-s2-modem/`):** CommCenter `Node baseband found`, then
+  `No CommandDriver dylib was loaded! Returning null-factory.`, `Initializing NoBBRadioModule`, `Baseband mode set to:
+  kNoBaseband`, "Baseband not booted in correct state for kOnline; waiting"; the modem manager wrote no log files.
+- The 21H461 shared cache has the drivers: `libCommCenterMCommandDrivers.dylib` (M = mav/Qualcomm),
+  `libCommCenterKCommandDrivers.dylib`, `libBasebandCommandDriversQMI.dylib`, `libBasebandCommandDrivers.dylib`,
+  `libQMIParserDynamic.dylib`, `libBasebandManagerICE.dylib`.
+
+**Next blocker:** CommCenter chooses no CommandDriver library, so nothing boots the modem past stage 1. Next Mac research
+(M6): what CommCenter keys that choice on (MobileGestalt answer such as the baseband chipset, or a devicetree / IOKit
+property), and what this phone's node or the iPad build lacks.
+
