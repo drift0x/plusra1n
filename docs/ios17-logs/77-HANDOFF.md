@@ -102,6 +102,13 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   (77-s2-boot.md, Keyboard section). `install17 keyboard` built and tested on the Mac (one pinned file, add-only).
   Next, each with the owner's OK: ramdisk DFU, typed `INSTALL KEYBOARD LAYOUTS`, check, xid re-read, S2 boot again.
   Note: the Mac's disk was full during this work (my 3 GB shared-cache extraction, deleted); about 3 GB free now.
+- **Keyboard installed (10:42 AM, `install17 keyboard`), baseline 3476; S2 boot 10:44 AM: keyboard works, Wi-Fi
+  joined.** Activation fails on the phone: modem held, no IMEI (77-s2-boot.md). **Cellular modem research (Mac only,
+  owner OK): `78-baseband-plan.md`** — drivers already in k17; holds = devicetree `P1-hold-baseband` + kernel H2; modem
+  runs Mav13-12.00.00, disk1s8 carries an older `Mav13.Release.bbfw` (block it before any modem boot; no Settings
+  resets); activation needs IMEI/MEID; the modem's file system lives on the `Baseband Data` volume (disk1s4).
+  Next with the owner's OK: a read-only look at disk1s4 on the iOS 16 ramdisk. Phone last known: on the S2 boot at
+  "Unable to Activate", not charging.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.
