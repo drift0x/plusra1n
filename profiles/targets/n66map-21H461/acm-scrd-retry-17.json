@@ -1,0 +1,24 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "iOS 17.7.11 (21H461) SEP storage boot (S1/S2): AppleCredentialManager::performSCRDInitialization sends the SEP's credential manager a one-time init (req=1, 'SCRD' + 0x0a, logged as SEP cmd(10)) before the first command and sets its done flag [this+0x171] even when the send fails. With ACM-NOWAIT the first command (AMFI, ~0.1 s after the kext starts) runs ~50 s before plusra1n-sep boots the SEP, so the init fails with 0xe00002db, the flag latches and the SEP answers every later ACM command with acmErr -3 (ACMContextCreate 0xe00002c9). The failure path's b <flag store> becomes b <flag store + 4>: a failed init leaves the flag clear and the next command sends it again. Success path unchanged. e3 kernel, applied with ACM-NOWAIT. 78-baseband-plan.md section 13.",
+ "reference_kernel": {
+  "member": "kernelcache.release.ipad7b",
+  "build": "21H461",
+  "raw_sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
+ },
+ "sites": [
+  {
+   "id": "scrd_init_failure_keeps_retry",
+   "va": "0xfffffff0068eddec",
+   "expected": "0x17ffffbb",
+   "replacement": "0x17ffffbc",
+   "kind": "b_flag_store_to_after_store",
+   "guards": {
+    "-280": "0x35000700",
+    "-276": "0x3905c676"
+   },
+   "why": "performSCRDInitialization (0xfffffff0068edc20) failure path, after the AppleCredentialManager.cpp:1344 assert: b 0xfffffff0068edcd8 (strb w22, [x19, #0x171], the done flag) -> b 0xfffffff0068edcdc (skip the store); guards: cbnz w0 after bl sendSEPCommand (0xfffffff0068eddf0) and the flag store itself"
+  }
+ ]
+}

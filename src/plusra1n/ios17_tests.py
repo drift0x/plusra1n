@@ -2337,6 +2337,9 @@ def kernel_patch_stamp(project: Project) -> list:
     acm_nowait = _sites('acm_nowait')
     parts.append(f'acm-nowait {acm_nowait} sites' if acm_nowait is not None
                  else 'acm-nowait OFF (built with --no-acm-nowait or before the patch landed)')
+    acm_scrd = _sites('acm_scrd')
+    parts.append(f'acm-scrd-retry {acm_scrd} site' if acm_scrd is not None
+                 else 'acm-scrd-retry OFF (no ACM-NOWAIT, or built before the patch landed)')
     for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
         if rec.get(key):
             parts.append(label)

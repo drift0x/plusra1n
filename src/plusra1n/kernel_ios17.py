@@ -376,6 +376,21 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             modem_path.unlink(missing_ok=True)
             say(f"Modem: hold H2 released last ({modem_record['bundle'].rsplit('.', 1)[-1]} {modem_record['key']} "
                 f"{modem_record['value']}); the devicetree drops P1-hold-baseband with it.", 'info')
+        # 78 section 13 (2026-12-11): with ACM-NOWAIT the one-time SCRD init (performSCRDInitialization) runs before
+        # plusra1n-sep boots the SEP, fails, and latches its done flag, so the SEP rejects every later ACM command
+        # (acmErr -3, ACMContextCreate 0xe00002c9). ACM-SCRD-RETRY: a failed init leaves the flag clear and the next
+        # command sends it again. Applied with ACM-NOWAIT (without it the kernel waits and the init cannot fail this
+        # way). After modem, the last code stage, so the touch input-sha gate and H6R's word gates never see it.
+        acm_scrd_record = None
+        if pcie == 'e3' and acm_nowait:
+            from .kernel_acmscrd_17 import apply_acmscrd_17, PROFILE as ACM_SCRD_PROFILE
+            sc_path = work / 'acm-scrd-input.raw'
+            sc_path.write_bytes(patched)
+            patched, acm_scrd_record = apply_acmscrd_17(patched, KC(sc_path),
+                                                        load_json(project.profile_path(ACM_SCRD_PROFILE)))
+            sc_path.unlink(missing_ok=True)
+            say(f"e3 ACM SCRD init retry: {len(acm_scrd_record['sites'])} site (a failed SEP init is sent again "
+                "instead of latching).", 'info')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -396,7 +411,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'acm_scrd': acm_scrd_record,'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

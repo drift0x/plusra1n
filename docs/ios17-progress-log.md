@@ -470,6 +470,17 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   request = 4, info = -3` (`err = -536870199`, 0xE00002C9) -> `ACMContextCreate failed` -> MobileActivation "Failed to
   copy ingest data". No request reaches Apple. Details: 78-baseband-plan.md section 12.
 
+## 2026-12-11 — 78: why every ACM command fails on S2; fix built (Mac only, ~4:50-5:30 PM ET)
+- Cause (read in the logs and the 21H461 / 20H392 kernels): before its first command the kernel's credential manager
+  sends the SEP a one-time init (`performSCRDInitialization`, req=1 'SCRD' + 0x0a, logged as `SEP cmd(10)`) and sets its
+  done flag **even when the send fails**. With ACM-NOWAIT the first command runs ~0.1 s after the kext starts, ~50 s
+  before plusra1n-sep boots the SEP: the init fails (0xe00002db), the flag latches, and the SEP refuses every later ACM
+  command with -3 (ACMContextCreate 0xE00002C9). Every S2 boot logs this; on the 3c RAM boot the SEP was up first and the
+  init succeeded (`cmd(10) acmErr=0`).
+- Fix built, owner OK: kernel stage ACM-SCRD-RETRY, one word (0xfffffff0068eddec `b <flag store>` -> `b <flag store + 4>`):
+  a failed init is sent again on the next command. Kernel `a474a3a3440c…` = previous modem build `916f7723…` + that word.
+  No disk1s8 write needed. Not booted yet. Details: 78-baseband-plan.md section 13.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -482,6 +493,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
 - **S2 booted (9:58 AM): SEP + no-passcode RAM system keybag, lock state 3; the phone reaches Setup.** Next (owner's
   choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
+- **Afternoon (78):** Wi-Fi and keyboard work in Setup; the cellular modem boots under iOS 17 (4:33 PM). Activation is
+  blocked because every ACM command fails: the SEP init is lost at boot (ACM-NOWAIT timing). ACM-SCRD-RETRY kernel built
+  (~5:25 PM), not booted yet. Next: the S2 + modem boot with it (78-baseband-plan.md section 13).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

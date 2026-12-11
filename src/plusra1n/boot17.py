@@ -638,6 +638,10 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require(len((kstage.get('acm_nowait') or {}).get('sites') or []) == 4,
             'The storage boot needs the e3 ACM-NOWAIT patch (SEP endpoint checked once, not waited for forever). '
             'Rebuild the kernel with --pcie e3 (without --no-acm-nowait).')
+    # 78 section 13: ACM-NOWAIT without ACM-SCRD-RETRY latches a failed SEP init, and every ACM command then fails.
+    require(len((kstage.get('acm_scrd') or {}).get('sites') or []) == 1,
+            'The storage boot needs the e3 ACM-SCRD-RETRY patch with ACM-NOWAIT (a failed SEP init must be retried, '
+            'not latched). Rebuild with build ios17 --replace.')
     require(kstage.get('fb_marker') and (kstage.get('fb_marker') or {}).get('panic_text'),
             'The storage boot needs an e3 kernel with --fb-ladder (panic text + checkpoint bands). '
             'Rebuild with --pcie e3 (fb-ladder is enabled automatically for e3).')
@@ -775,6 +779,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
 STORAGE_KERNEL_PATCH_CHECKS = [
     ('plusra1n.kernel_lockstate_17', 'lockstate', 'SEP-less device-lock-state override (force Unlocked)'),
     ('plusra1n.kernel_acmnowait_17', 'acm_nowait', 'SEP-less ACM endpoint check (no forever wait)'),
+    ('plusra1n.kernel_acmscrd_17', 'acm_scrd', 'ACM SCRD init retried, not latched (ACM-SCRD-RETRY)'),
 ]
 
 

@@ -479,3 +479,48 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   `ACMContextCreate failed: -536870199` for identityservicesd (`SEPClientObject: createKey`), coreauthd, SpringBoard and
   FindMyDeviceIdentityXPCService, within about 20 s of boot. So it predates the modem stage and is not activation-only:
   **every ACM context creation fails on S2 boots.**
+
+## 13. Why every ACM command fails on S2: the SEP init is lost at boot (2026-12-11, Mac only, owner OK at each step)
+
+Read-only work ~4:50-5:05 PM ET (S2 and 3c logs, 21H461 and 20H392 kernels), then the fix built on the Mac ~5:05-5:25 PM.
+
+**Findings (PROVEN from the logs and the code):**
+- On S2 every ACM command that reaches the SEP is refused with acmErr -3 and an 8-byte header-only reply (`responseDataLength >=
+  sizeof(SCRDResponsePayload_v1)` assert): commands 25 (get environment variable), 36 (context create, activation's key) and
+  51. On the 3c RAM-SEP boot, `SEP cmd(10) ... acmErr=0` succeeded; cmd 25 still got -3 there (likely unrelated: the
+  developer-mode / lockdown variables; it fails on every boot and AMFI treats it as off).
+- `cmd(N)` in the log is byte 4 of the outgoing buffer (`ldrb w23, [x26, #0x4]` in sendSEPCommand 0xfffffff0068eddf0).
+  **`cmd(10)` is the SCRD init**: `AppleCredentialManager::performSCRDInitialization` (0xfffffff0068edc20), called by
+  `_performCommand` before every command, sends req=1, 8 bytes: magic 'SCRD' (0x53435244) + 0x0a + byte [this+0x170].
+- Its done flag is byte [this+0x171]. On failure the code logs the assert at `AppleCredentialManager.cpp:1344` and then
+  branches back to the flag store (0xfffffff0068eddec: `b 0x...edcd8`, `strb w22, [x19, #0x171]`), so the flag is set even
+  when the init never reached the SEP. Nothing clears it. iOS 16.7 (20H392 S8000 kernel) latches the same way
+  ([this+0x179], line 1368), so this is stock behaviour, not an iOS 17 change.
+- A stock kernel never hits it: `getSEPEndpoint` waits forever, so the first command blocks until the SEP is up. **ACM-NOWAIT
+  (51) makes it check once.** On S2 the first ACM command (AMFI's developer-mode query) runs about 0.1 s after the kext
+  starts, ~50 s before plusra1n-sep boots the SEP: every S2 boot logs `sendSEPCommand: returning, err = -536870181, req=1
+  info=0 inLen=8` (0xe00002db, not ready) followed by the line-1344 assert, then `SEPEndpoint enabled` seconds later and no
+  `cmd(10)` ever (checked: 10:45 AM and 4:33 PM boots). On 3c the SEP was already up at the first command, so the init
+  went through.
+- Ruled out: `apple-coprocessor-version` (new in 17) is read from `/efi/platform` for T2 Macs only; `kernel_lockstate_17`
+  patches only the kernel's lock-state report, not the SEP command path. Byte [this+0x170] has no writer after object setup,
+  so a later init sends the same bytes.
+
+**Fix built (ACM-SCRD-RETRY, `kernel_acmscrd_17.py`, pin `acm-scrd-retry-17.json` in both boards):** one word,
+0xfffffff0068eddec `0x17ffffbb` -> `0x17ffffbc` (`b <flag store + 4>`): a failed init leaves the flag clear and the next
+command sends it again. Before the SEP is up each retry fails fast as now; the first command after it is up delivers the
+init. Applied with ACM-NOWAIT on the e3 kernel, as the last code stage (after touch's input-sha gate, H6R and the modem
+release). The finder re-derives the site from the code shape (flag check, 'SCRD' message, send, `cbnz w0`, flag store,
+`b` back); apply checks the original word and two guards. Boot guard + stale-kernel check added. Tests: 12 new, full suite
+1082 with only the known STORAGE_TOUCH failure; engine copy synced (782 files identical).
+
+**Build (owner OK, ~5:25 PM ET):** `build ios17 --replace`: kernel raw `a474a3a3440c…` differs from the previous modem build
+`916f7723…` by exactly that one word (file offset 0x1fd9dec); the bundle's kernel is byte-identical. Bundle: sep_stage
+keybag, h6r, modem, NOEFF-1, no baseband hold, trust cache 2601 entries; `boot ios17 --plan` passes. **No disk1s8 write
+needed** (the install from 4:30 PM is unchanged).
+
+**Not yet known:** whether command 36 (context create) succeeds once the init is delivered (an iOS 16.7 sepOS with the iOS
+17 kext). The next boot answers it.
+
+**Next (each with the owner's OK):** owner DFU + battery check, boot S2 + modem; over port 2223 read the kernel log for
+`SEP cmd(10)~… acmErr=0` after `SEP/OS is alive`, then what cmd 36 returns; then the owner retries activation in Setup.
