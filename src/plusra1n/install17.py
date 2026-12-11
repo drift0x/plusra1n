@@ -263,6 +263,9 @@ def install_patches17(project: Project, ssh, writer: Project, media: dict):
     from .boot17 import DROPBEAR_SVC_LABEL, DROPBEAR_SVC_PORT, EXTRA_DAEMONS, HOLDBACK_SERVICES
     added = ('; launchd\'s service cache gets the job(s) ' + ', '.join(job['Label'] for job in EXTRA_DAEMONS.values())
              + f' ({DROPBEAR_SVC_LABEL} = a second SSH server on port {DROPBEAR_SVC_PORT})' if EXTRA_DAEMONS else '')
+    if HOLDBACK_SERVICES:
+        added += ('; these jobs are held back (Disabled): '
+                  + ', '.join(path.rsplit('/', 1)[1].removesuffix('.plist') for path in HOLDBACK_SERVICES))
     confirm_action('Install the iOS 17 boot programs (SSH, early boot, USB) and the boot-task launchd onto the iOS 17 system '
                    f'(disk1s8){added}. Originals are kept as *.orig. Data, xART and Preboot are not touched.',
                    'INSTALL IOS17 BOOT PROGRAMS')

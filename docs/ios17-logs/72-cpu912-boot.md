@@ -63,7 +63,7 @@ All 13 readings were "ok"; the lowest current was −531 mA during the touch ses
 **Kernel log:** 17 display/touch LDO lines, normal; no touch errors and no panic. One pattern match was a false hit in
 an AirDropUI container-path line.
 
-**Crash reports:** cryptexd 13, DumpPanic 3, bluetoothd stackshots 36, SiriSearchFeedback 1.
+**Crash reports:** cryptexd 14, DumpPanic 3, bluetoothd stackshots 36, SiriSearchFeedback 1.
 
 ## Result
 

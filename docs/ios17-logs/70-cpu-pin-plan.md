@@ -19,7 +19,9 @@ a log; SUPPORTED = consistent evidence, not measured; GUESS.
 
 **2. Crash and stackshot churn adds to it (about 50 % that it matters, SUPPORTED/GUESS).**
 - bluetoothd started 53 times, about every 10.6 s, from 79.7 s to 661.9 s (PROVEN). Each run ends in a stackshot
-  report and `abort()`. A stackshot cost osanalyticshelper about 2.3 s of CPU on an earlier boot (SUPPORTED, sd56b).
+  report (`stacks+bluetoothd-*.ips`, written through osanalyticshelper). Correction (2026-12-10, hold-back review): it
+  exits with status 1 (27-bbd, 28-gpudisp), not `abort()`; no bluetoothd crash report exists. A stackshot cost
+  osanalyticshelper about 2.3 s of CPU on an earlier boot (SUPPORTED, sd56b).
 - cryptexd crashes on a NULL boot chip in libimage4 (PROVEN); DumpPanic traps about every 2 minutes (PROVEN).
 - Batching continued after the last cryptexd and DumpPanic reports, so they do not explain it alone.
 

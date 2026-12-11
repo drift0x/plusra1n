@@ -57,7 +57,7 @@ sample). The stop rule (below −500 mA for more than 1 minute) did not fire. I 
 
 **Kernel log:** 21 display/touch LDO lines, all normal; no "Killing device", bootload, DMA or frame errors, no panic.
 
-**Crash reports:** cryptexd 11, bluetoothd stackshots 32, SiriSearchFeedback 1. No DumpPanic this boot.
+**Crash reports:** cryptexd 11, DumpPanic 2, bluetoothd stackshots 33, SiriSearchFeedback 1. (Corrected: a first count missed the files named `*.000.ips`.)
 
 ## Result
 

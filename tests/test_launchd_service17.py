@@ -25,6 +25,16 @@ def stock_cache():
             '/System/Library/LaunchDaemons/com.apple.misagent.plist': {
                 'Label': 'com.apple.misagent', 'ProgramArguments': ['/usr/libexec/misagent'], 'UserName': 'mobile',
                 'MachServices': {'com.apple.misagent': True}, 'POSIXSpawnType': 'Adaptive'},
+            '/System/Library/LaunchDaemons/com.apple.bluetoothd.plist': {
+                'Label': 'com.apple.bluetoothd', 'ProgramArguments': ['/usr/sbin/bluetoothd'], 'UserName': 'mobile',
+                'RunAtLoad': True, 'KeepAlive': {'SuccessfulExit': False},
+                'MachServices': {'com.apple.server.bluetooth': True}},
+            '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist': {
+                'Label': 'com.apple.security.cryptexd', 'ProgramArguments': ['/usr/libexec/cryptexd'],
+                'MachServices': {'com.apple.security.cryptexd': True}},
+            '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist': {
+                'Label': 'com.apple.DumpPanic', 'ProgramArguments': ['/usr/libexec/DumpPanic'], 'RunAtLoad': True,
+                'KeepAlive': {'Crashed': True}},
         },
         'AppExtensions': {}, 'AppRemovalServices': {}, 'SystemLibraryTreeState': {}, 'Symlinks': {}, 'VersionNumber': 7,
     }
@@ -59,7 +69,33 @@ class DropbearServiceJobTests(unittest.TestCase):
 
     def test_extra_daemons_is_the_dropbear_job_only(self):
         self.assertEqual(boot17.EXTRA_DAEMONS, {JOB_PATH: boot17.dropbear_service_job()})
-        self.assertEqual(boot17.HOLDBACK_SERVICES, ())
+
+    def test_holdback_is_the_three_crash_looping_daemons(self):
+        self.assertEqual(boot17.HOLDBACK_SERVICES, (
+            '/System/Library/LaunchDaemons/com.apple.bluetoothd.plist',
+            '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',
+            '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist'))
+        for critical in ('backboardd', 'SpringBoard', 'cfprefsd', 'launchd', 'logd', 'osanalyticshelper', 'ReportCrash',
+                         'containermanagerd', 'lsd', 'dropbear'):
+            self.assertFalse(any(critical.lower() in path.rsplit('/', 1)[1].lower() for path in boot17.HOLDBACK_SERVICES),
+                             critical)
+
+    def test_holdback_sets_only_disabled_and_keeps_every_other_key(self):
+        before = stock_cache()
+        after = boot17.edit_launchd_cache(stock_cache(), boot17.HOLDBACK_SERVICES, {})
+        for path, job in before['LaunchDaemons'].items():
+            edited = dict(after['LaunchDaemons'][path])
+            if path in boot17.HOLDBACK_SERVICES:
+                self.assertIs(edited.pop('Disabled'), True)
+            self.assertEqual(edited, job)
+        self.assertEqual({k: v for k, v in after.items() if k != 'LaunchDaemons'},
+                         {k: v for k, v in before.items() if k != 'LaunchDaemons'})
+
+    def test_holdback_refuses_a_missing_job(self):
+        cache = stock_cache()
+        del cache['LaunchDaemons']['/System/Library/LaunchDaemons/com.apple.DumpPanic.plist']
+        with self.assertRaises(PortError):
+            boot17.edit_launchd_cache(cache, boot17.HOLDBACK_SERVICES, {})
 
     def test_job_runs_the_restamped_dropbear_the_trust_cache_already_holds(self):
         from plusra1n.core import load_json
@@ -167,7 +203,7 @@ class FakeProject:
 
 
 class InstallPatchesTests(unittest.TestCase):
-    def run_install(self, extra):
+    def run_install(self, extra, holdback=()):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
             for name in ('payload.tar', 'launchd', 'cache', 'cache.sig'):
@@ -186,6 +222,7 @@ class InstallPatchesTests(unittest.TestCase):
                     mock.patch.object(install17, 'build_storage_payload', return_value=built), \
                     mock.patch.object(boot17, 'build_launchd_cache', side_effect=fake_cache), \
                     mock.patch.object(boot17, 'EXTRA_DAEMONS', extra), \
+                    mock.patch.object(boot17, 'HOLDBACK_SERVICES', holdback), \
                     mock.patch.object(install17, 'say'):
                 install17.install_patches17(project, ssh, None, {})
             return project.records['install17-patches'], ssh, calls, confirm
@@ -226,6 +263,14 @@ class InstallPatchesTests(unittest.TestCase):
         self.assertEqual(token, 'INSTALL IOS17 BOOT PROGRAMS')
         self.assertIn('com.plusra1n.dropbear-svc', message)
         self.assertIn('2223', message)
+
+    def test_holdback_is_built_into_the_cache_and_recorded(self):
+        record, _, calls, confirm = self.run_install(boot17.EXTRA_DAEMONS, boot17.HOLDBACK_SERVICES)
+        self.assertEqual(calls, [(boot17.HOLDBACK_SERVICES, boot17.EXTRA_DAEMONS)])
+        self.assertEqual(record['launchd_cache_holdback'], list(boot17.HOLDBACK_SERVICES))
+        message, _ = confirm.call_args.args
+        for label in ('com.apple.bluetoothd', 'com.apple.security.cryptexd', 'com.apple.DumpPanic'):
+            self.assertIn(label, message)
 
     def test_no_extra_job_restores_the_stock_cache(self):
         record, ssh, calls, _ = self.run_install({})

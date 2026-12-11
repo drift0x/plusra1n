@@ -192,8 +192,18 @@ CPU_FIXED_MHZ = (396, 600, 912)
 # The iBEC copies boot-args into a 608-byte (0x260) buffer and panics when they do not fit; it may append backlight-level.
 BOOT_ARGS_MAX = 560
 HOLDBACK_SERVICES = (
-    # 27-bbd: empty = stock launchd service cache. install17 patches puts the phone's own original launchd.plist and
-    # Apple's launchd.plist.sig back (from the *.orig copies) and adds no cdhash for it.
+    # Jobs set Disabled in the edited launchd service cache that install17 patches builds from the phone's own
+    # launchd.plist(.orig); its cdhash goes into the storage-boot trust cache. Undo: empty this tuple, run install17
+    # patches again, rebuild the storage boot (never copy launchd.plist.orig back by hand: that drops dropbear-svc).
+    # 2026-12-10 (hold-back review, 72-cpu912-boot.md): three daemons that only crash-loop on this SEP-less boot.
+    # bluetoothd: exits every ~10 s with a stackshot report (~430 KB each into the RAM /private/var); Bluetooth needs
+    #   the keybag and never works here. Eight clients already wait on it; with it held back their lookups fail at once.
+    '/System/Library/LaunchDaemons/com.apple.bluetoothd.plist',
+    # cryptexd: SIGSEGV in img4_chip_select_personalized_ap before it creates its listener, so it has never answered
+    #   anyone on this boot; the OS and App cryptexes are already unpacked on disk1s8 (install17 cryptex).
+    '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',
+    # DumpPanic: no Mach services; traps every ~2 min (no NVMe panic-log namespace service on this boot).
+    '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist',
 )
 
 
