@@ -389,4 +389,10 @@ before/after: block 0 3483, newest 3484. Copy + SHA256SUMS + README in plusra1n-
 `ios17/2026-12-11-baseband-fw/` (local only). Against the 15.8.8 `Mav13-12.00.00.Release.bbfw`: 9 of 10 images
 identical, only `sbl1.mbn` differs (personalized at restore); against iOS 17's 11.00.01: 5 differ. So this is the modem's
 own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
+- **Built on the Mac (owner OK, ~1:55-2:10 PM ET):** `install17 baseband-fw-build` / `baseband-fw` / `baseband-fw-remove`
+  (`src/plusra1n/basebandfw17.py`, pins `profiles/targets/*-21H461/baseband-fw.json`, source = the research copy): adds
+  exactly the 11 pinned files at `/usr/local/standalone/firmware/Baseband/Mav13` on disk1s8 (root 0644, folders 0755),
+  only absent names, refuses any non-pinned file there; `install17 check` verifies every sha256; tar `a48fb77a…`.
+  sep-check on a modem boot reads that folder and `log-bb-live-stats.txt`, alarm if `bbticket.der` is missing. Tests: 1063,
+  only the known STORAGE_TOUCH failure. Not on the phone yet (typed token `INSTALL MODEM FIRMWARE`).
 

@@ -425,6 +425,8 @@ def check17(project: Project, ssh, writer: Project):
         say(f"Modem-vendor cache patch: {state} ({vspec['path'].rsplit('/', 1)[1]} matches the record).", 'success')
     from .wifi17 import check_wifi17
     check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
+    from .basebandfw17 import check_basebandfw17
+    check_basebandfw17(project, ssh)           # Mav13 modem firmware (install17 baseband-fw), when recorded: every sha256
     from .keyboard17 import check_keyboard17
     check_keyboard17(project, ssh)             # KBLayouts_iPhone.dat (install17 keyboard), when recorded: its sha256
     say(f"iOS 17 install {stage['installation_id'][:8]} verified read-only.", 'success')
@@ -542,6 +544,10 @@ def run(project: Project, step: str, port=2222):
         say(f"Modem-vendor cache patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash {receipt['cdhash']}.",
             'success')
         return
+    if step == 'baseband-fw-build':
+        from .basebandfw17 import build_basebandfw17
+        build_basebandfw17(project)
+        return
     if step == 'keyboard-build':
         from .keyboard17 import build_keyboard17
         build_keyboard17(project)
@@ -584,6 +590,12 @@ def run(project: Project, step: str, port=2222):
                     verify=lambda: verify_target17(project, writer, ssh), restore_command='install17 modem-vendor-restore',
                     after=' Rebuild the storage boot (build ios17 --replace) so its trust cache matches; boot ios17 '
                           'refuses until then.')
+        elif step == 'baseband-fw':
+            from .basebandfw17 import install_basebandfw17
+            install_basebandfw17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step == 'baseband-fw-remove':
+            from .basebandfw17 import remove_basebandfw17
+            remove_basebandfw17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
         elif step in ('modem-block', 'modem-unblock'):
             from .modem17 import block_modem17
             block_modem17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh),

@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "folder": "/usr/local/standalone/firmware/Baseband/Mav13",
+  "source": "2026-12-11-baseband-fw/Mav13",
+  "note": "78-baseband-plan.md M8: the modem (Mav13, flashless) is booted by the modem manager with performBootup from /usr/local/standalone/firmware/Baseband/Mav13 (radio 2, patch v2). These are the phone's own personalized Mav13-12.00.00 files from its Preboot volume (Dec 2 15.8.8 restore), read only on the iOS 16 ramdisk 2026-12-11 (two reads identical); 9 of 10 images equal the 15.8.8 bbfw, sbl1.mbn personalized; bbticket.der is this modem's ticket. Kept in the private research folder (source, relative to plusra1n-research/ios17), never in git. install17 baseband-fw only ADDS them on disk1s8.",
+  "files": [
+    {
+      "name": "acdb.mbn",
+      "sha256": "c6dcdb61f6539c2fb1ca2f74639fe66d104b0c203d9270e48e993d86b0ba7674",
+      "size": 131112
+    },
+    {
+      "name": "apps.mbn",
+      "sha256": "152298dfc80afce2934a214c355e6cc5956d7f26e1cda337999397fdc0bdbc5a",
+      "size": 2736752
+    },
+    {
+      "name": "bbcfg.mbn",
+      "sha256": "b5565a96018266ba8590df9a7554379f9ed58a1b22457779f687ebd43c0c3447",
+      "size": 559914
+    },
+    {
+      "name": "bbticket.der",
+      "sha256": "3591c549c49458661c76111e828463f2c49fa5807e6fb14ed79815fdac81e801",
+      "size": 1399
+    },
+    {
+      "name": "dsp3.mbn",
+      "sha256": "30ac1f2ca76981c121d2e578b4db2405b7ddae28f90030b953ff05613d9d4cb1",
+      "size": 3295000
+    },
+    {
+      "name": "mba.mbn",
+      "sha256": "756ab9ca4648621b8176fb4d90371c7bcf652090efad334d3210e3ce6134a368",
+      "size": 303952
+    },
+    {
+      "name": "qdsp6sw.mbn",
+      "sha256": "9ce0462aceebedb81594dc61c44dbb72037770ec05e1f6515bda109bed344d55",
+      "size": 55668232
+    },
+    {
+      "name": "rpm.mbn",
+      "sha256": "1f5515c364274b9446dd0be17273e2001330d869b2fcd1f448eb6a666ab216a5",
+      "size": 153968
+    },
+    {
+      "name": "sbl1.mbn",
+      "sha256": "316934d92ca3d5faae455b931ca2eaa2aff2573b1ea5ee9f360232bc321b3288",
+      "size": 169320
+    },
+    {
+      "name": "tz.mbn",
+      "sha256": "7420383f0d46bbe997c9fca9d1093bea309609e5681082f6c811d203f9b19254",
+      "size": 344184
+    },
+    {
+      "name": "wdt.mbn",
+      "sha256": "8b95d3f1f76f43abc8136a8ba1b8a0eb888a4e0138c2a89d055638e2b9cba5ab",
+      "size": 16468
+    }
+  ]
+}
