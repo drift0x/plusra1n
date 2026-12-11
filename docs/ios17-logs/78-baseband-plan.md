@@ -335,4 +335,8 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   `b 0x1961188e0` (`1400004d`); the old five-word edit is dropped. Unmatched models then behave exactly like that table
   entry (as matched models do, +0x748 keeps the parsed model type). Radio 2 is the oldest Qualcomm radio iOS 17 still
   supports; other code that keys on radio 2 (ABM, CommCenter) is not yet mapped — the same stop lines apply.
+- **Built on the Mac (owner OK, ~1:20 PM ET):** `telephony-modem-vendor` is now the single edit `f02f4ea9 -> 1400004d` at
+  file 0x18647ac (`b 0x1961188e0`); patched `.07` sha256 `4108293e…`, **cdhash `dd9e5581…`**; diff vs the original =
+  4 code bytes + page 1561's hash, nothing else. Not on the phone: disk1s8 still has the first (five-word, `0a0d6cbb…`)
+  build; `install17 modem-vendor` replaces it (original stays backed up), then `build ios17 --replace`.
 

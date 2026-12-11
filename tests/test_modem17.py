@@ -287,13 +287,13 @@ class CachePatchTests(unittest.TestCase):
         self.assertEqual(spec['kind'], 'dyld-cache')
         self.assertEqual(spec['path'], 'System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07')
         base = 0x1948b4000
-        self.assertEqual([o + base for o, _, _ in spec['edits']], list(range(0x1961187b0, 0x1961187c4, 4)))
-        # mov w10,#57; str w10,[x9,#0x628]; mov w10,#1; str w10,[x9,#0x62c]; str w10,[x9,#0x630] (clang-assembled)
-        self.assertEqual([n for _, _, n in spec['edits']],
-                         [0x5280072a, 0xb906292a, 0x5280002a, 0xb9062d2a, 0xb906312a])
-        # replaced: the three zero stores and the two duplicate adrp x9 (the first adrp at 0x1961187ac is kept)
-        self.assertEqual([o for _, o, _ in spec['edits']],
-                         [0xb906293f, 0xf02f4ea9, 0xb9062d3f, 0xf02f4ea9, 0xb906313f])
+        self.assertEqual(len(spec['edits']), 1)
+        offset, old, new = spec['edits'][0]
+        self.assertEqual(offset + base, 0x1961187ac)                 # first word of the no-match path
+        self.assertEqual(old, 0xf02f4ea9)                            # adrp x9
+        # b 0x1961188e0 (the J72 product-73 handler: product 73, radio 2, vendor 1)
+        self.assertEqual(new >> 26, 0b000101)
+        self.assertEqual(offset + base + ((new & 0x3ffffff) << 2), 0x1961188e0)
         self.assertEqual(COMMANDS['telephony-modem-vendor'], ('install17 modem-vendor', 'install17 modem-vendor-restore'))
 
     def test_install17_and_cli_wiring(self):

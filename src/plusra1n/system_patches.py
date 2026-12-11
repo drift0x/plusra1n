@@ -30,12 +30,13 @@ telephony-modem-vendor (2026-12-11, docs/ios17-logs/78-baseband-plan.md M6): Com
 library from TelephonyRadiosGetRadioVendor() (libTelephonyUtilDynamic, in the iOS 17 shared cache). That value comes
 from a product table keyed on MobileGestalt HWModelStr; 21H461's table has no N66/N71 (iPhone 6s / 6s Plus), so the
 "no match" path stores product 0, radio 0, vendor 0 and CommCenter loads no driver (kNoBaseband; no IMEI, no
-activation). Every Mav13-family model in the table (J72 iPad 6, J128, J99) is radio 1, vendor 1; J72 is product 57.
-The patch makes ONLY that no-match path store the iPad 6 modem profile (product 57, radio 1, vendor 1) instead of zeros.
-ProductType, serial and IMEI are untouched.
+activation). The Mav13-era models in the table (J72a, J72t-68, J99, J128) are radio 1, which iOS 17 no longer supports:
+the Qualcomm factory's signal-strength driver exists only for radio >= 2 (78 M7), so a radio-1 profile crashes
+CommCenter in SignalStrengthController. The patch makes ONLY the no-match path branch to the table's own J72 product-73
+entry (product 73, radio 2, vendor 1) instead of storing zeros. ProductType, serial and IMEI are untouched.
 
-  - iOS 17.7.11 (21H461): dyld_shared_cache_arm64.07 (code mapping VA 0x1948b4000 = file offset 0), path
-    0x1961187ac..0x1961187c8: 5 words at file 0x18647b0..0x18647c0 (adrp x9 at 0x18647ac and the tail kept). The
+  - iOS 17.7.11 (21H461): dyld_shared_cache_arm64.07 (code mapping VA 0x1948b4000 = file offset 0): the first word of
+    the no-match path, adrp x9 at 0x1961187ac (file 0x18647ac), becomes b 0x1961188e0 (product-73 handler). The
     cache file is not code-signed by codesign: its embedded SHA-256 CodeDirectory (16 KiB pages) gets the one changed
     page hash rewritten, every page is re-verified, and the new cdhash goes into the storage-boot trust cache (the
     original is trusted by cdhash in the system cryptex trust cache; the main cache lists .07 only by its unchanged
@@ -117,12 +118,10 @@ PATCHES_BY_BUILD = {
             'source': 'cryptex-system',
             'path': 'System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07',
             'original_sha256': 'f76a51ec092995f08e167c773adec916a09aa91ee879fa387e7bfe96dc2d0f5a',
-            # no-match path of the radio product table (0x1961187ac): product/radio/vendor 0 -> 57 / 1 / 1
-            'edits': [(0x18647b0, 0xb906293f, 0x5280072a),    # str wzr,[x9,#0x628] -> mov w10,#57
-                      (0x18647b4, 0xf02f4ea9, 0xb906292a),    # adrp x9 (dup)       -> str w10,[x9,#0x628]
-                      (0x18647b8, 0xb9062d3f, 0x5280002a),    # str wzr,[x9,#0x62c] -> mov w10,#1
-                      (0x18647bc, 0xf02f4ea9, 0xb9062d2a),    # adrp x9 (dup)       -> str w10,[x9,#0x62c]
-                      (0x18647c0, 0xb906313f, 0xb906312a)],   # str wzr,[x9,#0x630] -> str w10,[x9,#0x630]
+            # no-match path of the radio product table: adrp x9 at 0x1961187ac -> b 0x1961188e0, the table's J72
+            # product-73 handler (product 73, radio 2, vendor 1; radio 2 -> QMISignalStrengthCommandDriver, 78 M7).
+            # Replaces the first (2026-12-11 12:39) five-word radio-1 edit, which crashed CommCenter.
+            'edits': [(0x18647ac, 0xf02f4ea9, 0x1400004d)],
         },
     },
 }
