@@ -472,3 +472,10 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
 - Next (each only with the owner's OK): (1) check the earlier boots' logs for the same ACM `-536870199`, to confirm it
   predates the modem stage; (2) check why MobileGestalt still reads no IMEI from CommCenter; (3) research the ACM state
   that activation's key creation needs.
+
+- **Check (1) done, owner OK:** the same ACM refusal is in every earlier S2 boot's logs (read on the Mac from the
+  existing copies): `2026-12-11-s2-activation/` (boot 10:45 AM ET), `2026-12-11-s2-modem/` (12:04 PM), `-s2-modem3/`
+  (2:04 PM). Each shows `AppleCredentialManager: handleSEPMessage: SEP returned error, request = 4, info = -3` and
+  `ACMContextCreate failed: -536870199` for identityservicesd (`SEPClientObject: createKey`), coreauthd, SpringBoard and
+  FindMyDeviceIdentityXPCService, within about 20 s of boot. So it predates the modem stage and is not activation-only:
+  **every ACM context creation fails on S2 boots.**
