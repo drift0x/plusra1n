@@ -393,7 +393,13 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Nothing built into a bundle, nothing installed, no DFU. Waiting on the owner: hold-backs (cryptexd/DumpPanic,
   mobile.obliteration, SepUpdateTimer), the ramdisk DFU + typed write for `install17 patches`, then the S1 boot.
 
-## Where it stands (2026-12-10)
+## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
+- SEP proven on the phone in RAM (76 step 3c). SEP on the normal storage boot: code written and tested on the Mac
+  (plan 77), not built into a bundle, not installed, not booted. Engine copy `~/Plusra1n` not yet synced.
+- Next: owner's hold-back decision, sync, S1 build, then (each with the owner's OK) ramdisk DFU + typed
+  `install17 patches`, then the S1 boot. Exact steps and every rule: 77-HANDOFF.md.
+
+## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
 - Pending on the phone: re-run `install17 patches` (bluetoothd back) at the next ramdisk visit.

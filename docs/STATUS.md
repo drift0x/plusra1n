@@ -76,7 +76,11 @@ grew out of is paused in-tree.
   [research/CELLULAR.md](research/CELLULAR.md).
 - Completing Taptic Engine / haptics: the VirtualAudio plug-in is identical on iPhone and iPad; the port lacks the
   iPhone-only actuator data files (see [research/HAPTICS.md](research/HAPTICS.md)). A candidate experiment awaits approval.
-- **iOS 17 — EXPERIMENTAL. Latest (2026-12-09): first iOS 17 UI on screen.** iOS 17.7.11 is installed on `disk1s8`
+- **iOS 17 — EXPERIMENTAL. Latest (2026-12-11): the phone's own Secure Enclave runs under iOS 17** (plan 76 step 3c,
+  RAM only: xART served from a RAM copy of the backup). Bringing it into the normal storage boot is designed, researched,
+  adversarially verified and written on the Mac, not yet built for or installed on the phone. **Taking over? Start at
+  [ios17-logs/77-HANDOFF.md](ios17-logs/77-HANDOFF.md).** Earlier state follows.
+- **iOS 17 — 2026-12-09: first iOS 17 UI on screen.** iOS 17.7.11 is installed on `disk1s8`
   (owner-approved) and boots from storage without the SEP (storage read-only, `/var` = 512 MB RAM tmpfs, SSH over USB).
   On 2026-12-09 the phone showed the iOS 17 **"Press Home to Upgrade"** screen (white, drawn by SpringBoard through
   backboardd) — reached by hand on a running boot: the user persona set was added in RAM with the ids and names of the

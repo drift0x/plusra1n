@@ -1,0 +1,202 @@
+# HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
+
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Everything below was true at
+> commit `9d289ec` plus this file. Re-check any state marked "last known" before acting on it.
+
+## 0. Project statement (the owner's words; give it to every sub-agent too)
+
+plusra1n (github.com/drift0x/plusra1n) is the owner's own open-source tool porting iOS 17.7.11 (21H461) to their own spare
+iPhone 6s Plus (A1634, iPhone8,2, N66AP), a phone Apple never shipped iOS 17 for. This is hardware bring-up on a test
+device (no user data, no accounts): the phone's own Secure Enclave is now running under the ported OS, and the goal is
+normal iOS behavior on top of it. Nothing here bypasses anyone's security.
+
+**Goal of this work:** from the lock screen to the iOS 17 **home screen** with the SEP running and **no passcode set**.
+
+## 1. Read in this order
+
+1. This file.
+2. [`77-sep-storage-plan.md`](77-sep-storage-plan.md): the design, what is built, and every research verdict (raw
+   results in [`77-research/`](77-research/)).
+3. [`76-sep-xart-plan.md`](76-sep-xart-plan.md): how the SEP was first brought up from a RAM xART (E1, step 3c), and the
+   stop rules. Section 6 = stop lines; section 9 = the 3c success.
+4. [`75-passcode-screen-plan.md`](75-passcode-screen-plan.md): the SEP-less lock-state approach, paused. Do **not**
+   resume it unless the SEP path cannot unlock, and explain why to the owner first.
+5. [`../ios17-progress-log.md`](../ios17-progress-log.md) (newest entries at the top),
+   [`../STATUS.md`](../STATUS.md), [`../WORKFLOW.md`](../WORKFLOW.md).
+
+## 2. Owner's rules (non-negotiable; ask, never assume)
+
+- **Ask before every DFU.** Only the owner puts the phone in DFU.
+- **Before each boot, check the battery and tell the owner if it is under 40%.** The phone does not charge on the iOS 17
+  boot. Take extra care with PMU, charger and battery.
+- **Nothing is written to disk1s8, xART or Preboot without the owner's typed approval for that exact write.** The real
+  xART is shared with the iOS 16 install and is **never** written.
+- **No passcode and no Touch ID enrollment in this task.** xART is rebuilt from the Dec 6 backup on every boot, so SEP
+  state a passcode creates would be lost while the keybag kept it, which could lock the Data volume out for good. This
+  waits until xART persistence is solved and the owner approves it separately.
+- **Never change device identity.** No restore, no `clean --all`.
+- **Keep the peripheral firmware updaters blocked.** Don't run yigitzra1n scripts.
+- **The cryptexd/DumpPanic hold-back waits for the owner's approval at the next `install17 patches`** (section 4, step A).
+- **Wait for an explicit OK before starting new work.** Questions or frustration are not a go; only an unambiguous yes
+  counts.
+- **Prove a test can run in that exact boot before asking for a DFU.** On iOS 17, use the launchd SSH on phone port
+  **2223**.
+- **Commits** end with only `Co-Authored-By: Claude <noreply@anthropic.com>` (no session link). Push to main. Keep
+  "iOS 17 EXPERIMENTAL" in commit titles. No tags or releases unless asked.
+- **The repo's local pre-commit hook** blocks any staged line with the owner's name, a username or a local path
+  (home-folder or temp-folder paths). Redact those; never bypass the hook.
+- **Communication.** Times go to the owner in Eastern Time, 12-hour (the phone clock is PST). Give a short status after
+  each step. Don't go silent and don't suggest stopping.
+- **Files.** Phone photos and videos stay local in `plusra1n-research`, never in git. `work/build/stock-sshrd-chain-*`
+  holds the decrypted iBEC: don't delete it.
+
+## 3. State at handoff
+
+| Item | State |
+|---|---|
+| Repo (`~/Developer/plusra1n`, origin `drift0x/plusra1n` main) | `9d289ec` + this handoff commit. SEP stage code written and tested on the Mac. |
+| **Engine copy the app and `run.sh` use** (`~/Plusra1n`) | **Not synced.** It equals main *before* `9d289ec`. The 23 files to copy are listed in step B. |
+| `boot17.STORAGE_SEP` | `None` (SEP-less, unchanged behaviour). S1 = `'sep'`, S2 = `'keybag'`. |
+| disk1s8 install (`install17-patches`, Dec 10, 9:27 PM ET) | Old launchd. Boot programs: earlyboot, noop, persona, usb, dropbear. **No plusra1n-sep or plusra1n-keybag, no sepOS/.gl copies.** Launchd cache holds back **bluetoothd, cryptexd, DumpPanic**. |
+| Kernel recorded for `n66ap-21H461` | The **E1 test kernel** (PCIe `e1`, raw `70dde81a…`), built for the RAM SEP run. The e3 storage kernel is rebuilt by `build ios17 --replace`. |
+| Phone (last known) | Left on the E1 RAM boot after plan 76 step 3c. A force reset clears it. Ask the owner; don't assume. |
+| Tests | 981 run, 1 failure, which was already failing at HEAD: `test_kernel_touch_17 … test_storage_boot_is_unchanged_unless_touch_is_set` (asserts `STORAGE_TOUCH is None`, but it has been `'t4f'` since the touch boot). |
+
+## 4. Next steps, in order (each phone step needs the owner's OK)
+
+**A. Owner decision: launchd hold-backs** for the next `install17 patches`. The code's `boot17.HOLDBACK_SERVICES` today
+is cryptexd + DumpPanic, so bluetoothd comes back. Ask about each:
+- **cryptexd and DumpPanic:** keep held back? This approval is still pending.
+- **`com.apple.mobile.obliteration`:** two skeptics said it is reachable on demand with a live SEP and needs a real
+  block.
+- **`com.apple.SepUpdateTimer`:** `seputil --daemonize-update-timer`, an hourly xpc activity.
+
+Edit `HOLDBACK_SERVICES` to match the answer, then re-run the tests.
+
+**B. Sync the engine copy (Mac).** Copy these files from `~/Developer/plusra1n` to the same paths in `~/Plusra1n`, then
+diff to confirm:
+
+```
+profiles/targets/n66ap-21H461/{devicetree-patches,storage-test-cdhashes}.json
+profiles/targets/n66map-21H461/{devicetree-patches,storage-test-cdhashes}.json
+src/plusra1n/{boot17,cli,devicetree,install17,ios17_tests,kernel_ios17,kernel_pcie_17,sshrd}.py
+tests/{test_boot17,test_touch_chestnut_17,test_kernel_h6r,test_sep_storage17}.py
+tools/ios17-boot/{plusra1n-sep,plusra1n-keybag}.c
+tools/ios17-tests/mkbstate/{mkbstate.c,build.sh,mkbstate-entitlements.plist}
+tools/xart/{plusra1n-ramdisk.c,ramdisk-iokit.h}
+```
+
+Also copy any later commits. Then run the tests there.
+
+**C. Build S1 on the Mac (no phone).**
+- Set `boot17.STORAGE_SEP = 'sep'`.
+- Run `./run.sh --target n66ap-20B82 build ios17 --replace`.
+- Confirm:
+  - the log says `e3 H6R: 2 sites, 44 pins`;
+  - the kernel receipt has `h6r.sites`;
+  - the bundle receipt has `sep_stage: 'sep'` and `h6r: true`;
+  - the devicetree list has no `NOSEP-1`;
+  - the boot-args keep `aks-endpoint=0` and end with `plusra1n-sep=1`.
+- Then run `./run.sh --target n66ap-20B82 boot ios17 --plan`.
+- If a guard refuses, fix the cause. Never loosen a guard.
+- **H6R's gates have not yet run on the real e3 storage kernel output.** They passed on `k17.raw` (stock) and on an e3
+  storage kernel (`1776fba0`) in tests and by hand, so they are expected to pass. A refusal here is the gate working:
+  read which pin moved.
+
+**D. Owner: DFU to the iOS 16 SSH ramdisk, then the disk1s8 write.**
+1. Battery check first (≥ 40%).
+2. Run `install17 check` (read-only).
+3. Ask for the typed approval for **this exact write**: `install17 patches`, typed token `INSTALL IOS17 BOOT PROGRAMS`.
+   It writes to disk1s8:
+   - the new launchd (data-protection → plusra1n-sep, keybag → plusra1n-keybag);
+   - all boot programs;
+   - the sepOS and `<UUID>.gl` copies into `/usr/local/share/plusra1n/sep` (0700/0600, hash-checked);
+   - the launchd cache with the agreed hold-backs.
+
+   Nothing goes to xART, Preboot or Data.
+4. Run `install17 check` again afterwards.
+5. Rebuild: `build ios17 --replace`.
+
+**E. Owner: DFU for the S1 storage boot.**
+1. Battery check first.
+2. Run `boot ios17` (typed confirmation `START SEP`).
+3. Watch for:
+   - `plusra1n-sep:` console lines;
+   - `SEP/OS is alive`;
+   - `Enable bypass mode … on xART@<RAM disk>`;
+   - `SEP UP`.
+4. Then run `./run.sh --target n66ap-20B82 ios17-test sep-check`. It is read-only over phone port 2223, and must report
+   `STOP-RULE ALARMS: none`.
+5. Then `ios17-test system`.
+6. Ask the owner what the screen shows.
+
+S1 still keeps `aks-endpoint=0`, so the lock state is the same as on today's boots. S1 proves only that the SEP comes up
+inside the normal boot.
+
+**F. Before S2 (keybag stage). Not done yet; each item needs its own read-only work first:**
+- **NOEFF-1 devicetree entry** in both board profiles: `/defaults` property `no-effaceable-storage` (presence-only, any
+  value), `"sep_stages": ["keybag"]`.
+- **The create step in `plusra1n-keybag.c`** (it refuses there today), per the keybag lane design (77 section 4.4):
+  - `MKBKeyBagCreateSystem(NULL, "/private/var")`;
+  - never an unlock call, never a passcode, never stock `keybagd --init`;
+  - a watchdog that treats a timeout as "outcome unknown";
+  - verification reads of lock state (a negative value is a failure; 3 = no passcode), unlocked-since-boot and
+    `systembag.kb` / `*.writing`.
+
+  It also needs a `keybag-entitlements.plist`: the current ones plus **`com.apple.keystore.device`**.
+- **usermanagerd.** Read its RegularBoot identity-load path (`0x10003a6d8` / `0x10003a8c8`) and its volume-crypto
+  imports. Add stop lines `UMD:FATAL OTI LOAD ERROR`, `UMD:REBOOTING INTO RECOVERY MODE` and `FATAL:Entering
+  RECOVERYMODE`.
+- **NVRAM watchers.** Compare `auto-boot`, `usermanagerd`, `keybagd`, `mkb-reports` and `seshat-count` before and after.
+- **Time limits plus a stackshot stop rule** around the RAM-xART steps, and an "AppleSEPManager matched" check. This is
+  the hang skeptic's deadlock risk once `aks-endpoint=0` is removed.
+- **Decide `kernel_lockstate_17` for SEP stages.** The AKS lane says remove it (it masks a real Locked result). This
+  claim was **not** skeptic-checked.
+- **Hand-check the claims no skeptic verified** (section 5).
+
+**G. Owner's task steps after that** (from the original brief):
+- **S2 boot checks:** AKS/keybag state (first unlock with no passcode), no `e00002d8`, SpringBoard's lock state, and
+  whether swipe or Home unlocks. Ask the owner what the screen shows.
+- **If it reaches the home screen:** ask the owner to record a video, and log it with photos in `docs/ios17-logs/`.
+  The media stays local in `plusra1n-research`; only the write-up goes in git.
+- **If it does not unlock:** take a stackshot, log what it waits on, and only then weigh plan 75.
+- **Once home works**, read-only checks: Settings > General > About shows 17.7.11, and which daemons still crash-loop.
+  Report them; don't fix yet.
+
+## 5. What is verified and what is not
+
+| Claim | Status |
+|---|---|
+| Boot-task order: data-protection before keybag, usermanagerd and every LaunchDaemon | PROVEN (lane plus two skeptics, from launchd code) |
+| H6R words, encoding, pins, register safety | PROVEN (lane, 2 skeptics, re-checked by hand on k17 and e3; 10 tests run the real bytes) |
+| A ram:// disk reads "external" to APFS | **SUPPORTED only.** Never captured; the first S1 boot answers it. Fail-safe: plusra1n-sep refuses, the boot goes on SEP-less. |
+| The RAM container's first open is read-write (no line 2129) | **Unproven.** Fail-safe. `sep-check` alarms on it. The fix is a second cave at `nx_rw_update`, which needs owner approval. |
+| init_data_protection exits 5 with the Preboot-lookup line on the storage boot | PROVEN statically (lane plus skeptic). Never run on the phone in this mode. |
+| `no-effaceable-storage` keeps AKS and userland off Effaceable | PROVEN for AKS, SUPPORTED for APFS (Effaceable skeptic). Userland BAG1 writers stopped only by this property plus H3. |
+| `MKBKeyBagCreateSystem(NULL, "/private/var")` = create + set_system + save, no unlock; needs `com.apple.keystore.device` | PROVEN (lane plus skeptic) |
+| The SEP reports a fresh no-passcode bag as lock state 3 / unlocked-since-boot | **SUPPORTED only.** Decided inside the SEP; the first S2 boot answers it. |
+| Remove `kernel_lockstate_17` on SEP stages | **Not skeptic-checked** (the hang skeptic was stopped early) |
+| ACM-NOWAIT safe once the SEP is up (endpoint not cached as NULL) | **Not skeptic-checked** |
+| AKS deadlock possible during RAM-xART setup without `aks-endpoint=0` | Raised by the partial hang skeptic. S1 avoids it; must be handled before S2. |
+
+## 6. Where things are
+
+**In git:**
+- the code: `src/plusra1n/`, `tools/ios17-boot/`, `tools/xart/`, `tools/ios17-tests/mkbstate/`;
+- the plans and verdicts: `docs/ios17-logs/`.
+
+**Local only:**
+
+| What | Where |
+|---|---|
+| E1 run logs: dmesg streams, `hdix-media.txt` with the 32 MiB sizes | `~/Plusra1n/work/targets/n66ap-20B82/ios17-tests/sep/ram-20261211-*` |
+| The xART backup and its pin `xart-baseline.json` | under `~/Plusra1n/work/targets/n66ap-20B82/ios17-tests/sep/` |
+| The pinned sepOS | `.../n66ap-20H392/devices/<ECID>/stock/sep-firmware.img4` (found by `boot17.sep_assets`) |
+| Research kernels: `k17.raw` (stock 21H461; H6R tests skip without it) and others | `~/Developer/plusra1n-research/ios17/` |
+| Built `mkbstate` binary (cdhash `4212481c…`, pinned in `storage-test-cdhashes.json`) | `plusra1n-research/ios17/tools/mkbstate/` |
+| Raw boot logs, photos | `plusra1n-research/ios17/…`, `f2log` |
+
+Binaries are never committed.
+
+The e3 kernel the agents read (`e3.raw`, `1776fba0`) was in a temporary scratch folder and may be gone. Rebuild a
+storage kernel with `build ios17` if one is needed.
