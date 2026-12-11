@@ -13,11 +13,15 @@ from plusra1n import ios17_tests as t
 from plusra1n.core import PortError
 
 from test_sep_backup17 import GL, NAME, UUID
-from test_sep_handshake17 import FakePhone, Harness, handshake_answers, make_project, sha
+from test_sep_handshake17 import GO_LOG, FakePhone, Harness, handshake_answers, make_project, sha
 
 E1_DT = ('P1-hold-baseband', 'P1-hold-mesa', 'NOSLEEP-1_defaults_sleep_disabled')
 INIT_OK = (0, f'seputil: Gigalocker file (/mnt7/{NAME}) exists\nseputil: Gigalocker initialization completed\n')
 MEDIA = ('    "BSD Name" = "disk0"\n    "Size" = 33554432\n    "Writable" = Yes\n')
+BYPASS = '[2.0] apfs_rawdev_create:637: disk1s1 Enable bypass mode on inode 16 on xART@disk1 as 2.0\n'
+SERVED_LOG = GO_LOG + BYPASS + ('[2.1] void AppleSEPXART::_handle_sep_driven_msg(AppleSEPXART::XARTMessage *): Fetched '
+                                'SEP-xART with CRC: 0x4704\n-----\n')
+FORMAT_LINE = '[0.5] apfs_newfs:812: disk1 formatted container (newfs) on disk image\n'
 
 
 class RamDiskState:
@@ -61,6 +65,7 @@ def ram_answers(state, **changes):
         'gigalocker-init': INIT_OK,
         'ls /dev/disk* 2>&1': state.listing,
         'grep sep-booted': '"sep-booted" = Yes\n',
+        '/mnt1/plusra1n-dmesg': '[0.4] boot line\n' + FORMAT_LINE,
     }
     answers.update(changes)
     return list(answers.items()) + handshake_answers()
@@ -107,7 +112,7 @@ class RamRunTests(unittest.TestCase):
 
     def test_happy_path_writes_only_the_ram_disk_in_order(self):
         state = RamDiskState()
-        phone = FakePhone(ram_answers(state))
+        phone = FakePhone(ram_answers(state), stream_text=FORMAT_LINE + SERVED_LOG)
         project, harness, summary = self.run_ram(phone)
         sent = phone.commands
 
@@ -128,12 +133,44 @@ class RamRunTests(unittest.TestCase):
         harness.confirm.assert_called_once()
         self.assertEqual(harness.confirm.call_args[0][1], 'LOAD SEP')
         self.assertLess(first(r'plusra1n-dmesg \| tail -300'), first('gigalocker-init'))
-        self.assertEqual(summary['verdict'], 'go')
+        self.assertEqual(summary['verdict'], 'xart-served')
+        self.assertEqual(summary['alarms'], [], 'its own RAM-disk format is not a storage alarm')
+        self.assertEqual(summary['own_format_lines'], 1)
+        self.assertTrue(summary['xart_bypass_on_ram'])
+        self.assertTrue(summary['xart_served'])
         self.assertTrue(summary['sep_booted_at_end'])
         self.assertTrue(summary['ram_gl_changed'])     # the fake pull returns other bytes
         self.assertEqual(summary['mode'], 'ram-xart')
         folder = sorted((project.work / 'ios17-tests/sep').glob('ram-*'))[-1]
-        self.assertEqual(json.loads((folder / 'summary.json').read_text())['verdict'], 'go')
+        self.assertEqual(json.loads((folder / 'summary.json').read_text())['verdict'], 'xart-served')
+        for name in ('ram-disk-check-whole', 'ram-disk-check-volume', 'ram-disk-check-before-init', 'dmesg-before-sep'):
+            self.assertTrue((folder / f'{name}.txt').is_file(), name)
+
+    def test_alive_without_bypass_line_is_not_served(self):
+        phone = FakePhone(ram_answers(RamDiskState()), stream_text=GO_LOG)
+        _, _, summary = self.run_ram(phone)
+        self.assertEqual(summary['verdict'], 'go')
+        self.assertFalse(summary['xart_bypass_on_ram'])
+
+    def test_bypass_on_another_device_is_a_stop(self):
+        other = GO_LOG + BYPASS.replace('disk1s1 Enable', 'disk0s3 Enable') + '-----\n'
+        phone = FakePhone(ram_answers(RamDiskState()), stream_text=other)
+        _, _, summary = self.run_ram(phone)
+        self.assertEqual(summary['verdict'], 'stop-bypass-not-ram')
+
+    def test_ssh_lost_after_load_without_bypass_is_not_go(self):
+        phone = FakePhone(ram_answers(RamDiskState(), **{'seputil --load': (255, '')}), stream_text=GO_LOG)
+        _, _, summary = self.run_ram(phone)
+        self.assertTrue(summary['ssh_lost'])
+        self.assertEqual(summary['verdict'], 'lost-after-load')
+
+    def test_section6_line_after_the_baseline_stops_before_the_sep(self):
+        stream = FORMAT_LINE + '[1.0] [effaceable:0] something\n-----\n'
+        phone = FakePhone(ram_answers(RamDiskState()), stream_text=stream)
+        harness = Harness(phone)
+        with harness.active(), self.assertRaisesRegex(PortError, 'effaceable'):
+            t.sep_ram(ram_project(self.root), watch_seconds=15)
+        self.assertFalse(any('seputil' in c for c in phone.commands))
 
     def test_refuses_bundle_that_renames_the_sep_node(self):
         project = ram_project(self.root, dt=E1_DT + (t.NOSEP_DT,))
@@ -208,7 +245,10 @@ class RamRunTests(unittest.TestCase):
         with self.assertRaisesRegex(PortError, 'Refused'):
             phone.out('newfs_apfs -v xART /dev/disk0 2>&1')
         for command in ('umount /mnt7', 'newfs_apfs /dev/disk1', 'mount_apfs /dev/disk1s3 /mnt7', 'cat > /mnt7/x.gl',
-                        '/usr/libexec/seputil --gigalocker-init 2>&1'):
+                        '/usr/libexec/seputil --gigalocker-init 2>&1', 'echo x >|/dev/disk0', 'echo x >&/dev/disk0',
+                        'xxd -r -p /mnt9/x /dev/disk0', 'sed -i "" s/a/b/ /mnt7/X.gl', 'tar -xf /mnt9/x -C /',
+                        'gunzip /mnt9/x.gz', '/System/Library/Filesystems/apfs.fs/apfs.util -s /dev/disk1s1',
+                        '/usr/bin/img4 -i /mnt9/x -o /dev/disk0'):
             with self.assertRaisesRegex(PortError, 'Refused'):
                 phone.out(command)
 

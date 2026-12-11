@@ -1000,7 +1000,7 @@ def held_checks(phone, note, name='effaceable-nvram'):
             'boot); stopped.')
 
 
-def ram_disk_check(phone, device: str, note, whole=False):
+def ram_disk_check(phone, device: str, note, whole=False, name='ram-disk-check'):
     """Owner rule for any SEP step that can write: `device` must be a volume of the RAM disk image (an IOHDIXController
     descendant) and every /dev/disk* node on the phone must belong to that image. On E1 no storage node exists, so the
     image itself becomes disk0 (2026-12-06 B-hdik.txt): the proof is membership in the disk-image tree, not the number.
@@ -1009,7 +1009,7 @@ def ram_disk_check(phone, device: str, note, whole=False):
             f'{device!r} is not a {"node" if whole else "volume node"} of the RAM image; stopped.')
     text = phone.out('ls /dev/disk* 2>&1; echo HDIX_BEGIN; ioreg -r -c IOHDIXController -l -w0 | grep "BSD Name"; '
                      'echo HDIX_END; ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3', 60)
-    note('ram-disk-check', text)
+    note(name, text)
     nodes_part, _, rest = text.partition('HDIX_BEGIN')
     image_part, _, nvme_part = rest.partition('HDIX_END')
     image = set(re.findall(r'"BSD Name" = "(disk\d+(?:s\d+)*)"', image_part))
@@ -1195,16 +1195,23 @@ def interrupted_after_load(summary: dict):
             'error')
 
 
-def live_stop(stream):
+def live_stop(stream, ignore=frozenset(), extra=None, baseline=frozenset()):
     """SEP_TEST_PLAN.md "stop at once" (abort rules): the first alarm (oblit-inprogress, NVMe / NAND / Effaceable,
-    firmware update, format) or no-go line already in the live kernel log, or None."""
+    firmware update, format) or no-go line already in the live kernel log, or None. Lines in `ignore` are skipped (sep-ram:
+    its own RAM-disk format lines from before the SEP steps); `extra` is a further alarm pattern checked only on lines
+    that are not in `baseline` (the kernel log as it was just before the stream started)."""
     if stream is None:
         return None
-    live = classify_sep_log('\n'.join(stream.lines()))
+    lines = [l for l in stream.lines() if l not in ignore]
+    live = classify_sep_log('\n'.join(lines))
     if live['alarms']:
         return 'alarm line: ' + live['alarms'][0]
     if live['no_go']:
         return 'no-go line: ' + live['evidence'][live['no_go'][0]][0]
+    if extra:
+        for line in lines:
+            if line not in baseline and re.search(extra, line):
+                return 'alarm line: ' + line.strip()[:240]
     return None
 
 
@@ -1251,7 +1258,7 @@ def loaded(phone, stream, summary: dict, note, load_timeout: int):
     note('dmesg-after-load', phone.out('/mnt1/plusra1n-dmesg', 15))
 
 
-def watch_sep(phone, stream, watch_seconds: int, poll: str, summary: dict) -> list:
+def watch_sep(phone, stream, watch_seconds: int, poll: str, summary: dict, **stop_rules) -> list:
     """Poll every 5 s for `watch_seconds`. Ends at once on: an alarm or no-go line in the live log (summary live_stop),
     two polls in a row with no answer, or the live-log ssh ending with the phone not answering `echo ok` (ssh_lost)."""
     watch, misses, stream_checked = [], 0, False
@@ -1267,7 +1274,7 @@ def watch_sep(phone, stream, watch_seconds: int, poll: str, summary: dict) -> li
         misses = misses + 1 if phone_gone(rc) else 0
         watch.append(f'+{second}s ' + (' '.join(state.split()) or f'(no answer, rc {rc})'))
         say(watch[-1])
-        stop = live_stop(stream)
+        stop = live_stop(stream, **stop_rules)
         if stop:
             summary['live_stop'] = stop
             say(f'STOP: {stop}. Photograph the screen, then force reset now (Side + Home ~10 s).', 'error')
@@ -1296,6 +1303,12 @@ HANDSHAKE_FORBIDDEN = (
     (r'\bmkdir\b(?!\s+-p\s+/mnt[19]\s*(?:;|&&|\|\||$))', 'mkdir other than /mnt1 or /mnt9'),
     (r'\bcp\b(?!\s+/usr/local/bin/plusra1n-dmesg\s+/mnt1/\s*(?:;|&&|\|\||$))', 'cp other than plusra1n-dmesg into /mnt1'),
     (r'\bchmod\b(?!\s+755\s+/mnt1/plusra1n-dmesg\s*(?:;|&&|\|\||$))', 'chmod other than /mnt1/plusra1n-dmesg'),
+    (r'(?:^|[\s;|&(`/])(?:xxd|tar|gzip|gunzip|split|cpio|pax|ditto|install|mknod|truncate|mkfile|nano|rnano|vi|scp|sftp|wget|'
+     r'apfs_deletefs|apfs_hfs_convert|snaputil|asr|img4|img4tool|ldid2?|sqlite3|plconvert|trollstoreinstaller|'
+     r'restored_update|xargs|find)(?=$|[\s;|&)])', 'a tool that can write files'),
+    (r'\bsed\b[^|;&]*\s-i', 'sed -i'),
+    (r'apfs\.util(?!\s+-p\s)', 'apfs.util other than -p'),
+    (r'>\|', 'a >| redirect'),
 )
 
 
@@ -1309,7 +1322,11 @@ def handshake_refusal(command: str):
         flags = re.findall(r'(?:^|\s)-(\w+)', segment[len('ioreg'):])
         if any('l' in f for f in flags) and not (any('r' in f for f in flags) and re.search(r'\s-[cn]\s', segment)):
             return 'an ioreg -l dump (only -r with -c or -n may show properties)'
-    for target in re.findall(r'>{1,2}\s*([^\s;|&)]*)', command):
+    for dup, target in re.findall(r'>{1,2}(&?)\s*([^\s;|&)<>]*)', command):
+        if dup:
+            if not re.fullmatch(r'\d+|-', target):
+                return f'a >& redirect to {target or "?"}'
+            continue
         if '..' in target or not (target == '' or target.startswith(('/mnt1/', '/mnt9/')) or target == '/dev/null'):
             return f'a redirect to {target}'
     return None
@@ -1475,6 +1492,16 @@ RAM_XART_BYTES = RAM_XART_SECTORS * 512
 RAM_XART_ATTACH = f'hdik -nomount ram://{RAM_XART_SECTORS} 2>&1; echo HDIK_END; ls /dev/disk* 2>&1'
 GL_INIT = '/usr/libexec/seputil --gigalocker-init 2>&1'
 UF_COMPRESSED = 0x20
+# Plan 76 section 6 stop lines for the SEP steps (checked live on kernel lines that are new since the SEP baseline).
+RAM_ALARMS = (r'System Policy: .*deny.*(?:/mnt7|/private/xarts|/dev/r?disk|mount|seputil)|\[effaceable:|D-key effaceable|'
+              r'Initialize effacable d_key|wipe effaceable|effacement notification|FATAL KEYBAG|REBOOTING INTO RECOVERY|'
+              r'EFFACEABLE ROLL|storeBlastableBytes|effaceBlastableBytes|mobile_obliterator|hibernate-lock.*r/o|'
+              r'AppleSEPManagerARM\.cpp:(?:3600|3607|3622|3786)|commitEpochs|bncn_generate|Failed to initialize Gigalocker')
+# The only proof that the kernel opened the RAM gigalocker (plan 76 section 1; iOS 16: "apfs_rawdev_create:637: disk1s3
+# Enable bypass mode on inode 16 on xART@disk1 as 2.0").
+XART_BYPASS = r'apfs_rawdev_create:\d+: (disk\d+s\d+) Enable bypass mode on inode (\d+) on (\S+)@(disk\d+)'
+XART_SERVED = r'AppleSEPXART::_handle_sep_driven_msg.*(?:Fetched (?:SEP|USER)-xART|Saving|Replied to xART app)'
+GL_ERRNO = '0x1e read-only mount, 0x19 not APFS, 0x10 clone or busy, 0x16 size or type'
 
 
 def ram_gl_source(project: Project) -> tuple:
@@ -1562,6 +1589,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
     say(f'E1 bundle checked (kernel {E1_LINK_RAW}…, SEP node not renamed); sepOS {sep_sha[:12]}… ({origin}); gigalocker '
         f'{gl_sha[:12]}… from {gl_file.parent.name}.', 'success')
     stream, watch, after_sha = None, [], None
+    baseline, own_format, xart_volume = frozenset(), frozenset(), None
     try:
         with connect(project, port, clear_leftover=False):
             phone = RamXartPhone(Phone(project, port))
@@ -1592,7 +1620,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                 require(len(nodes) == 1 and re.fullmatch(r'disk\d+', nodes[0]),
                         f'hdik did not give exactly one new whole disk ({attached.strip()[-200:]}); stopped.')
                 disk = '/dev/' + nodes[0]
-                ram_disk_check(phone, disk, note, whole=True)
+                ram_disk_check(phone, disk, note, whole=True, name='ram-disk-check-whole')
                 media = hdix_media(phone, note)
                 require(media.get(nodes[0]) == (RAM_XART_BYTES, True),
                         f'{disk} is not the 32 MiB writable RAM disk ({media.get(nodes[0])}); stopped.')
@@ -1607,7 +1635,8 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                 note('volumes', volumes)
                 xart = [l.split()[0] for l in volumes.splitlines() if l.strip().endswith(' xART')]
                 require(len(xart) == 1, f'Expected one xART volume on the RAM disk, found {len(xart)}; stopped.')
-                ram_disk_check(phone, xart[0], note)
+                xart_volume = xart[0]
+                ram_disk_check(phone, xart[0], note, name='ram-disk-check-volume')
                 # First and only mount: read-write at /mnt7.
                 mount = f'mount_apfs {xart[0]} /mnt7 2>&1; mount | grep " on /mnt7 "'
                 phone.allow(mount)
@@ -1630,6 +1659,15 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                 require(got == gl_sha and len(fields) >= 5 and fields[0] == str(GL_SIZE)
                         and fields[1] == str(GL_SIZE // 512) and not int(fields[2]) & UF_COMPRESSED and fields[3] == '0',
                         f'The RAM gigalocker is not a plain byte copy ({got[:12]}…, {" ".join(fields[:5])}); stopped.')
+                # Kernel log as it is now: the format and mount lines in it are this run's own (only the RAM disk exists),
+                # so they are not storage alarms; the section 6 stop lines are checked on newer lines only.
+                before_sep = phone.out('/mnt1/plusra1n-dmesg', 60)
+                note('dmesg-before-sep', before_sep)
+                baseline = frozenset(before_sep.splitlines())
+                own_format = frozenset(l for l in baseline if re.search(r'newfs|fsck_apfs', l)
+                                       and not re.search(r'oblit|NVMe|NAND|Effaceable|nvmefwupdater', l))
+                stop_rules = {'ignore': own_format, 'extra': RAM_ALARMS, 'baseline': baseline}
+                summary['own_format_lines'] = len(own_format)
                 stream = DmesgStream(phone, folder / 'dmesg-stream.raw')
                 stream.start()
                 print_owner_rules()
@@ -1637,7 +1675,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                                'read-write at /mnt7 with a verified byte copy of the gigalocker; live kernel log running. '
                                'Next: "seputil --gigalocker-init", then load the phone\'s own Secure Enclave software '
                                '(RAM only). A hang or panic needs a force reset; a DFU restore is the worst case.', 'LOAD SEP')
-                ram_disk_check(phone, xart[0], note)
+                ram_disk_check(phone, xart[0], note, name='ram-disk-check-before-init')
                 held_checks(phone, note, 'effaceable-nvram-before-init')
                 now = phone.out('mount | grep -E " on /mnt[79] "', 30)
                 note('mounts-before-init', now)
@@ -1645,7 +1683,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                 require(len(now7) == 1 and now7[0][0] == xart[0] and 'read-only' not in now7[0][1],
                         f'/mnt7 is no longer the read-write RAM xART volume ({now.strip()}); stopped.')
                 require(re.search(r' on /mnt9 \(tmpfs', now), '/mnt9 is no longer a RAM tmpfs; stopped.')
-                early = live_stop(stream)
+                early = live_stop(stream, **stop_rules)
                 require(not early, f'The live kernel log shows {early}; stopped before the Secure Enclave.')
                 summary['load_attempted'] = True
                 phone.allow(GL_INIT)
@@ -1660,7 +1698,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
                             'Photograph the screen, then force reset (Side + Home ~10 s).')
                     loaded(phone, stream, summary, note, load_timeout)
                 if not summary['ssh_lost']:
-                    watch = watch_sep(phone, stream, watch_seconds, SEP_POLL, summary)
+                    watch = watch_sep(phone, stream, watch_seconds, SEP_POLL, summary, **stop_rules)
                 note('watch', '\n'.join(watch))
                 if not summary['ssh_lost'] and not summary.get('live_stop'):
                     note('drivers', phone.out('for c in AppleSEPManager AppleSEPKeyStore AppleSEPXART '
@@ -1684,16 +1722,40 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
     finally:
         stream_text = (folder / 'dmesg-stream.txt').read_text() if (folder / 'dmesg-stream.txt').is_file() else ''
         summary.update(classify_sep_log(stream_text + '\n' + '\n'.join(log)))
+        # Alarms and proof come from kernel text only (the stream and the dmesg snapshots), never from command notes.
+        kernel = [l for l in (stream_text + '\n' + '\n'.join(
+            (folder / f'{n}.txt').read_text() for n in ('dmesg-after-load', 'dmesg-after-watch')
+            if (folder / f'{n}.txt').is_file())).splitlines() if l.strip() and l not in own_format]
+        summary['alarms'] = classify_sep_log('\n'.join(kernel))['alarms'] + [
+            l.strip()[:240] for l in kernel if l not in baseline and re.search(RAM_ALARMS, l)][:5]
+        bypass = [m for m in (re.search(XART_BYPASS, l) for l in kernel) if m]
+        summary['xart_bypass'] = [m.group(0) for m in bypass][:3]
+        summary['xart_bypass_on_ram'] = bool(bypass and xart_volume) and all(
+            m.group(1) == xart_volume[len('/dev/'):] and m.group(3) == 'xART' for m in bypass)
+        summary['xart_served'] = [l.strip()[:200] for l in kernel if re.search(XART_SERVED, l)][:8]
         summary.update(sep_booted_at_end=any('= Yes' in line for line in watch[-3:]), watch=watch[-5:],
                        ram_gl_changed=(after_sha != gl_sha) if after_sha else None)
+        if summary['xart_bypass'] and not summary['xart_bypass_on_ram']:
+            summary['verdict'] = 'stop-bypass-not-ram'
+        elif summary.get('load_attempted') and summary['ssh_lost'] and not summary['xart_bypass']:
+            summary['verdict'] = 'lost-after-load'
+        elif summary['verdict'] == 'go' and summary['sep_booted_at_end'] and summary['xart_bypass_on_ram']:
+            summary['verdict'] = 'xart-served'
         (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     booted, changed = summary['sep_booted_at_end'], summary['ram_gl_changed']
-    say(f'RAM-xART SEP run: verdict {summary["verdict"].upper()}; sep-booted {"Yes" if booted else "No"} at the end'
-        + ('; gigalocker panic line seen' if summary['gigalocker_panic'] else '')
+    served = summary['verdict'] == 'xart-served'
+    say(f'RAM-xART SEP run: verdict {summary["verdict"].upper()}; sep-booted {"Yes" if booted else "No"} at the end; '
+        + (f'the kernel opened the RAM gigalocker (bypass line on {xart_volume})' if summary['xart_bypass_on_ram']
+           else 'NO bypass line on the RAM disk: the gigalocker is not proven open')
         + ('; SSH was lost' if summary['ssh_lost'] else '')
         + (f'; stopped on {summary["live_stop"]}' if summary.get('live_stop') else '')
         + '; the RAM gigalocker was ' + {True: 'changed by the SEP', False: 'not changed', None: 'not read back'}[changed]
-        + f'. Logs: {folder}', 'success' if booted else 'warning')
+        + f'. Logs: {folder}', 'success' if served else 'warning')
+    if summary['verdict'] == 'lost-after-load':
+        say('SSH was lost after the load with no bypass line: read the panic screen. If it says "Failed to initialize '
+            f'Gigalocker ... ret 0x..", the errno is one of: {GL_ERRNO}. Photograph it.', 'error')
+    if summary['verdict'] == 'stop-bypass-not-ram':
+        say('STOP: the bypass line names something other than the RAM xART volume: ' + summary['xart_bypass'][0], 'error')
     if summary['alarms']:
         say('ALARM lines in the kernel log (storage / obliteration): ' + ' | '.join(summary['alarms']), 'error')
     say('Now: photograph the screen if it shows a panic. The phone stays on this boot until you force reset (Side + Home '
