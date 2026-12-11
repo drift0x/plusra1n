@@ -342,11 +342,18 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Boot 72 (912 MHz): 0.91 GHz measured; "way smoother": events delivered almost one at a time (median 12 ms), hitches up
   to about 1 s remain. −323 to −531 mA, under 29.5 °C, no stop rule fired. The bundle stays at 912 (`49f7feb`).
 
+## 2026-12-10 — 73: daemon hold-back (disk1s8 launchd cache)
+- bluetoothd, cryptexd, DumpPanic set Disabled (owner's typed "yes, write"). All three gone, nothing crash-loops, but
+  audiomxd's Bluetooth audio plugin then spins (27 % CPU) and launchd serves it (50 %): worse than boot 72.
+- Code now holds back cryptexd and DumpPanic only; the phone still has the bluetoothd hold-back until the next
+  `install17 patches`. 74-holdback-boot.md.
+
 ## Where it stands (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
-- Next: hold back the crash-looping daemons (bluetoothd, cryptexd, DumpPanic) to free CPU (disk1s8 write, owner's typed
-  "yes, write"); `hidwatch` v2; later the second core and AppleS8000CLPC.
+- Pending on the phone: re-run `install17 patches` (bluetoothd back) at the next ramdisk visit.
+- Next: the passcode screen (read-only investigation of SpringBoard's lock-state checks first); later `hidwatch` v2,
+  the second core and AppleS8000CLPC.
 - Open: no passcode keypad (no SEP), the remaining input hitches, charging on iOS 17.
 
 ---

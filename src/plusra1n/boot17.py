@@ -195,10 +195,9 @@ HOLDBACK_SERVICES = (
     # Jobs set Disabled in the edited launchd service cache that install17 patches builds from the phone's own
     # launchd.plist(.orig); its cdhash goes into the storage-boot trust cache. Undo: empty this tuple, run install17
     # patches again, rebuild the storage boot (never copy launchd.plist.orig back by hand: that drops dropbear-svc).
-    # 2026-12-10 (hold-back review, 72-cpu912-boot.md): three daemons that only crash-loop on this SEP-less boot.
-    # bluetoothd: exits every ~10 s with a stackshot report (~430 KB each into the RAM /private/var); Bluetooth needs
-    #   the keybag and never works here. Eight clients already wait on it; with it held back their lookups fail at once.
-    '/System/Library/LaunchDaemons/com.apple.bluetoothd.plist',
+    # 2026-12-10 (hold-back review, 72-cpu912-boot.md): daemons that only crash-loop on this SEP-less boot.
+    # NOT bluetoothd: held back on boot 73 (74-holdback-boot.md), audiomxd's BTAudioHALPlugin then spun on the missing
+    #   service (27 % CPU) and launchd answered its lookups (50 %): far worse than bluetoothd's own crash loop.
     # cryptexd: SIGSEGV in img4_chip_select_personalized_ap before it creates its listener, so it has never answered
     #   anyone on this boot; the OS and App cryptexes are already unpacked on disk1s8 (install17 cryptex).
     '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',

@@ -70,9 +70,10 @@ class DropbearServiceJobTests(unittest.TestCase):
     def test_extra_daemons_is_the_dropbear_job_only(self):
         self.assertEqual(boot17.EXTRA_DAEMONS, {JOB_PATH: boot17.dropbear_service_job()})
 
-    def test_holdback_is_the_three_crash_looping_daemons(self):
+    def test_holdback_is_cryptexd_and_dumppanic_never_bluetoothd(self):
+        # 74-holdback-boot.md: without bluetoothd, audiomxd's BTAudioHALPlugin spins and launchd serves its lookups.
+        self.assertNotIn('/System/Library/LaunchDaemons/com.apple.bluetoothd.plist', boot17.HOLDBACK_SERVICES)
         self.assertEqual(boot17.HOLDBACK_SERVICES, (
-            '/System/Library/LaunchDaemons/com.apple.bluetoothd.plist',
             '/System/Library/LaunchDaemons/com.apple.security.cryptexd.plist',
             '/System/Library/LaunchDaemons/com.apple.DumpPanic.plist'))
         for critical in ('backboardd', 'SpringBoard', 'cfprefsd', 'launchd', 'logd', 'osanalyticshelper', 'ReportCrash',
@@ -269,7 +270,7 @@ class InstallPatchesTests(unittest.TestCase):
         self.assertEqual(calls, [(boot17.HOLDBACK_SERVICES, boot17.EXTRA_DAEMONS)])
         self.assertEqual(record['launchd_cache_holdback'], list(boot17.HOLDBACK_SERVICES))
         message, _ = confirm.call_args.args
-        for label in ('com.apple.bluetoothd', 'com.apple.security.cryptexd', 'com.apple.DumpPanic'):
+        for label in ('com.apple.security.cryptexd', 'com.apple.DumpPanic'):
             self.assertIn(label, message)
 
     def test_no_extra_job_restores_the_stock_cache(self):

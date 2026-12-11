@@ -62,3 +62,8 @@ crash counts missed `*.000.ips` files: DumpPanic 2 (not none), bluetoothd 33 (fi
 - Spindumps at about 120 s and later (over 400 s); `/private/var` free space over time.
 - `hidwatch 60` during drags, announced to the owner before it starts. Boot 72: 699 events, 72 gaps over 40 ms,
   longest 1.05 s.
+
+## Result (boot 73, 74-holdback-boot.md)
+
+bluetoothd held back made the CPU worse (audiomxd BTAudioHALPlugin spinning, launchd answering it: about 77 %). The
+list is now cryptexd and DumpPanic only; the phone gets it on the next `install17 patches`.
