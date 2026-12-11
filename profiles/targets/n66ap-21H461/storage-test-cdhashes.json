@@ -25,6 +25,12 @@
       "cdhash": "93435078f0cf298484667bd48458664efc3e2572",
       "sha256": "b20e85e36b97db7060b7ff0db81e4bb8df393aaece23ec4da9420095c0bf0981",
       "enabled": true
+    },
+    {
+      "id": "sep-test: acmprobe, read-only ACM probe (ping, get-environment-variable 0..47, one context create deleted at once) via iOS 17 LocalAuthentication (2026-12-11, 78-baseband-plan.md section 15; tools/ios17-tests/acmprobe)",
+      "cdhash": "40c0cfb33bac9a18a3b036dda0ff39c5e1e851f1",
+      "sha256": "089f6320250cfe44ff58b975de4b59bc3fadd2986d452d487f2fe97da3921a24",
+      "enabled": true
     }
   ]
 }

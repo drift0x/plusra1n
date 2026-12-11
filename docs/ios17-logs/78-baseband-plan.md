@@ -543,3 +543,37 @@ needed** (the install from 4:30 PM is unchanged).
   kext / libACM sends them (request header or payload layout). Activation not retried (it would fail the same way).
 - **Next (owner OK, Mac only):** compare how the 20H392 and 21H461 kexts build req=4 commands (header, version fields,
   per-command payloads for 25 / 36 / 51) and whether the difference sits in the kernel or in iOS 17's userland.
+
+## 15. The refusal is not in the kernel's requests; ACM probe built (2026-12-11, Mac only, owner OK)
+
+Read-only comparison of AppleSEPCredentialManager in 20H392 (iOS 16.7, S8000 kernel: built with the sepOS the phone
+runs) and 21H461 (~6:05-6:40 PM ET):
+- **-3 = `kACMErrorBadParameter`** (`cmn w0, #3` before the `err != kACMErrorBadParameter` assert).
+- **Command numbers unchanged:** every LibCall command both kexts share has the same ID (ContextCreate 36,
+  GetEnvironmentVariable 25, KernelControl 26, ContextCreateWithExternalForm 37, ...). iOS 17's new commands (14, 50,
+  1024) take new numbers; nothing is shifted.
+- **Requests built identically:** the 28-byte request header and its send (`_performCommand`: `0x001c0001`, sequence
+  counter, `req=4`), command 25's payload (AMFI asks for variable 37 in both), `LibCall_ACMContextCreate` (identical
+  apart from addresses: cmd 36, `ACMHandleWithPayload` 20/50, 21-byte reply; LibCall.c is shared with userland), and
+  the two 16 KB shared buffers set up in `getSEPEndpoint`. sendSEPCommand differs mostly by register allocation (not
+  read word by word).
+- **Reading:** the iOS 16.7 sepOS calls requests "bad" that are built as on iOS 16.7, so the cause is more likely the
+  SEP side's state on our boot or how the request bytes reach it. A pattern that fits (not proven): the only command that
+  works is the 8-byte init, which can ride inside the mailbox message; everything that goes through the shared buffer
+  fails. Command 25's -3 may also be normal when the variable was never set.
+
+**ACM probe (built, pinned, not run; owner OK):** `tools/ios17-tests/acmprobe` (cdhash `40c0cfb3…`, links libSystem
+only; entitlements: platform-application, container-required false, `com.apple.private.applecredentialmanager.allow`).
+Through iOS 17's own LocalAuthentication (dlopen; signatures read from the macOS exports of the same code; all four
+names present in the iOS 17 shared cache, checked by streaming the cryptex): `ACMPing()` (cmd 29),
+`ACMGetEnvironmentVariable` for 0..47 (reads), one `ACMContextCreate` (cmd 36) deleted at once with
+`ACMContextDelete(ctx, true)`. Never set, control, TRM, SEP-control or credential commands. Run by
+`ios17-test acm-probe` (launchd SSH port 2223, copied into the RAM /private/var, hash-checked, kernel ACM lines saved).
+Pinned in `storage-test-cdhashes.json` (both boards); bundle rebuilt: kernel still `a474a3a3440c…`, trust cache
+2601 -> 2602. No disk1s8 write.
+
+**How to read it:** ping -3 -> every normal command is refused whatever it says (path or SEP state, e.g. the shared
+buffer); ping OK but create -3 -> specific to context create; some variables OK -> -3 is per parameter; create OK ->
+retry activation.
+
+**Next (each with the owner's OK):** battery over port 2223, owner DFU, boot (same five tokens), sep-check, acm-probe.

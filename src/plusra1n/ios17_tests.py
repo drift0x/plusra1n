@@ -2170,6 +2170,61 @@ def sep_check(project: Project, port=2224):
     return found
 
 
+ACMPROBE_COPY = '/private/var/plusra1n-acmprobe'   # RAM_TMP (the earlyboot tmpfs)
+ACM_KERNEL = re.compile(r'SEP cmd\(|handleSEPMessage|AppleCredentialManagerUserClient|SEPEndpoint enabled|'
+                        r'SEP/OS is alive|ACMContextCreate')
+
+
+def acmprobe_binary(project: Project) -> Path:
+    """The pinned acmprobe build (private research folder or tools/ios17-tests/acmprobe), checked against the trust
+    profile; None when it is missing or not trusted by this boot."""
+    programs = storage_test_programs(project)
+    for candidate in (RESEARCH / 'tools/acmprobe/acmprobe', project.root / 'tools/ios17-tests/acmprobe/acmprobe'):
+        if candidate.is_file() and cdhash_of(candidate) in programs:
+            return candidate
+    return None
+
+
+def acm_probe(project: Project, port=2224):
+    """78-baseband-plan.md section 15: after a SEP-stage storage boot, ask the SEP's credential manager the simplest
+    questions (ping, get-environment-variable 0..47, one context create that is deleted at once) through iOS 17's own
+    LocalAuthentication, then read the kernel's ACM lines. Uses the launchd SSH (phone port 2223). Its only writes are
+    the probe and the kernel-log helper, copied into the RAM /private/var (refused unless /private/var is the tmpfs)."""
+    probe = acmprobe_binary(project)
+    require(probe is not None, 'acmprobe is missing or not a test program this boot trusts (storage-test-cdhashes.json). '
+            'Build tools/ios17-tests/acmprobe, enable its pin and rebuild the boot (build ios17 --replace) first.')
+    saved = {}
+    with connect(project, port, remote_port=LAUNCHD_SSH):
+        phone = Phone(project, port)
+        for _ in range(12):
+            rc, text = phone.sh('uname -r', 20)
+            if rc == 0 and text.strip():
+                break
+            time.sleep(5)
+        require(rc == 0 and text.strip().split('.')[0] == '23',
+                'The phone did not answer as iOS 17 on its launchd SSH (port 2223).')
+        mounts = phone.out('/sbin/mount', 20)
+        require(re.search(r' on /private/var \((tmpfs|mount_tmpfs)', mounts),
+                '/private/var is not the RAM tmpfs on this boot; refusing to copy anything.')
+        phone.push(probe, f'cat > {ACMPROBE_COPY} && chmod 755 {ACMPROBE_COPY}')
+        require(phone.remote_sha256(ACMPROBE_COPY) == sha256(probe), 'The acmprobe copy on the phone differs.')
+        saved['acmprobe'] = phone.out(f'{ACMPROBE_COPY} 2>&1', 180)
+        from .phone_console import helper_binary
+        helper = RAM_TMP + '/plusra1n-check-dmesg'
+        phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
+        saved['kernel-log'] = phone.out(f'{helper} 2>/dev/null', 60)
+    acm_lines = [l.strip()[:220] for l in saved['kernel-log'].splitlines() if ACM_KERNEL.search(l)]
+    summary = [l for l in saved['acmprobe'].splitlines() if not l.startswith('ACMGetEnvironmentVariable(')]
+    report = ['acmprobe said:'] + ['  ' + l[:220] for l in summary if l.strip()]
+    report += ['Kernel ACM lines (last 40):'] + ['  ' + l for l in acm_lines[-40:]]
+    text = '\n'.join(report)
+    path = save_run(project, 'acm-probe', text + ''.join(f'\n\n--- {k} ---\n{v}' for k, v in saved.items()))
+    for line in report:
+        say(line, 'info')
+    say(f'ACM probe saved: {path}', 'success')
+    return saved
+
+
 # -------------------------------------------------------------------------------------------------------- system check
 
 LAUNCHD_LOGS = '/private/var/log/com.apple.xpc.launchd/launchd.log*'
