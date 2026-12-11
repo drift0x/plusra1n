@@ -396,3 +396,22 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   sep-check on a modem boot reads that folder and `log-bb-live-stats.txt`, alarm if `bbticket.der` is missing. Tests: 1063,
   only the known STORAGE_TOUCH failure. Not on the phone yet (typed token `INSTALL MODEM FIRMWARE`).
 
+## 11. Modem boot with the firmware installed (2026-12-11, owner OK at each step)
+
+- **2:00 PM ET:** typed `install17 baseband-fw` (11 files at `/usr/local/standalone/firmware/Baseband/Mav13`, root
+  0644/0755); check OK; xid 3484 -> 3485, baseline 3485 (`0dd0739`). First boot attempt 2:02 PM refused at the device
+  check (phone in Recovery, not DFU; my watcher matched the ECID only): nothing sent. Watcher now requires `MODE: DFU`.
+- **2:03 PM boot:** sep-check STOP-RULE ALARMS none, xid 3485; CommCenter stable (0 crash reports), abm-helper running,
+  the firmware folder present and readable. Still `modem boot up failure [Baseband Firmware Path Not Found]`.
+- Logs (copied read-only, plusra1n-research `2026-12-11-s2-modem3/`), verbatim:
+  `[abm:boot.mod] #I boot state changing Not Booted -> Booting`
+  `(libTelephonyCapabilities) FW path "/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/standalone/firmware/Baseband/Mav13" does not exist (did you remember to enable update baseband?)`
+  `(libBasebandManager) Failed to find the firmware in "<private>"` / `Failed on preparation for booting!`
+- So `capabilities::radio::firmwarePrefix()` prepends `/private/preboot/<iOS 17 boot-manifest hash>` (the same hash
+  plusra1n-sep's init_data_protection uses). Preboot is never mounted on our boots, so `/private/preboot` is the
+  system volume's own empty mount-point folder.
+- **Fix (proposed, not built):** put the same 11 pinned files at that exact path on disk1s8, inside the unmounted
+  `/private/preboot` folder (`D21E5FAD…/usr/local/standalone/firmware/Baseband/Mav13`), and take them away from
+  `/usr/local/standalone` (nothing there uses it). Real Preboot (disk1s6) is never written; `usr/standalone` (sep's
+  path) is not created there.
+
