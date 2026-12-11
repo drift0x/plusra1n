@@ -501,6 +501,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   none. The system's ACM traffic repeats the 5:54 PM boot (init accepted; 25 / 36 / 51 refused with -3).
 - `acm-probe`: every call returned 0xE00002E2; the kernel refused the user-client open (`failed MACF`), so no command
   reached the SEP. Next (Mac only): the entitlements the system's own ACM clients carry. Details: 78 section 16.
+- Re-signed the probe with `com.apple.security.iokit-user-client-class = [AppleCredentialManagerUserClient]` (what
+  unsandboxed daemons use; coreauthd has the sandbox-exception form); cdhash `6359cf3d…`, bundle rebuilt, kernel
+  unchanged. Not run yet.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It

@@ -144,9 +144,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   traffic repeats 5:54 PM (init OK; 25 / 36 / 51 -3). `acm-probe`: every call 0xE00002E2, kernel `IOUC
   AppleCredentialManagerUserClient failed MACF` (70x): the probe never reached the SEP.
   **Phone last known: on this 6:21 PM boot; 67 % and not charging at 6:16 PM.**
-- **Next (Mac only, owner OK given ~6:25 PM):** read mobileactivationd's and coreauthd's entitlements from the iOS 17
-  system image (attach read-only, detach afterwards: a leftover root.dmg attach blocks installs), re-sign the probe with
-  what lets them open the user client, rebuild the trust cache. Then (owner OK) battery over port 2223 (`/usr/sbin/ioreg
+- **Entitlement fix done (~6:27-6:35 PM ET, Mac only, owner OK; 78 section 16):** the probe now also carries
+  `com.apple.security.iokit-user-client-class = [AppleCredentialManagerUserClient]`; cdhash `6359cf3d…`, pin updated,
+  bundle rebuilt (kernel `a474a3a3440c…` unchanged, trust cache 2602). root.dmg detached.
+- **Next (each with the owner's OK):** battery over port 2223 (`/usr/sbin/ioreg
   -w0 -l`, grep CurrentCapacity; no sort/uniq on the phone), owner DFU, `boot ios17` (tokens `BOOT IOS17`, `SEP KEYBAG`,
   `START MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, `ios17-test acm-probe`. Separate, later: MobileGestalt reads no
   IMEI from CommCenter (78 section 12).

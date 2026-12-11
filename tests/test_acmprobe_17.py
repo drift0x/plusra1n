@@ -28,10 +28,11 @@ class SourceSafetyTests(unittest.TestCase):
     def test_reads_only_variables_0_to_47(self):
         self.assertIn('for (uint32_t var = 0; var < 48; var++)', self.code)
 
-    def test_entitlements_are_exactly_the_base_three(self):
+    def test_entitlements_are_exactly_the_reviewed_four(self):
         ents = plistlib.loads((TOOL / 'acmprobe-entitlements.plist').read_bytes())
         self.assertEqual(ents, {'platform-application': True, 'com.apple.private.security.container-required': False,
-                                'com.apple.private.applecredentialmanager.allow': True})
+                                'com.apple.private.applecredentialmanager.allow': True,
+                                'com.apple.security.iokit-user-client-class': ['AppleCredentialManagerUserClient']})
 
 
 class WiringTests(unittest.TestCase):

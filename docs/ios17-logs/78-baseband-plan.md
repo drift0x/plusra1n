@@ -594,3 +594,11 @@ retry activation.
 - **Next (owner OK, Mac only):** read the entitlements of the system's own ACM clients (mobileactivationd, coreauthd)
   from the iOS 17 system image, attached read-only and detached afterwards; re-sign the probe with what lets them open
   the user client; rebuild the trust cache. Another boot only with the owner's OK.
+
+**Entitlement check and re-sign (~6:27-6:35 PM ET, Mac only, owner OK):** iOS 17 root image attached read-only, then
+detached. coreauthd (sandboxed) carries `com.apple.security.exception.iokit-user-client-class = [AppleCredentialManagerUserClient,
+AppleKeyStoreUserClient]` next to `applecredentialmanager.allow`; unsandboxed daemons (keybagd) use the plain
+`com.apple.security.iokit-user-client-class` list; mobileactivationd has no ACM entitlement of its own. The probe now
+also carries `com.apple.security.iokit-user-client-class = [AppleCredentialManagerUserClient]` (nothing else changed):
+cdhash `6359cf3d…` (was `40c0cfb3…`), pin updated in both boards, bundle rebuilt (kernel `a474a3a3440c…` unchanged,
+trust cache 2602 with the new cdhash, the old one gone). Not run yet.
