@@ -1881,7 +1881,8 @@ MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpf
 # 3475: after the 10:20 AM ET install17 wifi (BCM4350 files), read twice on the ramdisk (block 0 3474, newest 3475).
 # 3476: after the 10:42 AM ET install17 keyboard (KBLayouts_iPhone.dat), read twice (block 0 3475, newest 3476).
 # 3480: after the 11:35 AM ET install17 patches + modem-block (78 modem stage), read twice (block 0 3476, newest 3480).
-NVME_XID_BASELINE = 3480
+# 3483: after the 12:39 PM ET install17 modem-vendor (shared-cache patch), read twice (block 0 3480, newest 3483).
+NVME_XID_BASELINE = 3483
 HIBERNATE_LOCK = r'nx_mount:\d+: (disk\d+) hibernate-lock mount, mount r/o'
 NX_CHECKPOINT = r'nx_mount:\d+: (disk\d+) checkpoint search: largest xid (\d+)'
 # Kernel lines that mean an AKS request was refused: e00002d8 is AKS's "SEP not available" on these boots.
