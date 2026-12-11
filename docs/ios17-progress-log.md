@@ -439,6 +439,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   passcode), unlocked since boot, 0 failed attempts**. STOP-RULE ALARMS none; NVMe read-only, xid unchanged; NVRAM
   unchanged. **Screen: Hello, then Setup** (first time past Hello on iOS 17). Details: 77-s2-boot.md.
 
+## 2026-12-11 — 77 S2 + Wi-Fi: networks listed in Setup
+- Owner-approved `install17 wifi` 10:20 AM (34 pinned BCM4350 files into the iOS 17 dext), baseline 3475, S2 boot
+  10:22 AM: the chip boots (firmware 7.64.133.15), `en0` up. **Setup lists Wi-Fi networks.** No on-screen keyboard
+  appears for the password. Details: 77-s2-boot.md.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

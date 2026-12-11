@@ -62,3 +62,19 @@ exactly these away again. Data files only, so the S2 bundle needs no rebuild. WL
 is not applied: `ioimageloader.debug.csr-access=1` is in the storage boot-args, as on 16.7.16 where WL3 was not needed.
 Not yet on the phone; the next step is a ramdisk DFU and the owner's typed approval (`INSTALL WIFI FILES`).
 
+## Wi-Fi installed and working (10:19-10:30 AM)
+
+Ramdisk DFU 10:19 AM (battery 100 %, charging), `install17 check` OK, owner-approved `install17 wifi` 10:20 AM: 34
+files added, all hashes match; `install17 check` "Wi-Fi files in place (34, hashes match)". NVMe xid 3474 -> 3475
+(two reads); baseline 3475 with the owner's OK (`77916fe`). S2 boot again 10:22 AM (same bundle, no rebuild).
+
+- sep-check's first run refused ("/private/var is not the RAM tmpfs"): it connected seconds before the earlyboot
+  tmpfs showed in `mount`; a read-only `mount` right after showed `tmpfs on /private/var`. It copied nothing. Re-run:
+  STOP-RULE ALARMS none, SEP up 1.0 s after the load, keybag created, lock state 3, xid 3475.
+- Kernel log: `FW resource … C-4350__s-C5/pinotnoir.trx`, `TX cap … .txcb`, `Regulatory … .clmb`, `NVRAM …
+  P-pinotnoir_M-BLMA_V-u__m-5.3.txt`, board config loaded. `IOFileValidationRequestImageVerify … 'Failed'` x7 (the
+  allowlist WL3 patched on 16.1), but the driver goes on (debug boot-arg), loads the image and the chip boots:
+  `Firmware Version: wl0: Jul  6 2021 17:44:00 version 7.64.133.15`, IPC V6 (host V7) OK, boot checkpoints up to
+  `kBootCheckPointPostDriverAvailable`; `en0` enabled, IPv6 link-local DAD complete.
+- **Owner: Setup's Wi-Fi screen now lists networks.** No on-screen keyboard to type a password (next item).
+
