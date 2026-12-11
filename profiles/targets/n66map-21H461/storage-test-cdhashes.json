@@ -19,6 +19,12 @@
       "cdhash": "4212481ce5ae6eaf5e570942ae49ef32620f8fe0",
       "sha256": "060609b1da7e90478aec0036d046d372b73c17e923ec70e69fedbab8e56bee74",
       "enabled": true
+    },
+    {
+      "id": "sep-test: plusra1n-dmesg, read-only kernel log reader that ios17-test sep-check runs over the launchd SSH (2026-12-11, 77-HANDOFF.md step E; built by phone_console.helper_binary, work/targets/<target>/tools)",
+      "cdhash": "93435078f0cf298484667bd48458664efc3e2572",
+      "sha256": "b20e85e36b97db7060b7ff0db81e4bb8df393aaece23ec4da9420095c0bf0981",
+      "enabled": true
     }
   ]
 }

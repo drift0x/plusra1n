@@ -230,7 +230,7 @@ STORAGE_TOUCH = 't4f'
 # plusra1n-sep=1, aks-endpoint=0 kept (AKS still fails fast, so only SEP + xART change). 'keybag' (S2) = S1 + the
 # devicetree property /defaults no-effaceable-storage, aks-endpoint=0 removed, boot-arg plusra1n-keybag=1: plusra1n-keybag
 # creates a fresh no-passcode system keybag in RAM /private/var. No stage writes xART, Preboot or disk1s8.
-STORAGE_SEP = None
+STORAGE_SEP = 'sep'   # 2026-12-11: S1 build (77-HANDOFF.md step C)
 SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}
 AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
 # 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
