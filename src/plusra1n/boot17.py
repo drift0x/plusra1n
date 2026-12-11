@@ -26,6 +26,11 @@ from .sshrd import parse_cdhash
 
 NOOP = '/usr/local/bin/plusra1n-noop'
 EARLYBOOT = '/usr/local/bin/plusra1n-earlyboot'
+# 77-sep-storage-plan.md: the SEP and keybag boot tasks. Both exit at once unless the boot-args turn them on
+# (plusra1n-sep=1 / plusra1n-keybag=1, set only by a SEP stage bundle, STORAGE_SEP), so every other storage boot is unchanged.
+SEP_PROGRAM = '/usr/local/bin/plusra1n-sep'
+SEP_SHARE = '/usr/local/share/plusra1n/sep'      # plusra1n-sep's pinned sepOS + gigalocker copy (must match plusra1n-sep.c)
+KEYBAG_PROGRAM = '/usr/local/bin/plusra1n-keybag'
 IDENTIFIER_PREFIX = 'com.plusra1n.'
 
 
@@ -48,8 +53,8 @@ def expected_identity(task: dict) -> str:
 F0_TASKS = {
     'mount-phase-1': EARLYBOOT,       # data-volume mount -> RAM /private/var + SSH
     'mount-phase-2': NOOP,
-    'keybag': NOOP,
-    'data-protection': NOOP,
+    'keybag': KEYBAG_PROGRAM,         # S2 only (plusra1n-keybag=1): fresh no-passcode system keybag in RAM /private/var
+    'data-protection': SEP_PROGRAM,   # S1/S2 only (plusra1n-sep=1): SEP + xART served from RAM (stock: init_data_protection)
     'fsck-safe': NOOP,
     'fsck': NOOP,
     'finish-obliteration': NOOP,      # mobile_obliterator: never on these boots
@@ -138,9 +143,43 @@ PROGRAMS = {
     'plusra1n-earlyboot': 'entitlements.plist',
     'plusra1n-usb': 'usb-entitlements.plist',
     'plusra1n-persona': 'entitlements.plist',
+    'plusra1n-sep': 'entitlements.plist',          # spawns hdik/newfs_apfs/mount_apfs/seputil, which carry their own
+    'plusra1n-keybag': 'entitlements.plist',       # S1: a no-op; S2's keybag entitlements are added with that step
 }
-# Extra link flags per program (plusra1n-persona reads and writes the persona keybags with CoreFoundation).
-LINK = {'plusra1n-persona': ['-framework', 'CoreFoundation']}
+# Extra link flags per program (plusra1n-persona reads and writes the persona keybags with CoreFoundation; plusra1n-sep
+# finds the RAM disk and the SEP endpoint through IOKit).
+LINK = {'plusra1n-persona': ['-framework', 'CoreFoundation'],
+        'plusra1n-sep': ['-framework', 'IOKit', '-framework', 'CoreFoundation'],
+        'plusra1n-keybag': ['-framework', 'IOKit', '-framework', 'CoreFoundation']}
+
+
+def sep_assets(project: Project) -> dict:
+    """The two files plusra1n-sep needs on disk1s8 and their pinned hashes (77-sep-storage-plan.md): the verified xART
+    gigalocker backup (xart-baseline.json, sep-backup) and the phone's own captured sepOS (the file `sep-ram` loaded on
+    E1). Looked up in this board's iOS 17 test folders (ios17-test runs under the n66ap-20B82 target)."""
+    from .ios17_tests import XART_BASELINE, handshake_sepos, ram_gl_source
+    board = project.target.split('-')[0]
+    candidates = [project] + [Project(project.root, folder.name)
+                              for folder in sorted((project.root / 'work/targets').glob(f'{board}-*'))
+                              if folder.name != project.target]
+    for candidate in candidates:
+        if (candidate.work / 'ios17-tests/sep' / XART_BASELINE).is_file():
+            gl, gl_name, gl_sha = ram_gl_source(candidate)
+            sepos, sepos_sha, origin = handshake_sepos(candidate)
+            return {'gl': gl, 'gl_name': gl_name, 'gl_sha256': gl_sha, 'sepos': sepos, 'sepos_sha256': sepos_sha,
+                    'sepos_origin': origin, 'tests_target': candidate.target}
+    raise AssertionError(f'No verified xART backup for {board} (ios17-test sep-backup); the SEP boot program needs it.')
+
+
+def program_defines(project: Project, name: str) -> list:
+    """Compile-time pins: plusra1n-sep refuses any sepOS or gigalocker copy that does not hash to these."""
+    if name != 'plusra1n-sep':
+        return []
+    assets = sep_assets(project)
+    require(re.fullmatch(r'[0-9A-F-]{36}\.gl', assets['gl_name']) and re.fullmatch(r'[0-9a-f]{64}', assets['gl_sha256'])
+            and re.fullmatch(r'[0-9a-f]{64}', assets['sepos_sha256']), 'Unexpected SEP asset record.')
+    return [f'-DPLUSRA1N_GL_NAME="{assets["gl_name"]}"', f'-DPLUSRA1N_GL_SHA256="{assets["gl_sha256"]}"',
+            f'-DPLUSRA1N_SEPOS_SHA256="{assets["sepos_sha256"]}"']
 
 
 def build_programs(project: Project, out: Path) -> dict:
@@ -154,7 +193,8 @@ def build_programs(project: Project, out: Path) -> dict:
     for name, entitlements in PROGRAMS.items():
         binary = out / name
         project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=17.0', '-Os',
-                     '-isysroot', sdk, *LINK.get(name, []), '-o', binary, source / f'{name}.c'], timeout=300)
+                     '-isysroot', sdk, *LINK.get(name, []), *program_defines(project, name), '-o', binary,
+                     source / f'{name}.c'], timeout=300)
         built[name] = (binary, sign(project, binary, program_identifier(name), source / entitlements))
     return built
 
@@ -184,6 +224,15 @@ STORAGE_DISPLAY = 'd5d'
 # a touch storage boot refuses any other STORAGE_DISPLAY (never change display and touch in the same boot). Set it only
 # for an owner-approved touch stage; t2 and later touch the D2255 rail, Chestnut LDO2 and the touch controller.
 STORAGE_TOUCH = 't4f'
+# 77-sep-storage-plan.md (EXPERIMENTAL): the Secure Enclave on the storage boot, one stage per boot, each owner-approved.
+# None = the SEP-less boot (NOSEP-1, aks-endpoint=0, kernel H6 only). 'sep' (S1) = plusra1n-sep starts the phone's own
+# sepOS in the data-protection boot task with xART served from RAM: NOSEP-1 off, kernel H6 + H6R, boot-arg
+# plusra1n-sep=1, aks-endpoint=0 kept (AKS still fails fast, so only SEP + xART change). 'keybag' (S2) = S1 + the
+# devicetree property /defaults no-effaceable-storage, aks-endpoint=0 removed, boot-arg plusra1n-keybag=1: plusra1n-keybag
+# creates a fresh no-passcode system keybag in RAM /private/var. No stage writes xART, Preboot or disk1s8.
+STORAGE_SEP = None
+SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}
+AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
 # 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
 # perf domain; no CLPC is loaded, so without it the CPU stays at 396 MHz). Only these table states may ever be set: the
 # kernel maps any value above 1848 to 1848 MHz at 1125 mV, and nothing manages CPU heat on this boot. 396 = no change.
@@ -345,8 +394,8 @@ def storage_test_cdhashes(other) -> dict:
     return out
 
 
-def enabled_swap_devicetree_patches(other: Project, kstage: dict) -> list:
-    """The devicetree patch ids build_kernel_swap_sshrd applies for this kernel (same filter as there)."""
+def enabled_swap_devicetree_patches(other: Project, kstage: dict, sep_stage=None) -> list:
+    """The devicetree patch ids build_kernel_swap_sshrd applies for this kernel and SEP stage (same filter as there)."""
     from .core import load_json
     spec_file = other.target_dir / 'devicetree-patches.json'
     if not spec_file.is_file():
@@ -355,19 +404,29 @@ def enabled_swap_devicetree_patches(other: Project, kstage: dict) -> list:
     from .kernel_touch_17 import recorded_touch, touch_powers_chip
     spec = load_json(spec_file)
     touch = recorded_touch(other, kstage)
-    return [p['id'] for p in swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))]
+    return [p['id'] for p in swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),
+                                          sep_stage=sep_stage)]
 
 
 def kernel_project(project: Project) -> Project:
     return Project(project.root, project.target.split('-')[0] + '-21H461')
 
 
-def storage_boot_args(project: Project) -> str:
+def storage_boot_args(project: Project, sep_stage=None) -> str:
     # iOS 17 storage boot only (F3-noSEP): extra args such as aks-endpoint=0 (AppleSEPKeyStore's "SEP not expected" path, so AKS
     # requests fail fast instead of waiting forever for sep-endpoint,sks). Kept out of system_boot_args, which the iOS 16.1
-    # full boot also uses with a real SEP.
-    arguments = ' '.join(filter(None, [project.profile['system_boot_args'],
-                                       project.profile.get('ios17_storage_extra_boot_args', '')]))
+    # full boot also uses with a real SEP. SEP stages (STORAGE_SEP): plusra1n-sep=1 / plusra1n-keybag=1 turn the SEP and
+    # keybag boot tasks on; the keybag stage alone drops aks-endpoint=0 (AKS must reach the running SEP there).
+    from .devicetree import SEP_STAGES
+    require(sep_stage in SEP_STAGES, f'Unknown SEP stage {sep_stage!r}.')
+    words = ' '.join(filter(None, [project.profile['system_boot_args'],
+                                   project.profile.get('ios17_storage_extra_boot_args', '')])).split()
+    require(not any(w.startswith('plusra1n-') for w in words),
+            'The plusra1n-sep / plusra1n-keybag switches come from the SEP stage only, never from the profile.')
+    require(words.count(AKS_FAST_FAIL_ARG) == 1, f'The storage profile must carry {AKS_FAST_FAIL_ARG} exactly once.')
+    if sep_stage == 'keybag':
+        words.remove(AKS_FAST_FAIL_ARG)
+    arguments = ' '.join(words + list(SEP_STAGE_ARGS[sep_stage]))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
@@ -438,6 +497,38 @@ def stock_ibec(project: Project) -> Path:
         raise
 
 
+NOSEP_PATCH = 'NOSEP-1_hide_sep_from_mobilegestalt'
+NOEFF_PATCH = 'NOEFF-1_defaults_no_effaceable_storage'
+
+
+def require_sep_stage_kernel(kstage: dict, sep_stage) -> None:
+    """77-sep-storage-plan.md: a SEP stage needs the kernel's H6R (one RAM disk's APFS container may mount read-write;
+    every NVMe container stays read-only under H6); the SEP-less boot must not carry it (one change at a time)."""
+    has = bool((kstage.get('h6r') or {}).get('sites'))
+    require(has == (sep_stage is not None),
+            f'SEP stage {sep_stage!r} needs a kernel {"with" if sep_stage else "without"} H6R, and the recorded kernel '
+            f'is {"with" if has else "without"} it. Rebuild with build ios17 --replace.')
+
+
+def require_sep_stage_devicetree(patch_ids: list, sep_stage) -> None:
+    """NOSEP-1 exactly on the SEP-less boot; no-effaceable-storage exactly on the keybag stage."""
+    require((NOSEP_PATCH in patch_ids) == (sep_stage is None),
+            f'SEP stage {sep_stage!r}: the devicetree must {"" if sep_stage is None else "not "}carry {NOSEP_PATCH}.')
+    require((NOEFF_PATCH in patch_ids) == (sep_stage == 'keybag'),
+            f'SEP stage {sep_stage!r}: the devicetree must {"" if sep_stage == "keybag" else "not "}carry {NOEFF_PATCH}.')
+
+
+def require_sep_stage_args(arguments: str, sep_stage) -> None:
+    """The boot-args of a bundle agree with its SEP stage: the switches exactly as SEP_STAGE_ARGS, aks-endpoint=0 on
+    every stage but keybag (where AKS must reach the running SEP)."""
+    words = arguments.split()
+    switches = tuple(w for w in words if w.startswith('plusra1n-'))
+    require(switches == SEP_STAGE_ARGS[sep_stage],
+            f'SEP stage {sep_stage!r} needs the switches {SEP_STAGE_ARGS[sep_stage]}, the boot-args have {switches}.')
+    require((AKS_FAST_FAIL_ARG in words) == (sep_stage != 'keybag'),
+            f'SEP stage {sep_stage!r}: {AKS_FAST_FAIL_ARG} must be {"absent" if sep_stage == "keybag" else "present"}.')
+
+
 def build_storage17(project: Project, *, replace=False) -> dict:
     """INSTALL_PLAN.md M6: boot iOS 17 from disk1s8. Kernel, devicetree, SEP and iBSS come from the iOS 17 kernel-swap
     bundle built with the current e3 kernel (the same builder the RAM-only iOS 17 tests use); the iBEC gets the
@@ -467,7 +558,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             "(e3 + pmu + sn2400 + charging + gpu + gpu-shims + display d5d, userland 17, sep-unlock + acm-nowait on"
             f"{', touch ' + STORAGE_TOUCH if STORAGE_TOUCH else ''})…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
-                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY, touch=STORAGE_TOUCH)
+                           gpu=True, gpu_shims=True, display=STORAGE_DISPLAY, touch=STORAGE_TOUCH,
+                           h6r=STORAGE_SEP is not None)
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
@@ -501,15 +593,29 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             f'{(kstage.get("touch") or {}).get("variant")!r}: rebuild with build ios17 --replace.')
     installed = other.read_state()['stages'].get('install17-patches')
     require(installed is not None, "iOS 17 is not installed with its first-boot changes yet ('install17 all').")
+    require_sep_stage_kernel(kstage, STORAGE_SEP)
+    # This engine's launchd runs plusra1n-sep (data-protection) and plusra1n-keybag (keybag) on EVERY storage boot (they
+    # do nothing without their boot-args), so once it is installed both programs must be: launchd spawning a missing
+    # program in a RequireSuccess boot task must never happen, SEP stage or not.
+    programs = installed.get('cdhashes') or {}
+    if STORAGE_SEP or 'plusra1n-sep' in programs or 'plusra1n-keybag' in programs:
+        require('plusra1n-sep' in programs and 'plusra1n-keybag' in programs,
+                'The installed launchd runs plusra1n-sep and plusra1n-keybag as boot tasks, but disk1s8 does not have '
+                'both: run install17 patches.')
+    if STORAGE_SEP:   # plusra1n-sep's pinned files must be on disk1s8 too (install17 patches with this engine)
+        require(len(installed.get('sep_files') or {}) == 2,
+                'The SEP stage needs the sepOS + gigalocker copies on disk1s8: run install17 patches.')
     swap = kernel_swap_folder(project, other.target)
     # Reuse the kernel-swap bundle only if it has this kernel AND today's devicetree patch list (a profile change such as
     # NOSLEEP-1 leaves the kernel hash unchanged, so the hash alone would keep a stale devicetree).
-    wanted_dt = enabled_swap_devicetree_patches(other, kstage)
+    wanted_dt = enabled_swap_devicetree_patches(other, kstage, STORAGE_SEP)
     swap_ok = (swap.is_dir() and load_json(swap / 'receipt.json').get('kernel_raw_sha256') == kstage['raw_sha256']
-               and load_json(swap / 'receipt.json').get('devicetree_patches', []) == wanted_dt)
+               and load_json(swap / 'receipt.json').get('devicetree_patches', []) == wanted_dt
+               and load_json(swap / 'receipt.json').get('sep_stage') == STORAGE_SEP)
     if not swap_ok:
-        build_kernel_swap_sshrd(project, other.target, replace=True, allow_touch=STORAGE_TOUCH)
+        build_kernel_swap_sshrd(project, other.target, replace=True, allow_touch=STORAGE_TOUCH, sep_stage=STORAGE_SEP)
     source = check_images(swap)
+    require_sep_stage_devicetree(source.get('devicetree_patches', []), STORAGE_SEP)
     # 2026-12-09 (boots 51-53): the storage boot idle-slept ~7-8 min in and never woke; sleep must stay off (REHOST.md P1-P4).
     require(NOSLEEP_PATCH in source.get('devicetree_patches', []),
             f'The storage boot needs the devicetree patch {NOSLEEP_PATCH} (/defaults sleep-disabled): without it the phone '
@@ -518,7 +624,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require_chestnut_in_bundle(STORAGE_TOUCH, source.get('devicetree_patches', []), 'The kernel-swap bundle')
     identity = project.stage('device')['identity']
     _, ticket = split_image((swap / 'sep.img4').read_bytes())
-    arguments = storage_boot_args(project)
+    arguments = storage_boot_args(project, STORAGE_SEP)
+    require_sep_stage_args(arguments, STORAGE_SEP)
     destination = project.output / OUTPUT
     if destination.exists():
         require(replace, f'Output already exists: {destination}. Use --replace to rebuild.')
@@ -572,7 +679,9 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                           'launchd_cache_cdhash': installed['cdhashes'].get('launchd-cache'),
                           'trustcache': {'entries': report['entries'], 'size': report['size'], 'added': report['added']},
                           'ibec_patches': [p['id'] for p in spec['patches']],
-                          'devicetree_patches': source.get('devicetree_patches', []), 'research_unverified': True})
+                          'devicetree_patches': source.get('devicetree_patches', []),
+                          'sep_stage': STORAGE_SEP, 'h6r': bool((kstage.get('h6r') or {}).get('sites')),
+                          'research_unverified': True})
         check_images(images)
         publish_replacing(images, destination)
     finally:
@@ -692,6 +801,14 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     # Checked on the bytes that will be sent, so a bundle built before this guard (F1's) is refused too.
     require_monitor_trailer((folder / 'kernelcache.img4').read_bytes(), f'{folder.name}/kernelcache.img4')
     require(record['stage'] == STAGE, 'Not an iOS 17 storage-boot bundle.')
+    # 77-sep-storage-plan.md: the bundle's SEP stage is the one the engine is set to, and its kernel, devicetree and
+    # boot-args agree with it (a SEP bundle never boots by accident after STORAGE_SEP went back to None).
+    require(record.get('sep_stage') == STORAGE_SEP,
+            f"This storage bundle is SEP stage {record.get('sep_stage')!r}; the engine is set to {STORAGE_SEP!r}. "
+            'Rebuild it: build ios17 --replace.')
+    require_sep_stage_args(record.get('boot_args') or '', STORAGE_SEP)
+    require_sep_stage_devicetree(record.get('devicetree_patches', []), STORAGE_SEP)
+    require(bool(record.get('h6r')) == (STORAGE_SEP is not None), 'The bundle receipt and the SEP stage disagree on H6R.')
     require(NOSLEEP_PATCH in record.get('devicetree_patches', []),
             f'This storage bundle was built without {NOSLEEP_PATCH}: the phone would idle-sleep and never wake '
             '(boots 51-53). Rebuild it: build ios17 --replace.')
@@ -703,6 +820,7 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     require_touch_allowed(touch, STORAGE_TOUCH, 'This storage bundle')
     # 61-touch-stage0.md 0d: a powered touch kernel boots only with the Chestnut devicetree patch (options 03 -> 00).
     require_chestnut_in_bundle(touch, record.get('devicetree_patches', []), 'This storage bundle')
+    require_sep_stage_kernel(other.stage('kernel'), STORAGE_SEP)
     require(record.get('kernel_raw_sha256') == other.stage('kernel')['raw_sha256'],
             f"This storage bundle carries kernel {str(record.get('kernel_raw_sha256'))[:12]}, but the recorded iOS 17 "
             f"kernel is {other.stage('kernel')['raw_sha256'][:12]}. Rebuild it: build ios17 --replace.")
@@ -731,7 +849,9 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
             'The CPU speed pin was traced on the Samsung S8000 (cpid 0x8000) table only.')
     cpid = project.profile['device']['cpid']
     steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
-    say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, no SEP start):', 'title')
+    say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, '
+        + {None: 'no SEP start', 'sep': 'SEP started with RAM xART (H6R), AKS still fast-fail',
+           'keybag': 'SEP + RAM no-passcode system keybag'}[STORAGE_SEP] + '):', 'title')
     for number, (kind, value) in enumerate(steps, 1):
         say(f'  {number:2}. {kind} {value if kind != "send" else Path(value).name}', 'info')
     if pin:
@@ -742,6 +862,14 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
         return steps
     confirm_action('Boot iOS 17 from the phone\'s storage (disk1s8). Its kernel keeps every APFS container read-only and '
                    'never mounts Data; the first boot is text-only with SSH. A panic stays on screen.', 'BOOT IOS17')
+    if STORAGE_SEP:
+        confirm_action('This boot starts the phone\'s own Secure Enclave (plusra1n-sep, data-protection boot task) with xART '
+                       'served from a 32 MiB RAM disk holding a copy of the verified backup; the real xART is never mounted '
+                       'and nothing is written outside RAM.'
+                       + (' AKS talks to the running SEP and plusra1n-keybag creates a fresh no-passcode system keybag in '
+                          'RAM /private/var (no-effaceable-storage set; Effaceable stays held).' if STORAGE_SEP == 'keybag'
+                          else ' AKS keeps failing fast (aks-endpoint=0): no keybag on this boot.'),
+                       'START SEP' if STORAGE_SEP == 'sep' else 'SEP KEYBAG')
     if touch:
         confirm_action(*touch_confirmation(touch))
     if pin and pin != 396:

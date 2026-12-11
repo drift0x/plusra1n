@@ -60,10 +60,99 @@ CODE_HOLDS = {
 CODE_HOLDS['H6'] = (0xfffffff0066e34c0, (0xa9bd57f6, 0xa9014ff4), (0x52800020, 0xd65f03c0),
                     'APFS hibernate-unlock predicate (reads /chosen "hibernate-unlock") -> mov w0,#1; ret: nx_mount marks '
                     'every container read-only (nx+0x12b, set at 0x679c8d8) and nx_rw_update refuses read-write (EROFS)')
-CODE_HOLD_KEXT = {'H6': 'com.apple.filesystems.apfs'}       # others: IONVMeFamily
+# H6R (77-sep-storage-plan.md; plan 76 R1-e3): lets ONE small external (RAM) APFS container mount read-write while every
+# NVMe container stays read-only under H6. Applied only on top of H6. The cave lives in H6's now-dead predicate body
+# (0x66e34c8, reached by nothing once H6 makes 0x66e34c0 'mov w0,#1; ret'); only the nx_mount call (0x679c8a4) is
+# redirected to it. nx_rw_update (0x66d3538) keeps calling H6's constant 1, so NVMe read-write upgrades still fail.
+# The cave returns 0 (no r/o mark) only for: dev != NULL, external (dev+0x500), 0 < block count <= 65536 (dev+0x510),
+# block size != 0 (dev+0x4f4), and count*size EXACTLY 32 MiB (0x2000000) -- the helper's exact RAM-disk size, not a
+# ceiling: a writable internal-but-misread NVMe namespace (NS_02, 8 MiB) would pass a ceiling, so the size is pinned
+# exactly (fail-closed verifier). Every other path returns 1 = read-only, exactly as H6. It is a leaf (no stack)
+# touching only x0/x8/x9/x10, all caller-saved across the BL it replaces. nx_mount re-scales dev+0x4f4/0x510 to the
+# container block size (4096) before the call, so 32 MiB reads as 8192 x 4096 = 0x2000000 at the decision site.
+H6R_CAVE_OLD = (0xa9027bfd, 0x910083fd, 0xf00041e8, 0xf9430d08, 0xf9400101, 0xf0ff8020, 0x910ad000, 0xd2800002,
+                0xd2800003, 0xd2800004, 0x94039a84, 0xb40002c0, 0xaa0003f4, 0xf9400008, 0xf940a508, 0xf0ff8021,
+                0x910b6021, 0xd63f0100)
+H6R_CAVE_NEW = (0xf9406788,  # ldr  x8,[x28,#0xc8]   nx->dev (x28 = nx at the nx_mount call)
+                0xb40001e8,  # cbz  x8,ro
+                0xb9450109,  # ldr  w9,[x8,#0x500]   external flag
+                0x340001a9,  # cbz  w9,ro             internal -> read-only
+                0xf9428909,  # ldr  x9,[x8,#0x510]   block count
+                0xb4000169,  # cbz  x9,ro
+                0xf140413f,  # cmp  x9,#0x10,lsl #12  65536
+                0x54000128,  # b.hi ro
+                0xb944f50a,  # ldr  w10,[x8,#0x4f4]  block size
+                0x340000ea,  # cbz  w10,ro
+                0x9b0a7d29,  # mul  x9,x9,x10        bytes
+                0xd2a0400a,  # mov  x10,#0x2000000   exactly 32 MiB (the helper's RAM disk), not a ceiling
+                0xeb0a013f,  # cmp  x9,x10
+                0x54000061,  # b.ne ro
+                0x52800000,  # mov  w0,#0             exactly 32 MiB external: no read-only mark
+                0xd65f03c0,  # ret
+                0x52800020,  # ro: mov w0,#1          everything else: read-only, exactly as H6
+                0xd65f03c0)  # ret
+CODE_HOLDS['H6Ra'] = (0xfffffff0066e34c8, H6R_CAVE_OLD, H6R_CAVE_NEW,
+                      'H6R cave in H6\'s dead predicate body: read-write only for an external device of exactly 32 MiB '
+                      '(the helper\'s RAM disk); every other device read-only as under H6')
+CODE_HOLDS['H6Rb'] = (0xfffffff00679c8a4, (0x97fd1b07,), (0x97fd1b09,),
+                      'nx_mount: bl 0x66e34c0 (H6) -> bl 0x66e34c8 (the H6R cave); nx_rw_update keeps calling H6')
+CODE_HOLD_KEXT = {'H6': 'com.apple.filesystems.apfs', 'H6Ra': 'com.apple.filesystems.apfs',
+                  'H6Rb': 'com.apple.filesystems.apfs'}       # others: IONVMeFamily
+# H6R guard pins: words the cave's assumptions rest on (x28 = nx at the call; the dev struct field offsets; the
+# external-flag chain; nx_rw_update still calling H6). Identical in k17 and every e3 build (APFS differs only at H6 and
+# the two rootful words). Any mismatch refuses the stage.
+H6R_PINS = {
+    0xfffffff00679c83c: 0xf94087e0, 0xfffffff00679c854: 0xaa0003fc, 0xfffffff00679c878: 0xb4000168,
+    0xfffffff00679c8a0: 0x1400000c, 0xfffffff00679c8a8: 0x360001a0, 0xfffffff00679c8ac: 0xf9406788,
+    0xfffffff00679c8b0: 0xf942b109, 0xfffffff00679c8d8: 0x3904af88, 0xfffffff00679c8dc: 0xaa1c03f4,
+    0xfffffff00679c8e0: 0xf9406b80,
+    0xfffffff0066b2c3c: 0xb904f660, 0xfffffff0066b2c54: 0xf9028a60, 0xfffffff0066b2c84: 0x294aa3ea,
+    0xfffffff0066b2c8c: 0xb905026a, 0xfffffff0066b2f68: 0xf9428a6a, 0xfffffff0066b2f7c: 0xb945026d,
+    0xfffffff0066b2fa4: 0xb944f66d,
+    0xfffffff0066b0944: 0x528c8301, 0xfffffff0066b0948: 0x72a80081, 0xfffffff0066b09f8: 0x528c8321,
+    0xfffffff0066b09fc: 0x72a80101,
+    0xfffffff0066b0d80: 0x94007fee, 0xfffffff0066b0d9c: 0x52800018, 0xfffffff0066b0dc4: 0xb9000298,
+    0xfffffff0066d0f1c: 0x97fffe4f, 0xfffffff0066d08d8: 0x913f0021, 0xfffffff0066d0e9c: 0x9119b2b5,
+    0xfffffff00671ecd0: 0xa90c2408, 0xfffffff0066d3538: 0x94003fe2,
+    # (fail-closed verifier) the scheme-probe dev path, which produced the only 'external' line seen so far: the caller
+    # store of the probe ops, its external-flag call and store; dev_init's zero-init (a missing flag reads internal);
+    # and the x28 reload plus the three back-edges into the decision block (x28 = nx on every path into 0x679c8a4).
+    0xfffffff0066ccdb4: 0xa90627e8, 0xfffffff0066d0b98: 0x94000068, 0xfffffff0066d0b9c: 0xb9000280,
+    0xfffffff0066b2b2c: 0xf9002bff, 0xfffffff00679c9e0: 0xaa0803fc,
+    0xfffffff00679ca20: 0x54fff280, 0xfffffff00679ca58: 0x35fff0c8, 0xfffffff00679ca6c: 0x17ffff81,
+}
+H6R_QWORD_PINS = {0xfffffff006f22fa0: 0xfffffff0066b0918, 0xfffffff006f22fa8: 0xfffffff0066b09cc,
+                  0xfffffff006f22fb0: 0xfffffff0066b0ac8,      # APFS default dev ops table
+                  0xfffffff006f25530: 0xfffffff0066d0ad4, 0xfffffff006f25538: 0xfffffff0066d0af8,
+                  0xfffffff006f25540: 0xfffffff0066d0b4c, 0xfffffff006f25548: 0xfffffff0066d0bbc}  # probe ops
+H6_NEW = CODE_HOLDS['H6'][2]
 VARIANTS = {'e1': ('H1', 'H2'), 'e2': ('H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', 'H5a', 'H5b', 'H5c'),
             # e3 (plan E3/E4/F0): APFS container attach allowed (H4a-d released) only with H6 on; everything else as e2
             'e3': ('H2', 'H3', 'H5a', 'H5b', 'H5c', 'H6')}
+# H6R is NOT a PCIe variant: it is applied by apply_h6r_17 as the LAST kernel code stage (kernel_ios17, after rootful,
+# GPU, display, lockstate, ACM-NOWAIT, fb-ladder and touch), so the display-graft and touch input-sha gates still see
+# exactly the bytes they pin (verifier: inside apply_pcie_17 it would change their input). None of those stages touches
+# APFS except rootful's two words (0x6728800, 0x67338f8), which are no H6R site or pin.
+H6R_HOLDS = ('H6Ra', 'H6Rb')
+
+
+def h6r_gate(data: bytes, kc, hid: str):
+    """Refuse H6Ra/H6Rb unless the bytes being patched are already in the state the stage needs. H6Ra overwrites the
+    predicate body, which is live code without H6 (0x66d3538 still calls it), so H6's words must be present in `data`
+    itself, not just in the variant list. H6Rb redirects the call into the cave, so the cave must be in place first."""
+    def words(va, n):
+        return struct.unpack_from(f'<{n}I', data, kc.offset(va))
+    require(words(CODE_HOLDS['H6'][0], 2) == H6_NEW,
+            f'{hid}: H6 is not applied at {CODE_HOLDS["H6"][0]:#x} in these bytes; H6R needs H6 first (refusing).')
+    for va, want in H6R_PINS.items():
+        have = words(va, 1)[0]
+        require(have == want, f'{hid}: H6R pin {va:#x} holds {have:08x}, expected {want:08x}; refusing.')
+    for va, want in H6R_QWORD_PINS.items():
+        have = struct.unpack_from('<Q', data, kc.offset(va))[0]
+        require(have == want, f'{hid}: H6R ops pin {va:#x} holds {have:#x}, expected {want:#x}; refusing.')
+    if hid == 'H6Rb':
+        require(words(CODE_HOLDS['H6Ra'][0], len(H6R_CAVE_NEW)) == H6R_CAVE_NEW,
+                'H6Rb: the H6R cave is not in place at 0x66e34c8; refusing to redirect nx_mount into it.')
 
 
 def apply_code_hold(data: bytes, kc, hid: str) -> bytes:
@@ -164,3 +253,15 @@ def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e
     source.unlink()
     staged.unlink()
     return data, record
+
+
+def apply_h6r_17(data: bytes, kc) -> tuple[bytes, dict]:
+    """H6R on the finished e3 kernel bytes (`kc` built from the same bytes): gate, cave, then the nx_mount call. Every
+    old word, H6's own words and every pin are checked in `data` itself; any mismatch refuses."""
+    for hid in H6R_HOLDS:
+        h6r_gate(data, kc, hid)
+        data = apply_code_hold(data, kc, hid)
+    return data, {'sites': [{'id': hid, 'va': f'{CODE_HOLDS[hid][0]:#x}',
+                             'old': [f'{w:08x}' for w in CODE_HOLDS[hid][1]],
+                             'new': [f'{w:08x}' for w in CODE_HOLDS[hid][2]]} for hid in H6R_HOLDS],
+                  'pins': len(H6R_PINS) + len(H6R_QWORD_PINS)}

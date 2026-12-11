@@ -177,7 +177,8 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                        marker_colour: int = 0xffffffff, trailer: str = 'none', fb_ladder: bool = False,
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
                        pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
-                       sep_unlock: bool = True, acm_nowait: bool = True, touch: str | None = None) -> dict:
+                       sep_unlock: bool = True, acm_nowait: bool = True, touch: str | None = None,
+                       h6r: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -190,6 +191,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         require(pmu and sn2400 and rehost, '--charging needs --pmu and --sn2400 (the B3 power chain).')
         require(load_json(project.profile_path('d2255-bindings.json')).get('hold_charger', True) is False,
                 '--charging needs the charger personality released (d2255-bindings.json hold_charger false).')
+    # H6R (77-sep-storage-plan.md): only on the e3 storage kernel, on top of H6. The variant passed down becomes 'e3r';
+    # every other `pcie == 'e3'` decision below (rootful, lockstate, trailer, touch) is unchanged.
+    require(not h6r or pcie == 'e3', '--h6r is an e3 storage-kernel stage (it needs H6): add --pcie e3.')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
     if touch is not None:     # 56-touch-plan.md: pinned on the last clean display boot (d5d), e3 storage kernel only
@@ -347,6 +351,18 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             patched = patched[:offset] + sliced + patched[offset + size:]
             say(f"Touch {touch}: {touch_record['personality']} in {touch_record['bundle']} "
                 f"(prelink XML +{touch_record['output_gates']['prelink_xml_growth']} bytes; RAM-only, not a tested kernel).", 'info')
+        # H6R (77-sep-storage-plan.md): the LAST code stage, after touch, so every input-sha gate above saw the bytes it
+        # pins. Lets one exactly-32 MiB external (RAM) APFS container mount read-write; every NVMe container stays
+        # read-only under H6, and nx_rw_update keeps H6's constant answer.
+        h6r_record = None
+        if h6r:
+            from .kernel_pcie_17 import apply_h6r_17
+            h6r_path = work / 'h6r-input.raw'
+            h6r_path.write_bytes(patched)
+            patched, h6r_record = apply_h6r_17(patched, KC(h6r_path))
+            h6r_path.unlink(missing_ok=True)
+            say(f"e3 H6R: {len(h6r_record['sites'])} sites, {h6r_record['pins']} pins; only an exactly-32 MiB external "
+                'APFS container may mount read-write, every NVMe container stays read-only (H6).', 'info')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -367,7 +383,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

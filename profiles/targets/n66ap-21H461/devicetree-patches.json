@@ -104,6 +104,7 @@
       "old": "sep",
       "new": "nsp",
       "enabled": true,
+      "sep_stages": [null],
       "why": "SEP-less boot: libMobileGestalt answers HasSEP from IODeviceTree:/arm-io/sep, so SpringBoardFoundation builds SBFUserAuthenticationModelSEP and blocks in ACMContextCreate (44-autoboot4: the per-user MobileGestalt override is ignored for HasSEP). Renaming the node hides it from that path probe; AppleA7IOPV2 still matches it by compatible iop,s8000 and AppleSEPManager matches the iop-sep-nub child by iop-nub,sep. iBEC only sets rsepfirmware on arm-io/sep/iop-sep-nub (prints a trace if absent); AMFI and Lockdown Mode treat a missing /arm-io/sep/iop-sep-nub/xART as no xART storage. UNPROVEN on hardware."
     },
     {

@@ -1,0 +1,89 @@
+{
+ "lens": "Fail-closed safety: can any NVMe-backed container become writable under H6R, and can the RAM container still be forced read-only?",
+ "checked": [
+  {
+   "id": "F1",
+   "verdict": "confirmed",
+   "note": "My own scan of every __TEXT_EXEC in e3.raw covered B/BL, B.cond/CBZ/CBNZ, TBZ/TBNZ, ADR and ADRP+ADD, plus raw and tagged 8-byte pointers. Only 2 references reach 0x66e34c0-0x66e359f: 0x66d3538 94003fe2 and 0x679c8a4 97fd1b07. No data pointer points into the range. PROVEN."
+  },
+  {
+   "id": "F2",
+   "verdict": "confirmed",
+   "note": "e3 0x66e34c0 52800020 / 0x66e34c4 d65f03c0. The old body runs from 0x66e34c8 (a9027bfd) to the ret at 0x66e359c. The stock predicate takes no arguments: it reads /chosen (0x56ea2b4) 'hibernate-unlock' (0x56ea2d8). So the cave does not need any incoming argument. PROVEN."
+  },
+  {
+   "id": "F3",
+   "verdict": "confirmed",
+   "note": "x28 = [sp,#0x108] (0x679c83c, 0x679c854) and is not rewritten before 0x679c8a4. The analyst missed three back-edges into 0x679c870 (0x679ca20 b.eq, 0x679ca58 cbnz, 0x679ca6c b). They are also safe: 0x679c9dc/0x679c9e0 reload x28 from [sp,#0x108] on that path. Those words should be pinned too."
+  },
+  {
+   "id": "F4",
+   "verdict": "confirmed",
+   "note": "0x66d30dc ldr x21,[x21]; 0x66d30e0 ldrb w9,[x21,#0x12b]; 0x66d30e4 cbz -> 0x66d39cc. The only way to 0x66d3538 is cbz x9 at 0x66d30fc. A result of 1 gives line 0x851 and w24=0x1e. However, the conclusion 'a RAM nx never gets there' is incomplete. nx+0x12b is the general read-only flag, not an H6-only mark: 0x671ece0 strb w8,[x0,#0x12b] sets it from the open options (ldp w8,w9,[x1,#0x28]). See the design problems."
+  },
+  {
+   "id": "F5",
+   "verdict": "confirmed",
+   "note": "dev_init (entry 0x66b2afc) stores: 0x66b2c3c str w0,+0x4f4; 0x66b2c54 str x0,+0x510; 0x66b2c84 ldp w10,w8,[sp,#0x54]; 0x66b2c88 +0x4fc; 0x66b2c8c +0x500; 0x66b2c94 +0x504. dev_init zeroes the external/writable slots first: 0x66b2b2c str xzr,[sp,#0x50] covers [sp,#0x54]. So an ops function that never writes the external flag leaves it at 0 (internal), which is fail-closed. nx+0xc8 is the dev: 0x679c8ac/0x679c8b0 read its name at +0x560, the same field dev_init fills at 0x66b2bc4."
+  },
+  {
+   "id": "F6",
+   "verdict": "confirmed",
+   "note": "The 0x66d0d38 logic matches my disassembly. It walks up to AppleAPFSContainerScheme (0x5710421) and returns 0 on IOBlockStorageDevice (0x5710192). It checks 'Device Characteristics' (0x57101f5) / 'Target Disk Mode' and returns 0. It skips parents where image-format-read-only is true (0x66d0ed8 -> 0x66d0f24). It returns 1 on Removable (0x66d0f14 -> 0x66d0f64). 0x66d0858 returns 1 when Location != 'Internal' (0x66d08e0 eor), and 0 when the property is missing. INCOMPLETE: the default ops are not the only ops. The scheme probe caller stores its own ops table 0x6f25530 at args+8 (0x66ccdac-0x66ccdb4 stp x8,x9,[sp,#0x60], args passed to nx_mount at 0x66cd064). That table is {0x66d0ad4 blocksize = obj vt+0x5a0, 0x66d0af8 count = vt+0x5a8 / blocksize, 0x66d0b4c features}, and 0x66d0b4c calls 0x66d0d38 at 0x66d0b98 and stores external at 0x66d0b9c. The values are the same in k17."
+  },
+  {
+   "id": "F7",
+   "verdict": "confirmed",
+   "note": "t3f ioreg: NS_01 Protocol Characteristics Internal; disk0/disk0s1/disk1 Removable=No, 4096-byte blocks, 15999954944 bytes. MISSED: NS_02@2 (IOEmbeddedNVMeBlockDevice, ioreg line ~8035) is BSD disk2, Size 8388608 (2048 x 4096), Writable=Yes, Internal, Removable=No, no content today. NS_06 is disk3, size 0."
+  },
+  {
+   "id": "F8",
+   "verdict": "confirmed",
+   "note": "Confirmed only to the SUPPORTED level. 12-06 B-dmesg-final.txt:102-109 shows 'identified disk2 as removable / as a disk image', then 'dev_init:306: disk2 ... 4096 ... 8192 features 0 external' and the probe lines. This dev_init line comes from the probe ops path (0x6f25530), not the default ops. The E1 3c logs have no dev_init/nx_mount lines, and the 3c hdix-media capture shows only Writable/Size, not Removable. I did not re-check the DiskImages/KDIRAMBackingStore addresses."
+  },
+  {
+   "id": "F9",
+   "verdict": "confirmed",
+   "note": "Still a GUESS. Code supports a byte-based limit: the probe ops count is IOMedia vt+0x5a8 / vt+0x5a0 (0x66d0b1c-0x66d0b34), so the unit follows the medium's preferred block size. The 3c hdix-media shows disk0 and disk1 both at 33554432 bytes. A byte test is unit-proof. But see design problem 1: an exact-size test is better than a ceiling."
+  },
+  {
+   "id": "F10",
+   "verdict": "confirmed",
+   "note": "I diffed the APFS segments of k17 (sha 5c0822a7) and e3 (1776fba0) myself. __TEXT, __DATA and __DATA_CONST: 0 differences. __TEXT_EXEC: exactly 4 words differ: 0x66e34c0, 0x66e34c4, 0x6728800 eb08001f->eb00001f, 0x67338f8 37700060->52800000."
+  },
+  {
+   "id": "F11",
+   "verdict": "refuted",
+   "note": "The writer list is right: 0x671ece0, 0x679aabc, 0x679c8d8 and 0x66d38b0/0x66d38c0/0x66d39bc are the only strb to +0x12b. The conclusion 'a RAM nx that skips the r/o mark is in the same state as on E1' is wrong in one case. 0x671ece0 sets +0x12b whenever the container is opened read-only on request. On E1 (stock predicate, which returns 0) a later rw upgrade went through 0x66d3538 and on to 0x66d3654. Under H6R, 0x66d3538 still calls the constant-1 predicate. So any read-only-first then read-write sequence on the RAM container ends in EROFS (line 2129). Not seen in a log either way, because the E1 dmesg has no nx lines."
+  },
+  {
+   "id": "F12",
+   "verdict": "confirmed",
+   "note": "I assembled the cave myself with xcrun clang -c -arch arm64. I got exactly f9406788 b40001e8 b9450109 340001a9 f9428909 b4000169 f140413f 54000128 b944f50a 340000ea 9b0a7d29 d2a0800a eb0a013f 54000068 52800000 d65f03c0 52800020 d65f03c0. The ro label is at +0x48 (0x66e3508). With .org 0xb93e4 the bl is 97fd1b09, i.e. bl 0x66e34c8. The cave ends at 0x66e350f, which is below 0x66e35a0. I did not reproduce the sha values."
+  },
+  {
+   "id": "F13",
+   "verdict": "confirmed",
+   "note": "Decoded the plan-76 words: f9406788 = ldr x8,[x28,#0xc8]; b9450109 = ldr w9,[x8,#0x500]; 35000189 = cbnz w9, imm19=0xc -> 0x679c8ac+0x30 = 0x679c8dc. The internal path falls into 0x679c8b0 with x8 = dev, as the original does. It has room for one condition only."
+  },
+  {
+   "id": "F14",
+   "verdict": "uncheckable",
+   "note": "The first half is PROVEN: the image-format-read-only skip at 0x66d0ebc-0x66d0ed8 leaves read-only-format images reading internal. I did not re-check the KDIFileBackingStore fallback (0x662b5ec-0x662b67c) in this pass."
+  }
+ ],
+ "design_problems": [
+  "NVMe safety depends on one condition, not two, for NS_02. NVMe namespace NS_02 (disk2, 8388608 bytes = 2048 x 4096, Writable=Yes, Internal; t3f ioreg ~line 8035-8091) passes the cave's size limits (count <= 65536 and bytes <= 64 MiB). For that device only the external flag (dev+0x500) stands between it and a writable nx. So risk 2 ('the size checks still keep NVMe read-only') is false for NVMe disk2. Fix at no extra cost: replace the two ceilings with an exact-size test: count != 0, size != 0, count*size == 0x2000000 (the helper's exact 32 MiB), else return 1. This also limits H6R to RAM disks of exactly the helper's size, not any image up to 64 MiB.",
+  "The RAM container can still be forced read-only. The nx_rw_update H6 call at 0x66d3538 keeps the constant 1, but nx+0x12b is the general read-only flag. 0x671ece0 strb w8,[x0,#0x12b] sets it from the open options (ldp w8,w9,[x1,#0x28]; cset ne). Any first open of the RAM container that is read-only (a read-only mount, a read-only fsck or check, or a read-only open by a tool before the rw mount) followed by a rw open takes 0x66d30e0 (0x12b != 0) -> 0x66d30fc -> 0x66d3538 -> 1 -> 'nx_rw_update:2129 ... r/w update not allowed', EROFS. On E1 the stock predicate returned 0 there. This fails safe, but it can block the goal. Fix: add a second cave entry for 0x66d3538, where x21 is the nx. It has a single entry (cbz at 0x66d30fc), proven: 'ldr x8,[x21,#0xc8]; b common'. Alternatively, make the helper's first open rw and add a stop rule on any 2129 line for the RAM disk name.",
+  "The pins miss the probe path, which is the one that produced the only observed 'external' line. Add: the caller store 0x66ccdb4 a90627e8 (ops 0x6f25530 at args+8); the ops qwords at 0x6f25530 = 0x66d0ad4, 0x66d0af8, 0x66d0b4c, 0x66d0bbc; 0x66d0b98 bl 0x66d0d38 (94000068); 0x66d0b9c str w0,[x20] (b9000280); and the block size/count functions 0x66d0ad4/0x66d0af8 (vt+0x5a0, vt+0x5a8 / size). Also pin dev_init's zero-init 0x66b2b2c f9002bff (str xzr,[sp,#0x50]), which makes a missing external flag read as internal. Also pin the x28 reload 0x679c9e0 aa0803fc and the back-edges 0x679ca20, 0x679ca58, 0x679ca6c into 0x679c870.",
+  "H6R still cannot tell the helper's RAM disk from any other small external image. With the 64 MiB ceiling, any external image up to 64 MiB attached on the storage boot gets a nx that can be written. The exact-size test above shrinks this to images of exactly 32 MiB. The helper's IOHDIX ancestry and exact-size guard stay the real limit. The design should add a boot stop rule: any 'dev_init:306 ... external' line for a name other than the helper's disk aborts the run."
+ ],
+ "missed": [
+  "The scheme probe nx uses its own ops table 0x6f25530 (set at 0x66ccdb4), not the default 0x6f22fa0. For that nx, block size and count come from IOMedia methods vt+0x5a0/vt+0x5a8, not from DKIOCGETBLOCKSIZE/COUNT. The 12-06 'disk2 ... external' line came from this path. The container-media nx (opened at 0x66d2e74 with ops 0 at 0x66d2aa4 'stp x0,xzr,[sp,#0x90]') uses the default ops. Both paths call the same 0x66d0d38, so the external logic is the same. The probe nx is released at 0x66cd1fc (bl 0x679d4d8) and is not reused by the container.",
+  "NVMe has an 8 MiB writable internal namespace (NS_02, disk2) and a size-0 one (NS_06, disk3). The fail-closed argument and the expected-log section should name them. NS_02 has no APFS content today. H6R does not cover raw writes to it (H7 is still not located).",
+  "E1 ran without H6, which is why its RAM container mounted rw at /mnt7. So E1 shows nothing about how H6R behaves, and it has no dev_init/nx_mount lines (the dmesg buffer had rolled over). The first e3r boot must capture dmesg right after hdik/newfs/mount and check three things: 'external' for the RAM raw media and the container media, no 1632 line for them, and no 2129 line for them.",
+  "0x66d0d38 searches parent properties recursively (getProperty option 3). So 'Removable'/'Protocol Characteristics' found on any ancestor count. For NVMe the nearest values are Removable=No and Location 'Internal', which is fine. But the 'external' result for a ram:// disk depends on the IOHDIX drive's properties, which were never captured for ram:// (3c hdix-media.txt shows only Writable/Size). Capture 'ioreg -r -c IOMedia -l' for the RAM disk before the first e3r boot.",
+  "The 'Marking container for reconciliation' / 'probe of external device... skipping recent sanity checks' path (0x5715d7c/0x5715dc2) applies to external media. Under H6R the RAM probe nx is no longer read-only, so the probe may write reconciliation state to the RAM disk. That is harmless (RAM only), but it is a behaviour change from H6 to expect in the log."
+ ],
+ "overall": "The H6R mechanics hold up. There are only two callers. x28 is the nx on every path into 0x679c8a4. The cave encodings reproduce exactly. APFS differs from k17 in only 4 words. A missing external flag defaults to internal. NVMe disk0s1 and disk1 stay read-only on two counts (internal, and 16 GB is far over any limit). Two defects need fixing before the stage is built. (1) The 'second independent condition' does not hold for the 8 MiB writable NVMe namespace NS_02 (disk2), which passes the size ceilings. Use an exact 32 MiB byte test instead of the ceilings. (2) nx_rw_update still calls the constant-1 predicate. nx+0x12b is also set by any read-only open (0x671ece0), so a read-only-first, read-write-later sequence on the RAM container gives EROFS under H6R, where E1 allowed it. Either add a second cave entry for 0x66d3538 (nx in x21) or require the helper's first open to be rw, with a stop rule on line 2129 for the RAM disk. Also add the probe-ops pins (0x6f25530 path) and the dev_init zero-init pin. The RAM disk's 'external' reading is still only SUPPORTED: the one 'external' line seen was for a file-backed image on 12-06, and nothing has been captured for a ram:// disk."
+}

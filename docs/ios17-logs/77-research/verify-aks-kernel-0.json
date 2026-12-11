@@ -1,0 +1,97 @@
+{
+ "lens": "Effaceable safety: any reachable path that writes or erases Effaceable lockers (BAG1, Dkey, EMF/'apfs') or obliterates, with no-effaceable-storage set and no Effaceable service",
+ "checked": [
+  {
+   "id": "Q1-readers",
+   "verdict": "confirmed",
+   "note": "PROVEN. A whole-k17 byte search finds 'no-effaceable-storage' only at 0x56b88e2 (AKS), 0x56ea370 (APFS) and inside the APFS log string 0x56ea39e. The AKS helper 0x65f49b4 returns 0 when the property exists. It only does copyProperty through vt+0x148, and the value read is skipped because x2=NULL at 0x65f4a00. So the test is presence only. APFS 0x66e35a0 calls 0x66cd8d0 with x2=0, so it is also presence only. One addition the lane missed: userland reads the same key too. MobileKeyBag _MKBDeviceSupportsEffaceableStorage (0x7250) = !MKBDeviceTreeContainsKey(':/defaults', cfstr 0x2e690). keybagd has a static copy (0x1000081bc). See missed."
+  },
+  {
+   "id": "Q1-fakekey",
+   "verdict": "confirmed",
+   "note": "PROVEN. Path: 0x65ff72c helper, then cbz w0 to 0x65ff7c0, then bl 0x6612968(x0=0x65fa180,x1=0,w2=1). That is AKS SEP command 10 (mov w1,#0xa at 0x66129ec) with argument 1. Then the log at line 6040 (mov w8,#0x1798) and strb inited at 0x65ff854. Dkey 0x66061b8 and SMDK 0x6606654 are reached only at 0x65ff7ac/7b8, after the cbz at 0x65ff7a0. One caveat: E1 did NOT have the property set (its DT patch list has no no-effaceable entry, and its dmesg has no 'fake key' line). So the fake-key SEP command 10 has never run on this phone. Its rc is a real runtime unknown, and inited=1 is set whatever the rc is."
+  },
+  {
+   "id": "Q2-guards",
+   "verdict": "confirmed",
+   "note": "PROVEN, and stronger than claimed. AKS imports exactly 4 AppleEffaceableStorage functions. Stubs 0x662a7b8/7c4/7d0/7dc resolve through GOT 0x6eff5b8..5d8 to 0x65f214c/2120/2068/2098. Their 13 call sites are exactly the listed ones, and each sits behind ldr [obj,#0x90] + cbz (0x65ff4ec, 0x65ff894, 0x65ffa0c, 0x65ffb14, 0x6606204, 0x6606678). Stores to +0x90: only 0x65ff774 (non-NULL), 0x65f8908 and 0x65f8f28 (xzr). The other '#0x90' loads (0x65f9010, 0x65f9628, 0x65f9668, 0x6602e8c, 0x66046cc) are vtable-slot loads, not the Effaceable pointer. A whole-kernel GOT scan shows the only other importer of these 4 functions is APFS (GOT 0x6f21fe0..0x6f22000)."
+  },
+  {
+   "id": "Q2-sel19",
+   "verdict": "refuted",
+   "note": "Partly wrong. 0x66060ec is not an obliterate-only command: it is the generic set_env. It has a second caller, 0x6603cfc (mov w1,#0), which runs after every IPC-header negotiation (log 'negotiated to ipc header' line 6175, 0x6603ce8). There it sends mode 4: csel at 0x6606158 picks 6 if w1!=0, otherwise 4. Only mode 6 is the obliterate variant. E1 dmesg shows 'negotiated ... v2' (line 6175) and then 're-seeded prng' (line 6157, from 0x6606928). So set_env mode 4 already ran on this phone and returned something other than -10. The lane's statement '0x66060ec runs only when setup w1!=0' is false. Its stop rule '\"set_env failed\" means selector 19 ran' is wrong too: a -10 at SEP negotiation panics through 0x662a33c on every boot. What does hold: selector 19 (case 0x660acf8, entitlement com.apple.keystore.obliterate-d-key 0x56b95f4) is the only caller of setup with w1=1, and afterwards it just returns 0 (0x660cb38). With the property set, sel 19 = set_env(6) + fake-key cmd 10: SEP-side only, no Effaceable."
+  },
+  {
+   "id": "Q2-selectors",
+   "verdict": "confirmed",
+   "note": "PROVEN. Decoding the u16 table at 0x56ba762 (base 0x660a1f0) gives 2=0x660a500, 4=0x660a63c, 5=0x660a6a0, 6=0x660a7b8, 7=0x660a884, 9=0x660a91c, 12=0x660ab8c, 13=0x660ac58, 17=0x660b170, 19=0x660acf8, 35=0x660b16c, 65=0x660cf30. Extra mapping: the Skey Effaceable helpers are reached only from sel 36 (case 0x660b1a4 -> 0x65ff9b0 store 'Skey'|0x80000000), sel 37 (0x660cc14 -> 0x65ffa78 efface 'Skey', then SEP cmd 0x6613ba4) and sel 54 (0x660b720 -> 0x65ffab4). All three are +0x90-gated. Sel 36 sends its SEP command BEFORE the gated store and then returns 0xe00002bc. Any SEP state it changes is in the RAM xART only."
+  },
+  {
+   "id": "Q2-sel5perm",
+   "verdict": "confirmed",
+   "note": "PROVEN for the kernel side. At 0x660a6a0: ldrh [x22,#0xf0]; mov w9,#9; bic; cbnz -> deny 0x660dbfc. At 0x6608f68..f80: cset eq on 0x662a6d4(x1=string at 0x56b92b6) sets bit 0. I did not re-check keybagd's entitlement list; this is not an Effaceable-safety item."
+  },
+  {
+   "id": "Q3-waits",
+   "verdict": "confirmed",
+   "note": "SUPPORTED with an addition the lane missed. Setup 0x65ff6a0 serialises on the +0xc4 flag with a pure CAS busy-spin: 0x65ff6e0..0x65ff6f0 calls bl 0x662a644 in a loop, with no yield and no sleep. With the property ABSENT (for example a DT patch that did not apply), the first caller holds the flag inside waitForMatchingService(AppleEffaceableStorage,-1) at 0x65ff758 forever, because H3 means the service never appears. Every later setup caller then spins forever. On a cpus=1 boot that is a CPU-burning hang, not just a blocked client. With the property present, the flag is held only for the fake-key SEP request (bounded by the 20-strike panic). Before setup, 0x6603d20 runs is_sep_booted and then a command-gate runAction (vt+0xe8) into 0x6603d74/0x6603694 (forever wait on the sks endpoint). If that returns NULL, it panics at 0x662a314."
+  },
+  {
+   "id": "Q3-amfi-live",
+   "verdict": "uncheckable",
+   "note": "The F3 live stackshot is not in my material. Not an Effaceable item."
+  },
+  {
+   "id": "Q3-nodeadlock",
+   "verdict": "uncheckable",
+   "note": "Not re-derived. Note that E1 had no aks-endpoint=0 and no no-effaceable-storage, and nothing in E1 reached setup: there are no setup or effaceable lines in its dmesg. So E1 does not exercise the setup/command-gate path that the storage boot will hit."
+  },
+  {
+   "id": "Q4-lockstate",
+   "verdict": "uncheckable",
+   "note": "Not re-checked. Outside the Effaceable lens. Selector addresses 7/17/35 match."
+  },
+  {
+   "id": "Q4-nopasscode",
+   "verdict": "confirmed",
+   "note": "SUPPORTED, but the lane missed the Effaceable part of the save. KBSaveKeyBag (MobileKeyBag 0x3b78; static copy in keybagd at 0x100004c48..) works like this. w8 = DTContainsKey(':/defaults', no-effaceable key) | KBisxARTBasedKeyBag. If both are 0, it takes the crypto path: loadBlastableBytes, then storeBlastableBytes(0x4080, AppleEffaceableStorage user-client sel 6, locker 'BAG1'=0x42414731). That is a userland Effaceable WRITE. If the bag is xART-based and the property is absent, it calls effaceBlastableBytes('BAG1') at 0x3c48 (sel 5/7): a userland Effaceable ERASE. With the property present, both are skipped and the bag is saved with KBSecureSaveObjectNoCrypto. So the create step is Effaceable-safe only because of the DT property AND H3, not because 'AKS never touches Effaceable'."
+  },
+  {
+   "id": "Q5-lockstate-stage",
+   "verdict": "uncheckable",
+   "note": "Outside the lens. Not re-checked."
+  },
+  {
+   "id": "Q5-acmnowait",
+   "verdict": "uncheckable",
+   "note": "Outside the lens. Not re-checked."
+  },
+  {
+   "id": "Q6-volume",
+   "verdict": "uncheckable",
+   "note": "KBMapDeviceBag was not re-checked. Related APFS point: with the property ON, APFS's keybag-locker provider (0x66bb31c) builds an on-disk 'mkey' (0x6d6b6579) provider. Its set callback 0x66bb818 -> 0x66bb830 writes inside an APFS transaction (0x67beb70/0x67bf2fc). So any key-changing APFS operation on the real disk1 container would write an on-disk media keybag. Only H6 (read-only nx_mount) prevents that today."
+  },
+  {
+   "id": "Q2-apfs-mediakey",
+   "verdict": "confirmed",
+   "note": "PROVEN with a correction of mechanism. At 0x66bb358 the EFFACER wait 0x66b6b38 IS called whenever ctx+0x30 is NULL, BEFORE the property test at 0x66bb368. It returns NULL immediately because 0x66b6b38 tests the property first (0x66b6b4c tbnz -> 0x66b6c08). APFS Effaceable writes and efface go only through 0x66bb648/714/788/7d4 (apfs stubs 0x67c9f60..f84), with ctx+0x30 = the service. With no service, 0x66bb3a4 returns 6 before any provider call."
+  }
+ ],
+ "design_problems": [
+  "The stop rule '\"set_env failed\" (means selector 19 ran)' is wrong (PROVEN). set_env 0x66060ec also runs, in mode 4, after every SEP IPC negotiation (0x6603cfc). A 'set_env failed' panic at boot means the SEP refused set_env at connect time. It does not mean an obliterate request.",
+  "The design says 'xART on the iOS 16 install is untouched because AKS never touches Effaceable'. That does not follow. xART is not Effaceable. AKS asks the SEP for state changes (fake-key cmd 10, set_env, sel 36/37 SEP commands), and the SEP writes them to whichever gigalocker AppleSEPXART serves. xART safety rests entirely on the RAM-xART serving, not on the Effaceable guards.",
+  "'KEEP ABSENT mobile_obliterator' has no mechanism behind it. On a storage boot of the real disk1s8, /System/Library/LaunchDaemons/com.apple.mobile.obliteration.plist registers the MachService com.apple.mobile.obliteration on demand. Any entitled XPC client (SpringBoard erase UI, wipe-on-failure logic) can start it. mobile_obliterator imports MKBDeviceObliterateClassDKey (sel 19), APFSContainerWipeVolumeKeys, APFSVolumeDelete, MKBKeyBagCreateSystem, IORegistryEntrySetCFProperty (strings: 'Marking NVRAM Obliteration in Progress', 'Completed obliterate_gigalockers'), reboot3. The design needs a concrete block, for example a launchd disabled override in the tmpfs /private/var before launchd starts, checked with launchctl print. NVRAM writes must also stay held.",
+  "The safety argument leans only on the kernel guards and ignores the userland writer. MobileKeyBag and keybagd open AppleEffaceableStorage directly: storeBlastableBytes sel 6 to 'BAG1', effaceBlastableBytes sel 5/7. They skip it only when the userland DT check finds no-effaceable-storage. So H3 must stay, and the property must be confirmed visible in IODeviceTree:/defaults BEFORE the keybag create step and before aks-endpoint=0 is removed.",
+  "Ordering hazard if the DT patch silently fails: with the property absent, setup 0x65ff6a0 blocks forever in waitForMatchingService(AppleEffaceableStorage,-1) while holding the +0xc4 CAS flag, and every other AKS caller busy-spins at 0x65ff6e0. On cpus=1 that can wedge the boot. There is no stop rule for 'property not present at boot'. The proposed check (no 'disabling use of effaceable storage' line) only fires after the first AKS operation, too late."
+ ],
+ "missed": [
+  "Userland Effaceable writers. MobileKeyBag KBSaveKeyBag (storeBlastableBytes at 0x4080 -> 'BAG1' write; effaceBlastableBytes at 0x3c48 -> 'BAG1' erase) and keybagd's static copies (0x100003778 store, 0x1000039e0 efface, called at 0x10000513c and 0x100004d04). Gated by MKBDeviceSupportsEffaceableStorage (0x7250, ':/defaults' key) and by H3 (no service). The create step (step 4) runs this code.",
+  "Only AKS and APFS import AppleEffaceableStorage kernel functions (whole-kernel GOT scan). The generic personality AppleEffaceableBlockDevice (IOProviderClass IOEffaceableDevice) is still in e3.raw. The string 'IOEffaceableDevice' occurs only once in k17, in the personality itself, so no class of that name exists and it cannot match. H3 (IONVMeEffaceableDevicX present in e3.raw) therefore holds (SUPPORTED).",
+  "init_data_protection is a symlink to seputil. In that role seputil links MSUDataAccessor and can send an 'erase install' notification to the SEP (strings 'failed to notify SEP/OS about erase install', 'TEST_REQUIRE_ERASE_INSTALL'). That is a SEP-side wipe trigger in the very boot task the design uses to load the SEP. It is harmless to the real xART only while xART is the RAM copy. Check that no erase-install marker is visible on this boot.",
+  "Fake-key SEP command 10 (0x6612968, w1=0xa, arg 1) has never run on this phone. E1 had no no-effaceable-storage property. AKS sets inited=1 at 0x65ff854 whatever the rc. If the SEP rejects fake-key mode, later class-key operations may fail silently. Log the rc in 'using fake key, 0x%x' and stop on a non-zero rc.",
+  "APFS with the property ON switches the real container's media-key provider to the on-disk 'mkey' keybag (0x66bb4b0..0x66bb5cc). Its set path writes through an APFS transaction (0x66bb818 -> 0x66bb830). Today H6 blocks it. If H6 is ever lifted (H6R) while no-effaceable-storage is set, any key-changing APFS operation (volume create, APFSContainerWipeVolumeKeys, user-protection enable) would write a new media keybag into the container shared with iOS 16, which keeps its media keys in Effaceable (GUESS on the exact effect; the write path is PROVEN).",
+  "APFS has a root-only media-key migration fsctl, 0x66dc0c0 (strings 'media key migration ... succeeded/failed', 'no media keys to migrate'). It has no direct callers, so it is reached by a table or fsctl dispatch. Under H6 it would fail. Nothing should issue it on this boot.",
+  "Selector 36 (case 0x660b1a4 -> 0x65ff9b0) sends its SEP command (0x6613a24) before the +0x90-gated Skey store, then returns 0xe00002bc. Any SEP-side state it changes stays only in the RAM gigalocker. Same pattern for sel 37 (efface helper skipped, SEP command 0x6613ba4 still sent)."
+ ],
+ "overall": "The kernel half of the lane's Effaceable claims holds. With no-effaceable-storage present, +0x90 stays NULL and all 13 AKS Effaceable call sites are skipped. APFS likewise takes no Effaceable path. H3 is present in e3.raw and has no second matching route. So no AKS or APFS path can write, erase or format Effaceable on this boot (PROVEN for AKS, SUPPORTED for APFS). The lane is wrong about 0x66060ec. It is the generic set_env, sent in mode 4 at every SEP negotiation (0x6603cfc), so the 'set_env failed means selector 19 ran' stop rule is wrong. The lane also missed the userland writers: MobileKeyBag and keybagd store and erase 'BAG1' directly through the AppleEffaceableStorage user client. They are stopped only by the same DT key and by H3, so H3 must stay and the property must be confirmed present before step 4. 'Keep mobile_obliterator absent' needs a real block, because its launchd MachService is on the real disk1s8. A missing property would also turn the AKS setup lock into a forever busy-spin. Scratch: <mac scratch folder>/wf/aks-kernel-skeptic0/ (sel.txt selector map, stubs.txt AKS GOT map; APFS extract deleted)."
+}

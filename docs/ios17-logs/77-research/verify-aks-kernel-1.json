@@ -1,0 +1,92 @@
+{
+ "lens": "hang/deadlock in AKS/APFS/ACM when aks-endpoint=0 is removed and a boot task loads the SEP. The review was cut short by a safety stop, so most findings are left uncheckable.",
+ "checked": [
+  {
+   "id": "Q1-readers",
+   "verdict": "uncheckable",
+   "note": "I re-read only the AKS reader. 0x65ff718-0x65ff72c passes IODeviceTree:/defaults (0x56b88cb) and no-effaceable-storage (0x56b88e2) to helper 0x65f49b4 with x2=0. The helper skips the value decode when x2 is NULL (cbz x20 at 0x65f4a00) and returns w20=0 when the property is present, -1 when it is absent. The caller's cbz w0 at 0x65ff730 then goes to 0x65ff7c0. So the AKS side is a presence test (PROVEN). The 'exactly two readers' count and the APFS reader were not re-checked."
+  },
+  {
+   "id": "Q1-fakekey",
+   "verdict": "uncheckable",
+   "note": "The branch to 0x65ff7c0 when the property is present is PROVEN (0x65ff730). The property-absent path does an unbounded wait for AppleEffaceableStorage at 0x65ff754-0x65ff758 (x1=-1) (PROVEN). The fake-key body, the +0x90 store at 0x65ff774 and inited=1 were not re-read."
+  },
+  {
+   "id": "Q2-guards",
+   "verdict": "uncheckable",
+   "note": "Not re-checked: the review was stopped first."
+  },
+  {
+   "id": "Q2-sel19",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q2-selectors",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q2-sel5perm",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q3-waits",
+   "verdict": "confirmed",
+   "note": "The waitForMatchingService stub 0x662a890 has exactly 4 bl call sites in sks17.s: 0x65ff758 (x1=-1, AppleEffaceableStorage), 0x66035b4 (x1=-1, AppleSEPManager, inside getSEPManager 0x6603574, cached at +0x130), 0x66036f8 (x1=-1, sep-endpoint,sks 0x56b7bde) and 0x6603100 (w1=0xf4240, the bounded one). The strike compare cmp w21,#0x14 is at 0x6602a78 (PROVEN). One caveat the result misses: it calls the AppleSEPManager wait a 'forever-wait' but does not say it sits ahead of the aks-endpoint flag (see design_problems). I did not search for other kinds of wait (commandSleep, IOLockSleep)."
+  },
+  {
+   "id": "Q3-amfi-live",
+   "verdict": "uncheckable",
+   "note": "20-f3-live-SUMMARY.md does record containermanagerd -> IOServiceOpen(AppleKeyStore) blocked on a KernelMutex owned by tid 144 'thread call kernel #1' inside AppleSEPKeyStore, called from AMFI +0xe65c/+0x1d48. But that was the Dec 7 F3 kernel, not e3. I could not confirm when that thread first takes the gate relative to the root mount."
+  },
+  {
+   "id": "Q3-nodeadlock",
+   "verdict": "uncheckable",
+   "note": "SUPPORTED in part. AKS appears to create its own workloop: the stub at 0x65f8f44 is stored at +0xa8, the gate made with (this,0) at 0x65f8f58 is stored at +0x170, and it is added through vt+0xa0 at 0x65f8f70. So the held gate is private to AKS, not AppleSEPManager's. The E1 evidence used to back this claim is weaker than stated: in E1 AMFI was stuck in ACM ('waitForSEPEndpointOutsideACMCommandGate: waiting cmd=25', dmesg-stream line 228), so the AKS gate was probably not held while the RAM APFS disk was formatted and mounted. The analyst already lists this residual. It stays unresolved."
+  },
+  {
+   "id": "Q4-lockstate",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q4-nopasscode",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q5-lockstate-stage",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q5-acmnowait",
+   "verdict": "uncheckable",
+   "note": "Not re-checked. E1 does show ACM waiting at 'getSEPEndpoint: Initializing SEP endpoint' and then 'SEPEndpoint enabled' once the endpoint appeared (dmesg 229/232). That fits ACM re-checking for the endpoint after publication."
+  },
+  {
+   "id": "Q6-volume",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  },
+  {
+   "id": "Q2-apfs-mediakey",
+   "verdict": "uncheckable",
+   "note": "Not re-checked."
+  }
+ ],
+ "design_problems": [
+  "is_sep_booted 0x6603454 calls getSEPManager (0x6603574) at 0x660346c BEFORE it tests the aks-endpoint flag (ldr w8,[x20,#0x1e0] at 0x6603474). getSEPManager waits for AppleSEPManager with no time limit (x1=-1 at 0x66035b0/0x66035b4) whenever +0x130 is not cached. So any AKS call that reaches is_sep_booted blocks if AppleSEPManager never matches, with or without aks-endpoint=0. The design must make sure the devicetree that removes NOSEP-1 lets AppleSEPManager match at boot. Add 'AppleSEPManager not in ioreg' as a stop rule (PROVEN code order; the effect on today's NOSEP-1 boots is untested).",
+  "The sks endpoint lookup runs inside the AKS command gate. 0x6603d20 checks is_sep_booted, then calls [obj+0x170] vt+0xe8 (runAction) with action 0x6603d74. That action calls 0x6603694, which waits at 0x66036f8 with no time limit, and panics through 0x662a314 if the result is NULL (PROVEN). So the first SEP-bound AKS caller before the SEP load (for example the AMFI thread-call) holds the gate until the SEP publishes. Every gated AKS call from any other thread queues behind it, including calls that never need the SEP. The design's 'ordering only' argument has to cover every gated AKS entry used by earlyboot tools and APFS mounts, not only daemons that open AppleKeyStore.",
+  "E1 is not a clean proof for the storage boot. E1's boot-args had no aks-endpoint=0, but AMFI was blocked in ACM (dmesg-stream line 228), not in AKS. So the RAM-disk format and mount, the file copy and gl_open in E1 probably ran with the AKS gate free. On e3 with ACM-NOWAIT, F3 shows AMFI going on into AKS and holding the gate. Any gated AKS call on the RAM xART setup path (APFS mount or open on that volume) would then hang before the SEP load: a deadlock, because only the SEP load would release it."
+ ],
+ "missed": [
+  "No stop rule for a hang before 'SEP accepted IMG4' on the storage boot. Earlyboot should time-limit hdik, newfs_apfs, mount_apfs and seputil (for example 60 s each), and take a stackshot if one exceeds it, because a stuck gated AKS call cannot recover by itself.",
+  "Reorder the test, if the owner agrees: on the first storage SEP boot, keep aks-endpoint=0 until the SEP is up. Check whether AKS can be re-enabled without a reboot; if not, the first boot without aks-endpoint=0 needs the RAM xART steps time-limited as above.",
+  "The per-strike timeout behind the 20-strike bound (0x6602a78) was not established. Worst-case gate hold time before the 'sks request timeout' panic is unknown. If the 15.8.8 sepOS ignores an iOS 17-only AKS command, every AKS client stalls for that whole time.",
+  "This review was stopped early by a safety stop. Q1 (APFS reader), Q2, Q4, Q5 and Q6 were not independently re-checked and should not count as skeptic-confirmed."
+ ],
+ "overall": "This review is partial: a safety stop cut it short, so most findings are unchecked. Two points are confirmed. The four waitForMatchingService call sites and their timeouts are as stated. The AKS no-effaceable-storage reader is a presence-only test. On my lens, the design understates the hang risk. The sks endpoint wait runs inside the AKS command gate. is_sep_booted waits for AppleSEPManager with no time limit before it even checks aks-endpoint. And E1 never ran the RAM xART setup with the AKS gate held, because AMFI was stuck in ACM there. A deadlock on the storage boot is still possible: a gated AKS call on the RAM xART mount or copy path would block the very SEP load that would free it. Add per-step timeouts and stackshot stop rules in earlyboot, plus an 'AppleSEPManager matched' check, before the first boot without aks-endpoint=0."
+}

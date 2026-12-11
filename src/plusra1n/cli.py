@@ -122,7 +122,7 @@ def parser():
     commands.add_parser('ios17-aksprobe3', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the content-protection set-protection-class / key-wrap functions (kernel side of F_SETPROTECTIONCLASS), flagging which build 0xe00002d8, to work/ios17-aksprobe3.txt; no phone, no kernel change')
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk; sep-run = full RAM-xART run, sep-handshake = seputil --load only, no xART, on the E1 storage-link boot; sep-ram = the same boot with xART served from a RAM disk); never writes the phone\'s storage')
-    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render'])
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render', 'sep-check'])
     t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17); render: the metaltest program or its folder')
     t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
     t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
@@ -351,6 +351,8 @@ def main(argv=None):
                 t.sep_handshake(project, port=args.port)
             elif args.action == 'sep-ram':
                 t.sep_ram(project, port=args.port, reuse=args.reuse_ram_xart)
+            elif args.action == 'sep-check':
+                t.sep_check(project, port=args.port if args.port != 2222 else 2224)
             elif args.action == 'system':
                 t.system_check(project, port=args.port)
             elif args.action == 'render':

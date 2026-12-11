@@ -1,0 +1,91 @@
+{
+ "lens": "Correctness of every address, word and encoding in H6R. I re-read e3.raw (sha 1776fba0) and k17.raw (sha 5c0822a7) myself, re-assembled the cave and recomputed the hashes.",
+ "checked": [
+  {
+   "id": "F1",
+   "verdict": "confirmed",
+   "note": "I scanned every segment of e3 and k17 for B, BL, CBZ, TBZ, B.cond and ADR targets, and for raw 64-bit pointers, into 0x66e34c0-0x66e359f. Only two hit: 0x66d3538 94003fe2 and 0x679c8a4 97fd1b07. Both kernels give the same result. Ops qwords at 0x6f22fa0 are raw: 0x66b0918, 0x66b09cc, 0x66b0ac8, 0x66b0df4."
+  },
+  {
+   "id": "F2",
+   "verdict": "confirmed",
+   "note": "In e3, 0x66e34c0 holds 52800020 d65f03c0. The k17 body from 0x66e34c8 through 0x66e350c is exactly the 18 old words claimed, and the ret is at 0x66e359c. 0x66e35a0 is 'sub sp,sp,#0x30'. Its four BL callers are 0x66b6b4c, 0x66bae14, 0x66bae20 and 0x66bb368."
+  },
+  {
+   "id": "F3",
+   "verdict": "confirmed",
+   "note": "0x679c83c ldr x0,[sp,#0x108] and 0x679c854 mov x28,x0. The only branch into 0x679c8a4 is the cbz at 0x679c878. 0x679c8a0 is 'b 0x679c8d0'. The tbz at 0x679c8a8 goes to 0x679c8dc, and 0x679c8d8 is strb w8,[x28,#0x12b]. [sp,#0x108] is nx: it is reused as nx at 0x679aab0, 0x679c3c0, 0x679c9dc and 0x679cf08 (each does +0xc8 then +0x560). String 0x5716d1a is the 1632 hibernate-lock line."
+  },
+  {
+   "id": "F4",
+   "verdict": "confirmed",
+   "note": "0x66d30dc ldr x21,[x21]. 0x66d30e4 cbz w9 goes to 0x66d39cc (w24=0, success). 0x66d30f0 branches on dev+0x4fc. 0x66d30fc cbz x9 goes to 0x66d3538, and 0x66d3534 before it is an unconditional b. 0x66d353c cbz w0 goes to 0x66d3654. 0x66d3558 is mov w9,#0x851 and 0x66d3594 is mov w24,#0x1e."
+  },
+  {
+   "id": "F5",
+   "verdict": "confirmed",
+   "note": "dev_init words are as claimed: 0x66b2c3c str w0,[x19,#0x4f4]; 0x66b2c54 str x0,[x19,#0x510]; 0x66b2c84 ldp w10,w8,[sp,#0x54]; 0x66b2c8c str w10,[x19,#0x500]. The log arguments at 0x66b2f68, 0x66b2f7c and 0x66b2fa4 and the ioctl constants 0x40046418 and 0x40086419 also match. CAVEAT: nx_mount REWRITES dev+0x4f4 and dev+0x510 before the decision site (see F9). The fields hold dev_init's values only up to that point."
+  },
+  {
+   "id": "F6",
+   "verdict": "confirmed",
+   "note": "Read in full at 0x66d0d38-0x66d0f78. The walk goes up from the media. It returns 0 at IOBlockStorageDevice, and finds AppleAPFSContainerScheme. A 'Device Characteristics'/'Target Disk Mode' true value returns 0. For each parent it looks up properties recursively up the parent chain (options 3): image-format-read-only true means skip that parent; 'Removable' == kOSBooleanTrue returns 1; 0x66d0858 Protocol Characteristics/'Physical Interconnect Location' != 'Internal' returns 1 (eor w20,w0,#1 at 0x66d08e0). A missing property gives 0. The result is stored at 0x66b0dc4 str w24,[x20]. MISSED: nx_mount also builds a dev at 0x679b638 with a SECOND ops table, 0x6f28740 = {0x6782e50, 0x6782e58, 0x6782e60, ...}. Its slot +0x10 (0x6782e60) stores 0 for every flag, so that dev is internal and not writable. This is fail-closed, but the claim that only the 0x6f22fa0 ops exist is incomplete."
+  },
+  {
+   "id": "F7",
+   "verdict": "confirmed",
+   "note": "The t3f ioreg shows NS_01 with Protocol Characteristics Location=Internal, and disk0, disk0s1 and disk1 with Removable=No. The t3f dmesg-a.txt has 'disk1 ... 4096 ... 3906239 features 22 internal solidstate'. Also, NS_02/disk2 is only 8 MiB, but it is Internal, and its raw media walk stops at IOBlockStorageDevice (internal)."
+  },
+  {
+   "id": "F8",
+   "verdict": "confirmed",
+   "note": "Confirmed as SUPPORTED, not proven. 0x61075e8/ec loads 'RAM' (0x551e00d) and 0x6107604/08 the key 0x551e011. However, that block is skipped when x20 < [x19+0xb8] (b.lo at 0x61075e0), a size condition I did not resolve. DiskImages 0x6100400 'Virtual Interface' and 0x610041c 'Physical Interconnect' are confirmed, as are 0x61006ac/0x61006d4 'Physical Interconnect Location' and 0x61007b8 'Protocol Characteristics'. 12-06 B-dmesg-final.txt line 103 shows 'disk2 ... 4096 ... 8192 ... external'. No ram:// IOMedia appears in any ioreg dump."
+  },
+  {
+   "id": "F9",
+   "verdict": "refuted",
+   "note": "The premise is wrong. Before the decision site, nx_mount normalizes the dev block unit. At 0x679abf4-0x679ac38: w22 = max(bs,4096), and if bs < 4096 it stores bs=4096 and count=count*bs/4096 (str w22,[x24,#0x4f4]; str x8,[x24,#0x510]). At 0x679ac98-0x679acfc it re-scales to the superblock's nx_block_size (sb+0x24). So at 0x679c8a4, dev+0x4f4 equals the container block size (4096 for newfs_apfs) and dev+0x510 = bytes/4096 = 8192 for 32 MiB, whatever the media's 512 or 4096 unit. The brief's '<=16384 blocks' ceiling would work. The byte ceiling is harmless but redundant. The test cases '65536 x 512' and '65537 x 512' cannot happen at the site."
+  },
+  {
+   "id": "F10",
+   "verdict": "confirmed",
+   "note": "A full APFS __TEXT_EXEC disassembly diff of e3 against k17 shows exactly 4 words: 0x66e34c0, 0x66e34c4, 0x6728800 (eb08001f->eb00001f) and 0x67338f8 (37700060->52800000). The __TEXT, __DATA and __DATA_CONST hashes are identical. Every listed pin and all 18 old cave words match in BOTH kernels (my pin script: no mismatches)."
+  },
+  {
+   "id": "F11",
+   "verdict": "confirmed",
+   "note": "Partly confirmed. There are exactly three 'ibernat' strings in APFS. Only the predicate references 'hibernate-unlock' (adrp 0x56ea000 + #0x2d8 appears once, at 0x66e3508). The strb to +0x12b writers are exactly 0x66d38b0, 0x66d38c0, 0x66d39bc, 0x671ece0, 0x679aabc and 0x679c8d8. NOT proven: 'same state as on E1'. On E1 the real predicate returned 0, so a container whose first nx_mount was read-only by args (0x671ece0, nx+0x12b = args+0x28) could still have been upgraded through nx_rw_update. With H6R, nx_rw_update still gets H6's constant 1 and returns EROFS. No 3c log has nx_mount or nx_rw_update lines that would tell the two apart."
+  },
+  {
+   "id": "F12",
+   "verdict": "confirmed",
+   "note": "I assembled cave.s myself (xcrun clang -arch arm64) and got the identical 18 words. BL from 0x679c8a4 is 97fd1b09 (target 0x66e34c8). All cbz and b.hi targets go to +0x40 = 0x66e3508. The kernel is arm64, cpusubtype 0, so no BTI or PAC is involved. The in-memory e3+H6R raw sha 5adb66a7... and APFS text sha 2687a6a4... reproduce exactly."
+  },
+  {
+   "id": "F13",
+   "verdict": "confirmed",
+   "note": "The plan-76 inline patch decodes as ldr x8,[x28,#0xc8]; ldr w9,[x8,#0x500]; cbnz w9 at 0x679c8ac -> +0x30 = 0x679c8dc. The log path still has x8 = dev at 0x679c8b0. Only three words are free."
+  },
+  {
+   "id": "F14",
+   "verdict": "uncheckable",
+   "note": "The image-format-read-only skip is proven in 0x66d0d38. The FileBackingStore fallback and how AppleDiskImages2 (cryptex) images report are not re-checked here. Note that 'image-format-read-only' is looked up recursively upward from each parent, not just on the parent itself."
+  }
+ ],
+ "design_problems": [
+  "Pipeline placement breaks downstream hash gates. The design (and the uncommitted working-tree code: kernel_ios17.py line ~267 passes 'e3r' into apply_pcie_17) applies H6Ra/H6Rb inside apply_pcie_17. That runs before rootful, GPU, display and touch. The storage kernel uses display d5d, which is in GRAFTED, so _graft (kernel_display_17.py:531) requires the d1 output sha to be in display-graft.json input_raw_sha256/also_derived_on. Today that list holds only the e3+rootful chain (c65c04d5...). Touch t4f (kernel_touch_17.py:321) requires input == touch-17.json input_raw_sha256 (f87d94ec...). Neither profile is modified in git status, so a build with h6r=True should refuse at the display graft. This fails safe, but blocks the boot. Fix: apply H6R as the last code stage, after touch (APFS is untouched by gpu, display, touch and fb-ladder: no APFS VA appears in their profiles), or re-pin both profiles.",
+  "Wrong post-patch hash gate. The design says the APFS __TEXT_EXEC sha after H6R 'must equal 2687a6a4... (H6 + rootful + H6R)'. Rootful is applied AFTER apply_pcie_17 (kernel_ios17.py), so at H6R time the expected APFS text sha is cd56893b63873c7401bbbf3c9ff4b594873567bbe51918af0068b655511bb43b (k17 + H6 + H6R, no rootful, computed here). 2687a6a4 is only valid after rootful.",
+  "The block-unit premise (F9) is wrong: dev+0x4f4/0x510 are re-scaled by nx_mount before 0x679c8a4 (0x679ac34/0x679ac38, 0x679acf8/0x679acfc). The decision table and tests should use 4096-based values. The 512-unit test cases are unreachable and should not be presented as the reason for the byte ceiling.",
+  "The design rests on an unproven assumption: the RAM container's FIRST nx_mount must not be read-only by its args. nx+0x12b is also set from args+0x28 at 0x671ece0. That function is reached only through the function-pointer table at 0x6f28a78 (traced here no further). AppleAPFSContainer attaches and runs nx_mount automatically right after hdik/newfs, before mount_apfs. If that mount asks for read-only, H6R changes nothing: the later rw mount goes through nx_rw_update -> 0x66d3538 -> H6 constant 1 -> EROFS ('hibernate unlock mode: r/w update not allowed' for the RAM disk). E1 cannot rule this out, because there the real predicate allowed the upgrade.",
+  "The design misses the second dev constructor in nx_mount. At 0x679b638 a dev is built with ops 0x6f28740, whose features slot 0x6782e60 stores 0 for external, writable and solidstate. It is fail-closed (the cave returns 1). The pin list should still say that only the default ops 0x6f22fa0 dev can ever read external, rather than claim no other ops exist."
+ ],
+ "missed": [
+  "The display-graft and touch input-sha gates (above). They are the first thing an e3r build will hit.",
+  "A capture is needed before relying on H6R: on the first e3r boot (or an E1 boot), after hdik/newfs and before mount_apfs, the kernel log must show no 'nx_rw_update:2129' line for the RAM disk. Also record whether the container's first nx_mount line set appears with the RAM name at all. Add 'nx_rw_update:2129 naming the RAM disk' as an expected-failure signature that means args r/o, not misclassification.",
+  "The probe nx on the raw RAM media (scheme probe, the 12-06 'disk2 ... external' line) also runs through 0x679c8a4 (on t3f, disk0s1's probe printed 1632). Under H6R that probe nx will also be writable. That is harmless (RAM only) but should be listed: two RAM nx lines with no 1632, not one.",
+  "The kernel log expectation list should also include NS_02/disk2 (8 MiB, internal). It never reaches the cave as external, because its raw-media walk stops at IOBlockStorageDevice. No NVMe container exists that is both small and external.",
+  "The KDIRAMBackingStore 'RAM' location is set only on the path where x20 >= [x19+0xb8] (b.lo 0x61075e0 -> 0x6107614). That condition was not resolved. If it is skipped, the RAM disk may report no location. The result would then depend on IOMedia 'Removable' alone, and otherwise read as internal (fail-safe, but H6R would do nothing).",
+  "The working tree already contains an H6R implementation (kernel_pcie_17.py H6R_CAVE_NEW, h6r_gate, e3r; boot17.py STORAGE_SEP). It is uncommitted, and its pins and words were not reviewed in this lane."
+ ],
+ "overall": "The patch itself checks out. All addresses, the 18 old words, the 18 new words (re-assembled myself, identical), the BL 97fd1b09 to 0x66e34c8, the branch targets, the pins (same in k17 and e3), the leaf-register reasoning and both hashes reproduce. Three findings do not hold. F9 is refuted: nx_mount re-scales dev+0x4f4 and dev+0x510 to the container block size (4096) before the decision site, so the 512-unit worry is moot and '<=16384 blocks' would also work. The 2687a6a4 post-patch APFS hash gate is wrong at the stage where H6R is applied: rootful comes later, so the hash there is cd56893b... The planned placement inside apply_pcie_17 changes the bytes that the display-graft (d5d) and touch (t4f) input-sha gates pin, so a real e3r build should refuse until H6R moves after touch or those profiles are re-pinned. One assumption is still unproven: that the RAM container's first nx_mount is not read-only by its args (0x671ece0). If it is, nx_rw_update still returns EROFS through H6, and H6R alone does nothing. That failure is safe but would block the plan. Scratch: <mac scratch folder>/wf/h6r-skeptic0/cave.s."
+}

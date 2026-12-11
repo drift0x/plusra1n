@@ -1,0 +1,120 @@
+{
+ "lane": "keybag-userland",
+ "summary": "Short answer: a small plusra1n boot program in the `keybag` slot can make the fresh no-passcode system bag with one call: MKBKeyBagCreateSystem(NULL, \"/private/var\"). Do not run stock keybagd --init after it.\n\nWhat the call does (read in the binary): it creates the bag in AKS (selector 2), makes it the system bag (selector 5), saves handle 0 (selector 3) and writes /private/var/keybags/systembag.kb with tag BAG1. It makes no XPC call and no unlock call. The restore ramdisk uses the same call with a NULL secret and also never unlocks afterwards.\n\nThe Effaceable gate is confirmed and is sharper than plan 76 section 8 says. Both the system-bag save and the user-bag (BAG2) save skip Effaceable only when IODeviceTree:/defaults has a property named `no-effaceable-storage` (presence is enough, any value). If that property is missing, a normal bag gets a new random key written to Effaceable through storeBlastableBytes. An xART-style bag instead gets effaceBlastableBytes('BAG1'), which erases BAG1. So the property is a hard precondition.\n\nCorrection to a stop rule: the create call always logs \"Saving SystemBag with EFFACEABLE ROLL\", even on the safe path, because the message is printed before the gate. That exact line therefore cannot be a stop rule.\n\nKernel entitlement checks (k17, read directly): selector 5 (set the system bag) needs the caller to be root and to hold com.apple.keystore.device. Saving the system handle also needs com.apple.keystore.device. Create needs nothing for a normal bag type. So the program needs only com.apple.keystore.device on top of the existing plusra1n entitlements.\n\nBase folder: it must be \"/private/var\". The library builds \"<dir>/keybags/systembag.kb\", every loader hard-codes /private/var/keybags, and the save creates keybags/ itself (mode 0700) if it is missing. The call refuses (-4) if the file already exists. It silently does nothing and returns success if /filesystems has e-apfs or the boot-args contain -apfs_shared_datavolume.\n\nOn a tmpfs /private/var the volume-mapping step does nothing, because tmpfs has no content-protection flag. That is good: nothing can be mapped to a real APFS volume. One real risk, my guess and not checked: the save calls F_FULLFSYNC twice. If tmpfs refuses that, the call returns -1 after the bag is already the system bag in AKS. The lock state would still work for that boot, but systembag.kb would be missing.\n\nLock state after the create: SpringBoard decides everything from the MobileKeyBag lock state. \"Passcode set\" means lock state is not 3. \"Locked\" means lock state is 1, 2 or 6. With a no-passcode bag the SEP should report 3 (Disabled), so SpringBoard treats the user as already authenticated and Home or a swipe should go straight to the home screen. That 3 is reported is supported, not proven: it is decided inside the SEP.\n\nStock keybagd --init after our create would not crash on paper, but it adds nothing on tmpfs. Its only failure path writes NVRAM auto-boot=false and reboots to recovery. That path (two call sites) exists only in --init; the keybagd LaunchDaemon never reboots on its own.\n\nusermanagerd: its per-user keybag and persona-key calls go over XPC to keybagd. With the no-effaceable-storage property, keybagd's user-bag saves (BAG2) stay off Effaceable and go to RAM /var. plusra1n-persona simply exits (\"already present\") if usermanagerd now writes the user's persona set itself.\n\nOn SpringBoard's side, the SEP auth model calls MobileKeyBag only. Its wipe request cannot fire while the failed-attempt count is 0. The one remaining ACM call at lock-screen bring-up is in SBFCredentialSet init. The E1 run suggests it now fails fast instead of hanging.\n\nNew risk: the com.apple.mobile.obliteration LaunchDaemon (mobile_obliterator) is not held back on the storage boot. It runs on request, not at boot.",
+ "findings": [
+  {
+   "id": "F1",
+   "claim": "Prototype: int MKBKeyBagCreateSystem(CFDataRef secret, const char *basedir). It sets w2=0 and branches to _MKBKeyBagCreateSystem(secret, dir, unwrapped). CreateSystemUnwrapped is the same with w2=1. The secret is read with CFDataGetBytePtr/GetLength; NULL gives ptr=NULL, len=0 (no passcode).",
+   "mark": "PROVEN",
+   "evidence": "rd17 MobileKeyBag (mkb.s) 0xab34 `mov w2,#0; b __MKBKeyBagCreateSystem`; 0xa91c `mov w2,#1`. 0xa9e8 `cbz x20` -> 0xaa28 `mov x22,#0; mov w1,#0`. Same layout in the 21H461 dyld-cache MobileKeyBag (0x1b516fb34 = base 0x1b5165000 + 0xab34; strings '_MKBKeyBagCreateSystem does nothing, returning success', '%s already exists', \"AKS can't create bag: %08x\")."
+  },
+  {
+   "id": "F2",
+   "claim": "Calls made, in order: MKBDeviceSupportsEnhancedAPFS (if true, log 'does nothing, returning success' and return 0); snprintf '%s/%s/%s.kb' (dir, 'keybags', 'systembag'); stat (if the file exists, return -4); aks_create_bag(NULL, 0, type 0x400000 (Unwrapped: 0x80400000), &h) = AppleKeyStore selector 2; aks_set_system(h, 0) = aks_set_system_with_passcode selector 5; KBSaveSystemBagHandle(0, dir, NULL, 0, roll=0); if not e-APFS, KBMapDeviceBag(dir, 0, 0); aks_unload_bag(h) = selector 4. Return: 0, or -4 (file exists), or a converted AKS error, or -1 (save failed).",
+   "mark": "PROVEN",
+   "evidence": "mkb.s 0xa974..0xab0c. Selectors from rd17 AppleKeyStore (aks.s): __create_bag 0x156bc `mov w1,#0x2`; set_system_with_passcode 0x16490 #5; save_bag #3; unload #4; load #6; get_lock_state 0xc98 #7; unlock_device #9; unlock_bag #0xc; get_system #0xe; get_device_state 0xc08 #0x11; get_configuration #0x1f; set_keybag_for_volume 0x165b8 #0x41. The connection is IOServiceOpen on 'AppleKeyStore' (0x2494)."
+  },
+  {
+   "id": "F3",
+   "claim": "Save path: KBSaveSystemBagHandle(handle 0) calls aks_save_bag (selector 3), builds the dict {KeyBagKeys: blob}, then KBSaveKeyBag(dict, '/private/var/keybags', 'BAG1', 'systembag', roll). KBSaveKeyBag sets KeyBagVersion=1 (and KeybagxART if aks_bag_in_xart is true, i.e. the blob is 4 or 32 bytes), runs mkdir('<dir>/keybags', 0700) and accepts EEXIST, writes '<path>.writing' with open_dprotected_np(O_WRONLY|O_CREAT|O_TRUNC, class 4 (D), mode 0644), calls fcntl F_FULLFSYNC, then renamex_np(RENAME_SWAP) with rename() as fallback, F_FULLFSYNC again, and unlinks .writing. Owner = the caller (root).",
+   "mark": "PROVEN",
+   "evidence": "mkb.s KBSaveSystemBagHandle 0x4478-0x4578 (w2=0x42414731 'BAG1'); KBSaveKeyBag 0x3b8c-0x3cd8; store_binary_dict_fd 0x110d8 mode 0x1a4, flags 0x601, class 4, 0x11130 fcntl 0x33; KBisxARTBasedKeyBag 0x80ac -> aks_bag_in_xart 0x1bf4c (len==4 || len==32). CFStrings decoded from the ramdisk binary: 0x2ed10 'KeyBagVersion', 0x2ea10 'KeybagxART', 0x2df70 'KeyBagKeys'."
+  },
+  {
+   "id": "F4",
+   "claim": "Effaceable gate confirmed, with exact behaviour. w8 = MKBDeviceTreeContainsKey(':/defaults', 'no-effaceable-storage') | isxART. If w8 is 0 (property absent, normal bag): crypto path. With roll=0 (which MKBKeyBagCreateSystem passes) it makes a new random key and calls storeBlastableBytes('BAG1', 0x34 bytes). If the bag is xART-based and the property is absent: effaceBlastableBytes('BAG1') (erases BAG1) and then a plain save. If the property is present: plain save with no Effaceable call. MKBDeviceTreeContainsKey reads 'IODeviceTree:/defaults' and returns 1 if the property exists (any value) and 0 if not.",
+   "mark": "PROVEN",
+   "evidence": "mkb.s 0x3c00-0x3c48 and 0x3d48-0x4080 (storeBlastableBytes at 0x4080, guarded by `tbnz w23,#0`); MKBDeviceTreeContainsKey 0x7158-0x720c (IORegistryEntryFromPath + IORegistryEntryCreateCFProperty, w20=1/0). CFString 0x2e690 = 'no-effaceable-storage' (decoded from rd17 MobileKeyBag __cfstring; property name bytes 6e6f2d6566666163656162 6c652d73746f72616765). The user bag uses the same KBSaveKeyBag with 'BAG2' (0x49fc) and roll=0 (0x49e8)."
+  },
+  {
+   "id": "F5",
+   "claim": "The create always logs 'Saving SystemBag with EFFACEABLE ROLL', also on the safe no-effaceable-storage path, because KBSaveSystemBagHandle prints it from roll==0 before the gate in KBSaveKeyBag. Plan 76 section 6's stop line on that text would fire on a correct run.",
+   "mark": "PROVEN",
+   "evidence": "mkb.s 0x43e4-0x4404: csel x1 between CFSTR 0x2e050 'Saving SystemBag with NO EFFACEABLE ROLL' and 0x2e070 'Saving SystemBag with EFFACEABLE ROLL' on w19 (=roll); MKBKeyBagCreateSystem passes w4=0 (0xaa60)."
+  },
+  {
+   "id": "F6",
+   "claim": "Kernel user-client privileges: at initWithTask, flag bit0 = the caller is root (clientHasPrivilege 'root') and bit3 = the com.apple.keystore.device entitlement. Selector 5 (set_system) refuses unless both bits are set. Selectors 3 (save) and 4 (unload) need bit3 for handle 0 or handles <= -10. Selector 2 (create) needs only com.apple.keystore.escrow.create when (type & 0xf) == 2; type 0x400000 does not.",
+   "mark": "PROVEN",
+   "evidence": "k17: 0x6608d14-0x6608d30 'com.apple.keystore.device' (0xfffffff0056b9186) -> orr #0x8 at this+0xf0; 0x6608f5c-0x6608f80 'root' (0xfffffff0056b92b6) -> bit0. Jump table 0xfffffff0056ba762 (index = selector-1, base 0x660a1f0): sel2 0x660a500, sel3 0x660a5bc, sel4 0x660a63c, sel5 0x660a6a0. Sel5: `mov w9,#9; bic w8,w9,w8; cbnz` 0x660a6a4. Sel3: `cmn w3,#0xa; ccmp; tbz w8,#3` 0x660a600-0x660a610. Sel2: 0x66114d8 (type^2)&0xf==0 -> escrow.create at 0x660a534."
+  },
+  {
+   "id": "F7",
+   "claim": "Without com.apple.keystore.device, the kernel can still grant bit3 through a helper (0x65f9688) that looks up 'SecureRoot'. What it checks was not traced.",
+   "mark": "GUESS",
+   "evidence": "k17 0x6608e4c-0x6608e74 (tbnz bit3; bl 0x65f9688; orr #0x8 if non-zero); 0x65f96a4 adrp 'SecureRoot' (0xfffffff0056b6e40)."
+  },
+  {
+   "id": "F8",
+   "claim": "Base dir must be '/private/var'. Every loader hard-codes /private/var/keybags/systembag.kb, and the keybags/ folder is created by the save (0700) if missing. On tmpfs, KBMapDeviceBag (and keybagd's copy) returns 0 without mapping, because statfs f_flags has no MNT_CPROTECT. On an APFS volume with content protection it would call aks_set_keybag_for_volume (selector 0x41).",
+   "mark": "PROVEN",
+   "evidence": "mkb.s KBLoadSystemKeyBag 0x35c4-0x35f8 ('/private/var/' + 'keybags' + 'systembag'); KBMapDeviceBag 0x78b0 statfs, 0x78e0 `tbnz w8,#7` -> mapping only if MNT_CPROTECT; keybagd17 0x1000088d4-0x100008938 same check."
+  },
+  {
+   "id": "F9",
+   "claim": "F_FULLFSYNC on tmpfs may fail. If it does, store_binary_dict_fd returns -1 and MKBKeyBagCreateSystem returns -1 ('Can't save the bag') after aks_set_system has already made the bag the system bag. This also applies to every later keybagd save on RAM /var.",
+   "mark": "GUESS",
+   "evidence": "The failure branch is PROVEN (mkb.s 0x11134 `cbnz w0` -> w20=-1; KBSaveKeyBag 0x3ccc -> error). Whether XNU's tmpfs supports F_FULLFSYNC is not checked (k17 has tmpfs_vnops.c; the ioctl entry was not traced)."
+  },
+  {
+   "id": "F10",
+   "claim": "No passcode means unlocked: no explicit unlock is needed after the create. restored_external calls MKBKeyBagCreateSystem(NULL, datavol), accepts -4, then aks_bootstrap_fs(datavol, 1) and writes protected files, with no unlock call. Whether the SEP reports lock state 3 (Disabled) and unlocked-since-boot is decided inside the SEP.",
+   "mark": "SUPPORTED",
+   "evidence": "rex.s 0x10002f094-0x10002f0bc; MKBDeviceUnlockedSinceBoot = aks_get_lock_state bit 2 (mkb.s 0x1790 ubfx #2); MKBGetDeviceLockState -> aks_get_device_state selector 0x11, decoded from the SEP's DER reply (aks.s 0x23c4-0x23ec)."
+  },
+  {
+   "id": "F11",
+   "claim": "Stock keybagd --init after our create: KBLoadSystemKeyBag; aks_get_system(0) != e00002f0, so the file load is skipped. Then, with no e-apfs, aks_get_system==0 leads to data-volume mapping (a no-op on tmpfs), aks_setupallowlist_fs('/private/var/', 1) (error only logged), unlinking of the backup caches, mkdir of keybags/backup, and an attempt to set class C. Its only failures are 'failed to load system bag' and 'data volume mapping', and both go to the fatal handler (NVRAM keybagd=fatality, auto-boot=false, reboot(0)). Those are the only two calls to that handler, so the keybagd LaunchDaemon never reboots on its own.",
+   "mark": "PROVEN",
+   "evidence": "keybagd17 0x10001643c-0x1000166e4; fatal handler 0x100015a2c (reboot 0x100015b24) called only from 0x1000166d8 and 0x1000166e4; 0x1000166e8-0x100016750 backup dir / db_move_to_class_c."
+  },
+  {
+   "id": "F12",
+   "claim": "SpringBoardFoundation: hasPasscode = (lockState != 3), set at SBFMobileKeyBag init and on keybag status change. isEffectivelyLocked = lockState in {1, 2, 6}. isAuthenticated = !isEffectivelyLocked (outside the grace state). The MKB to SBF lock-state table is [0,2,1,3,4,5,6,7]. So MKB lock state 3 (no passcode) means not locked, authenticated, and Home or swipe needs no passcode.",
+   "mark": "PROVEN",
+   "evidence": "21H461 dyld cache SBF: -[SBFMobileKeyBag _queue_setHasPasscodeIfNecessary:] 0x190064138-0x190064144 (`cmp x0,#3; cset ne`); -[SBFMobileKeyBagState isEffectivelyLocked] 0x19005738c-0x19005739c (mask 0x46); -[SBFUserAuthenticationController _isUserAuthenticated] 0x190057178-0x190057194; lockState table 0x1900dd200. That SpringBoard.framework (SBLockScreenManager) then dismisses on Home without UI is SUPPORTED, not disassembled."
+  },
+  {
+   "id": "F13",
+   "claim": "SEP-touching calls on the SpringBoard path: SBFUserAuthenticationModelSEP init and refresh use only MKB (lock state, failed attempts, maxUnlockAttempts) and MC profile settings, no ACM. A wipe request needs failedAttemptCount >= 1. _performNilPasscodeCheck calls MKBUnlockDevice(nil), which goes to keybagd over XPC (passcodeUnlockStart) and then aks_unlock_device (selector 9), from the grace-period and biometric paths only. The only ACM call is ACMContextCreate (statically linked) inside -[SBFCredentialSet init] (the stackshot frame SBF+0x31c68).",
+   "mark": "PROVEN",
+   "evidence": "SBF 0x19008fb6c-0x19008fc80; 0x190090220 `cmp x0,#1; b.lt` (no wipe); 0x190072dbc-0x190072dd0; 0x190072e2c; ACMContextCreate 0x1900c77c8 called from 0x190080c64; mkb.s MKBUnlockDevice 0x8338-0x8454."
+  },
+  {
+   "id": "F14",
+   "claim": "usermanagerd --init with a real AKS: its per-user keybag and persona-key operations (MKBUserSessionCreatePersonaKeyForUser, SetVolumeToPersona, CreateKeybagForUser for the login window only) go over XPC to keybagd. User-bag saves go through KBSaveKeyBag 'BAG2' (same no-effaceable-storage gate). MKBKeyBagCopySystemOpaqueBlob reads OpaqueStuff, which our bag does not have. The 'AKS volumeUnmap ... 501' and class-D marker steps should fail harmlessly on tmpfs. Whether the persona-manifest save now succeeds is unknown; plusra1n-persona exits on 'already present' or adds the set as before.",
+   "mark": "SUPPORTED",
+   "evidence": "mkb.s MKBUserSessionCreatePersonaKeyForUser 0x10af0-0x10b0c (sharedService addPersonaKeyForUserSession:...), CreateKeybagForUser 0x10444-0x10464; usermanagerd 21H461 0x100020a0c (after 'Created AKSIdentity for login window'), 0x10003b978, 0x10005fb30/0x10005fbd8 (persona manifest write failures); plusra1n-persona.c add_user_set r==0 -> exit."
+  },
+  {
+   "id": "F15",
+   "claim": "The com.apple.mobile.obliteration LaunchDaemon (/usr/libexec/mobile_obliterator, Mach service, on demand) is still present on the storage boot; only the finish-obliteration boot task is replaced by NOOP. With a live SEP, a wipe request (from Settings, SpringBoard's wipe path or MDM) could reach the 'Telling SEP to obliterate gigalockers' / obliterate-d-key code.",
+   "mark": "PROVEN",
+   "evidence": "mnt17 System/Library/LaunchDaemons/com.apple.mobile.obliteration.plist (MachServices com.apple.mobile.obliteration); boot17.py F0_TASKS only replaces the boot task."
+  },
+  {
+   "id": "F16",
+   "claim": "Boot-task facts: keybag = {keybagd --init, AllowCrash, PerformAfterUserspaceReboot}, with no RequireSuccess, so a refusing replacement cannot halt the boot. usermanagerd --init is a separate boot task. Execution order data-protection -> keybag -> usermanagerd -> LaunchDaemons is stated in plusra1n-sep.c's header, not proven from launchd code.",
+   "mark": "SUPPORTED",
+   "evidence": "mnt17 sbin/launchd __TEXT,__config parsed (keybag, data-protection RequireSuccess, usermanagerd AllowCrash). Order: plusra1n-sep.c header and stock iOS convention."
+  }
+ ],
+ "design": "plusra1n-keybag (tools/ios17-boot/plusra1n-keybag.c), run as launchd's `keybag` boot task (CSIdentityOverride com.plusra1n.plusra1n-keybag). It exits 0 in every case and logs to /dev/console and /private/var/log/plusra1n-keybag.log.\n\nEntitlements (new keybag-entitlements.plist): platform-application, com.apple.private.security.no-sandbox, container-required=false, com.apple.keystore.device. Nothing else: no obliterate-d-key, escrow.create or stash.\n\nG. Gates. All must pass before any AKS call; any failure means log the reason, make no AKS call and exit 0 (fail closed):\n1. kern.bootargs contains plusra1n-keybag=1, does NOT contain aks-endpoint=0, and does NOT contain -apfs_shared_datavolume.\n2. getuid()==0.\n3. /private/var/run/plusra1n-sep.up exists, IOServiceGetMatchingService(IOServiceNameMatching(\"sep-endpoint,sks\")) is not NULL, and AppleSEPManager sep-booted = Yes. If the sks endpoint is missing, the first AKS call blocks forever.\n4. IORegistryEntryFromPath(kIOMainPortDefault, \"IODeviceTree:/defaults\") has the property \"no-effaceable-storage\" (non-NULL from IORegistryEntryCreateCFProperty, the same test as MKB 0x7158).\n5. IODeviceTree:/filesystems has no \"e-apfs\" (otherwise the create call silently does nothing).\n6. No AppleEffaceableStorage service matches (H3 in force).\n7. statfs(\"/private/var\"): f_fstypename == \"tmpfs\" and !(f_flags & MNT_CPROTECT). This keeps it RAM-only and keeps KBMapDeviceBag a no-op.\n8. lstat of /private/var/keybags/systembag.kb and of userbag.kb gives ENOENT. /private/var/keybags is a folder (mkdir 0700 root if missing).\n9. Information only: create /private/var/keybags/.fsync-probe, call fcntl(F_FULLFSYNC), log the result, unlink it.\n\nW. Watchdog: fork. The parent polls waitpid for up to 30 s; on timeout it logs \"AKS call hung\" and exits 0, so the boot and SSH continue.\n\nC. Child steps:\n1. dlopen /System/Library/PrivateFrameworks/MobileKeyBag.framework/MobileKeyBag and AppleKeyStore.framework/AppleKeyStore, then dlsym MKBKeyBagCreateSystem, MKBSetLogFunction, MKBGetDeviceLockState, MKBDeviceUnlockedSinceBoot, aks_get_system, aks_get_lock_state.\n2. MKBSetLogFunction(our logger).\n3. aks_get_system(0, &h) must return 0xe00002f0 (no system bag yet). Anything else: stop.\n4. rc = MKBKeyBagCreateSystem(NULL, \"/private/var\"). Never pass a secret; never call the Unwrapped variant.\n\nV. Verify and log (read-only queries):\n- rc: 0 ok, -4 exists, -1 save failed (expected if tmpfs refuses F_FULLFSYNC).\n- aks_get_system(0,&h) must now be 0.\n- Whether systembag.kb exists, and its size, mode and uid.\n- MKBGetDeviceLockState(NULL): expect 3 = no passcode. 0 is also not locked.\n- MKBDeviceUnlockedSinceBoot(): expect 1.\n- aks_get_lock_state(0,&s): log the raw bits.\n- Write /private/var/run/plusra1n-keybag.ok with these values.\n\nNever in this program: an unlock call, any passcode, stock keybagd --init, aks_bootstrap_fs, aks_setupallowlist_fs, escrow, stash or obliterate.\n\nWhy not run stock --init after the create: it adds nothing on tmpfs (mapping is a no-op, allowlist and class C fail and are only logged). Its only failure mode writes NVRAM and reboots to recovery (0x1000166d8/0x1000166e4). AKS state is checked directly instead.\n\nOrder on the boot: data-protection = plusra1n-sep (SEP up and sks present, marker written) -> keybag = plusra1n-keybag (system bag set) -> usermanagerd --init -> LaunchDaemons (keybagd, SpringBoard). SpringBoard reads the lock state at SBFMobileKeyBag init, so the bag must exist before SpringBoard. MKBEventsRegister refreshes it later if needed.\n\nStop-rule changes for this boot:\n- Expect \"Saving SystemBag with EFFACEABLE ROLL\" when no-effaceable-storage is in the live /defaults.\n- Stop instead on: storeWipeIDInfo, loadBlastableBytes or effaceBlastableBytes log lines; \"Can't find EffaceableStorage kext!\"; any AppleEffaceableStorage user-client open; any `[effaceable:` line; failedAttemptCount > 0; any changeSystemSecret / passcode request; any mobile_obliterator activity; \"FATAL KEYBAG ERROR\".\n- Ask the owner whether to hold back com.apple.mobile.obliteration on SEP boots. Options: a RAM /private/var/db/com.apple.xpc.launchd/disabled.plist entry (untested), or the install17 hold-back (needs his approval).",
+ "risks": [
+  "The kernel side of aks_create_bag and aks_set_system under no-effaceable-storage (the 'fake key' path) has not been tested against the 15.8.8 sepOS. If the SEP refuses, the create fails, and the boot stays SEP-up at the before-first-unlock passcode screen.",
+  "tmpfs may refuse F_FULLFSYNC. Then systembag.kb is not written, although AKS holds the system bag for this boot. Later keybagd saves on RAM /var would also fail (only logged).",
+  "If plusra1n-sep fails but aks-endpoint=0 is gone, other AKS clients (not this program) block forever waiting for sep-endpoint,sks. Our gate only keeps this program from being the first one to hang.",
+  "If the SEP does not report lock state 3 / unlocked-since-boot for a no-passcode bag, SpringBoard sees 'locked'. The fix would be one aks_unlock_device with an empty passcode. That needs owner approval, because a failed attempt raises failedAttemptCount, which feeds SpringBoard's wipe decision (0x190090220).",
+  "The com.apple.mobile.obliteration daemon is reachable over XPC. Obliteration requests stay possible while the SEP is up.",
+  "SBFCredentialSet init calls ACMContextCreate. With scrd published it should fail fast (acmErr -3, seen on E1), but SpringBoard's handling of a NULL ACM context on iOS 17 is not verified.",
+  "plusra1n-persona's SIGKILL of usermanagerd now restarts a usermanagerd that talks to a live AKS and keybagd. Its effects are not traced."
+ ],
+ "open_questions": [
+  "Does XNU tmpfs support fcntl F_FULLFSYNC? The k17 tmpfs vnop table should be checked, or the preflight should just be run on the phone.",
+  "Does the 15.8.8 sepOS return a normal (large) bag blob or an xART reference (4 or 32 bytes) from aks_save_bag for a new system bag? With no-effaceable-storage both are safe; it decides whether the SEP writes the bag into the RAM xART.",
+  "What does the type flag 0x400000 passed to aks_create_bag mean in the kernel and SEP? Not traced.",
+  "Does the kernel send a 'First Unlock' notification when a no-passcode bag becomes the system bag? This decides whether keybagd's first_unlock event and the waiters for MKBDeviceUnlockedSinceBoot fire without an unlock call.",
+  "Does launchd honour a RAM /private/var/db/com.apple.xpc.launchd/disabled.plist for system LaunchDaemons on iOS 17? It would be a RAM-only way to keep com.apple.mobile.obliteration off.",
+  "The exact launchd boot-task execution order for data-protection, keybag and usermanagerd is not proven from launchd code."
+ ]
+}

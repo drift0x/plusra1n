@@ -1853,6 +1853,188 @@ def status(project: Project):
         say(f'  run: {run.name}')
 
 
+
+# ------------------------------------------------------------------------------------- SEP on the storage boot (77)
+
+SEP_BOOT_LOGS = ('/private/var/log/plusra1n-sep.log', '/private/var/log/plusra1n-sep-init.txt',
+                 '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log')
+MKBSTATE = 'mkbstate'                                # tools/ios17-tests/mkbstate (pinned in storage-test-cdhashes.json)
+MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpfs)
+# NVMe container baseline from the last SEP-less storage boot (2026-12-10 9:40 PM ET, boot17-early-dmesg-20261210-214021):
+# "disk1 checkpoint search: largest xid 3461"; the SEP stages must leave it unchanged (plan 76 section 6).
+NVME_XID_BASELINE = 3461
+HIBERNATE_LOCK = r'nx_mount:\d+: (disk\d+) hibernate-lock mount, mount r/o'
+NX_CHECKPOINT = r'nx_mount:\d+: (disk\d+) checkpoint search: largest xid (\d+)'
+# Kernel lines that mean an AKS request was refused: e00002d8 is AKS's "SEP not available" on these boots.
+AKS_REFUSED = r'e00002d8'
+# H6R verifiers: the RAM container must never meet nx_rw_update's H6 answer (a read-only first open, then rw), and
+# no device other than the helper's RAM disk may read 'external' to APFS on this boot.
+RW_UPDATE_REFUSED = r'nx_rw_update:\d+: (disk\d+) hibernate unlock mode: r/w update not allowed'
+DEV_EXTERNAL = r'dev_init:\d+: (disk\d+(?:s\d+)?) .*\bexternal\b'
+
+
+def ram_volume_from_ioreg(text: str) -> tuple:
+    """(whole disks, volumes) under IOHDIXController from `ioreg -r -c IOHDIXController -l -w0` BSD Name lines."""
+    names = re.findall(r'"BSD Name" = "(disk\d+(?:s\d+)?)"', text)
+    return sorted({n for n in names if 's' not in n[4:]}), sorted({n for n in names if 's' in n[4:]})
+
+
+def sep_boot_findings(kernel_log: str, mounts: str, hdix: str, volume_roles: str) -> dict:
+    """The plan-76 section 6 stop rules that can be read after the boot, from the kernel log, the mount table, the
+    disk-image media and the APFS volume roles. Pure (unit-tested on the Mac)."""
+    wholes, ram_volumes = ram_volume_from_ioreg(hdix)
+    found = {'ram_disks': wholes, 'ram_volumes': ram_volumes, 'alarms': [], 'notes': []}
+    xarts = re.findall(r'^(/dev/disk\S+) on /private/xarts \(([^)]*)\)', mounts, re.M)
+    found['xarts_mount'] = xarts
+    if len(xarts) != 1:
+        found['alarms'].append(f'/private/xarts: {len(xarts)} mounts (expected exactly the RAM volume)')
+    else:
+        device, flags = xarts[0]
+        if device.rsplit('/', 1)[-1] not in ram_volumes:
+            found['alarms'].append(f'/private/xarts is {device}, not a volume of the RAM disk {ram_volumes}')
+        if 'read-only' in flags:
+            found['alarms'].append('/private/xarts is mounted read-only (H6R not in effect)')
+    # Any mounted xART-role volume other than the RAM volume = the real xART (disk1s3) or worse.
+    for line in volume_roles.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[-1] == 'xART' and parts[0].rsplit('/', 1)[-1] not in ram_volumes \
+                and re.search(r'^' + re.escape(parts[0]) + r' on ', mounts, re.M):
+            found['alarms'].append(f'a non-RAM xART volume is mounted: {parts[0]}')
+    bypass = re.findall(XART_BYPASS, kernel_log)
+    found['bypass'] = bypass
+    for volume, inode, name, container in bypass:
+        if volume not in ram_volumes:
+            found['alarms'].append(f'gigalocker bypass on {volume} ({name}@{container}), not the RAM volume')
+    found['xart_served'] = len(re.findall(XART_SERVED, kernel_log))
+    locked = set(re.findall(HIBERNATE_LOCK, kernel_log))
+    found['hibernate_locked'] = sorted(locked)
+    if not locked:
+        found['alarms'].append('no "hibernate-lock mount, mount r/o" line: H6 on the NVMe container not seen')
+    for disk in locked:
+        if disk in wholes or any(v.startswith(disk + 's') for v in ram_volumes):
+            found['alarms'].append(f'the RAM disk {disk} was forced read-only (H6R not in effect)')
+    # The RAM raw disk, its APFS container media (the whole disk a RAM volume sits on) and the volumes themselves.
+    ram_names = set(wholes) | set(ram_volumes) | {re.match(r'disk\d+', v).group(0) for v in ram_volumes}
+    for disk in sorted(set(re.findall(RW_UPDATE_REFUSED, kernel_log))):
+        if disk in ram_names:
+            found['alarms'].append(f'nx_rw_update refused read-write on the RAM disk {disk} (line 2129: a read-only '
+                                   'first open, so H6R did not help)')
+    found['external_devices'] = sorted(set(re.findall(DEV_EXTERNAL, kernel_log)))
+    for disk in found['external_devices']:
+        if disk not in ram_names:
+            found['alarms'].append(f'{disk} reads external to APFS but is not the helper\'s RAM disk')
+    xids = {disk: int(x) for disk, x in re.findall(NX_CHECKPOINT, kernel_log)}
+    found['checkpoint_xids'] = xids
+    for disk, xid in xids.items():
+        if disk in locked and xid > NVME_XID_BASELINE:
+            found['alarms'].append(f'{disk} checkpoint xid {xid} is above the baseline {NVME_XID_BASELINE}')
+    for line in kernel_log.splitlines():
+        # hibernate-lock lines are judged above (expected on NVMe, an alarm only on the RAM disk); format lines are
+        # plusra1n-sep's own newfs_apfs on the RAM disk.
+        if re.search(RAM_ALARMS, line) and not re.search(r'newfs|fsck_apfs|hibernate-lock', line):
+            found['alarms'].append('kernel: ' + line.strip()[:200])
+    found['sep_alive'] = 'SEP/OS is alive' in kernel_log
+    found['aks_negotiated'] = bool(re.search(r'AppleSEPKeyStore.*negotiated', kernel_log))
+    found['aks_refused'] = len(re.findall(AKS_REFUSED, kernel_log))
+    found['panic_lines'] = [l.strip()[:200] for l in kernel_log.splitlines() if re.search(r'panic|REQUIRE', l)][:10]
+    return found
+
+
+def mkbstate_binary(project: Project) -> Path:
+    """The pinned mkbstate build (private research folder or tools/ios17-tests/mkbstate), checked against the trust
+    profile; None when it is missing or not trusted (the check then skips the lock-state probe)."""
+    programs = storage_test_programs(project)
+    for candidate in (RESEARCH / 'tools/mkbstate/mkbstate', project.root / 'tools/ios17-tests/mkbstate/mkbstate'):
+        if candidate.is_file() and cdhash_of(candidate) in programs:
+            return candidate
+    return None
+
+
+def sep_check(project: Project, port=2224):
+    """After a SEP-stage storage boot (77-sep-storage-plan.md): read-only report of the Secure Enclave, the RAM xART, AKS
+    and the lock state, against plan 76's stop rules. Uses the launchd SSH (phone port 2223). Its only writes are the
+    kernel-log helper and the mkbstate probe, copied into the RAM /private/var (refused unless /private/var is the
+    tmpfs). Never runs seputil, mount, umount, nvram or anything that writes storage."""
+    report, saved = [], {}
+    with connect(project, port, remote_port=LAUNCHD_SSH):
+        phone = Phone(project, port)
+        for _ in range(12):
+            rc, text = phone.sh('uname -r', 20)
+            if rc == 0 and text.strip():
+                break
+            time.sleep(5)
+        require(rc == 0 and text.strip().split('.')[0] == '23',
+                'The phone did not answer as iOS 17 on its launchd SSH (port 2223).')
+        mounts = phone.out('/sbin/mount', 20)
+        saved['mount'] = mounts
+        require(re.search(r' on /private/var \((tmpfs|mount_tmpfs)', mounts),
+                '/private/var is not the RAM tmpfs on this boot; refusing to copy anything.')
+        bootargs = phone.out('sysctl -n kern.bootargs', 10).strip()
+        _, boot = phone.sh('sysctl -n kern.boottime; date +%s', 20)
+        started, now = re.search(r'sec = (\d+)', boot), re.search(r'^(\d{9,})\s*$', boot, re.M)
+        report.append(f'Boot args: {bootargs}')
+        if started and now:
+            report.append(f'Uptime: {int(now.group(1)) - int(started.group(1))} s.')
+        for path in SEP_BOOT_LOGS:
+            rc, body = phone.sh(f'cat {path} 2>&1', 20)
+            saved[path.rsplit('/', 1)[-1]] = body
+        sep_log = saved['plusra1n-sep.log']
+        report.append('plusra1n-sep said:')
+        report += ['  ' + l[:200] for l in sep_log.splitlines() if l.strip()][-25:]
+        if 'plusra1n-keybag=1' in bootargs.split():
+            report.append('plusra1n-keybag said:')
+            report += ['  ' + l[:200] for l in saved['plusra1n-keybag.log'].splitlines() if l.strip()][-25:]
+        saved['sep-booted'] = phone.out(SEP_POLL, 30)
+        report.append('AppleSEPManager: ' + (saved['sep-booted'].strip() or '(no sep-booted property)'))
+        hdix = phone.out('ioreg -r -c IOHDIXController -l -w0 | grep -E \'"(BSD Name|Size|Writable)" =\'', 30)
+        saved['hdix'] = hdix
+        roles = phone.out('for d in /dev/disk*s*; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util -p $d '
+                          '2>/dev/null); done', 60)
+        saved['volume-roles'] = roles
+        from .phone_console import helper_binary
+        helper = RAM_TMP + '/plusra1n-check-dmesg'
+        phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
+        kernel_log = phone.out(f'{helper} 2>/dev/null', 60)
+        saved['kernel-log'] = kernel_log
+        found = sep_boot_findings(kernel_log, mounts, hdix, roles)
+        probe = mkbstate_binary(project)
+        if probe:
+            phone.push(probe, f'cat > {MKBSTATE_COPY} && chmod 755 {MKBSTATE_COPY}')
+            require(phone.remote_sha256(MKBSTATE_COPY) == sha256(probe), 'The mkbstate copy on the phone differs.')
+            saved['mkbstate'] = phone.out(f'{MKBSTATE_COPY} 2>&1', 60)
+        else:
+            saved['mkbstate'] = '(mkbstate not available or not trusted by this boot: skipped)'
+        _, ps = phone.sh('ps -axo pid=,etime=,comm= 2>&1 | grep -E "SpringBoard|keybagd|usermanagerd|seputil|'
+                         'mobile_obliterator|containermanagerd|backboardd" | grep -v grep', 20)
+        saved['ps'] = ps
+        pattern = '|'.join(WATCHED + ('keybagd', 'seputil'))
+        _, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 4000", 60)
+        saved['launchd'] = log
+    report.append(f"RAM disk {', '.join(found['ram_disks']) or 'none'}, volume {', '.join(found['ram_volumes']) or 'none'}; "
+                  f"/private/xarts: {found['xarts_mount'] or 'not mounted'}")
+    report.append(f"Kernel: SEP/OS alive {'yes' if found['sep_alive'] else 'NO'}; gigalocker bypass "
+                  f"{found['bypass'] or 'not seen'}; xART served lines {found['xart_served']}; AKS negotiated "
+                  f"{'yes' if found['aks_negotiated'] else 'no'}; e00002d8 lines {found['aks_refused']}")
+    report.append(f"APFS: hibernate-lock (read-only) on {found['hibernate_locked'] or 'NOTHING'}; checkpoint xids "
+                  f"{found['checkpoint_xids'] or 'not in the log'} (NVMe baseline {NVME_XID_BASELINE})")
+    report.append('Lock state (mkbstate):')
+    report += ['  ' + l[:300] for l in saved['mkbstate'].splitlines() if l.strip()][:12]
+    report.append('Processes:')
+    report += ['  ' + l.strip()[:160] for l in saved['ps'].splitlines() if l.strip()]
+    exits = tally_exits([l for l in saved['launchd'].splitlines() if l.strip()])
+    report.append('Exits (launchd log): ' + ', '.join(f'{n} {e["exits"]}x' for n, e in exits.items() if e['exits'])
+                  or 'Exits (launchd log): none of the watched services exited')
+    if found['panic_lines']:
+        report.append('Kernel panic/REQUIRE lines: ' + ' | '.join(found['panic_lines']))
+    report.append('STOP-RULE ALARMS: ' + ('; '.join(found['alarms']) if found['alarms'] else 'none'))
+    text = '\n'.join(report)
+    path = save_run(project, 'sep-check', text + ''.join(f'\n\n--- {k} ---\n{v}' for k, v in saved.items()))
+    for line in report:
+        say(line, 'error' if line.startswith('STOP-RULE ALARMS: ') and found['alarms'] else 'info')
+    say(f'SEP check saved: {path}', 'success' if not found['alarms'] else 'error')
+    return found
+
+
 # -------------------------------------------------------------------------------------------------------- system check
 
 LAUNCHD_LOGS = '/private/var/log/com.apple.xpc.launchd/launchd.log*'
@@ -2377,3 +2559,4 @@ def system_check(project: Project, port=2222, wait=180):
         say(line, 'warning' if re.search(r'exited \d+x|MISSING|not running|could not', line) else 'info')
     say(f'System check saved: {path}', 'success')
     return text
+

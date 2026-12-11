@@ -192,13 +192,16 @@ class GateTests(unittest.TestCase):
     def test_builders_use_the_one_filter_and_the_gates(self):
         sshrd = (ROOT / 'src/plusra1n/sshrd.py').read_text()
         swap = sshrd[sshrd.index('def build_kernel_swap_sshrd'):sshrd.index('def restore_sep_image')]
-        self.assertIn("swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))", swap)
+        # The one filter, with the pmu and touch gates and the SEP stage (77-sep-storage-plan.md) passed through.
+        self.assertIn("swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),", swap)
+        self.assertIn('sep_stage=sep_stage)', swap)
         self.assertIn('check_touch_power_patches(spec', swap)
         self.assertLess(swap.index('require_chestnut_in_bundle(touch'), swap.index('apply_patches(base_dt.read_bytes()'))
         boot = (ROOT / 'src/plusra1n/boot17.py').read_text()
         enabled = boot[boot.index('def enabled_swap_devicetree_patches'):boot.index('def kernel_project')]
-        self.assertIn("swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))",
+        self.assertIn("swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),",
                       enabled)
+        self.assertIn('sep_stage=sep_stage)', enabled)
         build = boot[boot.index('def build_storage17'):boot.index('STORAGE_KERNEL_PATCH_CHECKS')]
         self.assertIn("require_chestnut_in_bundle(STORAGE_TOUCH, source.get('devicetree_patches', [])", build)
         start = boot[boot.index('def boot_storage17'):]

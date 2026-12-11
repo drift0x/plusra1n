@@ -27,7 +27,8 @@ class Boot17Tests(unittest.TestCase):
         self.assertTrue(patched.endswith(b' </plist>\n'))
         plist = plistlib.loads(patched)
         self.assertEqual(plist['Boot']['mount-phase-1']['Program'], boot17.EARLYBOOT)
-        self.assertEqual(plist['Boot']['keybag']['ProgramArguments'], ['plusra1n-noop'])
+        self.assertEqual(plist['Boot']['keybag']['ProgramArguments'], ['plusra1n-keybag'])
+        self.assertEqual(plist['Boot']['data-protection']['Program'], boot17.SEP_PROGRAM)
         self.assertTrue(plist['Boot']['keybag']['RequireSuccess'])
         self.assertEqual(plist['Boot']['fips']['Program'], '/usr/libexec/cc_fips_test')
         self.assertEqual(plist['Boot']['commit-boot-mode'], {'Block': 'commit-boot-mode', 'PerformAlways': True})
@@ -40,7 +41,7 @@ class Boot17Tests(unittest.TestCase):
             task = plist['Boot'][name]
             self.assertEqual(boot17.expected_identity(task), boot17.program_identifier(program), name)
             self.assertEqual(task['CSIdentityOverride'], 'com.plusra1n.' + program.rsplit('/', 1)[1])
-        self.assertEqual(plist['Boot']['data-protection']['CSIdentityOverride'], 'com.plusra1n.plusra1n-noop')
+        self.assertEqual(plist['Boot']['data-protection']['CSIdentityOverride'], 'com.plusra1n.plusra1n-sep')
         self.assertNotIn('CSIdentityOverride', plist['Boot']['fips'])     # untouched tasks keep Apple's rule
 
     def test_expected_identity_rule(self):

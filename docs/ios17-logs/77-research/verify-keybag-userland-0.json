@@ -1,0 +1,104 @@
+{
+ "lens": "Independent skeptic of the keybag-userland lane. I re-read these binaries: rd17 and dyld-cache MobileKeyBag, keybagd 17, usermanagerd 17, launchd 17, dirs_cleaner, restored_external, the SBF dyld cache and the k17 AppleKeyStore kext. I looked for any userland write to Effaceable or BAG1, any obliterate path and any reboot-to-recovery path, and I checked the unlock flow.",
+ "checked": [
+  {
+   "id": "F1",
+   "verdict": "confirmed",
+   "note": "PROVEN. rd17 mkb 0xab34 `mov w2,#0; b 0xa924`. 0xa91c `mov w2,#1`. 0xa9e8 `cbz x20` goes to 0xaa28 (ptr=0, len=0). The 21H461 dyld-cache copy is the same: 0x1b516fa28-0x1b516fa64 has the same create/set_system/KBSaveSystemBagHandle(w4=0) sequence. Strings decoded from __cfstring: 0x30050 'does nothing, returning success', 0x30070 '%s already exists', 0x30090 \"AKS can't create bag\", 0x300b0 \"Can't set the system bag\", 0x300d0 \"Can't save the bag: %d\"."
+  },
+  {
+   "id": "F2",
+   "verdict": "confirmed",
+   "note": "PROVEN. The order at 0xa974-0xaa94 is as stated. Type is csel 0x400000 / 0x80400000 (0xa9dc-0xa9e4). __create_bag uses `mov w1,#0x2` at 0x156bc. aks_set_system is a tail call to set_system_with_passcode (0x164e8). One addition: [sp+0xb0] starts at 0 (0xa958). If aks_create_bag fails, the error path still goes 0xab0c -> 0xaa8c -> 0xaa94 and calls aks_unload_bag(0) on the system handle 0. That is probably harmless (there is no system bag yet), but it is a selector-4 call on handle 0."
+  },
+  {
+   "id": "F3",
+   "verdict": "confirmed",
+   "note": "PROVEN. mkdir(x20=\"<dir>/keybags\", 0x1c0) at 0x3bcc accepts EEXIST (0x3be0). store_binary_dict_fd calls open_dprotected_np(path, 0x601, class 4, 0, 0644) at 0x110d8-0x110f0. Then writen, then fcntl(fd, 0x33=F_FULLFSYNC) at 0x11130. Then renamex_np(.writing, final, 2=RENAME_SWAP) at 0x3c9c with rename() as the fallback, then a second F_FULLFSYNC at 0x3ccc, then unlink .writing. Extra evidence for tmpfs: earlier storage-boot logs (f2log 19/21) show usermanagerd's open_dprotected_np writes of persona.kb/usersession.kb succeeding on RAM /var once /private/var/keybags existed, so a class-4 create works on tmpfs."
+  },
+  {
+   "id": "F4",
+   "verdict": "confirmed",
+   "note": "PROVEN in rd17 MobileKeyBag (0x3c00-0x3c48), the dyld-cache MobileKeyBag (0x1b5168c00-0x1b5168c48, CFSTR 'no-effaceable-storage') and keybagd's own static copy (0x100004cbc-0x100004d04). One nuance: MKBDeviceTreeContainsKey returns 1 or 0, and also -8 when IODeviceTree:/defaults cannot be opened (0x7234) and -1/-5 on bad input or malloc failure. KBSaveKeyBag tests `cmp w0,#0; cset ne`, so a missing node counts as 'present' and takes the plain save, which is the safe direction. This also refutes plan 76 section 8's line 'skipped for a non-xART bag'. The truth is the opposite: a non-xART bag with the property absent takes the crypto path and calls storeBlastableBytes('BAG1') (0x4080; keybagd 0x10000513c). A storeBlastableBytes failure is only logged (0x4084) and the save goes on."
+  },
+  {
+   "id": "F5",
+   "verdict": "confirmed",
+   "note": "PROVEN. 0x43f4 `cmp w19,#0; csel x1, 0x2e050, 0x2e070, ne`. Decoded: 0x2e050='Saving SystemBag with NO EFFACEABLE ROLL', 0x2e070='Saving SystemBag with EFFACEABLE ROLL'. MKBKeyBagCreateSystem passes w4=0 (0xaa60), so the 'EFFACEABLE ROLL' line is printed before the gate. keybagd carries the same strings (0x21758) and user-bag variants (0x217f6)."
+  },
+  {
+   "id": "F6",
+   "verdict": "confirmed",
+   "note": "PROVEN in k17 aks: 0x6608d14-0x6608d30 keystore.device sets bit 0x8. 0x6608f5c-0x6608f80 'root' sets bit0. Sel5 0x660a6a4 `mov w9,#9; bic; cbnz` needs both. Sel3 0x660a600-0x660a610 needs bit3 for handle 0 or handle <= -10. Sel2 0x660a528 asks for escrow.create only when (type^2)&0xf==0. Correction: sel2 also checks bit31 of the type at 0x660a56c and then requires the 0x65f9688 helper to pass (0x660a574/0x660a578). So the Unwrapped type 0x80400000 has an extra kernel check. 0x400000 does not, so 'never call Unwrapped' in the design is right. Stock usermanagerd also holds only com.apple.keystore.device."
+  },
+  {
+   "id": "F7",
+   "verdict": "uncheckable",
+   "note": "0x65f9688 loads 'SecureRoot' (0x65f96a8) and makes a vtable call at +0x3a8 with this+0xb0. I could not resolve what it checks. Not on the design path, because the design holds com.apple.keystore.device."
+  },
+  {
+   "id": "F8",
+   "verdict": "confirmed",
+   "note": "PROVEN. KBMapDeviceBag statfs at 0x78b0. It reads f_flags at buf+0x40 (sp+0x490) and branches on `tbnz w8,#7` (MNT_CPROTECT) at 0x78e0. Without the flag it returns 0 (0x7914). With the flag it maps (0x794c onward). Important: if /private/var were not the tmpfs (for example the sealed system volume because the tmpfs mount failed), an APFS volume with MNT_CPROTECT would take the mapping path. The design's gate 7 is therefore required, not just nice to have."
+  },
+  {
+   "id": "F9",
+   "verdict": "uncheckable",
+   "note": "The failure branches are PROVEN but the claim needs a split. The FIRST F_FULLFSYNC is in store_binary_dict_fd (0x11130), before the rename. If it fails, the result is -1, only <path>.writing remains and systembag.kb is absent. The SECOND F_FULLFSYNC (0x3ccc) comes after the rename. If only that one fails (0x41d4 -> w23=-1), systembag.kb EXISTS but the call still returns -1 and KBMapDeviceBag is skipped. Whether XNU tmpfs answers F_FULLFSYNC was not resolved. tmpfs lives in the kernel (tmpfs_vnops.c strings at k17 0x10b24a8), and its ioctl vnop was not traced. No log on hand shows tmpfs F_FULLFSYNC either way."
+  },
+  {
+   "id": "F10",
+   "verdict": "confirmed",
+   "note": "The restored_external part is PROVEN: 0x10002f090 x1=datavol, 0x10002f094 x0=0, 0x10002f098 MKBKeyBagCreateSystem, accepts 0 or -4 (0x10002f0a0), then aks_bootstrap_fs (0x10002f0bc), with no unlock call. That the SEP reports 3 or unlocked-since-boot stays SUPPORTED. Caveat: MKBGetDeviceLockState returns the MKB error code itself when aks_get_device_state fails (`csel w0,w8,w0,eq` at 0x1a74). The verify step must treat a negative value as an error, not as a lock state."
+  },
+  {
+   "id": "F11",
+   "verdict": "confirmed",
+   "note": "PROVEN. keybagd 0x10001643c: with no file and aks_get_system==e00002f0 it only logs (0x100016518-0x100016538). Then at 0x1000165dc-0x100016628: not e-apfs and aks_get_system!=0 goes to fatal 'failed to load system bag' (0x1000166d0). aks_get_system==0 goes to the map at 0x1000087c8 ('/private/var/'), and a failure there is fatal 'data volume mapping' (0x1000166dc). Then aks_setupallowlist_fs is called (error only logged), the two backup cache dbs are unlinked and backup/ is mkdir'd 0700. The fatal handler 0x100015a2c (NVRAM keybagd=fatality and auto-boot=false via 0x100006c10, 'FATAL KEYBAG ERROR', reboot at 0x100015b24) has only those two callers. 'The daemon never reboots' holds. But the daemon DOES write NVRAM on other paths. analytics_persist_event (0x1000118d0) does IORegistryEntrySetCFProperty on IODeviceTree:/options, key CFSTR 'mkb-reports' (0x100011aec). It is called for events sidp.recovery (0x100016d38), forgotten_passcode (0x100019084) and seshat.report (0x10001a67c/0x10001a74c/0x10001af94). 'seshat-count' is written at 0x100016a24. None of these is expected on a no-passcode A9, but the claim 'no NVRAM writes' would not hold."
+  },
+  {
+   "id": "F12",
+   "verdict": "confirmed",
+   "note": "PROVEN and stronger than stated. 0x190064138-0x190064144 `lockState; cmp #3; cset ne` (hasPasscode). New: -[SBFUserAuthenticationController _updateAuthenticationStateAndDateForLockState:] calls _setAuthState:0 if isEffectivelyLocked. Otherwise, if lockState is in {0,3,7} (`mov w9,#0x89; tst` at 0x19007231c-0x190072338), it calls _setAuthState:1. So both MKB 3 (no passcode) and 0 (unlocked) give authState 1. Caveat: _isUserAuthenticated (0x1900570e4) has a separate branch when authState==2. It creates and activates a grace-period assertion ('Checking if passcode locked'). _authenticateIfInGracePeriod (0x190072dec) then calls _performNilPasscodeCheck only when lockState==5 (_isInGracePeriodState 0x1900720bc). SpringBoard dismissing the lock screen is still SUPPORTED, not traced."
+  },
+  {
+   "id": "F13",
+   "verdict": "confirmed",
+   "note": "PROVEN for the parts I re-read. _performNilPasscodeCheck at 0x190072dbc-0x190072dd0 is initWithPasscode:nil then unlockWithOptions:error:, and its only caller I found is _authenticateIfInGracePeriod (0x190072e2c), gated on lockState==5. Wipe: 0x19009021c failedAttemptCount, `cmp #1; b.lt` skips, and a wipe also needs count >= maxUnlockAttempts (0x190090254). I did not re-trace the ACMContextCreate call."
+  },
+  {
+   "id": "F14",
+   "verdict": "refuted",
+   "note": "Partly refuted. usermanagerd also calls AKS directly, not only over XPC. It imports AKSIdentityGetPrimary/MigrateFirst/TransferPrimary from AppleKeyStore and uses the ObjC AKSIdentity calls isIdentityLoadedIntoSession: (objc stub 0x1000a83a0) and loadIdentity:intoSession:error: (0x1000a8400) in the loader 0x100040790. That loader's failure leads to usermanagerd's OWN recovery handler 0x10003703c. It writes NVRAM 'usermanagerd'=reason and auto-boot=false (0x100037148-0x100037168), prints 'UMD:FATAL OTI LOAD ERROR' / 'UMD:REBOOTING INTO RECOVERY MODE', and calls reboot at 0x100037270. Callers: UpdateInstall 0x10003e340, EraseInstall 0x10003e6c8, RegularBoot 0x10003e75c. Also, during the --init boot task the keybagd LaunchDaemon is not loaded yet (launchd_cache_loader runs later, 0x10004115c), so MKB XPC calls from --init cannot be served. Whether the RegularBoot identity load is reached on this phone (it sits after the shared-iPad check [x21+0x190]==1 at 0x10003a6d8) was not settled. SEP-less boots evidently did not reach it, and a live AKS may change that."
+  },
+  {
+   "id": "F15",
+   "verdict": "confirmed",
+   "note": "PROVEN. mnt17 com.apple.mobile.obliteration.plist: MachServices com.apple.mobile.obliteration, ProgramArguments /usr/libexec/mobile_obliterator. boot17.py F0_TASKS sets only 'finish-obliteration': NOOP. HOLDBACK_SERVICES in boot17.py already has a launchd-cache Disabled mechanism that it could join, which needs install17 patches approval."
+  },
+  {
+   "id": "F16",
+   "verdict": "confirmed",
+   "note": "The order is now PROVEN from launchd 17 itself. Sequential calls to 0x1000404cc(name, 0) at 0x100040ecc-0x100040fd8 run: [fsck] mount-phase-1, data-protection, finish-obliteration, detect-installed-roots, commit-boot-mode, restore-datapartition, mount-phase-2, init-with-data-volume, fixup-mobile-tmp, MSUEarlyBootTask, fips, [darwinos-boot-task], keybag, usermanagerd, dirs_cleaner, then xpcroleaccountd and init_featureflags. launchd_cache_loader (and so all LaunchDaemons) comes later at 0x10004115c. That 0x1000404cc waits for the task is SUPPORTED. The task flags match: keybag {AllowCrash, PerformAfterUserspaceReboot}, no RequireSuccess."
+  }
+ ],
+ "design_problems": [
+  "Marker loss: dirs_cleaner is a RequireSuccess boot task that runs right after usermanagerd (launchd 0x100040fcc) with arguments /tmp /var/run /var/mobile/tmp. It swaps and removefile()s those folders (strings 'dc_swap_dirs', 'renamex_np(... RENAME_SWAP)', 'removefile'). /private/var/run/plusra1n-keybag.ok, and also plusra1n-sep.up/.once, will be gone by the time anyone checks over SSH. Write the verify record to /private/var/log instead. plusra1n-keybag can still read plusra1n-sep.up, because keybag runs before dirs_cleaner.",
+  "Watchdog semantics: when the parent exits 0 after 30 s, the child is left orphaned and blocked in IOConnectCallMethod. It may finish aks_create_bag/aks_set_system later, while usermanagerd, keybagd or SpringBoard are already running, which is a race the design does not account for. SIGKILL will not free a thread stuck in an uninterruptible kernel wait. Log 'outcome unknown' and make later checks (lock state, systembag.kb) read AKS state again instead of trusting the timeout.",
+  "The stop rules miss usermanagerd's own recovery path. 'UMD:FATAL OTI LOAD ERROR', 'UMD:REBOOTING INTO RECOVERY MODE' and 'FATAL:Entering RECOVERYMODE' (handler 0x10003703c: NVRAM usermanagerd=..., auto-boot=false, reboot) must be stop lines. Before the boot, read the RegularBoot path in usermanagerd (0x10003a8c8 -> 0x10003e0e8 -> 0x10003e75c) to prove it is not reached on a non-shared-iPad phone with a fresh system bag. The design keeps stock usermanagerd --init running with a live AKS, and nothing guards this path.",
+  "The verify step's file check must cover both FULLFSYNC outcomes. A failure before the rename leaves systembag.kb.writing and no systembag.kb. A failure after the rename leaves systembag.kb present with rc=-1. Log the errno of a pre-flight F_FULLFSYNC (gate 9 does this) and list /private/var/keybags including *.writing.",
+  "Verify: MKBGetDeviceLockState can return a negative MKB error (0x1a74 csel). The design's 'expect 3, 0 also OK' must treat values < 0 as a failure. Otherwise SpringBoard would see an error value != 3, meaning hasPasscode=YES.",
+  "The stop rules should add NVRAM watchers: any change to auto-boot, 'usermanagerd', 'keybagd', 'mkb-reports' or 'seshat-count' in IODeviceTree:/options before and after the boot. Both keybagd (0x100011aec, 0x100016a24) and usermanagerd (0x10003a6cc IONVRAM-DELETE-PROPERTY 'usermanagerd' after a successful AKSLoadIdentity) touch NVRAM on some paths.",
+  "Gate 4 should also require that the IODeviceTree:/defaults node opens. A missing node makes MKB treat the property as present (MKBDeviceTreeContainsKey -8), while the kernel AKS fake-key path depends on the real property. The design's test (non-NULL property) already does this; keep it strict and do not relax it to MKB's semantics.",
+  "Plan 76 section 8 says the Effaceable write is 'skipped for a non-xART bag'. That is wrong and should be corrected in the docs, so nobody later drops no-effaceable-storage thinking a BAG1 (non-xART) bag is safe. Without the property, a non-xART save calls storeBlastableBytes('BAG1') (mkb 0x4080, keybagd 0x10000513c), and an xART-based save calls effaceBlastableBytes('BAG1') (mkb 0x3c48, keybagd 0x100004d04)."
+ ],
+ "missed": [
+  "usermanagerd --init has its own reboot-to-recovery path that writes NVRAM, tied to AKS identity loading. It uses direct AppleKeyStore ObjC (AKSIdentity loadIdentity:intoSession:error:), and its three FATAL call sites are UpdateInstall, EraseInstall and RegularBoot. With aks-endpoint=0 removed, AKS answers for real, so code that was never reached before may run. PROVEN: handler 0x10003703c and the call sites. GUESS: whether it is reached.",
+  "usermanagerd imports APFSVolumeConvertToUserCrypto, EnableUserProtectionWithOptions, MigrateMediaKey and TranscribePFK. It also has 'APFSVolumeMigrateMediaKey Faled ... PANIC!!' and 'CALLING PANIC!!' (0x10003e788/0x10003e854). With a live AKS these volume-crypto paths may now run against the shared NVMe container. H6 should make them fail as read-only, but a failure can panic. This needs reading before the boot.",
+  "keybagd is a self-contained copy of the save and Effaceable code (it does not link MobileKeyBag). So the no-effaceable-storage gate had to be confirmed in keybagd separately: it is (0x100004cbc-0x100004d04). Its only Effaceable write sites are storeBlastableBytes 0x100003778 (one caller, 0x10000513c) and effaceBlastableBytes 0x1000039e0 (one caller, 0x100004d04).",
+  "The boot-task order was settled from launchd code. data-protection runs before mount-phase-2 and init-with-data-volume, and keybag and usermanagerd run before dirs_cleaner and launchd_cache_loader. So no LaunchDaemon (keybagd, SpringBoard, mobile_obliterator) can exist while plusra1n-keybag runs.",
+  "SpringBoardFoundation sets authState=1 for MKB lock state 0, 3 or 7 (0x19007231c-0x190072340). An SEP answer of 0 (unlocked) instead of 3 would therefore also go straight to the home screen, but with hasPasscode=YES. Settings or SpringBoard could then show passcode-related UI.",
+  "The kernel sel2 bit31 check (0x660a56c -> 0x65f9688) means the Unwrapped create needs more than com.apple.keystore.device."
+ ],
+ "overall": "The lane's core MobileKeyBag reading holds, and I reproduced it in rd17, in the 21H461 dyld cache and in keybagd's own copy. MKBKeyBagCreateSystem(NULL, \"/private/var\") is create (sel2) + set_system (sel5) + save + map + unload. The no-effaceable-storage property is the only thing that keeps userland saves away from BAG1, and the 'EFFACEABLE ROLL' log line is printed even when it is safe. Kernel sel5 needs root plus com.apple.keystore.device. keybagd --init only reboots on a missing or unmappable bag. SpringBoardFoundation authenticates on lock state 0 or 3.\n\nThe F16 boot-task order is now PROVEN from launchd itself.\n\nMain gaps:\n- F14 is partly wrong. usermanagerd --init calls AKS directly (AKSIdentity) and has its own NVRAM auto-boot=false reboot-to-recovery handler, on 'AKSLoadIdentity' failure. The design neither guards nor stop-rules it, and it now runs against a live AKS.\n- The keybagd daemon can write NVRAM ('mkb-reports', 'seshat-count'), but only on paths not expected on this phone.\n- The FULLFSYNC risk has two outcomes, not one.\n- The /var/run marker is wiped by dirs_cleaner.\n- The watchdog leaves an orphan child that can still finish the create later.\n\nBefore any boot, read usermanagerd's RegularBoot identity-load guard (0x10003a6d8 / 0x10003a8c8) and add the UMD fatal lines and the NVRAM checks to the stop rules. The design is otherwise sound."
+}

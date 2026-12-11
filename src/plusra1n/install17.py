@@ -242,6 +242,23 @@ def build_storage_payload(project: Project, media: dict) -> dict:
         for name, (binary, cdhash) in build_programs(project, out / 'programs').items():
             shutil.copy2(binary, tree / 'usr/local/bin' / name)
             cdhashes[name] = cdhash
+        # 77-sep-storage-plan.md: plusra1n-sep's two inputs, pinned into it at compile time (program_defines): the
+        # phone's own captured sepOS and the verified xART gigalocker backup. Root-only; read by the boot task only.
+        from .boot17 import SEP_SHARE, sep_assets
+        from .ios17_tests import sha256 as file_sha256
+        assets = sep_assets(project)
+        share = tree / SEP_SHARE.lstrip('/')
+        share.mkdir(parents=True, exist_ok=True)
+        for parent in (share, share.parent):
+            parent.chmod(0o700 if parent == share else 0o755)
+        for source, name, digest in ((assets['sepos'], 'sep-firmware.img4', assets['sepos_sha256']),
+                                     (assets['gl'], assets['gl_name'], assets['gl_sha256'])):
+            target = share / name
+            shutil.copyfile(source, target)
+            target.chmod(0o600)
+            require(file_sha256(target) == digest, f'{name} does not hash to its pinned value; refusing to build.')
+        sep_files = {f'{SEP_SHARE}/sep-firmware.img4': assets['sepos_sha256'],
+                     f"{SEP_SHARE}/{assets['gl_name']}": assets['gl_sha256']}
         with attached(project, media_folder17(project) / 'root.dmg', Path(tmp) / 'root', readonly=True) as root:
             launchd, cdhashes['launchd'] = build_launchd(project, root / 'sbin/launchd', out)
             skipped = sorted(str(path.relative_to(tree)) for path in tree.rglob('*')
@@ -252,7 +269,7 @@ def build_storage_payload(project: Project, media: dict) -> dict:
         project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
                      '--numeric-owner', '-cf', payload, '-C', tree, '.'], timeout=600)
     say(f'Storage-boot payload built (left out, already in iOS 17: {", ".join(skipped) or "nothing"}).', 'info')
-    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped}
+    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped, 'sep_files': sep_files}
 
 
 def install_patches17(project: Project, ssh, writer: Project, media: dict):
@@ -330,7 +347,8 @@ sync
     project.record('install17-patches', {'installation_id': stage['installation_id'], 'cdhashes': built['cdhashes'],
                                          'skipped': built['skipped'], 'launchd_cache_sizes': sizes,
                                          'launchd_cache_holdback': list(HOLDBACK_SERVICES),
-                                         'launchd_cache_extra': {job['Label']: path for path, job in EXTRA_DAEMONS.items()}})
+                                         'launchd_cache_extra': {job['Label']: path for path, job in EXTRA_DAEMONS.items()},
+                                         'sep_files': built.get('sep_files', {})})
     say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, USB device-mode program, '
         'F0 launchd' + (', launchd service cache with ' + ', '.join(job['Label'] for job in EXTRA_DAEMONS.values())
                         if EXTRA_DAEMONS else '') + '. Rebuild the storage boot (build ios17 --replace) before booting.',
@@ -352,6 +370,11 @@ def check17(project: Project, ssh, writer: Project):
             require(remote == str(size), f'{xpc}/{name} is {remote} bytes, expected {size} (hold-back cache).')
         say(ssh.run(f'ls -l {xpc}/').strip())
         say('Recorded launchd service cache in place (edited ones keep the originals as *.orig).', 'success')
+    from .system_patches import remote_sha256
+    for path, digest in (patches.get('sep_files') or {}).items():   # plusra1n-sep's pinned sepOS and gigalocker copy
+        require(remote_sha256(ssh, TARGET + path) == digest, f'{path} on disk1s8 does not hash to its recorded value.')
+    if patches.get('sep_files'):
+        say(f"SEP boot files in place ({len(patches['sep_files'])}, hashes match).", 'success')
     gpu = project.read_state()['stages'].get('install17-gpu') or {}
     if gpu and not gpu.get('removed'):   # A9 Metal user driver: every file of the recorded bundle, by size
         parent = TARGET + gpu['folder'].rsplit('/', 1)[0]

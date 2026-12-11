@@ -13,6 +13,12 @@
       "cdhash": "6d86ee3df84b90f168da8f18ff6912bdfad814d1",
       "sha256": "6dbab525eeeed479a8b3986b215f51f91b2f1b0855aaea91af2e5fe5c19d1f45",
       "enabled": true
+    },
+    {
+      "id": "sep-test: mkbstate, read-only MobileKeyBag lock-state probe (2026-12-11, 77-sep-storage-plan.md; tools/ios17-tests/mkbstate)",
+      "cdhash": "4212481ce5ae6eaf5e570942ae49ef32620f8fe0",
+      "sha256": "060609b1da7e90478aec0036d046d372b73c17e923ec70e69fedbab8e56bee74",
+      "enabled": true
     }
   ]
 }

@@ -1,0 +1,116 @@
+{
+ "lens": "Independent skeptic of seputil-order. I re-read seputil 17 (sha1 58caea55\u2026, the same file as mnt17/usr/libexec/seputil; init_data_protection is a symlink to it) and launchd 17. I extracted launchd's __TEXT,__config boot-task plist, the E1 3c logs, the plusra1n-sep.c and boot17.py sources, and MSUDataAccessor in dyld subcache .29. I extracted .29 temporarily (113 MB) and have deleted it. Everything was static. Nothing touched the phone and nothing was written in the repos. My scratch folder is <mac scratch folder>/wf/seputil-order-skeptic0/ (sep17.s, ld17m.s, config17.bin/xml).",
+ "checked": [
+  {
+   "id": "F1",
+   "verdict": "confirmed",
+   "note": "PROVEN. 0x100005368 bl _basename -> str [0x100024b78]. 0x100005434-0x100005448 strncmp(name,\"init_data_protection\",0x20); cbz -> 0x100005490. getopt_long is reached only through 0x10000544c (argc>=2) -> 0x100005588. launchd starts the stock task with argv[0] = the Program path (empty ProgramArguments -> xpc_array_set_string at 0x1000408cc), so basename is what selects the mode."
+  },
+  {
+   "id": "F2",
+   "verdict": "confirmed",
+   "note": "PROVEN, with one omission. At 0x100006408 bl 0x10000c13c('protected-data-access'), the cbz w0 -> 0x10000645c skips gl_init completely and goes straight to the Preboot lookup. So gl_init(0) runs only if /chosen protected-data-access is absent or non-zero. 0x10000c224 sets w21=1 when the property is absent; a 4-byte zero gives false. sepfw-load-at-boot is read the same way, so absent means load. On E1, sep-dt.txt shows chosen protected-data-access=<01000000> and sepfw-load-at-boot=<01000000>. Everything else in the order matches: 0x1000054c0 strb wait flag, 0x1000054fc sepfw-loaded, 0x100006254 connect, 0x100006414 gl_init(0), 0x10000645c tbnz w21, 0x10000646c lookup(type 5), 0x10000649c read 32 MiB, 0x10000664c load with w4=6."
+  },
+  {
+   "id": "F3",
+   "verdict": "confirmed",
+   "note": "PROVEN. 0x1000079fc IOMasterPort, 0x100007a64 IOServiceMatching('AppleSEPManager'), 0x100007abc IONotificationPortCreate, 0x100007b10 IOServiceAddMatchingNotification('IOServiceFirstMatch'). The callback 0x10000b748 calls IOIteratorNext and IOServiceOpen(type 0); only on success does it set 0x100025389=1 and call CFRunLoopStop. 0x100007bd4 checks the wait flag. 0x100007c08 d0=0x404e000000000000 (60.0); 0x100007c18 CFRunLoopRunInMode(...,1) runs once; on no connect 0x100007c48 w19=0x3c (60). After a connect, has-art is read at 0x100007bb0. If IOServiceOpen fails inside the callback, the run loop still returns after the source is handled, and the result is exit 60 well before 60 s."
+  },
+  {
+   "id": "F4",
+   "verdict": "confirmed",
+   "note": "PROVEN. 0x10000c7cc checks IODeviceTree:/arm-io/sep/iop-sep-nub/xART; a missing node goes to 0x100008614 'xART is not supported\u2026' with w19=0. The folder is chosen at 0x10000c88c with csel on global 0x1000253e0. That global is set only by 0x10000c87c when create=1, giving /mnt7; otherwise the folder is /private/xarts. 0x100008500 stat dir, else 0x14. 0x10000cc3c gethostuuid + uuid_unparse_upper, '%s/%s.gl'. 0x100008574 'doesn't exist' -> 0x100008580 tbz w20 -> errno. 0x10000866c lsr x8,#21; cmp #2; b.ls -> 0x11, i.e. size < 6 MiB fails. 0x10000868c sel 0x2c with a 0x400-byte struct; 0x1000086b8 'completed'."
+  },
+  {
+   "id": "F5",
+   "verdict": "confirmed",
+   "note": "The block text is PROVEN at k17 file offset 0xcfed57 (_setGigalockerAvailable: REQUIRE(ALLOWED||NOT_ALLOWED); status=NOT_ALLOWED; strncpy _gl_abs_path; _gl_abs_path_set=true; master_checked_in=_xart_sep_master_checked_in) and at 0xcfef6d (checkInMaster). 'gl_init runs at once if the master has already checked in' is only SUPPORTED: it is inferred from the local variable's name, and I did not trace the code after the block. A second call passes the REQUIRE because the status is already NOT_ALLOWED, so the path is overwritten (PROVEN from the text). Any status other than those two would fail the REQUIRE."
+  },
+  {
+   "id": "F6",
+   "verdict": "confirmed",
+   "note": "Strengthened. In subcache .29, MSUDataAccessor links only libpartition2, APFS.framework, IOKit, MobileGestalt, Foundation and CF. Its selectors are findVolumesWithRole:, mountPoint, allMedia, getVolumeWithUUID:, fileExistsAtPath:; there is no mount selector and no mount_apfs string. Volume lookup 0x1dfc0d258: w2==0 -> role 6 (w2==1 -> 13); count!=1 -> 6003 ('Too many'/'Missing' at 0x1dfc0d318/0x1dfc0d324); mountPoint nil -> 6003 at 0x1dfc0d354. Not attempting a mount remains SUPPORTED, not PROVEN, because the APFS.framework internals were not read."
+  },
+  {
+   "id": "F7",
+   "verdict": "confirmed",
+   "note": "PROVEN. 0x1000078f8 fprintf(stderr,'%s: error %ld while retrieving path\u2026') -> 0x100007908 w0=5. main 0x100006470 cbnz -> 0x100006de0 x26=5 -> printf AssertMacros line 0xe72 (stdout) -> 0x100006298 cleanup -> exit 5. Missing file: 0x100006e74, line 0xe79. N=6003 is SUPPORTED (w3=0x1773 at both 'not mounted' exits). This assumes the C wrapper returns the NSError code, which I did not trace."
+  },
+  {
+   "id": "F8",
+   "verdict": "confirmed",
+   "note": "PROVEN for the init_data_protection path. One nuance: seputil does import posix_spawnp, waitpid, usleep, creat, ftruncate, xpc_activity_register and dispatch_main. posix_spawnp is '/bin/bash -c' at 0x10000ce08, used only by the coverage helpers (kpgo, llvm-cov, /tmp/sep_manager_*). usleep is in the getopt ttyin loop (0x10000787c). ftruncate is in the create path 0x10000c8b0, reached only when create=1. The init_data_protection branch calls none of them. There is no NVRAM, sysctl or sandbox import."
+  },
+  {
+   "id": "F9",
+   "verdict": "confirmed",
+   "note": "PROVEN. getopt mode always connects (0x100006194). The wait flag is 0 unless -w. 0x1000069c0 bl 0x100008834(path,patches,mode=[sp+0x200]) -> 0x10000b98c -> 0x10000bb6c IOConnectCallMethod(sel=mode, 3 scalars). No printf on success; 'load fw returned 0x%x' only on non-zero kr. The order is gl-init (flag 0x100024b4c, 0x100006578), then sel 0x2e (flag b50, 0x100006974), then load (0x1000069c0). Note: flag b48 (0x1000082f0) is an endpoint list (UUID/Slide), not shutdown."
+  },
+  {
+   "id": "F10",
+   "verdict": "confirmed",
+   "note": "PROVEN; I re-read the call chain 0x100040e8c-0x10004119c myself. fsck is guarded by statfs('/') f_flags bit0 (MNT_RDONLY) at 0x100040ec8. data-protection is at 0x100040eec, directly after mount-phase-1 at 0x100040edc. keybag is at 0x100040fac and usermanagerd at 0x100040fbc. The async wait is at 0x1000411a4, 'Early boot complete' at 0x1000411e0, and bl 0x10002d6c8 at 0x1000411f4."
+  },
+  {
+   "id": "F11",
+   "verdict": "confirmed",
+   "note": "PROVEN. The only 'usermanagerd-switch' xref is 0x10003e38c, right after 'keybag' at 0x10003e37c, in the iOSUser function."
+  },
+  {
+   "id": "F12",
+   "verdict": "confirmed",
+   "note": "PROVEN. From the extracted __config (offset 426879, size 0x2416): only coprocessor-loader has Async=true, and the sequence never names it. The boot-task runner 0x1000406a8 also enforces CS_PLATFORM_BINARY: csops, tbz bit 0x1a at 0x100040be8, else 'boot task is not a platform binary' at 0x100040e14. A mismatch in identity ('com.apple.%s' or the override) goes to 0x100040e4c. Both are fatal paths (0x10003dc50 or abort_with_reason). I found no timeout in the wait path 0x1000418fc/0x100042b78 (proc_get_dirty, proc_pidinfo, proc_pid_rusage)."
+  },
+  {
+   "id": "F13",
+   "verdict": "confirmed",
+   "note": "Still SUPPORTED, not more. 0x10002d6c8 runs only after 'Early boot complete' and resolves the 'System' domain at 0x10002d720. launchd_cache_loader (flag 4) is the last program task before that. I found nothing that starts a daemon earlier. The helper calls inside the sequence (0x100046f98 disabled.plist/overrides, 0x1000474bc, 0x100047690) do not spawn services in the parts I read."
+  },
+  {
+   "id": "F14",
+   "verdict": "uncheckable",
+   "note": "I did not trace the kernel's nub creation or matching. The template and EP-name strings exist as cited. The EP 10/8/18 to scrd/sbio/sks mapping is inferred from log adjacency only (SUPPORTED)."
+  },
+  {
+   "id": "F15",
+   "verdict": "confirmed",
+   "note": "PROVEN from dmesg-stream.txt: copy-in 887.538318, Tz0 887.650019, booting 887.680471, IMG4 888.529542, alive 888.723777, bypass 888.747618, EP10 889.487131, EP8 889.920671, EP18 890.297102, negotiated 890.470733, re-seed 890.596662. watch.txt: '+5s sep-booted = Yes'."
+  },
+  {
+   "id": "F16",
+   "verdict": "confirmed",
+   "note": "SUPPORTED, as stated. With F6 strengthened, 'Volume not mounted -> 6003 -> exit 5' is the expected outcome. plusra1n-sep now gates on Preboot not being mounted (plusra1n-sep.c:258)."
+  },
+  {
+   "id": "F17",
+   "verdict": "confirmed",
+   "note": "PROVEN. There is a third exit-5 case besides the two cited: protected-data-access=0 skips gl_init and still exits 5 at the lookup (0x10000640c cbz -> 0x10000645c). All three are told apart only by the stdout lines."
+  },
+  {
+   "id": "F18",
+   "verdict": "confirmed",
+   "note": "PROVEN. codesign gives CDHash 04a189b54aec4d18470e322d4b3c25fd5b391518, identifier com.apple.seputil. trustcache-merged.bin v2 at offset 1200: hash type 02, flags 00, category 0x0c. KC.read(0xfffffff005b6eb64) gives k17=1b00080a and e3.raw=1b008052. Assembled with clang and disassembled: 5280001b = mov w27,#0 and 0a08001b = and w27,w0,w8."
+  },
+  {
+   "id": "F19",
+   "verdict": "uncheckable",
+   "note": "'sepfw-loaded' sits at k17 file offset 0xcfbb04, next to the xART Locker strings. Whether the kernel reads or writes it was not traced, so the claim stays SUPPORTED at best."
+  }
+ ],
+ "design_problems": [
+  "The implementation diverges from the lane's own accept rule. tools/ios17-boot/plusra1n-sep.c (around lines 352-357) stops only on rc -1/-2, then checks the two gigalocker strings. It does not require rc==5 or the stderr line 'while retrieving path for personalized data', and it does not reject rc==0. If init_data_protection loads by itself (sepfw-loaded non-zero gives exit 0 after gl_init at 0x10000645c; or Preboot becomes mounted after the gate), the gigalocker lines are still printed and plusra1n-sep goes on to a second --load. Fix: accept only rc==5 plus that stderr line.",
+  "The refusal rule 'no preloaded' would match the wrong line. 'SEP firmware %spreloaded in memory' (0x10000555c, csel at 0x100005554) also prints 'SEP firmware was not preloaded in memory' whenever arm-io/sep has sepfw-loaded=0. That would be a false refusal. Whether N66 has that property was never observed: E1's sep-dt.txt grepped iop-sep-nub and chosen, not the sep node (ios17_tests.py:988). Match the exact string 'SEP firmware preloaded in memory' instead.",
+  "SEP-up detection is weaker than the design says. The code (sep_endpoint_present, IOServiceNameMatching('sep-endpoint,sks')) only checks that the nub exists. The design asked for an AppleSEPKeyStore instance on it. On E1 'SEP EP 18 enabled' (890.297) came 0.17 s before 'negotiated \u2026 v2' (890.471). If the nub appears at sepOS check-in, earlier still (GUESS), plusra1n-sep can return and launchd can start the keybag task before AKS has negotiated. Wait for an AppleSEPKeyStore-class child of the nub (or its property), not the nub name.",
+  "The marker files are wiped by a stock boot task. SEP_UP and ONCE are in /private/var/run. The stock dirs_cleaner task (args /tmp /var/run /var/mobile/tmp, RequireSuccess; not in boot17 F0_TASKS) runs right after usermanagerd (0x100040fcc) and cleans /var/run. Any consumer after usermanagerd loses the 'SEP up' marker. Worse, keybag has PerformAfterUserspaceReboot=true but data-protection does not. After a userspace reboot plusra1n-keybag runs again with the SEP still up but no marker, and plusra1n-sep never runs again. Keep the markers somewhere dirs_cleaner does not touch, or have the keybag step read the IOKit state directly.",
+  "F2's order hides a gate. gl_init depends on /chosen protected-data-access (0x100006408/0x10000640c). The design and the risk list should name it. If it is ever 0 on the storage boot's devicetree, init_data_protection exits 5 with no gigalocker lines. The current string check would then refuse safely, but the log message would mislead ('did not report the RAM gigalocker initialised'). Log the chosen value in gate 0."
+ ],
+ "missed": [
+  "launchd 17 kills the boot on a bad boot-task binary. It checks CS_PLATFORM_BINARY (0x100040bdc csops, tbz #0x1a at 0x100040be8 -> 'boot task is not a platform binary' 0x100040e14) and the signing identity (0x100040e4c). Both are fatal. plusra1n-sep must be in the trust cache as a platform binary, and its identifier must equal the CSIdentityOverride that boot17.patch_config writes. Stock data-protection carries RequireSuccess=true and CSIdentityOverride=com.apple.seputil. plusra1n-sep's stop() returns 0 (plusra1n-sep.c:232-236), which RequireSuccess needs. Keep every exit path at 0.",
+  "The MSUDataAccessor Preboot lookup is pinned down further. 0x1dfc0d258 calls findVolumesWithRole:6, then count==1, objectAtIndex:0, then mountPoint; nil gives 6003 (0x1dfc0d354). The framework's selector list has no mount call. Remaining risk: libpartition2/APFS enumeration internals were not read, so 'no unbounded wait inside the lookup' is SUPPORTED, not PROVEN. The 75 s run_capture limit covers it anyway.",
+  "selector 6 (load) has no timeout of its own in seputil (0x10000bb6c). If it hangs, plusra1n-sep's run_capture returns -2 and leaves seputil running. launchd then continues to keybag and usermanagerd while the SEP is still booting. Whether a late SEP boot during keybag/usermanagerd is safe was not analysed.",
+  "launchd's boot-task wait has no watchdog (0x1000418fc -> 0x100042b78 only polls proc state). A hang anywhere inside plusra1n-sep blocks the whole boot before launchd_cache_loader, so the display stays where earlyboot left it. That is safe, but it looks like a hang on the phone; the plusra1n-sep log is the only way to tell.",
+  "usermanagerd --init stays stock and runs directly after the replaced keybag task. If the SEP came up but the AKS handshake is slow, usermanagerd talks to AKS too. Its behaviour with a fresh RAM keybag is another lane's question, but the sks-ready wait must cover it as well.",
+  "The kernel REQUIRE in _setGigalockerAvailable accepts only status ALLOWED or NOT_ALLOWED. Any migration state (set by xART migration code) makes even the first selector-44 call fail the REQUIRE. I did not determine what REQUIRE does on failure (panic or error return)."
+ ],
+ "overall": "The lane's reading of the binaries holds up. I could not refute any finding on control flow, paths, exit codes or launchd order. F1-F4, F7-F12, F15, F17 and F18 reproduce exactly. F5's 'runs gl_init immediately' and F13 remain SUPPORTED, not PROVEN. F14 and F19 I could not check. I strengthened F6 from the MSUDataAccessor selectors: the Preboot lookup fails with 6003 'Volume not mounted' and has no mount path. The one real omission in F2: gl_init is conditional on /chosen protected-data-access. It is absent or 1 on E1, so this is harmless. The design's order is right: data-protection runs directly after mount-phase-1, before keybag, usermanagerd and every LaunchDaemon. The defects are in the design's acceptance details and in the current plusra1n-sep.c that implements it. (1) It does not require rc==5 or reject rc==0, which risks a second load. (2) The refusal substring 'preloaded' also matches 'was not preloaded'. (3) It treats the sks nub name as 'SEP up' instead of an attached and negotiated AppleSEPKeyStore. (4) Its markers in /private/var/run are wiped by the stock dirs_cleaner task, and keybag runs again after a userspace reboot while data-protection does not. Fix these before the storage boot."
+}

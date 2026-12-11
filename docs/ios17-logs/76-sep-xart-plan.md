@@ -267,6 +267,8 @@ During the boot:
 - Effaceable or keybag: any `[effaceable:` line, "D-key effaceable locker does not exist", "Initialize effacable d_key",
   "wipe effaceable", "effacement notification", "FATAL KEYBAG ERROR", "REBOOTING INTO RECOVERY MODE", "Saving SystemBag
   … EFFACEABLE ROLL", `storeBlastableBytes`/`effaceBlastableBytes`, anything from mobile_obliterator, `oblit-inprogress`.
+  **Correction (2026-12-11, plan 77 section 6):** "Saving SystemBag with EFFACEABLE ROLL" is printed *before* the
+  `no-effaceable-storage` gate, so it also appears on a correct run and is not a stop line.
 - "Saving …-xART" lines are expected on a RAM copy and are a stop if the `.gl` in use is anything else.
 - SpringBoard/ACM hang after NOSEP-1 comes off.
 
@@ -330,6 +332,10 @@ static reading; a skeptic confirmed 10 of 12 claims, and corrected the other 2 b
   RAM step would copy only the one create call, never anything else from those binaries.
 - The userland Effaceable write in the save path is skipped for a non-xART bag, and is also gated by the `/defaults`
   key **`no-effaceable-storage`** (string proven). That confirms the property name planned in section 4.
+  **Correction (2026-12-11, plan 77 section 4.4): the first half is wrong.** Without the property, a non-xART save
+  *writes* a new key to Effaceable (`storeBlastableBytes('BAG1')`) and an xART-based save *erases* BAG1
+  (`effaceBlastableBytes('BAG1')`), in MobileKeyBag and in keybagd's own copy. `no-effaceable-storage` (presence only)
+  is the only userland gate, plus H3 in the kernel. Never drop it thinking a BAG1 bag is safe.
 - Corrections from the skeptic: "the bag is BAG1/non-xART on this phone" is **supported, not proven** (it is decided at
   run time on the phone). The decisive risk is in the **kernel**: whether `aks_create_bag` / `aks_set_system` make the
   kernel AKS rewrite the BAG1/Dkey locker. That is not cleared by the userland reading. Keep H3 and

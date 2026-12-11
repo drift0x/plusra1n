@@ -1322,7 +1322,7 @@ def fetch_userland17(project: Project) -> dict:
     return out
 
 
-def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False, allow_touch=None):
+def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False, allow_touch=None, sep_stage=None):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
     ramdisk only provides SSH, so this tests the other kernel on its own. No admin dialog, phone-free.
@@ -1408,7 +1408,8 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         from .kernel_touch_17 import PROFILE as TOUCH_PROFILE, check_touch_power_patches, touch_powers_chip
         touch_file = other.target_dir / TOUCH_PROFILE
         check_touch_power_patches(spec['patches'], load_json(touch_file) if touch_file.is_file() else None)
-        swap_dt = swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch))
+        swap_dt = swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),
+                               sep_stage=sep_stage)
         if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
             from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
             check_devicetree(spec)
@@ -1446,6 +1447,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
                      {'version': base.get('version'), 'kernel_from': kernel_target, 'kernel_raw_sha256': kstage['raw_sha256'],
                       'userland': userland, 'touch': touch,
                       'devicetree_patches': [p['id'] for p in swap_dt], 'ibec_patches': [p['id'] for p in swap_ibec],
+                      'sep_stage': sep_stage,
                       'ramdisk_restamped': [{'id': r['id'], 'cdhash': r['cdhash']} for r in restamped],
                       'base_bundle': str(source), 'research_unverified': True,
                       'note': (f'{project.target} SSHRD with only the kernel replaced by the {kernel_target} kernel' if userland == '16'

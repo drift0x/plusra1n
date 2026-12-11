@@ -377,6 +377,22 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Keybag research: no-passcode system bag = one `MKBKeyBagCreateSystem(NULL, dir)` call (restore model). The kernel
   Effaceable side is still open. 76-sep-xart-plan.md section 8.
 
+## 2026-12-11 — 77: SEP on the normal storage boot, research verified, code written (Mac only, not built for the phone)
+- Plan, research and every verdict: `docs/ios17-logs/77-sep-storage-plan.md`; raw lane and skeptic results in
+  `docs/ios17-logs/77-research/` (workflow wf_3ce2aa4a-46b, 4 lanes + 6 skeptics, Mac read-only).
+- Order solved by launchd itself (PROVEN): the SEP starts in the `data-protection` boot task (plusra1n-sep), right after
+  earlyboot and before keybag, usermanagerd and every LaunchDaemon. Stages: S1 = SEP only (`aks-endpoint=0` kept),
+  S2 = plus a no-passcode RAM system keybag (`MKBKeyBagCreateSystem(NULL, "/private/var")`, needs NOEFF-1).
+- H6R kernel stage written: one exactly-32 MiB external (RAM) APFS container may mount read-write, NVMe stays read-only;
+  last kernel stage; 19 words, 44 pins, old words / pins / encoding checked by hand in k17 and e3. Skeptic fixes
+  applied (exact size for NS_02, placement after the sha-gated stages, probe-path pins, two new stop rules).
+- plusra1n-sep hardened from the seputil skeptic (exit 5 only, AppleSEPKeyStore wait, markers out of /var/run);
+  plusra1n-keybag gates written, creation step not built (S2 refuses). `ios17-test sep-check` and `mkbstate` added.
+- Corrections recorded in plan 76: a non-xART bag *does* write BAG1 without `no-effaceable-storage`; "EFFACEABLE ROLL"
+  is not a stop line.
+- Nothing built into a bundle, nothing installed, no DFU. Waiting on the owner: hold-backs (cryptexd/DumpPanic,
+  mobile.obliteration, SepUpdateTimer), the ramdisk DFU + typed write for `install17 patches`, then the S1 boot.
+
 ## Where it stands (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.

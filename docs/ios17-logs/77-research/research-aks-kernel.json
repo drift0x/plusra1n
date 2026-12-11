@@ -1,0 +1,112 @@
+{
+ "design": "RAM-only recipe to bring AKS up with no Effaceable service and no passcode, and reach home screen (k17 VAs):\n\n1. DEVICETREE (RAM-only, no disk write). Add property /defaults/no-effaceable-storage to the patched devicetree. Any value works: the AKS reader 0x65ff718-72c and the APFS reader effaceable_is_disabled 0x66e35a0 both test presence only (copyProperty with x2=NULL / non-NULL pointer check). Empty data is enough. This makes AKS setup 0x65ff6a0 take the fake-key branch (0x65ff7c0 -> 0x6612968(0x65fa180,0,1), log \"disabling use of effaceable storage, using fake key, 0x%x\" line 6040), leave +0x90 NULL, and skip Dkey (0x66061b8) and SMDK/s_key (0x6606654). With +0x90 NULL, every one of the 13 Effaceable call sites is guarded by `ldr x0,[obj,#0x90]; cbz x0` and is skipped; no read/write/efface of real Effaceable can run. The xART on the iOS 16 install is untouched because AKS never touches Effaceable at all.\n\n2. BOOTARG. Keep H3. Remove aks-endpoint=0 ONLY on a boot where the SEP load (seputil -> AppleSEPManager user client, which does NOT use AKS) runs in earlyboot BEFORE any boot task or daemon opens AppleKeyStore. is_sep_booted 0x6603454 returns true from boot on this phone once aks-endpoint=0 is gone (sepfw-load-at-boot=1 on /chosen). Any process that opens AppleKeyStore before the SEP endpoint publishes will block on the AKS command gate (F3: containermanagerd IOServiceOpen blocked on the KernelMutex held by the stuck AMFI local-signing thread-call), so ordering is the real constraint, not a code change.\n\n3. KEEP ABSENT: mobile_obliterator, any client holding com.apple.keystore.obliterate-d-key, and selector 19 (obliterate_class_d, case 0x660acf8). Selector 19 is the only user path that calls setup with w1=1, which runs 0x66060ec (SEP cmd mode 6, len 0x40c, /defaults cpx-encryption-mode) BEFORE the property check; a -10 return panics \"set_env failed\" 0x662a33c. Everything else is safe.\n\n4. RAM KEYBAG STEP. Run MKBKeyBagCreateSystem(NULL secret, \"/private/var\"): on this non-enhanced-APFS phone it does aks_create_bag (sel 2, case 0x660a500) -> aks_set_system(handle,0) (sel 5, case 0x660a6a0) -> KBSaveSystemBagHandle -> KBMapDeviceBag (skips mapping on tmpfs /private/var because statfs f_flags MNT_CPROTECT bit 7 is clear, logs \"has_data_protection\", returns 0) -> aks_unload_bag (sel 4). No unlock call is issued. The caller must run as root and hold com.apple.keystore.device: selector 5 requires +0xf0 bit 0 (set at 0x6608f80 from the kIOClientPrivilegeAdministrator \"root\" check via stub 0x662a6d4) AND bit 3 (com.apple.keystore.device, set at 0x6608cc8 region). keybagd satisfies both (runs as root, entitlement confirmed). Expect log \"set handle %d as special bag %d\" (0x56b94e0, line 8228) on success; handle -3 path uses /chosen helper 0x65f4338 and needs bit 3 (tbnz w8,#0x3 at 0x660917c).\n\n5. VERIFY STATE: MKBGetDeviceLockState -> aks_get_extended_device_state (sel 35, case 0x660b16c) or aks_get_device_state (sel 17, case 0x660b170); MKBDeviceUnlockedSinceBoot -> aks_get_lock_state (sel 7, case 0x660a884), bit 2 (ubfx w19,w8,#2,#1). All three are SEP requests; the SEP reports the real state of the fresh no-passcode bag. Fallback if it reports locked: aks_unlock_bag (sel 12, case 0x660ab8c) or aks_unlock_device (sel 9, case 0x660a91c) with empty passcode. None of 7/9/12/17/35 reaches Effaceable setup; their only Effaceable reach is the SEP-notification efface helper 0x65ff87c, gated by +0x90.\n\n6. STAGES. Keep ACM-NOWAIT (acm-nowait-17.json, 4 sites: mov x1,#-1 -> mov x1,#0 at 0x68eae74/0x68eae9c/0x68eff7c/0x68effe0). It is harmless once the SEP is up: getSEPEndpoint 0x68efe0c does not cache a NULL result (cbz x0 branches out before setting the +0x12c valid flag), so ACM re-checks each call and finds the endpoint once published; E1 recovered even with the stock forever-wait. Remove kernel_lockstate_17 for any real-state diagnosis: with a real SEP + no-passcode bag the honest state is already Unlocked, and the forced ACM stores (operative 0x68c6718->mapper 0x68e3ec4, inline 0x68c3f48) sit after a cbnz on the AKS call return, which now succeeds, so they would mask a genuine Locked/error during the test. SpringBoard reads lock state via MobileKeyBag->AKS (sel 17/35/7), not ACM, so the lockstate stage never affected the BFU subtitle anyway (plan 75 correction).\n\nSTOP RULES (abort the boot / do not proceed): panic \"sks request timeout (%d strikes)\" (0x662a218, 20-strike bound at 0x6602a78); \"no SEP endpoint\" (0x662a1f0); \"Failed to initialize SEP\" (0x662a314); ANY \"Failed to read/write effaceable\" (0x662a384/0x662a3ac) or any effaceable setup line (means +0x90 got set -> property not seen); a fake-key rc other than 0 in \"disabling use of effaceable storage, using fake key\"; \"set_env failed\" (means selector 19 ran); and a missing \"set handle %d as special bag\" after the keybag step.",
+ "lane": "aks-kernel",
+ "summary": "The no-effaceable-storage devicetree property has exactly two kernel readers, both presence-only tests: AppleSEPKeyStore at 0x65ff718-0x65ff72c (via helper 0x65f49b4 on IODeviceTree:/defaults, copyProperty with a NULL out-arg) and APFS effaceable_is_disabled 0x66e35a0 (copyProperty on /defaults, logs \"no-effaceable-storage is ON\"). Any value, including empty data, satisfies both. When present, AKS setup 0x65ff6a0 takes the fake-key branch (0x65ff7c0 -> 0x6612968(0x65fa180,0,1)), logs \"disabling use of effaceable storage, using fake key\" (line 6040), leaves the Effaceable object pointer +0x90 NULL, sets inited=1, and skips Dkey (0x66061b8) and SMDK/s_key (0x6606654). On APFS the 5s/55s EFFACER_service wait 0x66b6b38 is skipped and the media-key source switches from effaceable to the on-disk APFS/media keybag. +0x90 is written non-NULL in exactly one place (0x65ff774), on the property-ABSENT path after waitForMatchingService(AppleEffaceableStorage) succeeds; everywhere else it is written xzr. All 13 Effaceable read/write/efface call sites in AKS are guarded by `ldr x0,[obj,#0x90]; cbz x0`, so with the property set NONE of them can execute, and the two \"Failed to read/write effaceable\" panics are unreachable. The only selector that forces the obliterate SEP path (0x66060ec, before the property check) is 19 (obliterate_class_d, entitlement com.apple.keystore.obliterate-d-key), so that selector, mobile_obliterator, and any obliterate-d-key client must stay absent. AKS has four waitForMatchingService calls; three are forever-waits (AppleEffaceableStorage -1 skipped with the property, AppleSEPManager -1 inside getSEPManager, sep-endpoint,sks -1) plus a bounded 1ms IOPMPowerSource poll. is_sep_booted 0x6603454 calls getSEPManager first, honours the aks-endpoint=0 flag at +0x1e0, then reads AppleSEPManager \"sep-booted\" or /chosen sepfw-load-at-boot; on this phone (sepfw-load-at-boot=1) it is true from boot once aks-endpoint=0 is removed. SEP requests are bounded: 20 strikes then panic \"sks request timeout\". The AMFI local-signing thread-call (AKSKernelServices+0x120, 0x5b67d44) is PROVEN by the F3 live stackshot to block inside AKS from boot holding the command gate, yet root disk1s8 still mounted and launchd/daemons started in that same boot, so early boot does not depend on an AKS SEP reply; any task that opens AppleKeyStore before the endpoint publishes blocks (containermanagerd did). The SEP load path (seputil -> AppleSEPManager user client) does not use AKS, AppleSEPManager does not link AKS, and nothing matches the sks nub, so the held AKS gate cannot block the SEP load, endpoint publication, or xART fetch; E1 on 2026-12-11 confirmed the load and xART completing with AKS live and no deadlock. MobileKeyBag reads lock state through AKS selectors 35/17 (MKBGetDeviceLockState), 7 bit 2 (MKBDeviceUnlockedSinceBoot) and 31 (configurations); all are SEP requests, so the SEP reports the real state. __MKBKeyBagCreateSystem issues create_bag (sel 2) + set_system (sel 5) + save + unload with NO unlock call, and on this non-enhanced-APFS phone KBMapDeviceBag skips volume mapping on tmpfs /private/var (MNT_CPROTECT clear), so a fresh no-passcode system bag is built without binding to a Data volume; whether the SEP then reports it unlocked without an explicit unlock is the one unproven link, with aks_unlock_bag (12)/unlock_device (9) + empty passcode as the fallback, neither of which touches Effaceable. Selector 5 needs client-flag bit 0 (administrator/root privilege, kIOClientPrivilegeAdministrator \"root\" check, set at 0x6608f80) plus bit 3 (com.apple.keystore.device, 0x6608cc8), and keybagd (root, com.apple.keystore.device confirmed in its entitlements) satisfies both. kernel_lockstate_17 forces the ACM device-lock-state stores to Unlocked after a successful keybag call (operative 0x68c6718 via mapper 0x68e3ec4, inline 0x68c3f48); it is harmless with a real no-passcode bag but masks a genuine Locked result and is on the ACM path, not the SpringBoard/MobileKeyBag path, so it should be removed for honest diagnosis. ACM-NOWAIT is safe because getSEPEndpoint 0x68efe0c does not cache a NULL endpoint and re-checks each call, so ACM finds the endpoint once the SEP is up.",
+ "findings": [
+  {
+   "id": "Q1-readers",
+   "claim": "Exactly two kernel readers of no-effaceable-storage, both presence-only (any value/empty data satisfies). AKS at 0x65ff718-0x65ff72c via helper 0x65f49b4 (IODeviceTree:/defaults, copyProperty NULL out-arg); APFS effaceable_is_disabled 0x66e35a0 on /defaults.",
+   "mark": "PROVEN",
+   "evidence": "String 'no-effaceable-storage\\0' copies at 0x56b88e2,0x56ea370; xref scan found only these two. AKS reader passes x2=NULL to copyProperty (vt+0x148) => presence test. APFS 0x66e35a0 returns 1 if copyProperty non-NULL, logs 'no-effaceable-storage is ON' (line 11923)."
+  },
+  {
+   "id": "Q1-fakekey",
+   "claim": "With the property present, AKS setup 0x65ff6a0 sends a fake-key request (0x6612968(0x65fa180,0,1)), logs 'disabling use of effaceable storage, using fake key, 0x%x' (line 6040), leaves +0x90 NULL, sets inited=1, and skips Dkey 0x66061b8 and SMDK 0x6606654. xART is never touched by AKS.",
+   "mark": "PROVEN",
+   "evidence": "Present path branches 0x65ff6a0->0x65ff7c0->call 0x6612968; log at line 6040. inited=1 at 0x65ff854. +0x90 only written non-NULL at 0x65ff774 on property-ABSENT path (after waitForMatchingService(AppleEffaceableStorage) 0x65ff758 succeeds); other stores 0x65f8908/0x65f8f28 write xzr."
+  },
+  {
+   "id": "Q2-guards",
+   "claim": "All 13 AKS Effaceable read/write/efface call sites are gated by `ldr x0,[obj,#0x90]; cbz x0`. With +0x90 NULL (property set) none can run, and the 'Failed to read/write effaceable' panics (0x662a384/0x662a3ac) are unreachable.",
+   "mark": "PROVEN",
+   "evidence": "Call sites 0x65ff4fc/538, 0x65ff8a0, 0x65ffa20, 0x65ffb2c, 0x6606220/438/460 (Dkey), 0x6606694/6d4/6fc/748/7f4 (SMDK); guards 0x65ff4ec,0x65ff894,0x65ffa0c,0x65ffb14,0x6606204,0x6606678. Wrappers getLocker +0xc0, setLocker +0xc8, size +0xd8, efface +0xe0; stubs 0x662a7d0/7dc/7c4/7b8."
+  },
+  {
+   "id": "Q2-sel19",
+   "claim": "Only selector 19 (obliterate_class_d, case 0x660acf8) forces setup with w1=1, running the obliterate SEP command 0x66060ec (mode 6, len 0x40c, /defaults cpx-encryption-mode) BEFORE the property check; a -10 return panics 'set_env failed' 0x662a33c. Keep selector 19, mobile_obliterator, and obliterate-d-key clients absent.",
+   "mark": "PROVEN",
+   "evidence": "Case 19 checks entitlement com.apple.keystore.obliterate-d-key @0x56b95f4 then setup(w1=1) at 0x660ad14. 0x66060ec runs only when setup w1!=0. Other setup callers (sel 11,24,34,36,54,113 and APFS FS services) pass w1=0."
+  },
+  {
+   "id": "Q2-selectors",
+   "claim": "User-client externalMethod 0x660a128 dispatches sel 1..0x8e via u16 table 0x56ba762 base 0x660a1f0. Confirmed kernel selectors: create_bag 2, set_system 5, load_bag 6, get_lock_state 7, unlock_device 9, unlock_bag 12, lock_bag 13, get_device_state 17, get_ext_device_state 35, obliterate_class_d 19, set_keybag_for_volume 65.",
+   "mark": "PROVEN",
+   "evidence": "Case addrs: 2=0x660a500, 5=0x660a6a0, 6=0x660a7b8, 7=0x660a884, 9=0x660a91c, 12=0x660ab8c, 13=0x660ac58, 17=0x660b170, 19=0x660acf8, 35=0x660b16c, 65=0x660cf30. Userland AppleKeyStore.framework IOConnectCallMethod selector map matches."
+  },
+  {
+   "id": "Q2-sel5perm",
+   "claim": "Selector 5 (set_system) requires client-flag +0xf0 bit 0 AND bit 3. Bit 0 is the administrator/root-privilege check (kIOClientPrivilegeAdministrator 'root'); bit 3 is com.apple.keystore.device. keybagd (root, com.apple.keystore.device) satisfies both.",
+   "mark": "PROVEN",
+   "evidence": "0x660a6a0: `ldrh w8,[x22,#0xf0]; mov w9,#9; bic w8,w9,w8; cbnz w8 -> deny 0x660dbfc`. Bit 0 set at 0x6608f80 from cset eq on helper 0x662a6d4 (GOT stub->XNU 0x7828980) called with x1='root' @0x56b92b6. Bit 3 (device) set in init region ~0x6608cc8. keybagd entitlements (codesign) include com.apple.keystore.device; keybagd runs as root."
+  },
+  {
+   "id": "Q3-waits",
+   "claim": "AKS has four waitForMatchingService calls: AppleEffaceableStorage -1 (0x65ff758, skipped with property), AppleSEPManager -1 (0x66035b4 in getSEPManager, cached +0x130), sep-endpoint,sks -1 (0x66036f8), and a bounded IOPMPowerSource 1,000,000ns poll (0x6603100). SEP requests are bounded at 20 strikes then panic 'sks request timeout'.",
+   "mark": "PROVEN",
+   "evidence": "waitForMatchingService stub 0x662a890. is_sep_booted 0x6603454 gates on +0x1e0 (aks-endpoint=0) and reads AppleSEPManager 'sep-booted'/ /chosen sepfw-load-at-boot. Strike bound cmp w21,#0x14 at 0x6602a78 -> panic 0x662a218."
+  },
+  {
+   "id": "Q3-amfi-live",
+   "claim": "The AMFI local-signing thread-call (AKSKernelServices+0x120, 0x5b67d44) blocks inside AKS from boot holding the command gate, yet in that same boot root disk1s8 mounted and launchd/daemons started. Early boot does not depend on an AKS SEP reply, but any task opening AppleKeyStore before endpoint publication blocks.",
+   "mark": "PROVEN",
+   "evidence": "F3 live stackshot: AMFI tid 144 stuck in AKS since boot; containermanagerd IOServiceOpen(AppleKeyStore) blocked on KernelMutex owned by that thread; that boot had no aks-endpoint=0 yet booted. Touch-t3f dmesg shows SEP-less AKS failing sel 7/17/35 for containermanagerd/UserEventAgent after boot."
+  },
+  {
+   "id": "Q3-nodeadlock",
+   "claim": "The held AKS command gate cannot block the SEP load, endpoint publication, or xART fetch: the load path (seputil -> AppleSEPManager user client) does not use AKS, AppleSEPManager does not link AKS, and nothing matches the sks nub.",
+   "mark": "SUPPORTED",
+   "evidence": "seputil 17 imports only AppleSEPManager (no AKS). AKS<-AppleSEPManager link is one-directional (AppleSEPManager does not link AKS). No personality matches sep-endpoint,sks. E1 (2026-12-11) log: SEP load + xART completed with AKS live ('negotiated v2','re-seeded prng', 'SEP timeout multiplier = 1' line 3059), no hang. Open residual: a gated APFS FS-service call during a RAM xART mount while the AMFI waiter holds the gate was not directly observed."
+  },
+  {
+   "id": "Q4-lockstate",
+   "claim": "MobileKeyBag reads lock state via AKS SEP requests: MKBGetDeviceLockState -> sel 35/17, MKBDeviceUnlockedSinceBoot -> sel 7 bit 2, configurations -> sel 31. The SEP reports the real state; lock-state/First-Unlock change notifications are SEP-pushed and relayed by the kernel.",
+   "mark": "PROVEN",
+   "evidence": "Kernel sel 7 -> 0x65f9fe0 (SEP request). Userland mkb.s: MKBDeviceUnlockedSinceBoot ubfx w19,w8,#2,#1 on sel 7. Notification handler logs 'Sending lock state change' @0x66041c0 and 'Sending First Unlock notification' @0x66042ac."
+  },
+  {
+   "id": "Q4-nopasscode",
+   "claim": "__MKBKeyBagCreateSystem issues create_bag(2) + set_system(5,0) + save + (non-eAPFS) KBMapDeviceBag + unload with NO unlock call. On tmpfs /private/var KBMapDeviceBag skips volume mapping (MNT_CPROTECT clear) and returns 0. Whether the SEP then reports the fresh no-passcode bag as unlocked without an explicit unlock is unproven.",
+   "mark": "SUPPORTED",
+   "evidence": "__MKBKeyBagCreateSystem 0xa934: enhanced-APFS early-return; stat systembag.kb -> -4 if present; aks_create_bag; aks_set_system(h,0); KBSaveSystemBagHandle; KBMapDeviceBag; aks_unload_bag; no unlock. KBMapDeviceBag 0x77cc: statfs f_flags bit 7 (MNT_CPROTECT) clear -> logs 'has_data_protection', returns 0 without mapping. Fallback aks_unlock_bag(12)/unlock_device(9) with empty passcode have no Effaceable path except the +0x90-gated notification."
+  },
+  {
+   "id": "Q5-lockstate-stage",
+   "claim": "kernel_lockstate_17 forces the ACM device-lock-state stores to Unlocked after a successful keybag call (operative 0x68c6718 via mapper 0x68e3ec4; inline 0x68c3f48). Harmless with a real no-passcode bag (true state is Unlocked) but it is on the ACM path, not SpringBoard's MobileKeyBag path, and it masks a genuine Locked/error result; remove it for honest diagnosis.",
+   "mark": "PROVEN",
+   "evidence": "ACM operative site 0x68c6718: after aks call returns 0, `bl 0x68e3ec4; mov w21,#0; strb w0,[x20]` (patch replaces bl with mov w0,#0). Inline 0x68c3f48 csel strb. Both sit after cbnz on the AKS return. Plan 75: SpringBoard/containermanagerd read via MobileKeyBag(AKS), not ACM."
+  },
+  {
+   "id": "Q5-acmnowait",
+   "claim": "ACM-NOWAIT (4 sites mov x1,#-1 -> mov x1,#0) is safe once the SEP is up: getSEPEndpoint 0x68efe0c does not cache a NULL endpoint (cbz x0 branches before setting the +0x12c valid flag), so ACM re-checks each call and finds the endpoint after publication.",
+   "mark": "SUPPORTED",
+   "evidence": "acm-nowait-17.json sites 0x68eae74/9c (wait1 helper, sets ready byte [this+0x120]=1), 0x68eff7c/0x68effe0 (getSEPEndpoint). getSEPEndpoint caches at +0x130 only when +0x12c set; NULL path (cbz x0 ->0x383ac) does not set it. E1 with stock forever-wait recovered after the load."
+  },
+  {
+   "id": "Q6-volume",
+   "claim": "On this non-enhanced-APFS phone the system bag is not bound to a Data volume at creation: KBMapDeviceBag skips mapping on tmpfs /private/var. Volume binding (sel 65 set_keybag_for_volume, APFS map_sdv_udv 0x66059c4/0x6605a78) requires a real Data volume and is not exercised by the create path.",
+   "mark": "PROVEN",
+   "evidence": "KBMapDeviceBag 0x77cc statfs MNT_CPROTECT test; aks_set_system (sel 5, case 0x660a6a0) takes no volume arg. map_sdv_udv entries are APFS-driven via AKSFileSystemKeyServices."
+  },
+  {
+   "id": "Q2-apfs-mediakey",
+   "claim": "With the property ON, APFS skips the EFFACER_service wait 0x66b6b38 (5s then 55s) and switches the media-key source from APFS/effaceable to the on-disk APFS/media keybag (tag 0x6d6b6579).",
+   "mark": "SUPPORTED",
+   "evidence": "effaceable provider init 0x66bada8 'effaceable enabled' output becomes 0 (eor 0x66bae30). 0x66bb31c: property ON + ctx+0x38 NULL selects media keybag @0x66bb5a0. Boot logs show '%s:%d: AppleEffaceableStorage not immediately available; retrying' and 'unable to get AppleEffaceableStorage' strings present (the wait path that the property bypasses)."
+  }
+ ],
+ "risks": [
+  "Boot ordering is the live hazard: removing aks-endpoint=0 only helps if the SEP endpoint publishes before any daemon opens AppleKeyStore. F3 proved containermanagerd's IOServiceOpen blocks on the AKS gate held by the stuck AMFI local-signing thread; if the SEP step is late, launchd daemons hang the same way. Ask before the DFU and watch earlyboot dmesg for the SEP load preceding the first AKS client.",
+  "Selector 19 / obliterate path: if mobile_obliterator or any obliterate-d-key client runs, setup(w1=1) sends the obliterate SEP command 0x66060ec BEFORE the property check and can panic 'set_env failed' (0x662a33c) or, worse on a real SEP, act on class-D keys. Keep that client and selector absent on the iOS 17 boot.",
+  "The one-unproven link is whether the SEP reports a fresh no-passcode bag as Unlocked/UnlockedSinceBoot without an explicit unlock. If it reports Locked, the BFU screen persists; fallback unlock_bag(12)/unlock_device(9) with empty passcode is needed. This is a runtime check, not resolvable statically.",
+  "Class keys: reporting unlocked + no-passcode without real data-protection class keys on a RAM-/var, no-Data boot may break SpringBoard/securityd downstream (plan 75 UNVERIFIED). AKS lane cannot settle this; it needs a live boot observation.",
+  "A RAM xART mount via mount_apfs/newfs_apfs could invoke a gated APFS FS key service while the AMFI waiter holds the AKS command gate. E1 did not hang, but its AMFI was blocked in ACM, not AKS, so E1 is not a clean proof for the storage boot; watch for an AKS FS-service stall during any RAM xART disk setup.",
+  "kernel_lockstate_17 left in during diagnosis will silently force ACM Unlocked and hide a genuine Locked/error ACM result; remove it before interpreting ACM logs, and never carry it into any future passcode test."
+ ],
+ "open_questions": [
+  "Does the SEP report a freshly-created no-passcode system bag as Unlocked / UnlockedSinceBoot (sel 7 bit 2, sel 35) without an explicit unlock_bag/unlock_device call? Static analysis cannot decide; needs a live sel 7/35 read after the create step.",
+  "Does reporting unlocked + no-passcode without real data-protection class keys break SpringBoard/securityd/keybagd on the RAM-/var, no-Data boot before the home screen? Requires a boot observation.",
+  "On the e3 storage boot, does any RAM xART mount (mount_apfs/newfs_apfs) call a gated AKS FileSystemKeyService while the AMFI local-signing thread holds the AKS command gate, causing a mount stall? E1 (ACM-blocked AMFI) did not test this cleanly.",
+  "Exact XNU routine behind GOT 0xfffffff007828980 (the 'root' privilege helper for client bit 0): confirmed to take x1='root' and map cset eq into bit 0, consistent with IOUserClient clientHasPrivilege(kIOClientPrivilegeAdministrator), but the XNU function name was not disassembled.",
+  "Whether keybagd's open of AppleKeyStore for the create step itself can be ordered after SEP publication on the patched boot, given keybagd starts early (seen at boot in touch-t3f dmesg)."
+ ]
+}

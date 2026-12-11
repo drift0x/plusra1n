@@ -254,10 +254,19 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
     return blob
 
 
-def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool) -> list[dict]:
+SEP_STAGES = (None, 'sep', 'keybag')
+
+
+def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage: str | None = None) -> list[dict]:
     """The devicetree-patches.json entries an iOS 17 kernel-swap bundle applies: enabled ones, requires_pmu only with a
     --pmu kernel, requires_touch_power only with a touch kernel that powers the touch chip (kernel_touch_17
     POWERED_TOUCH_VARIANTS). build_kernel_swap_sshrd and boot17.enabled_swap_devicetree_patches both use this one
-    filter, so the storage build's reuse check can never disagree with the bundle it built."""
+    filter, so the storage build's reuse check can never disagree with the bundle it built.
+
+    sep_stage (77-sep-storage-plan.md; boot17.STORAGE_SEP): None = the SEP-less boot; 'sep' = the SEP is started on the
+    storage boot; 'keybag' = SEP + RAM system keybag. Entries with `sep_stages` (a list of stage names, null for None)
+    apply only in those stages: NOSEP-1 only without the SEP, the no-effaceable-storage property only with the keybag."""
+    require(sep_stage in SEP_STAGES, f'Unknown SEP stage {sep_stage!r}.')
     return [p for p in patches if p.get('enabled', True) and (not p.get('requires_pmu') or pmu)
-            and (not p.get('requires_touch_power') or touch_power)]
+            and (not p.get('requires_touch_power') or touch_power)
+            and ('sep_stages' not in p or sep_stage in p['sep_stages'])]

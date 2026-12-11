@@ -28,25 +28,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-struct candidate {
-    int whole, writable, has_hdix, has_forbidden;
-    long long size;
-    char bsd[32];
-};
-
-/* The decision rule (pure, unit-tested on the Mac). */
-static const char *refusal(const struct candidate *c, long long want)
-{
-    if (!c->whole) return "not a whole disk";
-    if (!c->writable) return "not writable";
-    if (c->size != want) return "size differs";
-    if (!c->has_hdix) return "no IOHDIXController ancestor (not an hdik disk image)";
-    if (c->has_forbidden) return "has a PCI / NVMe ancestor (the phone's storage)";
-    if (strncmp(c->bsd, "disk", 4) != 0 || !c->bsd[4]) return "not a whole-disk BSD name";
-    for (const char *p = c->bsd + 4; *p; p++)
-        if (*p < '0' || *p > '9') return "not a whole-disk BSD name";
-    return NULL;
-}
+#include "ramdisk-iokit.h"
 
 #ifdef PLUSRA1N_RAMDISK_TEST
 #define CHECK(cond) do { if (!(cond)) { printf("FAIL line %d\n", __LINE__); return 1; } } while (0)
@@ -69,94 +51,10 @@ int main(void)
     return 0;
 }
 #else
-#include <CoreFoundation/CoreFoundation.h>
-#include <IOKit/IOKitLib.h>
-
-static const char *FORBIDDEN[] = {"IOPCIDevice", "IONVMeController", "AppleEmbeddedNVMeController",
-                                  "IONVMeBlockStorageDevice", "AppleNVMeEANS", NULL};
-
 static int refuse(const char *why)
 {
     printf("REFUSED: %s\n", why);
     return 2;
-}
-
-static long long number_property(io_object_t entry, const char *key)
-{
-    long long value = -1;
-    CFStringRef name = CFStringCreateWithCString(NULL, key, kCFStringEncodingUTF8);
-    CFTypeRef ref = IORegistryEntryCreateCFProperty(entry, name, NULL, 0);
-    CFRelease(name);
-    if (ref && CFGetTypeID(ref) == CFNumberGetTypeID()) CFNumberGetValue(ref, kCFNumberLongLongType, &value);
-    if (ref) CFRelease(ref);
-    return value;
-}
-
-static int bool_property(io_object_t entry, const char *key)
-{
-    int value = 0;
-    CFStringRef name = CFStringCreateWithCString(NULL, key, kCFStringEncodingUTF8);
-    CFTypeRef ref = IORegistryEntryCreateCFProperty(entry, name, NULL, 0);
-    CFRelease(name);
-    if (ref && CFGetTypeID(ref) == CFBooleanGetTypeID()) value = CFBooleanGetValue(ref);
-    if (ref) CFRelease(ref);
-    return value;
-}
-
-static void describe(io_object_t media, struct candidate *c)
-{
-    memset(c, 0, sizeof *c);
-    c->whole = bool_property(media, "Whole");
-    c->writable = bool_property(media, "Writable");
-    c->size = number_property(media, "Size");
-    CFTypeRef bsd = IORegistryEntryCreateCFProperty(media, CFSTR("BSD Name"), NULL, 0);
-    if (bsd && CFGetTypeID(bsd) == CFStringGetTypeID())
-        CFStringGetCString(bsd, c->bsd, sizeof c->bsd, kCFStringEncodingUTF8);
-    if (bsd) CFRelease(bsd);
-    /* Walk every provider up to the root (service plane). */
-    io_registry_entry_t entry = media;
-    IOObjectRetain(entry);
-    for (int depth = 0; depth < 64; depth++) {
-        io_registry_entry_t parent = MACH_PORT_NULL;
-        if (IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent) != KERN_SUCCESS) break;
-        IOObjectRelease(entry);
-        entry = parent;
-        if (IOObjectConformsTo(entry, "IOHDIXController")) c->has_hdix = 1;
-        for (int i = 0; FORBIDDEN[i]; i++)
-            if (IOObjectConformsTo(entry, FORBIDDEN[i])) c->has_forbidden = 1;
-    }
-    IOObjectRelease(entry);
-}
-
-/* The one media that passes, or 0 with *why set. */
-static io_object_t find_ram_disk(long long want, const char **why, struct candidate *out)
-{
-    io_iterator_t it = MACH_PORT_NULL;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOMedia"), &it) != KERN_SUCCESS) {
-        *why = "cannot list IOMedia";
-        return 0;
-    }
-    io_object_t found = 0, media;
-    int matches = 0;
-    while ((media = IOIteratorNext(it))) {
-        struct candidate c;
-        describe(media, &c);
-        if (refusal(&c, want) == NULL) {
-            matches++;
-            if (found) IOObjectRelease(found);
-            found = media;
-            *out = c;
-        } else {
-            IOObjectRelease(media);
-        }
-    }
-    IOObjectRelease(it);
-    if (matches != 1) {
-        if (found) IOObjectRelease(found);
-        *why = matches ? "more than one RAM disk of that size" : "no RAM disk of that size";
-        return 0;
-    }
-    return found;
 }
 
 int main(int argc, char **argv)
