@@ -1867,7 +1867,8 @@ MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpf
 # it unchanged (plan 76 section 6). Every approved install17 write advances it, so re-read it after each one (ramdisk,
 # container_xids) and update here with the owner's OK. 3461: SEP-less boot 2026-12-10 9:40 PM ET. 3468: after the
 # 2026-12-11 7:01 AM ET install17 patches (fixed plusra1n-sep), read on the ramdisk (block 0 3465, newest checkpoint 3468).
-NVME_XID_BASELINE = 3468
+# 3471: after the 8:46 AM ET install17 patches (sep-init rule), read twice on the ramdisk (block 0 3468, newest 3471).
+NVME_XID_BASELINE = 3471
 HIBERNATE_LOCK = r'nx_mount:\d+: (disk\d+) hibernate-lock mount, mount r/o'
 NX_CHECKPOINT = r'nx_mount:\d+: (disk\d+) checkpoint search: largest xid (\d+)'
 # Kernel lines that mean an AKS request was refused: e00002d8 is AKS's "SEP not available" on these boots.
