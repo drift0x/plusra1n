@@ -348,6 +348,15 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Code now holds back cryptexd and DumpPanic only; the phone still has the bluetoothd hold-back until the next
   `install17 patches`. 74-holdback-boot.md.
 
+## 2026-12-10 — 76: SEP + xART plan (Mac only, read-only; plan 75 paused)
+- iOS 17's gigalocker needs the `.gl` on a **read-write APFS** volume, handed over with `seputil --gigalocker-init`
+  *before* `--load` (doc 65 skipped it). Same code in the 15.8.8, 16.7.16 and 17.7.11 kernels; the phone's `.gl` parses
+  cleanly. Blockers on the storage boot: H6 (global APFS read-only), NOSEP-1, no `/mnt7`.
+- Plan: never write the real xART. Give iOS 17 a RAM copy (`hdik ram://` + APFS, mounted rw at first mount): E1 first
+  (no kernel change), then the storage boot with a new fail-closed kernel stage H6R. Then AKS needs
+  `no-effaceable-storage` (keep H3) and a RAM keybag step. Backup is file-level (a volume image does not exist on APFS;
+  the container is 14.9 GiB). 76-sep-xart-plan.md.
+
 ## Where it stands (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
