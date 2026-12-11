@@ -237,3 +237,22 @@ Owner-approved read-only reads:
 (M6): what CommCenter keys that choice on (MobileGestalt answer such as the baseband chipset, or a devicetree / IOKit
 property), and what this phone's node or the iPad build lacks.
 
+### M6 (Mac only, 2026-12-11 ~12:15-12:45 PM ET): why CommCenter loads no modem driver
+
+Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the unpacked cache deleted after each use).
+- `libCommCenterCommandDrivers.dylib`: a once-initializer calls **`TelephonyRadiosGetRadioVendor()`**; vendor 1 -> dlopen
+  `libCommCenterMCommandDrivers.dylib` (Qualcomm "M"), 2 or 3 -> `libCommCenterKCommandDrivers.dylib`, anything else ->
+  no library; `CommandDriversFactory::create` then logs "No CommandDriver dylib was loaded! Returning null-factory."
+  (PROVEN, 0x203c5baf4 / 0x203c5b5b0).
+- `TelephonyRadiosGetRadioVendor` (`libTelephonyUtilDynamic.dylib`, 0x1960faa38) returns a value cached by a
+  dispatch_once block (0x1961160d8, ~10 KB) that builds a product table and, per product, stores a model code (+0x628),
+  a chipset (+0x62c) and a vendor (+0x630); seen paths store chipset 1 with vendor 1; **an unknown product stores 0 in
+  all three** (0x1961187ac / 0x1961187cc). So on this phone the vendor is 0 (SUPPORTED: matches "No CommandDriver" and
+  `kNoBaseband`). The iPad 6 (iPad7,5, J72b; this build's own device) uses the same Mav13 modem and is in the table.
+- **Fix candidate (not built):** a one-page dyld-shared-cache patch so the unknown-product path stores the iPad 6's
+  Mav13 values (vendor/chipset/model) instead of zeros. It changes only which modem driver CommCenter loads; ProductType,
+  serial and IMEI stay the phone's own (owner rule: never change device identity; spoofing the product is ruled out).
+  Needs: the J72b entry's exact values, the table key, other readers of +0x628/+0x62c, and the 21H461 cache code-signature
+  page-hash layout (as the iOS 16 NR1/TH1/SC3 cache patches did). The cache is on disk1s8
+  (`/System/Library/Caches/com.apple.dyld/`), so installing it is an owner-approved disk1s8 write.
+
