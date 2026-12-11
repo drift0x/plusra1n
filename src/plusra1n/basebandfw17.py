@@ -26,7 +26,10 @@ STAGE = 'install17-baseband-fw'
 PIN = 'baseband-fw.json'
 BOOT_HASH = 'D21E5FAD36B11763981856231181B83AA78D863E'       # iOS 17 boot-manifest hash on this phone's storage boot
 PREBOOT = '/private/preboot'
-FOLDER = f'{PREBOOT}/{BOOT_HASH}/usr/local/standalone/firmware/Baseband/Mav13'
+HASH_FOLDER = f'{PREBOOT}/{BOOT_HASH}'
+INNER = 'usr/local/standalone/firmware/Baseband/Mav13'          # tar member folder, relative to HASH_FOLDER
+FOLDER = f'{HASH_FOLDER}/{INNER}'
+USTAR_NAME_MAX = 100   # longer names go into pax 'path' records, which the ramdisk's GNU tar 1.17 cannot match
 LEGACY_FOLDER = '/usr/local/standalone/firmware/Baseband/Mav13'   # 2026-12-11 2:00 PM install (wrong prefix)
 NAMES = {'acdb.mbn', 'apps.mbn', 'bbcfg.mbn', 'bbticket.der', 'dsp3.mbn', 'mba.mbn', 'qdsp6sw.mbn', 'rpm.mbn', 'sbl1.mbn',
          'tz.mbn', 'wdt.mbn'}
@@ -51,16 +54,17 @@ def load_pins(project: Project) -> dict:
 
 def build_basebandfw17(project: Project) -> dict:
     """Mac only: copy the pinned files from the research folder into a tree laid out like the target folder, check every
-    size and sha256, and pack them root-owned into one tar (paths relative to the volume root). No phone."""
+    size and sha256, and pack them root-owned into one tar. Member names are relative to HASH_FOLDER (about 50 characters):
+the ramdisk's GNU tar 1.17 lists but cannot match names over 100 characters (pax 'path' records; 2026-12-11 4:21 PM the
+first install refused with 'Not found in archive', nothing written). No phone."""
     from .ios17_tests import RESEARCH, sha256 as file_sha256
     spec = load_pins(project)
     source = (RESEARCH / spec['source']).resolve()
     require(source.is_relative_to(RESEARCH.resolve()) and source.is_dir(), f"The firmware copy {source} is missing.")
     out = project.work / 'basebandfw17'
     shutil.rmtree(out, ignore_errors=True)
-    rel = FOLDER.lstrip('/')
     tree = out / 'tree'
-    target = tree / rel
+    target = tree / INNER
     target.mkdir(parents=True)
     for entry in spec['files']:
         dst = target / entry['name']
@@ -69,7 +73,8 @@ def build_basebandfw17(project: Project) -> dict:
         require(dst.stat().st_size == int(entry['size']) and file_sha256(dst) == entry['sha256'],
                 f"{entry['name']} does not match its pin; refusing to build.")
     tar = out / 'plusra1n-basebandfw.tar'
-    names = sorted(f"{rel}/{e['name']}" for e in spec['files'])
+    names = sorted(f"{INNER}/{e['name']}" for e in spec['files'])
+    require(all(len(n) <= USTAR_NAME_MAX for n in names), 'A tar member name is too long for the ramdisk tar.')
     project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
                  '--numeric-owner', '-cf', tar, '-C', tree, *names], timeout=300)
     built = {'tar': tar, 'tar_sha256': file_sha256(tar), 'files': {e['name']: e['sha256'] for e in spec['files']}}
@@ -137,11 +142,13 @@ def install_basebandfw17(project: Project, ssh, writer: Project, verify):
         remote_tar = TARGET + '/plusra1n-basebandfw.tar'
         ssh.upload(built['tar'], remote_tar)
         size = built['tar'].stat().st_size
-        rel = FOLDER.lstrip('/')
-        names = ' '.join(f'{rel}/{n}' for n in new)
-        top = f'{TARGET}{PREBOOT}/{BOOT_HASH}'
+        names = ' '.join(f'{INNER}/{n}' for n in new)
+        top = TARGET + HASH_FOLDER
         ssh.script(f"""[ "$(wc -c < {remote_tar})" -eq {size} ]
-/usr/bin/tar -xpf {remote_tar} -C {TARGET} {names}
+[ ! -L {TARGET}{PREBOOT} ] && [ -d {TARGET}{PREBOOT} ]
+[ ! -L {top} ]
+[ -d {top} ] || mkdir -m 755 {top}
+/usr/bin/tar -xpf {remote_tar} -C {top} {names}
 rm {remote_tar}
 chown -R 0:0 {top}
 find {top} -type d -exec chmod 755 {{}} +

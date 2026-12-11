@@ -421,4 +421,13 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   `/usr/local/standalone`); remove step deletes at most up to the hash folder, never `/private/preboot`; the record now
   stores its folder (older records = the old place). sep-check lists `/private/preboot/*/…/Mav13`. Tests: 1068, only
   the known failure. Not on the phone yet.
-
+- **4:19 PM ET:** ramdisk DFU (owner OK), battery 100% charging. **4:21 PM** typed `install17 baseband-fw` (owner OK)
+  refused at extraction: the ramdisk's GNU tar 1.17 answered `Not found in archive` for all 11 members. Their names
+  (110 characters, `private/preboot/<hash>/usr/local/...`) were stored in pax `path` records, which tar 1.17 lists but
+  cannot match. `set -eu` stopped the script there: `/private/preboot` on disk1s8 still empty, the legacy copy intact;
+  only the uploaded tar sits at `/mnt8/plusra1n-basebandfw.tar` (the next upload replaces it).
+- **Fix (owner OK):** the tar is rooted at `/private/preboot/<hash>`, so member names are
+  `usr/local/standalone/firmware/Baseband/Mav13/<file>` (51-57 characters, no pax path records). The install checks
+  `/mnt8/private/preboot` and `/mnt8/private/preboot/<hash>` are not symlinks, creates the hash folder `mkdir -m 755` if
+  absent, then extracts with `-C` into it. Tests require every member name to be at most 100 characters. Proven on the
+  phone: a probe tar with the same names, piped on stdin (nothing written), list-matched by tar 1.17 with rc 0.

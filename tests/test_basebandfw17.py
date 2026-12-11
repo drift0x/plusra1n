@@ -82,9 +82,15 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(confirm.call_args[0][1], bf.TOKEN)
         script = ssh.scripts[0]
         tar_line = next(l for l in script.splitlines() if l.startswith('/usr/bin/tar'))
-        self.assertEqual(tar_line, '/usr/bin/tar -xpf /mnt8/plusra1n-basebandfw.tar -C /mnt8 '
-                                   'private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/standalone/'
-                                   'firmware/Baseband/Mav13/sbl1.mbn')
+        self.assertEqual(tar_line, '/usr/bin/tar -xpf /mnt8/plusra1n-basebandfw.tar -C '
+                                   '/mnt8/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E '
+                                   'usr/local/standalone/firmware/Baseband/Mav13/sbl1.mbn')
+        lines = script.splitlines()
+        top = '/mnt8/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E'
+        self.assertLess(lines.index(f'[ ! -L {top} ]'), lines.index(f'[ -d {top} ] || mkdir -m 755 {top}'))
+        self.assertLess(lines.index(f'[ -d {top} ] || mkdir -m 755 {top}'), lines.index(tar_line))
+        self.assertIn('[ ! -L /mnt8/private/preboot ] && [ -d /mnt8/private/preboot ]', lines)
+        self.assertNotIn('mkdir -p', script)
         self.assertIn('chown -R 0:0 /mnt8/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E', script)
         self.assertEqual([l for l in script.splitlines() if l.startswith('rm ')], ['rm /mnt8/plusra1n-basebandfw.tar'])
         self.assertNotRegex(script, r'/mnt6|disk1s6|rm -r|usr/standalone')
@@ -102,6 +108,42 @@ class InstallTests(unittest.TestCase):
     def test_missing_after_the_write_fails(self):
         with self.assertRaises(PortError):
             self.run_install(dict.fromkeys(self.FILES, 'absent'), {'sbl1.mbn': 'ours', 'bbticket.der': 'absent'})
+
+
+class TarNameTests(unittest.TestCase):
+    """2026-12-11 4:21 PM: the ramdisk's GNU tar 1.17 answered 'Not found in archive' for 110-character member names
+    (pax 'path' records). Every member name must fit a plain ustar name."""
+
+    def test_member_names_fit_the_ramdisk_tar(self):
+        self.assertEqual(bf.FOLDER, f'{bf.HASH_FOLDER}/{bf.INNER}')
+        self.assertFalse(bf.INNER.startswith('/'))
+        for name in bf.NAMES:
+            self.assertLessEqual(len(f'{bf.INNER}/{name}'), 100, name)
+
+    def test_build_packs_short_names_relative_to_the_hash_folder(self):
+        import hashlib
+        import tempfile
+        from plusra1n import ios17_tests
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            research, src = tmp / 'research', tmp / 'research' / 'fw'
+            src.mkdir(parents=True)
+            files = []
+            for name in sorted(bf.NAMES):
+                (src / name).write_bytes(name.encode())
+                files.append({'name': name, 'sha256': hashlib.sha256(name.encode()).hexdigest(), 'size': len(name)})
+            project = mock.MagicMock()
+            project.work = tmp / 'work'
+            tar = project.work / 'basebandfw17' / 'plusra1n-basebandfw.tar'
+            project.run.side_effect = lambda *a, **k: tar.write_bytes(b'tar')
+            with mock.patch.object(bf, 'load_pins', return_value={'source': 'fw', 'files': files}), \
+                    mock.patch.object(ios17_tests, 'RESEARCH', research), mock.patch.object(bf, 'say'):
+                bf.build_basebandfw17(project)
+            argv = [str(a) for a in project.run.call_args[0][0]]
+            members = argv[argv.index(str(project.work / 'basebandfw17' / 'tree')) + 1:]
+            self.assertEqual(members, sorted(f'{bf.INNER}/{n}' for n in bf.NAMES))
+            self.assertTrue(all(len(m) <= 100 for m in members))
+            self.assertTrue((project.work / 'basebandfw17' / 'tree' / bf.INNER / 'sbl1.mbn').is_file())
 
 
 class FakeRun:
