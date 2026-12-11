@@ -370,6 +370,10 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - `SEP/OS is alive`; kernel opened the RAM gigalocker (`Enable bypass mode on inode 16 on xART@disk1`); AppleSEPXART
   fetched SEP-xART, USER-xART and the Locker; AppleSEPKeyStore negotiated v2. `sep-booted = Yes` for 120 s, no alarms,
   no `e00002d8`. Details: `docs/ios17-logs/76-sep-xart-plan.md` section 9.
+- State after 3c: phone left on the E1 boot (RAM only; a force reset clears it). Raw run logs kept locally in
+  plusra1n-research `ios17/2026-12-11-sep-3c` (not in git). Next is the owner's call: the storage boot needs a writable RAM
+  xART; the H6R kernel change is paused (section 8), so the open options are a way that keeps H6 unchanged (Mac,
+  read-only research) or pausing here.
 - Keybag research: no-passcode system bag = one `MKBKeyBagCreateSystem(NULL, dir)` call (restore model). The kernel
   Effaceable side is still open. 76-sep-xart-plan.md section 8.
 
