@@ -174,6 +174,33 @@ def build_battery_helper(project: Project) -> Path:
     return binary
 
 
+
+RAMDISK_HELPER = 'tools/xart/plusra1n-ramdisk.c'
+RAMDISK_ENTITLEMENTS = 'tools/xart/ramdisk-entitlements.plist'
+
+
+def build_ramdisk_helper(project: Project) -> Path:
+    """Build and sign tools/xart/plusra1n-ramdisk for iOS (Mac only; cached until its source changes). The guarded
+    RAM-disk helper for the storage boot (plan 76 step 3d): finds the hdik RAM disk through IOKit, never by number."""
+    source, entitlements = project.root / RAMDISK_HELPER, project.root / RAMDISK_ENTITLEMENTS
+    require(source.is_file() and entitlements.is_file(), 'Missing tools/xart sources.')
+    out = tests_dir(project) / 'xart'
+    out.mkdir(parents=True, exist_ok=True)
+    binary, key_file = out / 'plusra1n-ramdisk', out / 'source.sha256'
+    key = sha256(source) + sha256(entitlements)
+    if binary.is_file() and key_file.is_file() and key_file.read_text().strip() == key:
+        return binary
+    test = out / 'plusra1n-ramdisk-test'
+    project.run(['clang', '-DPLUSRA1N_RAMDISK_TEST', '-o', test, source], timeout=120)
+    project.run([test], timeout=60)
+    sdk = subprocess.run(['xcrun', '--sdk', 'iphoneos', '--show-sdk-path'], capture_output=True, text=True).stdout.strip()
+    require(bool(sdk), 'The iOS SDK (Xcode) is needed to build the RAM-disk helper.')
+    project.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-arch', 'arm64', '-miphoneos-version-min=15.0', '-Os',
+                 '-isysroot', sdk, '-framework', 'IOKit', '-framework', 'CoreFoundation', '-o', binary, source], timeout=300)
+    project.run(['codesign', '-f', '-s', '-', '--entitlements', entitlements, binary], timeout=60)
+    key_file.write_text(key + '\n')
+    return binary
+
 # ------------------------------------------------------------------------------------------------------------------ SSH
 
 class Phone:

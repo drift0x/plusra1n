@@ -216,6 +216,48 @@ class RamRunTests(unittest.TestCase):
         self.assertEqual(cli.parser().parse_args(['ios17-test', 'sep-ram']).action, 'sep-ram')
 
 
+class RamdiskHelperTests(unittest.TestCase):
+    """tools/xart/plusra1n-ramdisk.c: the decision rule (Mac unit test build) and the Mac resolve run refusing every
+    real Mac disk (no RAM disk image of that size behind an IOHDIXController)."""
+
+    SOURCE = Path(__file__).resolve().parents[1] / t.RAMDISK_HELPER
+
+    def build(self, *flags):
+        import shutil
+        import subprocess
+        if not shutil.which('clang'):
+            self.skipTest('no clang')
+        out = Path(self.tmp.name) / 'helper'
+        subprocess.run(['clang', *flags, '-o', str(out), str(self.SOURCE)], check=True, capture_output=True)
+        return out
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_decision_rule(self):
+        import subprocess
+        result = subprocess.run([str(self.build('-DPLUSRA1N_RAMDISK_TEST'))], capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, 'OK'))
+
+    def test_never_takes_a_disk_number_and_refuses_bad_input(self):
+        import subprocess
+        helper = str(self.build('-framework', 'IOKit', '-framework', 'CoreFoundation'))
+        for args in (['resolve', '4097'], ['resolve', 'disk0'], ['write', '/dev/disk0', 'x'], ['resolve', str(512 << 20)],
+                     ['write', '33554432'], ['format', '33554432'], ['resolve', str(1 << 25)]):
+            result = subprocess.run([helper, *args], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, (args, result.stdout))
+            self.assertTrue(result.stdout.startswith('REFUSED'), (args, result.stdout))
+
+    def test_source_has_no_typed_device_path(self):
+        text = self.SOURCE.read_text()
+        self.assertNotRegex(text, r'"/dev/r?disk\d')
+        self.assertIn('IOHDIXController', text)
+        self.assertIn('st_rdev', text)
+
+
 def t_sep_bytes():
     from test_sep_handshake17 import SEP_BYTES
     return SEP_BYTES
