@@ -352,8 +352,13 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
 - CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
 - Pending on the phone: re-run `install17 patches` (bluetoothd back) at the next ramdisk visit.
-- Next: the passcode screen (read-only investigation of SpringBoard's lock-state checks first); later `hidwatch` v2,
-  the second core and AppleS8000CLPC.
+- Next: the passcode screen. Read-only investigation done (75-passcode-screen-plan.md): the "requires your passcode
+  after restarting" subtitle is the Before-First-Unlock case; SpringBoard reads lock state via MobileKeyBag (not ACM,
+  so the shipped kernel_lockstate_17.py has no effect here). Chosen path: Option A (kernel, RAM-only) — report
+  unlocked/no-passcode for the lock-state selectors only, crypto stays failing. Decisive open question: does
+  MobileKeyBag return the AKS error verbatim (A works) or map it in userland (only a disk patch could). A read-only
+  locate analysis was started then stopped before reporting.
+- Later: `hidwatch` v2, the second core and AppleS8000CLPC.
 - Open: no passcode keypad (no SEP), the remaining input hitches, charging on iOS 17.
 
 ---
