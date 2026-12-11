@@ -312,12 +312,42 @@ ACM-NOWAIT kernel (raw a1390434…; only these 4 words differ from 46-autoboot5)
   prompt itself (no SEP = locked after restart; the phone has no passcode), cryptexd loop. Summary + photo:
   `docs/ios17-logs/51-acm-nowait-SUMMARY.md`. No video this boot.
 
-## Where it stands (2026-12-09)
-- Solved: /var fill (512 MB tmpfs), cfprefsd, backboardd start, display + GPU drivers on the storage kernel.
-- **First iOS 17 UI reached** (white "Press Home to Upgrade" screen) after the persona fix by hand in RAM. Boot-time fix
-  `plusra1n-persona` written, not installed. Next: install it (owner "yes, write") and boot with no hand steps.
-- Then: AGXMetalA9 userland (only A10 present), cryptexd libimage4 SIGSEGV.
-- Record the screen on the next boot.
+## 2026-12-09 to 2026-12-10 — boots 52-68 (details in the per-boot docs)
+- 52-53: A9 Metal user driver on disk1s8 (`install17 gpu`); the phone left USB after 7-9 min: idle sleep it cannot
+  wake from, so the storage boot now carries a no-sleep devicetree patch (53-triage-plan, 54-nosleep).
+- 54-57: dark display after Home (wake-frame analysis), then compressed CoreAnimation frames rejected by the display
+  controller; d5d (compression off) gave the first CoreAnimation frames on screen (57-d5d).
+- 58-60: GPU rendering fixed: the first clean iOS 17 UI on the 6s Plus (60-gpu-fixed).
+- 61-66: touch bring-up in stages, each owner-approved: t1 dry, t2 power-control handover, t3f powered (the chip answers,
+  display unaffected) (61-64, 66).
+- 65: the SEP boots on iOS 17 and then asks for xART (RAM only; SEP work is paused).
+- 67-68: touch firmware loads (Family ID 92, 45x15 sensor, ResetCount 0); backboardd then crash-loops (the proximity
+  "Placement" abort, as on iOS 16).
+
+## 2026-12-10 — 69: TOUCH WORKS ON iOS 17 (backboardd proximity patch, one disk1s8 file)
+- `install17 prox` (owner's typed "yes, write"): `/usr/libexec/backboardd` replaced by the 21H461 proximity patch (two
+  NOPs, same words as 20H392), original kept as `backboardd.plusra1n-orig`; the storage-boot trust cache carries its
+  cdhash and `boot ios17` refuses a bundle that does not match. Reviewed adversarially; the install fails closed.
+- Boot 69: backboardd stable for 10 minutes and opened the touch driver; `hidwatch` (new receive-only HID monitor) logged
+  1530 digitizer events; the passcode screen's selection followed the owner's finger. Touch power follows the display.
+- Input was laggy: events delivered in bursts. 69-touch-stage5-prox.md.
+
+## 2026-12-10 — 70-72: CPU speed pin, input "way smoother" (RAM-only, iBEC boot-args)
+- Cause of the lag (review workflow, 70-cpu-pin-plan): one core at 396 MHz, no CLPC driver; the touch hardware path is
+  clean (SPI counters, zero timeouts).
+- Apple's `ApplePMGRCPUFixedFreq` boot-arg works in this kernel without the EL3 monitor. Guarded in `boot17.py`: only
+  396/600/912 as exact ASCII text (a leading 0 or non-ASCII digit would run 1848 MHz), Samsung board only, read back
+  from the patched iBEC, separate `CPU <MHz>` confirmation at boot.
+- Boot 71 (600 MHz): 0.60 GHz measured; "definitely less laggy", still batched. Brief −587 mA screen-use peak.
+- Boot 72 (912 MHz): 0.91 GHz measured; "way smoother": events delivered almost one at a time (median 12 ms), hitches up
+  to about 1 s remain. −323 to −531 mA, under 29.5 °C, no stop rule fired. The bundle stays at 912 (`49f7feb`).
+
+## Where it stands (2026-12-10)
+- Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.
+- CPU pinned at 912 MHz on one core; never above 912 without CLPC. The battery does not charge on this boot.
+- Next: hold back the crash-looping daemons (bluetoothd, cryptexd, DumpPanic) to free CPU (disk1s8 write, owner's typed
+  "yes, write"); `hidwatch` v2; later the second core and AppleS8000CLPC.
+- Open: no passcode keypad (no SEP), the remaining input hitches, charging on iOS 17.
 
 ---
 
