@@ -63,7 +63,11 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   Cause: `volume_refusal` split `disk5s1` at the s in "disk". **Fixed on the Mac in `0ad19f1`, NOT yet on the phone:**
   disk1s8 still has the broken plusra1n-sep. Next = D again (ramdisk DFU, typed approval, `install17 patches`,
   `install17 check`, rebuild) then E again.
-- **Before the next E:** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
+- **E done twice (boot 2, 7:05 AM ET):** volume fix worked (RAM xART mounted read-write, gigalocker registered), then
+  plusra1n-sep refused on init_data_protection's real Preboot message (ENOENT open, not the predicted lookup line).
+  **Fixed on the Mac in `0014863` (rule in `sep-init-rule.h`, sep-booted check, early kernel-log copy), NOT yet on the
+  phone.** Baseline set to 3468 (`4431b4d`); re-read it after every approved install. Details: 77-s1-boot.md, boot 2.
+- **Before the next E (done once, repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.
 - **How the engine's typed tokens were given:** the owner approves in chat, then `~/f2log/77-s1/confirm-multi.exp`

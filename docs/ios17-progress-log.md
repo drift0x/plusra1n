@@ -408,9 +408,18 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - Also: `plusra1n-dmesg` (sep-check's kernel-log reader) pinned in the storage trust cache (`ffe060b`).
 - Next: ramdisk DFU + approved `install17 patches` with the fixed plusra1n-sep, rebuild, S1 boot again.
 
+## 2026-12-11 — 77 S1 boot 2: RAM xART mounted read-write; refused at init_data_protection's wording
+- Fixed plusra1n-sep installed (owner OK, 7:01 AM), S1 boot 7:05 AM: **the 32 MiB RAM volume mounted read-write on
+  `/private/xarts` (H6R working on the phone) and init_data_protection registered the RAM gigalocker (exit 5).**
+- plusra1n-sep refused: init_data_protection's own Preboot load failed with an ENOENT *open* line, not the predicted
+  *lookup* line. Same meaning, different text; fail-safe held. H6 line lost from the wrapped kernel log by sep-check time.
+- Fix `0014863` (Mac-tested on the verbatim output): accept either known Preboot failure strictly, refuse other-state
+  lines, require sep-booted = No before `--load`, keep an early kernel-log copy. Not installed yet. Details: 77-s1-boot.md.
+
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
 - SEP proven on the phone in RAM (76 step 3c). SEP on the normal storage boot: S1 installed and booted once
-  (77-s1-boot.md); plusra1n-sep refused on a volume-name bug, now fixed on the Mac (`0ad19f1`), not yet installed.
+  twice (77-s1-boot.md): volume-name bug fixed and confirmed on boot 2; boot 2 refused on init_data_protection's
+  wording, fixed on the Mac (`0014863`), not yet installed.
 - Next (each with the owner's OK): ramdisk DFU + approved `install17 patches`, rebuild, S1 boot, `sep-check`.
   Exact steps and every rule: 77-HANDOFF.md.
 

@@ -64,3 +64,38 @@ The fail-safe worked as designed: plusra1n-sep refused, nothing was written outs
 3. `build ios17 --replace`, bundle checks, `--plan`.
 4. DFU for S1 again, `sep-check` (expect `/private/xarts` mounted on the RAM volume, `SEP/OS is alive`, the bypass line
    on `xART@<RAM disk>`). Before it, set the xid baseline to the value after step 2.
+
+## Boot 2 (7:05 AM ET): RAM xART mounted read-write; refused at init_data_protection's message
+
+Ramdisk DFU 7:00 AM (battery 100 %), owner-approved `install17 patches` 7:01 AM (fixed plusra1n-sep, sha `4623cac9…`
+verified on disk1s8). NVMe container after the install: block 0 xid 3465, newest checkpoint **3468** (read on the
+ramdisk, stable); `NVME_XID_BASELINE` set to 3468 with the owner's OK (`4431b4d`). disk1s8 stays mounted on `/mnt8` on the
+ramdisk after `install17`, which is the "unclean unmount" the next storage boot reports.
+
+sep-check (+30 s):
+```
+APFS volume disk5s1 on the RAM disk
+/dev/disk5s1 mounted read-write on /private/xarts                      <- first read-write mount H6R allows, on the phone
+gigalocker copied: …EAC0D29E….gl, 6291456 bytes, 12288 blocks, sha256 de81b1a5a21e…
+init_data_protection: Gigalocker file (/private/xarts/EAC0D29E-….gl) exists
+init_data_protection: Gigalocker initialization completed
+init_data_protection: can't open '/private/preboot/D21E5FAD…/usr/standalone/firmware/sep-firmware.img4', errno: No such file or directory(2)
+init_data_protection exit 5
+REFUSED: init_data_protection did not report the expected Preboot-lookup failure; seputil --load not run.
+sep-booted = No. STOP-RULE ALARMS: no "hibernate-lock mount, mount r/o" line: H6 on the NVMe container not seen
+```
+- **Refusal:** the static research predicted "while retrieving path for personalized data"; on the phone
+  init_data_protection built the Preboot path and failed to *open* the sepOS (ENOENT, Preboot not mounted). Same
+  meaning (it loaded nothing itself), different text. Fail-safe held.
+- **H6 alarm:** the live kernel log at sep-check time started at +42.28 s; disk1's mount lines (about +40.3 s) had
+  scrolled out, and the early capture (129 lines) missed them too. Same kernel as boot 1 (`03ca11fa…`), which logged
+  the H6 line; `/` read-only. Not provable from this boot's logs, so no further phone commands; force reset.
+- **Fix `0014863`:** `tools/ios17-boot/sep-init-rule.h` accepts exit 5 + both RAM gigalocker lines + either known
+  Preboot failure (the ENOENT line only in its exact shape) and refuses on any other-state line; plusra1n-sep now also
+  requires sep-booted = No before `--load`; it copies the kernel log to `/private/var/log/plusra1n-sep-dmesg.txt` first
+  and raises `kern.msgbuf`, and sep-check reads that copy with the live log. Mac tests run the rule on the phone's
+  verbatim output and 16 altered variants. 987 tests, only the known failure. New plusra1n-sep cdhash `40fef8b5…`.
+- init_data_protection ran once on this boot (selector 44, gigalocker path); per plan 76, never a second run or a
+  by-hand `--load` on the same boot.
+
+Next: the same cycle (ramdisk DFU, approved `install17 patches`, re-read the xid baseline, rebuild, S1 DFU, sep-check).
