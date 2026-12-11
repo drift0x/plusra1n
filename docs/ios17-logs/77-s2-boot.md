@@ -111,3 +111,25 @@ SEP up and AKS negotiated, keybag created, lock state 3, xid 3476 (reading plusr
   (photo kept local: plusra1n-research `2026-12-11-s2-keyboard/03-unable-to-activate.jpg`). Next: read-only checks of
   the Wi-Fi association, address, DNS and reachability, with the owner's OK.
 
+## Activation: why it fails (10:50-11:00 AM, owner-approved read-only reads)
+
+Network is fine: DHCP on 192.168.4.0/22, default route via the router, established HTTPS connections to Apple (17.x)
+and others; wifid, mDNSResponder, trustd, mobileactivationd running. Phone logs copied read-only again (plusra1n-research
+`2026-12-11-s2-activation/`; the phone's tar warned "No space left on device" packing a few xattrs, so its RAM /var may
+be near full). Setup and mobileactivationd, verbatim:
+```
+Setup: Unable to check baseband status for signs of life: 1 - 45
+Setup: _CTServerConnectionCopyPostponementStatus: CommCenter error: 1:45 (Operation not supported)
+Setup: Buddy Activate: _checkBasebandStatusBeforeActivation = BBNotAnswering, notReady = 0
+mobileactivationd: MA: -[MobileActivationDaemon createTunnel1SessionInfoWithCompletionBlock:]: Session creation requested by Setup
+mobileactivationd: MobileEquipmentInfo failed with error <private>
+mobileactivationd: No IMEI in CT mobile equipment info dictionary
+Setup: Error Domain=com.apple.MobileActivation.ErrorDomain Code=-1 "Failed to copy ingest data."
+Setup: Activation: Failed to create session url request … Buddy Activate: Enter state Failure
+```
+**Activation never reaches Apple:** mobileactivationd cannot build the session request because the cellular modem
+(baseband) is not running, so there is no IMEI. The baseband is held on purpose on these boots (devicetree
+`P1-hold-baseband`, PMU plan) and iOS 17 has no baseband bring-up for this phone yet (STATUS.md "Cellular / baseband").
+Setup's "without an internet connection" text is its generic failure message. (A separate Setup HTTPS task timed out
+after 60 s, -1001; not the activation request.)
+

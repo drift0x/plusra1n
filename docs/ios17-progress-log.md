@@ -449,6 +449,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   on-screen keyboard works**; the Wi-Fi password was typed and the network joined (check mark). Setup now shows
   "Unable to Activate … without an internet connection". Details: 77-s2-boot.md.
 
+## 2026-12-11 — 77 S2: activation blocked by the held baseband (no IMEI)
+- Wi-Fi internet works (HTTPS to Apple established). Activation fails on the phone before any request is sent:
+  `BBNotAnswering`, "No IMEI in CT mobile equipment info dictionary", MobileActivation "Failed to copy ingest data".
+  The cellular modem is held on these boots (`P1-hold-baseband`) and not brought up under iOS 17. Details: 77-s2-boot.md.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
