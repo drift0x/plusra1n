@@ -340,3 +340,22 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   4 code bytes + page 1561's hash, nothing else. Not on the phone: disk1s8 still has the first (five-word, `0a0d6cbb…`)
   build; `install17 modem-vendor` replaces it (original stays backed up), then `build ios17 --replace`.
 
+## 10. Modem boot with patch v2 (2026-12-11, owner OK at each step)
+
+- **12:59-1:02 PM ET:** ramdisk DFU (100 %, charging); typed `install17 modem-vendor` v2 (replaced the v1 `.07`;
+  original backup unchanged); check OK; xid 3483 -> 3484, baseline 3484 (`6569ce7`); rebuild: trust cache has v2
+  `dd9e5581…`, not v1.
+- **1:04 PM boot:** sep-check twice (+56 s, +88 s): STOP-RULE ALARMS none, bbfs served, keybag lock 3, xid 3484.
+  **CommCenter no longer crashes** (pid 112 up 1 min+, launchd 0 exits, 0 crash reports); **`abm-helper` starts** (first
+  time); kernel: `AppleBasebandN71::setManagerState: Manager state changing: stopped -> starting` (+77.8 s),
+  `chargerDesenseGated: Error: 0xe00002c7` (+107.9 s).
+- **The modem manager now tries to boot the modem and stops on our own safety block:**
+  `/private/var/wireless/Library/Logs/log-bb-live-stats.txt` (read-only):
+  `AP=21H461;BB=;Machine=iPhone8,2` / `[rm] reset: reason=modem boot up failure [Baseband Firmware Path Not Found]`.
+  The firmware it wants is `/usr/standalone/update/Mav13.Release.bbfw`, held aside by `install17 modem-block`.
+- **Decision point (owner):** unblocking would let the modem manager use iOS 17's older Mav13-11.00.01 image (the modem
+  runs 12.00.00). Whether its boot path only loads the image into the modem's RAM or can write the modem's flash
+  (an irreversible downgrade that could lose the IMEI) is not yet known. Next research (Mac only, M8): ABM's boot path
+  for this radio (what "Baseband Firmware Path" feeds, BBUpdater boot vs update commands, version check), and whether
+  the phone's own `Mav13-12.00.00.Release.bbfw` (15.8.8 IPSW, same version as the modem) could be served instead.
+
