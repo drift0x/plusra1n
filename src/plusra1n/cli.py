@@ -131,6 +131,7 @@ def parser():
     t17.add_argument('--wait-mode', type=int, choices=[0, 1], help='display swap: SwapWait mode (1 = return once shown)')
     t17.add_argument('--force', action='store_true', help='import: copy and check again even if already imported')
     t17.add_argument('--port', type=int, default=2222)
+    t17.add_argument('--reuse-ram-xart', action='store_true', help='sep-ram: same E1 boot after a sep-ram that stopped before the SEP: re-prove the RAM xART it built (no write) and continue')
     ios17.add_argument('--charging', action='store_true', help='Research, SAFETY-CRITICAL (P5): restore Apple\'s function-usb_500_100 lookup (drop change #4) so USB current reaches the charger; needs --pmu --sn2400 and the charger released')
     ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
     ios17.add_argument('--rehost-donor', type=Path, default=None, help='Path to the decoded iPad6,11 16.7.16 kernel (kernelcache.release.ipad6f, raw sha256 4242a4d2...), if the 20H392 target has not decoded it; any other file is refused')
@@ -349,7 +350,7 @@ def main(argv=None):
             elif args.action == 'sep-handshake':
                 t.sep_handshake(project, port=args.port)
             elif args.action == 'sep-ram':
-                t.sep_ram(project, port=args.port)
+                t.sep_ram(project, port=args.port, reuse=args.reuse_ram_xart)
             elif args.action == 'system':
                 t.system_check(project, port=args.port)
             elif args.action == 'render':

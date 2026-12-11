@@ -252,8 +252,142 @@ class RamRunTests(unittest.TestCase):
             with self.assertRaisesRegex(PortError, 'Refused'):
                 phone.out(command)
 
+    def test_over_allocated_copy_is_accepted_and_recorded(self):
+        # 2026-12-11 on E1: APFS on the RAM disk gave the 6 MiB copy 13248 blocks (12288 of data) after sync.
+        stat = f'{t.GL_SIZE} 13248 0 0 100600\n-rw-------  1 root  wheel  - 6291456 {NAME}\n'
+        phone = FakePhone(ram_answers(RamDiskState(), **{'stat -f': stat}), stream_text=FORMAT_LINE + SERVED_LOG)
+        _, _, summary = self.run_ram(phone)
+        self.assertEqual(summary['verdict'], 'xart-served')
+        self.assertEqual((summary['gl_blocks'], summary['gl_data_blocks']), (13248, 12288))
+
+    def test_sparse_short_or_foreign_copy_still_stops(self):
+        for stat in (f'{t.GL_SIZE} 12287 0 0 100600\n', f'{t.GL_SIZE} x 0 0 100600\n', f'{t.GL_SIZE} 13248 0 501 100600\n',
+                     f'{t.GL_SIZE - 1} 13248 0 0 100600\n'):
+            with self.subTest(stat=stat):
+                self.stopped(FakePhone(ram_answers(RamDiskState(), **{'stat -f': stat})), 'plain byte copy')
+
     def test_cli_action(self):
         self.assertEqual(cli.parser().parse_args(['ios17-test', 'sep-ram']).action, 'sep-ram')
+        self.assertTrue(cli.parser().parse_args(['ios17-test', 'sep-ram', '--reuse-ram-xart']).reuse_ram_xart)
+        self.assertFalse(cli.parser().parse_args(['ios17-test', 'sep-ram']).reuse_ram_xart)
+
+
+REUSE_MEDIA = ''.join(f'    "BSD Name" = "{n}"\n    "Size" = 33554432\n    "Writable" = Yes\n' for n in ('disk0', 'disk1', 'disk1s1'))
+STOPPED = {'mode': 'ram-xart', 'load_attempted': False, 'ssh_lost': False,
+           'stopped': 'The RAM gigalocker is not a plain byte copy (de81b1a5a21e…, 6291456 13248 0 0 100600); stopped.'}
+
+
+def reuse_answers(state=None, **changes):
+    state = state or RamDiskState()
+    state.nodes = ['disk0', 'disk1', 'disk1s1']
+    base = {'mount; echo MNT7=': f'root_device on / (hfs, local, read-only)\ntmpfs on /mnt1 (tmpfs)\n'
+                                 f'/dev/disk1s1 on /mnt7 ({state.flags})\nMNT7=dir\n',
+            '"(BSD Name|Size|Writable)"': REUSE_MEDIA,
+            'ls -a /mnt7': f'.\n..\n{NAME}\n',
+            'kern.bootsessionuuid': 'CDBA07B4-D893-4676-BA91-3639C52113E9\n',
+            'stat -f': f'{t.GL_SIZE} 13248 0 0 100600\n'}
+    base.update(changes)
+    return ram_answers(state, **base)
+
+
+class ReuseTests(unittest.TestCase):
+    """--reuse-ram-xart: the same E1 boot after a sep-ram that stopped before the SEP. Nothing is written; the RAM xART
+    is re-proven and the run continues from the kernel-log baseline to LOAD SEP."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def project(self, previous=STOPPED):
+        project = ram_project(Path(tempfile.mkdtemp(dir=self.root)))
+        if previous is not None:
+            folder = project.work / 'ios17-tests/sep/ram-20261211-044050'
+            folder.mkdir(parents=True)
+            (folder / 'summary.json').write_text(json.dumps(previous))
+        return project
+
+    def phone(self, answers, stream_text=FORMAT_LINE + SERVED_LOG):
+        phone = FakePhone(answers, stream_text=stream_text)
+        phone.pushed[f'/mnt7/{NAME}'] = GL           # the copy the stopped run made
+        return phone
+
+    def test_reuse_writes_nothing_and_reaches_the_sep(self):
+        phone = self.phone(reuse_answers())
+        project = self.project()
+        harness = Harness(phone)
+        with harness.active():
+            summary = t.sep_ram(project, watch_seconds=15, reuse=True)
+        sent = phone.commands
+        for command in sent:
+            self.assertNotRegex(command, r'hdik|newfs|mount_apfs|cat > /mnt7|chmod \d+ /mnt7|\bumount\b|\bnvram\b')
+        self.assertEqual(set(phone.pushed), {'/mnt9/sep.img4', f'/mnt7/{NAME}'})
+        self.assertEqual(phone.pushed[f'/mnt7/{NAME}'], GL)
+        harness.confirm.assert_called_once()
+        self.assertEqual(harness.confirm.call_args[0][1], 'LOAD SEP')
+        first = lambda pattern: next(i for i, c in enumerate(sent) if re.search(pattern, c))
+        self.assertLess(first('ls -a /mnt7'), first('gigalocker-init'))
+        self.assertLess(first('stat -f'), first('gigalocker-init'))
+        self.assertEqual(summary['verdict'], 'xart-served')
+        self.assertTrue(summary['reused_ram_xart'])
+        self.assertTrue(summary['xart_bypass_on_ram'])
+        self.assertEqual(summary['b0']['storage'], 'ram image only')
+        self.assertEqual(summary['gl_blocks'], 13248)
+        folder = sorted((project.work / 'ios17-tests/sep').glob('ram-*'))[-1]
+        for name in ('ram-disk-check-volume', 'ram-disk-check-disk0', 'ram-disk-check-disk1', 'mnt7-listing', 'gl-on-ram'):
+            self.assertTrue((folder / f'{name}.txt').is_file(), name)
+
+    def stopped(self, answers, message, project=None):
+        phone = self.phone(answers)
+        harness = Harness(phone)
+        with harness.active(), self.assertRaisesRegex(PortError, message):
+            t.sep_ram(project or self.project(), watch_seconds=15, reuse=True)
+        self.assertFalse(any('seputil' in c for c in phone.commands), phone.commands)
+        self.assertFalse(any(re.search(r'hdik|newfs|mount_apfs|cat > /mnt7|chmod \d+ /mnt7', c) for c in phone.commands))
+        harness.confirm.assert_not_called()
+        return phone
+
+    def test_needs_a_previous_run_that_stopped_before_the_sep(self):
+        for previous in (None, dict(STOPPED, load_attempted=True), dict(STOPPED, ssh_lost=True),
+                         {k: v for k, v in STOPPED.items() if k != 'stopped'}, dict(STOPPED, mode='handshake')):
+            with self.subTest(previous=previous):
+                phone = self.stopped(reuse_answers(), 'stopped before the Secure Enclave', self.project(previous))
+                self.assertEqual(phone.commands, [])
+
+    def test_read_only_or_missing_mount_stops(self):
+        self.stopped(reuse_answers(RamDiskState('apfs, local, read-only, journaled')), 'not one read-write RAM volume')
+        self.stopped(reuse_answers(**{'mount; echo MNT7=': 'root_device on / (hfs, local, read-only)\nMNT7=dir\n'}),
+                     'not one read-write RAM volume')
+
+    def test_another_xart_volume_stops(self):
+        self.stopped(reuse_answers(**{'apfs.util -p': '/dev/disk1s1 xART\n/dev/disk2s1 xART\n'}), 'not exactly /dev/disk1s1')
+
+    def test_disk_outside_the_image_stops(self):
+        listing = '/dev/disk0\n/dev/disk1\n/dev/disk1s1\n/dev/disk3\n'
+        image = ''.join(f'    "BSD Name" = "{n}"\n' for n in ('disk0', 'disk1', 'disk1s1'))
+        self.stopped(reuse_answers(HDIX_BEGIN=f'{listing}HDIX_BEGIN\n{image}HDIX_END\n'), 'not the RAM image')
+
+    def test_nvme_stops_even_when_reusing(self):
+        self.stopped(reuse_answers(**{'ls /dev/disk* 2>&1': 'AppleEmbeddedNVMeController\nNVME_END\n/dev/disk0\n'}),
+                     'NVMe')
+
+    def test_wrong_media_stops(self):
+        for media in (REUSE_MEDIA.replace('Yes', 'No', 1), REUSE_MEDIA.replace('33554432', '1000204886016', 1), ''):
+            with self.subTest(media=media):
+                self.stopped(reuse_answers(**{'"(BSD Name|Size|Writable)"': media}), '32 MiB writable')
+
+    def test_extra_file_on_mnt7_stops(self):
+        self.stopped(reuse_answers(**{'ls -a /mnt7': f'.\n..\n{NAME}\nother\n'}), 'more than the gigalocker')
+
+    def test_changed_copy_stops(self):
+        phone = FakePhone(reuse_answers(), stream_text=FORMAT_LINE + SERVED_LOG)
+        phone.pushed[f'/mnt7/{NAME}'] = GL[:-1] + b'x'
+        harness = Harness(phone)
+        with harness.active(), self.assertRaisesRegex(PortError, 'plain byte copy'):
+            t.sep_ram(self.project(), watch_seconds=15, reuse=True)
+        self.assertFalse(any('seputil' in c for c in phone.commands))
 
 
 class RamdiskHelperTests(unittest.TestCase):
