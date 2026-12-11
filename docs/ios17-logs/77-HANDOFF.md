@@ -1,7 +1,7 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7 AM ET
-> after steps A-E ran once (commit `0ad19f1` + docs): **read section 3a first.** Re-check any state marked "last known"
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~9 AM ET
+> after S1 succeeded on boot 3 (steps A-E done): **read section 3a first; next is step F.** Re-check any state marked "last known"
 > before acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
@@ -67,7 +67,13 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   plusra1n-sep refused on init_data_protection's real Preboot message (ENOENT open, not the predicted lookup line).
   **Fixed on the Mac in `0014863` (rule in `sep-init-rule.h`, sep-booted check, early kernel-log copy), NOT yet on the
   phone.** Baseline set to 3468 (`4431b4d`); re-read it after every approved install. Details: 77-s1-boot.md, boot 2.
-- **Before the next E (done once, repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
+- **E done, boot 3 (8:51 AM ET): S1 PROVEN.** `0014863` installed 8:46 AM (owner OK), baseline 3471 (`c78369d`).
+  `SEP/OS is alive` +52.3 s, bypass on `xART@disk5` (RAM), sep-booted Yes, STOP-RULE ALARMS none, NVMe xid unchanged.
+  plusra1n-sep's sks-endpoint wait did not pass: expected while `aks-endpoint=0` keeps AppleSEPKeyStore off the SEP.
+  Screen: Hello. **Phone last known: on this S1 boot, not charging (started at 100 %); a force reset clears it.**
+  **Next: step F (S2 prerequisites), Mac/read-only work first, only with the owner's OK.** Re-read the xid after any
+  later approved install.
+- **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.
 - **How the engine's typed tokens were given:** the owner approves in chat, then `~/f2log/77-s1/confirm-multi.exp`

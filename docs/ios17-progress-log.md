@@ -416,11 +416,17 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - Fix `0014863` (Mac-tested on the verbatim output): accept either known Preboot failure strictly, refuse other-state
   lines, require sep-booted = No before `--load`, keep an early kernel-log copy. Not installed yet. Details: 77-s1-boot.md.
 
+## 2026-12-11 — 77 S1 boot 3: SECURE ENCLAVE UP INSIDE THE NORMAL STORAGE BOOT
+- `0014863` installed (owner OK, 8:46 AM), xid baseline 3471 (`c78369d`), S1 boot 8:51 AM: plusra1n-sep passed every
+  gate, init_data_protection accepted by the new rule, `seputil --load` exit 0, **`SEP/OS is alive` at +52.3 s and
+  `Enable bypass mode on inode 16 on xART@disk5`** (the RAM xART). sep-booted = Yes. STOP-RULE ALARMS: none; NVMe
+  hibernate-locked, xid unchanged (3471).
+- AKS still fast-fails by design (`aks-endpoint=0`), so the sks-endpoint wait did not pass and the screen stays on
+  Hello. That is S2's job. Details: 77-s1-boot.md, boot 3.
+
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
-- SEP proven on the phone in RAM (76 step 3c). SEP on the normal storage boot: S1 installed and booted once
-  twice (77-s1-boot.md): volume-name bug fixed and confirmed on boot 2; boot 2 refused on init_data_protection's
-  wording, fixed on the Mac (`0014863`), not yet installed.
-- Next (each with the owner's OK): ramdisk DFU + approved `install17 patches`, rebuild, S1 boot, `sep-check`.
+- SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
+- Next (each with the owner's OK): plan 77 step F, the S2 (keybag stage) prerequisites, Mac and read-only work first.
   Exact steps and every rule: 77-HANDOFF.md.
 
 ## Where it stood (2026-12-10)

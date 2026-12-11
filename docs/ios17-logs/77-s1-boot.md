@@ -99,3 +99,45 @@ sep-booted = No. STOP-RULE ALARMS: no "hibernate-lock mount, mount r/o" line: H6
   by-hand `--load` on the same boot.
 
 Next: the same cycle (ramdisk DFU, approved `install17 patches`, re-read the xid baseline, rebuild, S1 DFU, sep-check).
+
+## Boot 3 (8:51 AM ET): SEP UP inside the normal storage boot (S1 done)
+
+Ramdisk DFU 8:45 AM (battery 100 %, charging), `install17 check` OK, owner-approved `install17 patches` 8:46 AM
+(plusra1n-sep sha `aa501cb8…`, cdhash `40fef8b5…`, verified on disk1s8 with the engine's remote sha256), check OK.
+NVMe container after the install: block 0 xid 3468, newest checkpoint **3471** (two reads a minute apart);
+`NVME_XID_BASELINE` set to 3471 with the owner's OK (`c78369d`). Rebuild: only `trustcache.img4` changed (pins the new
+plusra1n-sep and plusra1n-dmesg); receipt `sep_stage: 'sep'`, `h6r: true`, boot-args end `aks-endpoint=0
+ApplePMGRCPUFixedFreq=912 plusra1n-sep=1`; `--plan` identical to boot 1's.
+
+S1 boot 8:51 AM: USB +24 s, SSH OK. sep-check (8:53 AM, uptime 63 s):
+```
+kernel log kept: 16385 bytes in /private/var/log/plusra1n-sep-dmesg.txt; kern.msgbuf 1048576 -> set
+gates passed: boot-arg, once-marker, SEP node + xART child, /private/xarts free, Preboot unmounted, sep-booted No, …
+RAM disk disk4: 33554432 bytes, writable, under IOHDIXController, no NVMe/PCI ancestor
+/dev/disk5s1 mounted read-write on /private/xarts
+init_data_protection: … Gigalocker initialization completed
+init_data_protection: can't open '/private/preboot/D21E5FAD…/sep-firmware.img4', errno: No such file or directory(2)
+init_data_protection exit 5 (5 expected …)
+seputil --load exit 0
+sep-endpoint,sks with AppleSEPKeyStore did not appear within 30 s of the load
+AppleSEPManager: "sep-booted" = Yes
+Kernel: SEP/OS alive yes; gigalocker bypass [('disk5s1', '16', 'xART', 'disk5')]; AKS negotiated no; e00002d8 lines 268
+APFS: hibernate-lock (read-only) on ['disk1']; checkpoint xids {'disk1': 3471, 'disk4': 1, 'disk5': 2} (NVMe baseline 3471)
+STOP-RULE ALARMS: none
+```
+Kernel order: `+50.94 s` xART mounted on disk5s1 (parent plusra1n-sep) → `+51.15` sepOS copied in →
+`+52.29 AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive` → `+52.31 apfs_rawdev_create: disk5s1 Enable bypass
+mode on inode 16 on xART@disk5` → `+53.12 updateDeviceTree Success`.
+
+- **S1 is proven:** the SEP starts inside the normal storage boot from a RAM xART, the real xART is never opened, the
+  NVMe container stays hibernate-locked and its xid does not move during the boot.
+- **"did not appear" is expected for S1, not a failure:** `aks-endpoint=0` keeps AppleSEPKeyStore off the SEP
+  (`SEP is not booted. AKS request is not processed` / `no sks endpoint` / `e00002d8`, from +91 s), so plusra1n-sep's
+  last wait (sks endpoint *with* AppleSEPKeyStore) cannot pass until S2. plusra1n-sep returns 0 there; no marker
+  written.
+- `ios17-test system` (+269 s): SpringBoard, backboardd, usermanagerd, containermanagerd, lsd, pkd running, no exits;
+  one crash report (SiriSearchFeedback). `mobile/Containers/Data/System` still missing (lock-state wall, as before).
+- The sep-check "Kernel panic/REQUIRE lines" entry is the Boot args line (`panic-wait-forever`), same on every boot.
+- Screen (owner): Hello screen, as on the SEP-less boots (expected: the lock state is unchanged in S1).
+
+Next: plan 77 step F (S2 prerequisites, Mac/read-only work first, each with the owner's OK).
