@@ -1,7 +1,7 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~9 AM ET
-> after S1 succeeded on boot 3 (steps A-E done): **read section 3a first; next is step F.** Re-check any state marked "last known"
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~9:40 AM
+> ET: S1 succeeded on boot 3 (steps A-E done); step F's Mac work is done (plan section 8). **Read section 3a first.** Re-check any state marked "last known"
 > before acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
@@ -73,6 +73,14 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   Screen: Hello. **Phone last known: on this S1 boot, not charging (started at 100 %); a force reset clears it.**
   **Next: step F (S2 prerequisites), Mac/read-only work first, only with the owner's OK.** Re-read the xid after any
   later approved install.
+- **F, Mac work done (~9:00-9:40 AM ET, owner OK "Yes"; plan 77 section 8):** fixed the never-passing key-store check
+  (the class is `AppleKeyStore`, not `AppleSEPKeyStore`; new `aks-ready.h`), AppleSEPManager-matched gate and hang
+  stackshot in plusra1n-sep, NOEFF-1 in both profiles, the plusra1n-keybag create step + `keybag-entitlements.plist`,
+  usermanagerd read, sep-check stop lines + NVRAM watch + stage checks. **Still open in F:** the owner's decision on
+  `kernel_lockstate_17` for SEP stages, and hand-checks of the AKS lane claims the hang skeptic did not reach.
+- **DO NOT run `build ios17 --replace` until the next approved `install17 patches`:** plusra1n-sep and plusra1n-keybag
+  changed on main, so a rebuilt trust cache would not match disk1s8 (which has plusra1n-sep `40fef8b5…`). The current
+  S1 bundle in `output/` still matches disk1s8 and can be booted again as is.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.

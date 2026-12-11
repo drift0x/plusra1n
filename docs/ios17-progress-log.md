@@ -424,10 +424,19 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - AKS still fast-fails by design (`aks-endpoint=0`), so the sks-endpoint wait did not pass and the screen stays on
   Hello. That is S2's job. Details: 77-s1-boot.md, boot 3.
 
+## 2026-12-11 — 77 step F (Mac only): S2 prerequisites built
+- **Bug found:** the "key store attached" check matched a class that does not exist (`AppleSEPKeyStore`; the real one
+  is `AppleKeyStore`), so S2's keybag gate could never have passed. Replaced by `aks-ready.h` (AKS's own "negotiated"
+  line, as seen on E1).
+- NOEFF-1 (keybag stage only), the plusra1n-keybag create step (one `MKBKeyBagCreateSystem(NULL, "/private/var")` in a
+  watched child, every gate first, no unlock or passcode), usermanagerd's fatal paths read, sep-check stop lines and an
+  NVRAM watch. Tests: 1008 run, only the known STORAGE_TOUCH failure. Details: 77-sep-storage-plan.md section 8.
+- Not installed; the S1 bundle must not be rebuilt before the next approved install (cdhashes changed).
+
 ## Where it stands (2026-12-11) — taking over? Start at `docs/ios17-logs/77-HANDOFF.md`
 - SEP proven on the phone in RAM (76 step 3c) and **on the normal storage boot (77 S1, boot 3, 8:51 AM)**.
-- Next (each with the owner's OK): plan 77 step F, the S2 (keybag stage) prerequisites, Mac and read-only work first.
-  Exact steps and every rule: 77-HANDOFF.md.
+- S2 code is on the Mac (step F). Open: the owner's `kernel_lockstate_17` decision and the AKS lane hand-checks, then
+  the S2 build, install and boot, each with the owner's OK. Exact steps and every rule: 77-HANDOFF.md.
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

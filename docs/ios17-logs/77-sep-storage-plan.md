@@ -285,13 +285,10 @@ from launchd code. Gaps to close **before S2**:
 - **Read-only checks:** `ios17-test sep-check` (launchd SSH 2223, all plan-76 stop rules plus the new ones), and the
   `mkbstate` probe (read-only MobileKeyBag queries, pinned in `storage-test-cdhashes.json`).
 
-**Not done yet:**
-- **NOEFF-1** devicetree entry (`/defaults no-effaceable-storage`, presence only; `"sep_stages": ["keybag"]`).
-- **The S2 create step and its entitlement plist** (`com.apple.keystore.device`).
-- **The S2 safety work above:** usermanagerd reading, NVRAM watchers, RAM-xART step time limits.
-- **The decision on `kernel_lockstate_17`** for SEP stages.
-- **Building the storage bundle, `install17 patches` and any boot.**
-- **Syncing the runtime engine copy** (`~/Plusra1n`).
+**Not done yet** (updated 2026-12-11 ~9:40 AM ET, after step F's Mac work; details in section 8):
+- **The decision on `kernel_lockstate_17`** for SEP stages (owner).
+- **Hand-checks** of the AKS lane claims the hang skeptic did not reach (section 4.3, "partial").
+- **Building the S2 bundle, `install17 patches` and any boot** (each with the owner's OK).
 
 ## 6. Owner decisions needed (nothing proceeds without them)
 
@@ -310,3 +307,66 @@ S2 waits until S1 is understood and the S2 items in section 5 are done.
 The full suite was run after these changes: 981 tests, 1 failure.
 `test_kernel_touch_17.WiringTests.test_storage_boot_is_unchanged_unless_touch_is_set` already fails at HEAD:
 `STORAGE_TOUCH` has been `'t4f'` since the touch-t4f commit, but the test still asserts `None`. It is not changed here.
+
+## 8. Step F, Mac work (2026-12-11, about 9:00–9:40 AM ET; no phone command)
+
+**Bug found and fixed: the "key store attached" check could never pass.** plusra1n-sep's step 7 and plusra1n-keybag's
+gate matched `IOServiceMatching("AppleSEPKeyStore")`. No such class exists: the kext `com.apple.driver.AppleSEPKeyStore`
+publishes **IOClass `AppleKeyStore`** on IOResources (k17 prelink personality, PROVEN; same on 16.1 in
+`docs/diagnostics/fullboot-16.1-first-run/ioreg-full.txt`), and nothing attaches under `sep-endpoint,sks`. On S1 boot 3
+this only cost the marker; on S2 plusra1n-keybag would have refused every time. New shared rule
+`tools/ios17-boot/aks-ready.h`: ready = sep-booted, an `AppleKeyStore` service, the `sep-endpoint,sks` nub, and AKS's own
+line `AppleSEPKeyStore:…: negotiated to ipc header … -> negotiated:v<N>` (E1 logged it 0.17 s after `SEP EP 18
+enabled`, PROVEN). Mac tests compile the header and run it on E1's and S1 boot 3's verbatim lines and 6 altered ones.
+plusra1n-sep step 7 now: S1 (`aks-endpoint=0`) = sep-booted only, marker `sep`; S2 = the rule, up to 30 s, marker `sks`.
+
+**plusra1n-sep, more guards:** AppleSEPManager must be **matched** before the "sep-booted = No" gate (absent used to read
+as "not booted", while AKS and seputil wait for it). Any step that hits its time limit now takes one stackshot
+(`/usr/sbin/spindump`, stock, 60 s limit) to `/private/var/log/plusra1n-sep-hang.spindump`, and sep-check stops on it
+(the hang skeptic's stop rule).
+
+**NOEFF-1** in both board profiles (`/defaults no-effaceable-storage = 01000000`, `"sep_stages": ["keybag"]`). The
+phone's own devicetree has neither it nor `/filesystems e-apfs` (20B82 and 20H392 captures). Applies cleanly (+40 bytes);
+absent on the SEP-less and S1 stages.
+
+**plusra1n-keybag create step written** (4.4 design plus every skeptic correction):
+- gates before any AKS call: root; RAM tmpfs without MNT_CPROTECT; no `aks-endpoint=0`, no `-apfs_shared_datavolume`;
+  `/defaults` opens and has NOEFF (strict); `/filesystems` opens without `e-apfs`; no AppleEffaceableStorage; the
+  aks-ready rule; no `systembag.kb`, `.writing` or `userbag.kb`;
+- the AKS calls run in a re-launched copy of itself (`plusra1n-keybag create`, posix_spawn: forking after CoreFoundation
+  is unsafe), which re-checks every gate, requires `aks_get_system` = `0xe00002f0` (no system bag), then makes the one
+  call `MKBKeyBagCreateSystem(NULL, "/private/var")`; a 30 s watchdog logs **outcome UNKNOWN** if it is still in the
+  kernel, which sep-check treats as a stop;
+- read-only verify: `aks_get_system`, the keybags listing (both F_FULLFSYNC outcomes), `MKBGetDeviceLockState`
+  (negative = failure, 3 = expected), `MKBDeviceUnlockedSinceBoot`, `aks_get_lock_state`; written to
+  `/private/var/log/plusra1n-keybag.result` (not /var/run). An F_FULLFSYNC probe on tmpfs is logged first.
+- `keybag-entitlements.plist` = the base set + `com.apple.keystore.device` only. Signatures checked in rd17:
+  `aks_get_system` / `aks_get_lock_state` are `(int32 handle, uint32 *out)`, selectors 14 and 7.
+- Source tests pin: the gate order, every AKS call only inside the child after its gates, exactly one create with a NULL
+  secret, no unlock/passcode/NVRAM/Effaceable/escrow/obliterate call, the five dlsym names, the watchdog. Mutation
+  checks confirmed the tests catch an extra `dlopen`, an unlock call, a secret, a disabled or moved gate.
+
+**usermanagerd 17 read** (`/usr/libexec/usermanagerd` from the 21H461 root.dmg, sha `33caaa27…`): the fatal handler
+`0x10003703c` sets NVRAM `usermanagerd` then `auto-boot=false` and reboots; its only callers are UpdateInstall
+`0x10003e340`, EraseInstall `0x10003e6c8` and **RegularBoot `0x10003e75c`** ("RegularBoot-FATAL OTI LOAD ERROR", after
+"AKSLoadIdentity failed with Error"). The shared-iPad test `[x21+0x190] == 1` at `0x10003a6d8` branches away on this
+phone; the loader `0x100040790` has 4 callers. Whether RegularBoot's AKSLoadIdentity runs on S2 stays **not proven**: the
+answer is the stop lines and the NVRAM watch below. Volume-crypto imports confirmed: `APFSVolumeMigrateMediaKey`,
+`ConvertToUserCrypto`, `EnableUserProtectionWithOptions`, `TranscribePFK`, `NeedsCryptoMigration`, `GetVEKState`,
+`Delete`; with H6 they meet a read-only NVMe container, and a failure can panic ("CALLING PANIC!!").
+
+**sep-check additions:**
+- kernel stop lines, matched to the binary's exact strings: `UMD:FATAL OTI LOAD ERROR`, `UMD:REBOOTING INTO RECOVERY
+  MODE`, `FATAL:Entering RECOVERYMODE`, `CALLING PANIC`, `MigrateMediaKey Faled`, `storeWipeIDInfo`,
+  `loadBlastableBytes`, `Can't find EffaceableStorage kext`, `changeSystemSecret`. "Saving SystemBag with EFFACEABLE
+  ROLL" is expected only when the live `/defaults` has NOEFF (keybag lane F5), an alarm otherwise;
+- **NVRAM watch** (`nvram -p`, read only): `auto-boot` must stay `true`, the two old iOS 16 erase records must not change,
+  and `usermanagerd`, `keybagd`, `mkb-reports`, `seshat-count`, `oblit-inprogress` must be absent. Baseline = the phone's
+  own captures (Dec 9 boot 53 and the Dec 10 xART backup, identical); an unreadable NVRAM is itself an alarm;
+- the live `/defaults` must carry NOEFF exactly on the keybag stage; plusra1n-sep `HANG:` / "still running after" and
+  plusra1n-keybag "outcome UNKNOWN" are stops; the keybag result file is reported.
+
+**Not changed:** `STORAGE_SEP` stays `'sep'`. **Do not run `build ios17 --replace` before the next approved install:**
+plusra1n-sep's and plusra1n-keybag's cdhashes changed, so a rebuilt trust cache would no longer match the copies on
+disk1s8 (the next S1 boot would lose plusra1n-sep).
+
