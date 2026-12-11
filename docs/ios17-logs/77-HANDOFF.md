@@ -84,6 +84,12 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **DO NOT run `build ios17 --replace` until the next approved `install17 patches`:** plusra1n-sep and plusra1n-keybag
   changed on main, so a rebuilt trust cache would not match disk1s8 (which has plusra1n-sep `40fef8b5…`). The current
   S1 bundle in `output/` still matches disk1s8 and can be booted again as is.
+- **S2 step 1 done (Mac, ~10:30 AM ET, owner OK "Sure"):** `STORAGE_SEP = 'keybag'`. Tests: 1008, only the known
+  STORAGE_TOUCH failure. Install dry run: only plusra1n-sep (`bcf822c8…`) and plusra1n-keybag (`21c7cac1…`, entitlements
+  = base + com.apple.keystore.device) change. S2 boot-args drop `aks-endpoint=0` and add `plusra1n-keybag=1`; NOEFF-1 on,
+  NOSEP-1 off. The S1 bundle in `output/` no longer matches the engine stage: an S1 re-boot needs `STORAGE_SEP = 'sep'`
+  back. **Next (each with the owner's OK):** ramdisk DFU + battery, typed approval for `install17 patches`, xid
+  re-read, `build ios17 --replace`, S2 DFU (token `SEP KEYBAG`), sep-check.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
   the boot's `nx_mount` line) and update the baseline with the owner's OK, or treat only a rise *during* the boot as a stop.
