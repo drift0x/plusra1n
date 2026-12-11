@@ -973,11 +973,13 @@ def held_checks(phone, note, name='effaceable-nvram'):
             'boot); stopped.')
 
 
-def ram_disk_check(phone, device: str, note):
+def ram_disk_check(phone, device: str, note, whole=False):
     """Owner rule for any SEP step that can write: `device` must be a volume of the RAM disk image (an IOHDIXController
     descendant) and every /dev/disk* node on the phone must belong to that image. On E1 no storage node exists, so the
-    image itself becomes disk0 (2026-12-06 B-hdik.txt): the proof is membership in the disk-image tree, not the number."""
-    require(re.fullmatch(r'/dev/disk\d+s\d+', device or ''), f'{device!r} is not a volume node of the RAM image; stopped.')
+    image itself becomes disk0 (2026-12-06 B-hdik.txt): the proof is membership in the disk-image tree, not the number.
+    whole=True also accepts the image's whole-disk node (for the format step of sep-ram)."""
+    require(re.fullmatch(r'/dev/disk\d+s\d+', device or '') or (whole and re.fullmatch(r'/dev/disk\d+', device or '')),
+            f'{device!r} is not a {"node" if whole else "volume node"} of the RAM image; stopped.')
     text = phone.out('ls /dev/disk* 2>&1; echo HDIX_BEGIN; ioreg -r -c IOHDIXController -l -w0 | grep "BSD Name"; '
                      'echo HDIX_END; ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3', 60)
     note('ram-disk-check', text)
@@ -1436,6 +1438,239 @@ def sep_handshake(project: Project, port=2222, watch_seconds=120, load_timeout=9
     say('Now: photograph the screen if it shows a panic, then force reset (Side + Home ~10 s). Nothing on the phone\'s '
         'storage was reachable on this boot. Next boot only when asked (optional check: iOS 16.1 SSH ramdisk + '
         "'ios17-test sep-verify' if a sep-capture exists).", 'warning')
+    return summary
+
+
+# ------------------------------------------------------------------------------- SEP: RAM-only xART on E1 (plan 76 R1-E1)
+
+RAM_XART_SECTORS = 65536                  # hdik ram://65536: 32 MiB, no backing file, created writable (plan 76 s3)
+RAM_XART_BYTES = RAM_XART_SECTORS * 512
+RAM_XART_ATTACH = f'hdik -nomount ram://{RAM_XART_SECTORS} 2>&1; echo HDIK_END; ls /dev/disk* 2>&1'
+GL_INIT = '/usr/libexec/seputil --gigalocker-init 2>&1'
+UF_COMPRESSED = 0x20
+
+
+def ram_gl_source(project: Project) -> tuple:
+    """(file, name, sha256) of the verified xART gigalocker copy on the Mac: the newest sep-backup whose file hashes to
+    xart-baseline.json, with a valid slot table. Never the phone's xART itself."""
+    baseline_file = sep_dir(project) / XART_BASELINE
+    require(baseline_file.is_file(), "No xart-baseline.json: run 'ios17-test sep-backup' on the iOS 16.1 SSH ramdisk first.")
+    baseline = json.loads(baseline_file.read_text())
+    name, expected = baseline.get('gl') or '', baseline.get('sha256') or ''
+    require(re.fullmatch(r'[0-9A-F-]{36}\.gl', name) and re.fullmatch(r'[0-9a-f]{64}', expected),
+            'xart-baseline.json is not a gigalocker record; stopped.')
+    for backup in sorted(sep_dir(project).glob('backup-*'), reverse=True):
+        path = backup / name
+        if path.is_file() and sha256(path) == expected:
+            gl_slot_table(path.read_bytes())
+            return path, name, expected
+    raise PortError(f'No sep-backup copy of {name} matches the baseline {expected[:12]}…; stopped.')
+
+
+class RamXartPhone(HandshakePhone):
+    """The handshake guard, plus exact one-time commands that sep_ram allows only after the check that precedes each one
+    passed (attach the RAM disk, format it, mount it, copy the gigalocker in, gigalocker-init). Anything else that can
+    write or mount is still refused; nothing here unmounts (plan 76: never unmount)."""
+
+    def __init__(self, phone):
+        super().__init__(phone)
+        self.allowed = []
+
+    def allow(self, command: str):
+        self.allowed.append(command)
+
+    def _check(self, command: str):
+        if command in self.allowed:
+            self.allowed.remove(command)
+            self.sent.append(command)
+            return
+        super()._check(command)
+
+    def pull(self, remote_path: str, local: Path, timeout=300):
+        self._check('cat ' + shlex.quote(remote_path))
+        return self.phone.pull(remote_path, local, timeout)
+
+
+def hdix_media(phone, note) -> dict:
+    """BSD name -> (size, writable) of every IOMedia under the disk-image controller."""
+    text = phone.out('ioreg -r -c IOHDIXController -l -w0 | grep -E \'"(BSD Name|Size|Writable)" =\'', 60)
+    note('hdix-media', text)
+    media, current = {}, {}
+    for line in text.splitlines():
+        found = re.search(r'"(BSD Name|Size|Writable)" = "?([^"\s]+)', line)
+        if not found:
+            continue
+        current[found.group(1)] = found.group(2)
+        if 'BSD Name' in current and 'Size' in current and 'Writable' in current:
+            media[current['BSD Name']] = (int(current['Size']), current['Writable'] == 'Yes')
+            current = {}
+    return media
+
+
+def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90):
+    """Plan 76 step 3c (R1-E1): on the E1 storage-link iOS 17 boot (no storage reachable at all), serve xART from RAM and
+    start the phone's own sepOS. A 32 MiB `hdik ram://` disk (no backing file), formatted APFS there, mounted read-write
+    at /mnt7 on its first and only mount, gets a byte copy of the verified gigalocker backup; then `seputil
+    --gigalocker-init` and `seputil --load`. Never unmounts, never touches NVMe / Effaceable / NVRAM; every write is to
+    the RAM disk and is allowed one exact command at a time after its check."""
+    bundle = e1_bundle_check(project)
+    require(not bundle['nosep_dt'], f'The E1 bundle still renames the SEP node ({NOSEP_DT}): AppleSEPXART needs '
+            '/arm-io/sep/iop-sep-nub/xART. Build it with NOSEP-1 off for this run (plan 76 step 3b); stopped.')
+    source, sep_sha, origin = handshake_sepos(project)
+    gl_file, gl, gl_sha = ram_gl_source(project)
+    gl_bytes = gl_file.read_bytes()
+    require(len(gl_bytes) == GL_SIZE, 'The gigalocker copy is not 6 MiB; stopped.')
+    folder = sep_dir(project) / f'ram-{stamp()}'
+    folder.mkdir(parents=True)
+    log = []
+
+    def note(name, text):
+        (folder / f'{name}.txt').write_text(text)
+        log.append(f'== {name}\n{text}')
+
+    summary = {'mode': 'ram-xart', 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'sepos_origin': origin,
+               'sepos_sha256_prefix': sep_sha[:12], 'kernel_raw_prefix': bundle['kernel_raw_sha256'][:12],
+               'devicetree_patches': bundle['devicetree_patches'], 'gl_sha256_prefix': gl_sha[:12],
+               'gl_source': str(gl_file.parent.name), 'load_attempted': False, 'ssh_lost': False}
+    say(f'E1 bundle checked (kernel {E1_LINK_RAW}…, SEP node not renamed); sepOS {sep_sha[:12]}… ({origin}); gigalocker '
+        f'{gl_sha[:12]}… from {gl_file.parent.name}.', 'success')
+    stream, watch, after_sha = None, [], None
+    try:
+        with connect(project, port, clear_leftover=False):
+            phone = RamXartPhone(Phone(project, port))
+            try:
+                summary['b0'] = b0_checks(phone, note)
+                uuid = re.search(r'"IOPlatformUUID" = "([0-9A-F-]+)"', phone.out('ioreg -rd1 -c IOPlatformExpertDevice -w0'))
+                require(uuid and f'{uuid.group(1)}.gl' == gl, 'The phone\'s UUID does not match the gigalocker; stopped.')
+                say('B0 passed: iOS 17 RAM boot with E1 arguments, no storage / Effaceable / IONVRAM, SEP not started, '
+                    'UUID matches.', 'success')
+                phone.tmpfs('/mnt1', '64m')
+                phone.tmpfs('/mnt9', '64m')
+                phone.out('cp /usr/local/bin/plusra1n-dmesg /mnt1/ && chmod 755 /mnt1/plusra1n-dmesg')
+                require(phone.out('/mnt1/plusra1n-dmesg | tail -3', 30).strip(), 'plusra1n-dmesg printed nothing; stopped.')
+                phone.push(source, 'cat > /mnt9/sep.img4')
+                require(phone.remote_sha256('/mnt9/sep.img4') == sep_sha, 'The sepOS copy on the phone differs; stopped.')
+                # RAM disk: attach (first disk node on E1), check it is the 32 MiB writable disk image and nothing else.
+                mounts = phone.out('mount; echo MNT7=$([ -d /mnt7 ] && echo dir)', 30)
+                note('mounts-before', mounts)
+                require(' on /mnt7 ' not in mounts and 'MNT7=dir' in mounts, '/mnt7 is in use or missing; stopped.')
+                before = phone.out('ls /dev/disk* 2>&1')
+                note('disks-before', before)
+                require(not disk_nodes(before) and 'No such file' in before, 'Disk nodes exist before the RAM disk is '
+                        'attached; stopped.')
+                phone.allow(RAM_XART_ATTACH)
+                attached = phone.out(RAM_XART_ATTACH, 120)
+                note('hdik', attached)
+                nodes = disk_nodes(attached.split('HDIK_END')[-1])
+                require(len(nodes) == 1 and re.fullmatch(r'disk\d+', nodes[0]),
+                        f'hdik did not give exactly one new whole disk ({attached.strip()[-200:]}); stopped.')
+                disk = '/dev/' + nodes[0]
+                ram_disk_check(phone, disk, note, whole=True)
+                media = hdix_media(phone, note)
+                require(media.get(nodes[0]) == (RAM_XART_BYTES, True),
+                        f'{disk} is not the 32 MiB writable RAM disk ({media.get(nodes[0])}); stopped.')
+                # Format the RAM disk (it is the only disk on this boot).
+                newfs = f'newfs_apfs -v xART {disk} 2>&1'
+                phone.allow(newfs)
+                rc, text = phone.sh(newfs, 120)
+                note('newfs', f'rc={rc}\n{text}')
+                require(rc == 0, f'newfs_apfs on the RAM disk failed (rc {rc}): {text.strip()[-200:]}; stopped.')
+                volumes = phone.out('for d in /dev/disk*s*; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util '
+                                    '-p $d 2>/dev/null); done')
+                note('volumes', volumes)
+                xart = [l.split()[0] for l in volumes.splitlines() if l.strip().endswith(' xART')]
+                require(len(xart) == 1, f'Expected one xART volume on the RAM disk, found {len(xart)}; stopped.')
+                ram_disk_check(phone, xart[0], note)
+                # First and only mount: read-write at /mnt7.
+                mount = f'mount_apfs {xart[0]} /mnt7 2>&1; mount | grep " on /mnt7 "'
+                phone.allow(mount)
+                mounted = phone.out(mount, 60)
+                note('mount', mounted)
+                on_mnt7 = re.findall(r'^(/dev/disk\S+) on /mnt7 \(([^)]*)\)', mounted, re.M)
+                require(len(on_mnt7) == 1 and on_mnt7[0][0] == xart[0] and 'read-only' not in on_mnt7[0][1],
+                        f'/mnt7 is not the RAM xART volume mounted read-write ({mounted.strip()}); stopped. Nothing '
+                        'is unmounted: force reset.')
+                # Byte copy of the gigalocker, then prove it.
+                target = f'/mnt7/{gl}'
+                phone.allow(f'cat > {target}')
+                phone.push(gl_file, f'cat > {target}')
+                phone.allow(f'chmod 600 {target}; sync')
+                phone.out(f'chmod 600 {target}; sync', 30)
+                got = phone.remote_sha256(target)
+                info = phone.out(f'stat -f "%z %b %f %u %p" {target}; ls -lO /mnt7', 30)
+                note('gl-on-ram', f'sha256 {got}\n{info}')
+                fields = info.split()
+                require(got == gl_sha and len(fields) >= 5 and fields[0] == str(GL_SIZE)
+                        and fields[1] == str(GL_SIZE // 512) and not int(fields[2]) & UF_COMPRESSED and fields[3] == '0',
+                        f'The RAM gigalocker is not a plain byte copy ({got[:12]}…, {" ".join(fields[:5])}); stopped.')
+                stream = DmesgStream(phone, folder / 'dmesg-stream.raw')
+                stream.start()
+                print_owner_rules()
+                confirm_action('All checks passed: xART is a 32 MiB RAM disk (the only disk on this boot), mounted '
+                               'read-write at /mnt7 with a verified byte copy of the gigalocker; live kernel log running. '
+                               'Next: "seputil --gigalocker-init", then load the phone\'s own Secure Enclave software '
+                               '(RAM only). A hang or panic needs a force reset; a DFU restore is the worst case.', 'LOAD SEP')
+                ram_disk_check(phone, xart[0], note)
+                held_checks(phone, note, 'effaceable-nvram-before-init')
+                now = phone.out('mount | grep -E " on /mnt[79] "', 30)
+                note('mounts-before-init', now)
+                now7 = re.findall(r'^(/dev/disk\S+) on /mnt7 \(([^)]*)\)', now, re.M)
+                require(len(now7) == 1 and now7[0][0] == xart[0] and 'read-only' not in now7[0][1],
+                        f'/mnt7 is no longer the read-write RAM xART volume ({now.strip()}); stopped.')
+                require(re.search(r' on /mnt9 \(tmpfs', now), '/mnt9 is no longer a RAM tmpfs; stopped.')
+                early = live_stop(stream)
+                require(not early, f'The live kernel log shows {early}; stopped before the Secure Enclave.')
+                summary['load_attempted'] = True
+                phone.allow(GL_INIT)
+                rc, init, lost = run_watched(phone, GL_INIT, 120, stream)
+                note('gigalocker-init', f'rc={rc}\n{init}')
+                summary['gigalocker_init'] = ' '.join(init.split())[-300:]
+                if lost or phone_gone(rc):
+                    ssh_lost_now(summary, already_said=lost)
+                else:
+                    require('completed' in init and 'exists' in init and "doesn't exist" not in init,
+                            'gigalocker-init did not find the copied file and complete; stopped before the load. '
+                            'Photograph the screen, then force reset (Side + Home ~10 s).')
+                    loaded(phone, stream, summary, note, load_timeout)
+                if not summary['ssh_lost']:
+                    watch = watch_sep(phone, stream, watch_seconds, SEP_POLL, summary)
+                note('watch', '\n'.join(watch))
+                if not summary['ssh_lost'] and not summary.get('live_stop'):
+                    note('drivers', phone.out('for c in AppleSEPManager AppleSEPKeyStore AppleSEPXART '
+                                              'AppleCredentialManager; do echo "== $c"; ioreg -r -c $c -w0 | head -4; '
+                                              'done', 120))
+                    note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
+                    phone.pull(target, folder / 'gl-after.bin')
+                    after_sha = sha256(folder / 'gl-after.bin')
+            finally:
+                if stream:
+                    stream.stop(remote=not summary['ssh_lost'])
+                    (folder / 'dmesg-stream.txt').write_text('\n'.join(stream.lines()) + '\n')
+                summary['commands_sent'] = len(phone.sent)
+    except PortError as error:
+        summary['stopped'] = str(error)
+        interrupted_after_load(summary)
+        raise
+    except BaseException:
+        interrupted_after_load(summary)
+        raise
+    finally:
+        stream_text = (folder / 'dmesg-stream.txt').read_text() if (folder / 'dmesg-stream.txt').is_file() else ''
+        summary.update(classify_sep_log(stream_text + '\n' + '\n'.join(log)))
+        summary.update(sep_booted_at_end=any('= Yes' in line for line in watch[-3:]), watch=watch[-5:],
+                       ram_gl_changed=(after_sha != gl_sha) if after_sha else None)
+        (folder / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+    booted, changed = summary['sep_booted_at_end'], summary['ram_gl_changed']
+    say(f'RAM-xART SEP run: verdict {summary["verdict"].upper()}; sep-booted {"Yes" if booted else "No"} at the end'
+        + ('; gigalocker panic line seen' if summary['gigalocker_panic'] else '')
+        + ('; SSH was lost' if summary['ssh_lost'] else '')
+        + (f'; stopped on {summary["live_stop"]}' if summary.get('live_stop') else '')
+        + '; the RAM gigalocker was ' + {True: 'changed by the SEP', False: 'not changed', None: 'not read back'}[changed]
+        + f'. Logs: {folder}', 'success' if booted else 'warning')
+    if summary['alarms']:
+        say('ALARM lines in the kernel log (storage / obliteration): ' + ' | '.join(summary['alarms']), 'error')
+    say('Now: photograph the screen if it shows a panic. The phone stays on this boot until you force reset (Side + Home '
+        '~10 s); the RAM disk goes with it. Nothing on the phone\'s storage was reachable.', 'warning')
     return summary
 
 
