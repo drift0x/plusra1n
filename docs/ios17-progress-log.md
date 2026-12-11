@@ -460,6 +460,16 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   AppleBasebandPCI attaches**; the status bar shows "Searching". But CommCenter loads no CommandDriver library
   (`kNoBaseband`), so the modem stays at boot stage 1 and activation still fails. Details: 78-baseband-plan.md section 8.
 
+## 2026-12-11 — 78 modem boots under iOS 17; activation now blocked by the SEP credential manager
+- 4:30 PM ET owner-approved `install17 baseband-fw` (fixed: tar rooted at `/private/preboot/<boot hash>`, `fc5d4d2`;
+  the 4:21 PM try refused at extraction with nothing written), baseline 3489 (`9e029f2`), modem boot 4:33 PM: STOP-RULE
+  ALARMS none. **The cellular modem booted**: `Baseband bootup succeeded`, `Booted -> IsReady`, `radio alive`,
+  `updating imei <private> for slot kOne` (4:35 PM ET). No updater flash/erase. SIM tray empty (`kInsertedNoSim`).
+- Setup retries 4:37 and 4:42 PM still show "Unable to Activate … without an internet connection". The real failure is
+  local: `createTunnel1SessionInfo` -> `SEPClientObject: createKey` -> AppleCredentialManager `SEP returned error,
+  request = 4, info = -3` (`err = -536870199`, 0xE00002C9) -> `ACMContextCreate failed` -> MobileActivation "Failed to
+  copy ingest data". No request reaches Apple. Details: 78-baseband-plan.md section 12.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

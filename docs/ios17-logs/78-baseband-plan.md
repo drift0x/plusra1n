@@ -435,3 +435,40 @@ own 12.00.00 firmware, personalized (bbticket sha `3591c549…`).
   standalone/firmware/Baseband/Mav13` on disk1s8 (root, 0644 in 0755 folders), the legacy copy and the uploaded tar
   removed; `install17 check` OK (firmware, modem-vendor, held .bbfw, Wi-Fi, keyboard). xid read twice: block 0 3485,
   newest 3489; baseline 3489 (owner OK).
+- **4:33 PM ET modem boot** (owner OK; watcher required `MODE: DFU`): sep-check STOP-RULE ALARMS none, xid 3489, SEP up,
+  lock state 3. Logs copied read-only (plusra1n-research `2026-12-11-s2-modem4/`; the copy was taken while logd was
+  still writing the shared-cache string file, so the decode borrowed the complete tables from `2026-12-11-s2-modem3/`,
+  same system and cache). Verbatim, phone clock PST (ET = +3 h):
+  `13:34:58 kernel AppleBasebandN71::setManagerState: Manager state changing: stopped -> starting`
+  `13:34:58 CommCenter [abm:boot.mod] boot state changing Not Booted -> Booting`
+  `13:35:06 kernel AppleBasebandN71::stateChangedGated: radio alive`
+  `13:35:06 CommCenter [abm:boot.mod] Baseband bootup succeeded` / `Booting -> Booted` / `Booted -> IsReady`
+  `13:35:06 kernel AppleBasebandN71::setManagerState: Manager state changing: starting -> started`
+  `13:35:07 CommCenter [subscr.dms.qmi] updating imei <private> for slot kOne`
+  `13:35:08 CommCenter [subscr.sim.1] updated sim tray state (kInsertedNoSim)`; registration `kNotRegistered`.
+  No BBUpdater flash, erase or provisioning line. **M8 done: the modem boots from the AP-served firmware.**
+
+## 12. Activation after the modem boots: SEP credential manager refuses the activation key (2026-12-11)
+
+- Owner retried Setup activation; same screen (photo, plusra1n-research `2026-12-11-s2-activation2/`): "Unable to
+  Activate … without an internet connection" (identical text to the 10:48 AM and 12:13 PM photos, before the modem).
+- Logs copied read-only (`2026-12-11-s2-activation2/`). Both retries (13:37:34 and 13:42:01 PST = 4:37 and 4:42 PM ET)
+  fail on the phone before any request, verbatim:
+  `Setup [purplebuddy] BEGIN ActivationCreateSessionRequest`
+  `mobileactivationd MA: -[MobileActivationDaemon createTunnel1SessionInfoWithCompletionBlock:]: Session creation requested by Setup`
+  `mobileactivationd (CryptoTokenKit) SEPClientObject: createKey`
+  `kernel (AppleSEPCredentialManager) AppleCredentialManager: handleSEPMessage: SEP returned error, request = 4, info = -3, length = 8.`
+  `kernel AppleCredentialManager: sendSEPCommand: SEP cmd(36)~11 on CS[0] (perm=0x0000000000000000 SUID=501) took 0(0) ms -> ioErr=0x0 acmErr=-3.`
+  `kernel AppleCredentialManager: sendSEPCommand: returning, err = -536870199` (0xE00002C9)
+  `mobileactivationd LAContext failed to initialize: ... "ACMContextCreate failed: -536870199"`
+  `Setup (MobileActivation) Error ... Code=-1 "Failed to copy ingest data." ... SourceLine=852`
+  `Setup [purplebuddy] Activation: Failed to create session url request` -> `BuddyActivationFailureController`
+- In the same attempt, before the key step: `libMobileGestalt No IMEI in CT mobile equipment info dictionary` (the
+  equipment-info query at 13:42:01.695 still came back empty although CommCenter published the IMEI at 13:35:07; to check).
+- Reading: the "internet connection" text is Setup's generic failure screen. Activation needs a SEP-backed key
+  (access control `dku;ock;odel;osgn;oa`) from the SEP's Apple Credential Manager, and on our boot (no-passcode keybag,
+  lock state 3) the ACM refuses command 36 with acmErr -3. The same "Failed to copy ingest data" was logged at 10:5x AM
+  before the modem (progress log), then put down to the missing IMEI.
+- Next (each only with the owner's OK): (1) check the earlier boots' logs for the same ACM `-536870199`, to confirm it
+  predates the modem stage; (2) check why MobileGestalt still reads no IMEI from CommCenter; (3) research the ACM state
+  that activation's key creation needs.
