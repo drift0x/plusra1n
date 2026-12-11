@@ -26,6 +26,21 @@ Actuator device. The patch redirects jump-table entry 104 onto a shared actuator
   - iOS 16.7.16 (20H392): byte table @ 0x499250, base 0x2fdbe0; word @ 0x4992b8 0x7f7f7f7f → 0x7f7f7f00
     (entry 104: throw 0x7f → shared actuator case 0x00 / 0x2fdbe0; enum 106 also throws in this build)
 
+telephony-modem-vendor (2026-12-11, docs/ios17-logs/78-baseband-plan.md M6): CommCenter loads its modem driver
+library from TelephonyRadiosGetRadioVendor() (libTelephonyUtilDynamic, in the iOS 17 shared cache). That value comes
+from a product table keyed on MobileGestalt HWModelStr; 21H461's table has no N66/N71 (iPhone 6s / 6s Plus), so the
+"no match" path stores product 0, radio 0, vendor 0 and CommCenter loads no driver (kNoBaseband; no IMEI, no
+activation). Every Mav13-family model in the table (J72 iPad 6, J128, J99) is radio 1, vendor 1; J72 is product 57.
+The patch makes ONLY that no-match path store the iPad 6 modem profile (product 57, radio 1, vendor 1) instead of zeros.
+ProductType, serial and IMEI are untouched.
+
+  - iOS 17.7.11 (21H461): dyld_shared_cache_arm64.07 (code mapping VA 0x1948b4000 = file offset 0), path
+    0x1961187ac..0x1961187c8: 5 words at file 0x18647b0..0x18647c0 (adrp x9 at 0x18647ac and the tail kept). The
+    cache file is not code-signed by codesign: its embedded SHA-256 CodeDirectory (16 KiB pages) gets the one changed
+    page hash rewritten, every page is re-verified, and the new cdhash goes into the storage-boot trust cache (the
+    original is trusted by cdhash in the system cryptex trust cache; the main cache lists .07 only by its unchanged
+    header UUID).
+
 The patched binary is re-signed ad hoc on the Mac with Apple's own codesign, matching the original signature shape
 (identifier, original entitlements if any, 4 KB code pages, adhoc flag). Install keeps the original beside it
 (<file>.plusra1n-orig) and `restore` puts it back.
@@ -97,8 +112,23 @@ PATCHES_BY_BUILD = {
                       (0x59780, 0x54000721, NOP)],   # b.ne 0x100059864    (Placement != 1)
             'restart': 'backboardd',
         },
+        'telephony-modem-vendor': {
+            'kind': 'dyld-cache',
+            'source': 'cryptex-system',
+            'path': 'System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07',
+            'original_sha256': 'f76a51ec092995f08e167c773adec916a09aa91ee879fa387e7bfe96dc2d0f5a',
+            # no-match path of the radio product table (0x1961187ac): product/radio/vendor 0 -> 57 / 1 / 1
+            'edits': [(0x18647b0, 0xb906293f, 0x5280072a),    # str wzr,[x9,#0x628] -> mov w10,#57
+                      (0x18647b4, 0xf02f4ea9, 0xb906292a),    # adrp x9 (dup)       -> str w10,[x9,#0x628]
+                      (0x18647b8, 0xb9062d3f, 0x5280002a),    # str wzr,[x9,#0x62c] -> mov w10,#1
+                      (0x18647bc, 0xf02f4ea9, 0xb9062d2a),    # adrp x9 (dup)       -> str w10,[x9,#0x62c]
+                      (0x18647c0, 0xb906313f, 0xb906312a)],   # str wzr,[x9,#0x630] -> str w10,[x9,#0x630]
+        },
     },
 }
+# install17 commands per patch (the message shown when an install or restore did not finish).
+COMMANDS = {'backboardd-proximity': ('install17 prox', 'install17 prox-restore'),
+            'telephony-modem-vendor': ('install17 modem-vendor', 'install17 modem-vendor-restore')}
 
 # Back-compat for tests/imports that still read PATCHES (always the 20B82 pins).
 PATCHES = PATCHES_BY_BUILD['20B82']
@@ -134,7 +164,23 @@ def folder(project: Project) -> Path:
 
 
 def original_from_media(project: Project, spec: dict, destination: Path):
-    """Copy the original file out of the install image (root.dmg), mounted read-only on the Mac."""
+    """Copy the original file out of the install image (root.dmg, mounted read-only on the Mac), or for a file of the
+    iOS 17 OS cryptex (spec 'source' cryptex-system) out of cryptex-system.tar.gz."""
+    if spec.get('source') == 'cryptex-system':
+        import tarfile
+        from .install_media17 import media_folder17
+        archive = media_folder17(project) / 'cryptex-system.tar.gz'
+        require(archive.is_file(), 'The iOS 17 cryptex archive is missing (prepare-install17).')
+        with tarfile.open(archive) as tar:
+            member = tar.getmember(spec['path'])
+            require(member.isfile(), f"{spec['path']} is not a file in the cryptex archive.")
+            with tar.extractfile(member) as stream, open(destination, 'wb') as out:
+                while True:
+                    block = stream.read(1 << 20)
+                    if not block:
+                        break
+                    out.write(block)
+        return
     from .install_media import media_folder
     image = media_folder(project) / 'root.dmg'
     require(image.is_file(), 'The install image root.dmg is missing (prepare-install).')
@@ -150,8 +196,56 @@ def original_from_media(project: Project, spec: dict, destination: Path):
         subprocess.run(['hdiutil', 'detach', mount, '-quiet'], timeout=120)
 
 
+CS_CODEDIRECTORY, CS_SUPERBLOB = 0xfade0c02, 0xfade0cc0
+
+
+def cache_codedirectory(data: bytes) -> tuple:
+    """(offset of the CodeDirectory in `data`, its length, hash offset, page shift, code pages, code limit) of a dyld
+    shared cache file's embedded signature: exactly one SHA-256 CodeDirectory is accepted."""
+    require(data[:7] == b'dyld_v1', 'Not a dyld shared cache file.')
+    cs_off, cs_size = struct.unpack_from('<QQ', data, 0x28)
+    require(0 < cs_off and cs_off + cs_size <= len(data), 'The cache code signature is outside the file.')
+    magic, _, count = struct.unpack_from('>III', data, cs_off)
+    require(magic == CS_SUPERBLOB, 'The cache code signature is not a SuperBlob.')
+    directories = []
+    for i in range(count):
+        _, off = struct.unpack_from('>II', data, cs_off + 12 + 8 * i)
+        if struct.unpack_from('>I', data, cs_off + off)[0] == CS_CODEDIRECTORY:
+            directories.append(cs_off + off)
+    require(len(directories) == 1, f'Expected one CodeDirectory in the cache signature, found {len(directories)}.')
+    cd = directories[0]
+    (_, length, _, _, hash_off, _, _, n_code, code_limit, hash_size, hash_type, _, page_shift) = \
+        struct.unpack_from('>IIIIIIIIIBBBB', data, cd)
+    require(hash_type == 2 and hash_size == 32 and page_shift in (12, 14), 'Unsupported cache CodeDirectory format.')
+    require(code_limit == cs_off and n_code == -(-code_limit // (1 << page_shift)), 'Unexpected cache code coverage.')
+    return cd, length, cd + hash_off, page_shift, n_code, code_limit
+
+
+def rehash_cache(original: bytes, patched: bytes, edits) -> tuple:
+    """Write the new SHA-256 page hashes for the pages the edits changed into the cache's own CodeDirectory, then
+    verify every page. Returns (bytes, cdhash). Refuses if any page outside the edited ones differs."""
+    cd, length, hashes, shift, pages, limit = cache_codedirectory(patched)
+    require(cache_codedirectory(original)[:5] == (cd, length, hashes, shift, pages), 'The signature layout moved.')
+    out = bytearray(patched)
+    edited = {offset >> shift for offset, _, _ in edits}
+    require(all(offset + 4 <= limit for offset, _, _ in edits), 'An edit is outside the signed code.')
+    for page in range(pages):
+        chunk = bytes(out[page << shift:min((page + 1) << shift, limit)])
+        digest = hashlib.sha256(chunk).digest()
+        stored = bytes(out[hashes + 32 * page:hashes + 32 * (page + 1)])
+        if digest != stored:
+            require(page in edited, f'Cache page {page} differs but holds no edit; refusing.')
+            out[hashes + 32 * page:hashes + 32 * (page + 1)] = digest
+    for page in range(pages):     # every page hash now matches its page
+        chunk = bytes(out[page << shift:min((page + 1) << shift, limit)])
+        require(hashlib.sha256(chunk).digest() == bytes(out[hashes + 32 * page:hashes + 32 * (page + 1)]),
+                f'Cache page {page} still does not match its hash.')
+    return bytes(out), hashlib.sha256(bytes(out[cd:cd + length])).hexdigest()[:40]
+
+
 def build(project: Project, name: str) -> dict:
-    """Phone-free: original from the install image → patched → re-signed. Returns the receipt."""
+    """Phone-free: original from the install image → patched → re-signed (a dyld cache file: its own CodeDirectory
+    re-hashed). Returns the receipt."""
     build_id = project.profile['target']['build']
     version = project.profile['target']['version']
     spec = {**patch_spec(project, name), 'build_label': f'{version} / {build_id}'}
@@ -161,6 +255,19 @@ def build(project: Project, name: str) -> dict:
         original_from_media(project, spec, original)
     data = original.read_bytes()
     patched = patch_bytes(data, spec)
+    if spec.get('kind') == 'dyld-cache':
+        signed, cdhash = rehash_cache(data, patched, spec['edits'])
+        changed = sum(1 for a, b in zip(data, signed) if a != b)
+        require(changed <= 4 * len(spec['edits']) + 32 * len({o >> 14 for o, _, _ in spec['edits']}),
+                'The cache patch changed more than the listed words and their page hashes.')
+        out = work / f'{name}.patched'
+        out.write_bytes(signed)
+        receipt = {'name': name, 'path': spec['path'], 'build': build_id, 'original_sha256': spec['original_sha256'],
+                   'patched_sha256': hashlib.sha256(signed).hexdigest(), 'edits': [hex(o) for o, _, _ in spec['edits']],
+                   'cdhash': cdhash}
+        say(f"{name}: patched for {version}/{build_id} ({receipt['patched_sha256'][:16]}…, cdhash {cdhash[:12]}…), "
+            f"original {spec['original_sha256'][:16]}…", 'success')
+        return receipt
     with tempfile.TemporaryDirectory(dir=work) as temp:
         unsigned, ents = Path(temp) / 'binary', Path(temp) / 'entitlements.plist'
         unsigned.write_bytes(patched)
@@ -210,7 +317,8 @@ def installed_cdhashes(project) -> dict:
     out = {}
     for name in sorted({n for table in PATCHES_BY_BUILD.values() for n in table}):
         record = stages.get(f'system-patch-{name}') or {}
-        unfinished = {'installing': 'install17 prox', 'restoring': 'install17 prox-restore'}.get(record.get('state'))
+        install_cmd, restore_cmd = COMMANDS.get(name, ('install17 prox', 'install17 prox-restore'))
+        unfinished = {'installing': install_cmd, 'restoring': restore_cmd}.get(record.get('state'))
         require(unfinished is None,
                 f'system-patch-{name}: an earlier `{unfinished}` did not finish, so the file on disk1s8 is unknown. Run '
                 f'`{unfinished}` again from the iOS 16 SSH ramdisk (it re-checks the file by sha256) before building or '

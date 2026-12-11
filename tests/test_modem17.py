@@ -227,3 +227,79 @@ class ModemFindingsTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def fake_cache(pages=3, shift=14):
+    """A minimal dyld cache file: header 'dyld_v1', code pages, then a SuperBlob with one SHA-256 CodeDirectory."""
+    import hashlib
+    import struct
+    size = pages << shift
+    code = bytearray(size)
+    code[:16] = b'dyld_v1   arm64\0'
+    for i in range(16, size, 4):
+        struct.pack_into('<I', code, i, (i * 2654435761) & 0xffffffff)
+    hash_off = 0x58
+    cd_len = hash_off + 32 * pages
+    struct.pack_into('<QQ', code, 0x28, size, 12 + 8 + cd_len)            # code signature offset, size
+    def cd_bytes(data):
+        cd = bytearray(cd_len)
+        struct.pack_into('>IIIIIIIIIBBBB', cd, 0, 0xfade0c02, cd_len, 0x20400, 0, hash_off, 0x50, 0, pages, size,
+                         32, 2, 0, shift)
+        for p in range(pages):
+            cd[hash_off + 32 * p:hash_off + 32 * (p + 1)] = hashlib.sha256(bytes(data[p << shift:(p + 1) << shift])).digest()
+        return bytes(cd)
+    sb = struct.pack('>III', 0xfade0cc0, 12 + 8 + cd_len, 1) + struct.pack('>II', 0, 20)
+    return bytes(code) + sb + cd_bytes(code)
+
+
+class CachePatchTests(unittest.TestCase):
+    def test_rehash_updates_only_the_edited_page(self):
+        import hashlib
+        import struct
+        from plusra1n.system_patches import cache_codedirectory, rehash_cache
+        data = fake_cache()
+        offset = (1 << 14) + 0x40                                # in page 1
+        old = struct.unpack_from('<I', data, offset)[0]
+        patched = bytearray(data)
+        struct.pack_into('<I', patched, offset, 0x5280072a)
+        out, cdhash = rehash_cache(data, bytes(patched), [(offset, old, 0x5280072a)])
+        cd, length, hashes, shift, pages, limit = cache_codedirectory(out)
+        for page in range(pages):
+            self.assertEqual(hashlib.sha256(out[page << shift:(page + 1) << shift]).digest(),
+                             out[hashes + 32 * page:hashes + 32 * (page + 1)])
+        self.assertEqual(sum(1 for a, b in zip(data, out) if a != b),
+                         sum(1 for a, b in zip(data[offset:offset + 4], out[offset:offset + 4]) if a != b) + 32)
+        self.assertEqual(cdhash, hashlib.sha256(out[cd:cd + length]).hexdigest()[:40])
+
+    def test_rehash_refuses_a_change_outside_the_edits(self):
+        import struct
+        from plusra1n.system_patches import rehash_cache
+        data = fake_cache()
+        patched = bytearray(data)
+        struct.pack_into('<I', patched, (1 << 14) + 0x40, 0x5280072a)
+        patched[(2 << 14) + 8] ^= 0xff                           # page 2 changed, no edit there
+        with self.assertRaises(PortError):
+            rehash_cache(data, bytes(patched), [((1 << 14) + 0x40, 0, 0x5280072a)])
+
+    def test_spec_words_are_the_planned_instructions(self):
+        from plusra1n.system_patches import COMMANDS, PATCHES_BY_BUILD
+        spec = PATCHES_BY_BUILD['21H461']['telephony-modem-vendor']
+        self.assertEqual(spec['kind'], 'dyld-cache')
+        self.assertEqual(spec['path'], 'System/Library/Caches/com.apple.dyld/dyld_shared_cache_arm64.07')
+        base = 0x1948b4000
+        self.assertEqual([o + base for o, _, _ in spec['edits']], list(range(0x1961187b0, 0x1961187c4, 4)))
+        # mov w10,#57; str w10,[x9,#0x628]; mov w10,#1; str w10,[x9,#0x62c]; str w10,[x9,#0x630] (clang-assembled)
+        self.assertEqual([n for _, _, n in spec['edits']],
+                         [0x5280072a, 0xb906292a, 0x5280002a, 0xb9062d2a, 0xb906312a])
+        # replaced: the three zero stores and the two duplicate adrp x9 (the first adrp at 0x1961187ac is kept)
+        self.assertEqual([o for _, o, _ in spec['edits']],
+                         [0xb906293f, 0xf02f4ea9, 0xb9062d3f, 0xf02f4ea9, 0xb906313f])
+        self.assertEqual(COMMANDS['telephony-modem-vendor'], ('install17 modem-vendor', 'install17 modem-vendor-restore'))
+
+    def test_install17_and_cli_wiring(self):
+        install17 = (ROOT / 'src/plusra1n/install17.py').read_text()
+        cli = (ROOT / 'src/plusra1n/cli.py').read_text()
+        for step in ("'modem-vendor-build'", "'modem-vendor'", "'modem-vendor-restore'"):
+            self.assertIn(step, install17)
+            self.assertIn(step, cli)
+        self.assertIn("MODEM_VENDOR = 'telephony-modem-vendor'", install17)

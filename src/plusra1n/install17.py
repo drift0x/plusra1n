@@ -413,6 +413,16 @@ def check17(project: Project, ssh, writer: Project):
         require(remote_sha256(ssh, f"{TARGET}/{spec['path']}") == want,
                 f"{spec['path']} on disk1s8 is not the {state} file the records expect.")
         say(f"backboardd: {state} ({spec['path']} matches the record).", 'success')
+    vendor = project.read_state()['stages'].get(f'system-patch-{MODEM_VENDOR}') or {}
+    vspec = PATCHES_BY_BUILD.get(project.profile['target']['build'], {}).get(MODEM_VENDOR)
+    if vspec and vendor:   # 78 M6: the shared-cache file the modem-vendor patch replaces, by sha256 as recorded
+        state = vendor.get('state')
+        require(state in ('installed', 'restored'),
+                f"install17 {'modem-vendor' if state == 'installing' else 'modem-vendor-restore'} did not finish; run it again.")
+        want = vendor['patched_sha256'] if state == 'installed' else vspec['original_sha256']
+        require(remote_sha256(ssh, f"{TARGET}/{vspec['path']}") == want,
+                f"{vspec['path']} on disk1s8 is not the {state} file the records expect.")
+        say(f"Modem-vendor cache patch: {state} ({vspec['path'].rsplit('/', 1)[1]} matches the record).", 'success')
     from .wifi17 import check_wifi17
     check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
     from .keyboard17 import check_keyboard17
@@ -492,6 +502,7 @@ def remove_gpu17(project: Project, ssh, writer: Project):
 
 
 PROX = 'backboardd-proximity'
+MODEM_VENDOR = 'telephony-modem-vendor'   # 78-baseband-plan.md M6: shared-cache patch, iPad 6 modem profile for N66
 
 
 def build_prox17(project: Project) -> dict:
@@ -524,6 +535,12 @@ def run(project: Project, step: str, port=2222):
     if step == 'wifi-build':
         from .wifi17 import build_wifi17
         build_wifi17(project, writer_project(project))
+        return
+    if step == 'modem-vendor-build':
+        from .system_patches import build
+        receipt = build(project, MODEM_VENDOR)
+        say(f"Modem-vendor cache patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash {receipt['cdhash']}.",
+            'success')
         return
     if step == 'keyboard-build':
         from .keyboard17 import build_keyboard17
@@ -561,6 +578,12 @@ def run(project: Project, step: str, port=2222):
         elif step == 'keyboard-remove':
             from .keyboard17 import remove_keyboard17
             remove_keyboard17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step in ('modem-vendor', 'modem-vendor-restore'):
+            from .system_patches import install
+            install(project, ssh, MODEM_VENDOR, restore=step == 'modem-vendor-restore',
+                    verify=lambda: verify_target17(project, writer, ssh), restore_command='install17 modem-vendor-restore',
+                    after=' Rebuild the storage boot (build ios17 --replace) so its trust cache matches; boot ios17 '
+                          'refuses until then.')
         elif step in ('modem-block', 'modem-unblock'):
             from .modem17 import block_modem17
             block_modem17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh),

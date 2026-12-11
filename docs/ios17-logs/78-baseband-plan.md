@@ -279,3 +279,23 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
 - Open: whether dyld or the kernel also checks `.07` against the main cache header's subcache UUID/cdhash list (it did
   not block the iOS 16 patches); to be read before building.
 
+### M6 built on the Mac (2026-12-11 ~1:30-2:00 PM ET; owner OK; nothing on the phone)
+
+- **Last check:** the main cache lists `.07` only by its header UUID (`5d3c810b…`, unchanged by the patch; subcache
+  array entry 6); `.07`'s original cdhash `ca5fbff4…` is in the system cryptex trust cache (`trustcache-system`), so
+  `.07` is trusted by cdhash and the patched one needs its new cdhash in our storage-boot trust cache (added by
+  build ios17 from `system_patches.installed_cdhashes`, as for the backboardd patch).
+- **`system_patches` `telephony-modem-vendor`** (kind `dyld-cache`, source `cryptex-system`, original sha256
+  `f76a51ec…`): 5 words at file 0x18647b0..0x18647c0 (clang-assembled: `5280072a b906292a 5280002a b9062d2a b906312a`,
+  replacing `b906293f f02f4ea9 b9062d3f f02f4ea9 b906313f`). `rehash_cache` rewrites only edited pages' SHA-256 hashes in
+  the one CodeDirectory (refuses any other changed page) and re-verifies all 4619 pages. Build: patched sha256
+  `0a0d6cbb…`, **cdhash `d88e2233…`**; byte diff vs the original = 17 code bytes + 32 hash bytes (page 1561), nothing else;
+  the patched words disassemble to `mov w10,#57; str …0x628; mov w10,#1; str …0x62c; str …0x630`.
+- **install17 `modem-vendor-build` / `modem-vendor` / `modem-vendor-restore`** (system_patches.install: original kept as
+  `dyld_shared_cache_arm64.07.plusra1n-orig`, staged upload checked by sha256, fail-closed state, typed token
+  `PATCH TELEPHONY-MODEM-VENDOR`); `install17 check` verifies the recorded state by sha256. Tests: 1056, only the known
+  STORAGE_TOUCH failure.
+- **Next (each with the owner's OK):** ramdisk DFU, typed `install17 modem-vendor` (one 75 MB file on disk1s8, original
+  kept beside it), check, xid baseline, `build ios17 --replace` (trust cache gains `d88e2233…`), the modem boot, then
+  sep-check (CommCenter should load `libCommCenterMCommandDrivers`) and Setup's activation.
+
