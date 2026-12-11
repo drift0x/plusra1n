@@ -69,9 +69,9 @@ class PinTests(unittest.TestCase):
         with self.assertRaises(PortError):
             storage_boot_args(project)
 
-    def test_profile_pins_600_and_fits(self):
+    def test_profile_pins_912_and_fits(self):
         args = storage_boot_args(Project(ROOT, 'n66ap-20B82'))
-        self.assertEqual(cpu_fixed_mhz(args), 600)
+        self.assertEqual(cpu_fixed_mhz(args), 912)
         self.assertLessEqual(len(args), BOOT_ARGS_MAX)
         self.assertLess(BOOT_ARGS_MAX, 608)
 
