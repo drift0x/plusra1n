@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 import threading
 import time
+import zlib
 from pathlib import Path
 
 from .confirm import confirm_action
@@ -215,6 +216,13 @@ class Phone:
             result = subprocess.run(self.base() + ['cat ' + shlex.quote(remote_path)], stdout=handle,
                                     stderr=subprocess.PIPE, timeout=timeout, env=self.env())
         require(result.returncode == 0, f'Copy from the phone failed ({remote_path}).')
+
+    def read_bytes(self, command: str, timeout=300) -> bytes:
+        """The stdout of a read-only remote command, as bytes; raises on a non-zero ssh status."""
+        result = subprocess.run(self.base() + [PATH + command], stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=timeout, env=self.env())
+        require(result.returncode == 0, f'Reading from the phone failed ({command}).')
+        return result.stdout
 
     def remote_sha256(self, remote_path: str) -> str:
         digest = hashlib.sha256()
@@ -567,6 +575,138 @@ def sep_capture(project: Project, port=2222):
     (folder / 'capture.json').write_text(json.dumps(record, indent=2) + '\n')
     say(f'Capture saved (xART copied twice and matched, sepOS {sep_sha[:12]}…, NVRAM generation {generation}). '
         'Nothing was written to the phone. Next: boot the iOS 17 "storage link" kernel test and run the SEP test.', 'success')
+
+
+# ------------------------------------------------------------------------------------------- xART backup (read-only)
+
+GL_SLOT = 0x9000
+XART_BASELINE = 'xart-baseline.json'  # in sep_dir: {"gl": name, "sha256": …}; the last verified copy (local only)
+
+
+def gl_slot_table(data: bytes) -> list:
+    """The used slots of a gigalocker file, each checked. Layout (same in the 15.8.8, 16.7.16 and 17.7.11 kernels,
+    docs/ios17-logs/76-sep-xart-plan.md): 0x9000-byte slots; type at +1 (1-4), uuid at +2, payload length at +0x12
+    (1..0x8000), CRC32 of the payload at +0x16, revision at +0x1a, payload at +0x22. Raises on any bad slot."""
+    require(len(data) == GL_SIZE, f'The gigalocker copy is {len(data)} bytes, not {GL_SIZE}.')
+    slots, seen = [], set()
+    for index in range(len(data) // GL_SLOT):
+        slot = data[index * GL_SLOT:(index + 1) * GL_SLOT]
+        if not any(slot):
+            continue
+        kind, uuid = slot[1], slot[2:0x12]
+        length = int.from_bytes(slot[0x12:0x16], 'little')
+        require(1 <= kind <= 4 and 1 <= length <= 0x8000, f'Gigalocker slot {index} has an invalid header.')
+        require(zlib.crc32(slot[0x22:0x22 + length]) == int.from_bytes(slot[0x16:0x1a], 'little'),
+                f'Gigalocker slot {index} fails its CRC32.')
+        require((kind, uuid) not in seen, f'Gigalocker slot {index} repeats a record id.')
+        seen.add((kind, uuid))
+        slots.append({'slot': index, 'type': kind, 'uuid': uuid.hex(), 'length': length,
+                      'revision': int.from_bytes(slot[0x1a:0x22], 'little')})
+    require(slots, 'The gigalocker copy holds no records.')
+    return slots
+
+
+def nx_xids(block0: bytes, descriptors: bytes) -> dict:
+    """Container change detector: the xid in APFS block 0 and the newest container superblock in the checkpoint
+    descriptor area (contiguous area only)."""
+    require(len(block0) >= 0x78 and block0[0x20:0x24] == b'NXSB', 'Block 0 is not an APFS container superblock.')
+    size = int.from_bytes(block0[0x24:0x28], 'little')
+    newest = 0
+    for offset in range(0, len(descriptors) - size + 1, size):
+        block = descriptors[offset:offset + size]
+        if block[0x20:0x24] == b'NXSB':
+            newest = max(newest, int.from_bytes(block[0x10:0x18], 'little'))
+    return {'block0_xid': int.from_bytes(block0[0x10:0x18], 'little'), 'newest_checkpoint_xid': newest or None}
+
+
+def container_xids(phone: 'Phone', node='/dev/rdisk0s1'):
+    """Read-only reads of the container's block 0 and checkpoint descriptor area (dd with if= only). None if the node
+    does not hold an APFS container superblock."""
+    block0 = phone.read_bytes(f'dd if={node} bs=4096 count=1 2>/dev/null', 60)
+    if len(block0) < 0x78 or block0[0x20:0x24] != b'NXSB':
+        return None
+    blocks = int.from_bytes(block0[0x68:0x6c], 'little')
+    base = int.from_bytes(block0[0x70:0x78], 'little', signed=True)
+    if blocks & 0x80000000 or not 0 < base < 1 << 32 or not 0 < blocks <= 4096:
+        return nx_xids(block0, b'')
+    return nx_xids(block0, phone.read_bytes(f'dd if={node} bs=4096 skip={base} count={blocks} 2>/dev/null', 120))
+
+
+def xart_readonly_mount(phone: 'Phone'):
+    phone.out('mkdir -p /mnt7; mount_apfs -o ro /dev/disk1s3 /mnt7', 60)
+    lines = [l for l in phone.out('mount', 30).splitlines() if ' on /mnt7 ' in l]
+    if len(lines) != 1 or not lines[0].startswith('/dev/disk1s3 on /mnt7 ') or 'read-only' not in lines[0]:
+        phone.out('umount /mnt7', 30)
+        raise PortError('xART is not mounted read-only from /dev/disk1s3 on /mnt7; unmounted and stopped. ' + ' | '.join(lines))
+
+
+def sep_backup(project: Project, port=2222):
+    """Read-only backup of xART on the iOS 16.1 SSH ramdisk (76-sep-xart-plan.md section 5). xART holds one file, the
+    gigalocker; an APFS volume has no byte image of its own and the container is 15 GB, so the backup is that file, read
+    three times (cat, dd, cat after a read-only remount), every slot CRC-checked, plus metadata, the snapshot list and the
+    container xids before and after. Nothing is written to the phone: only `mount_apfs -o ro`, reads and `umount`."""
+    folder = Path(tempfile.mkdtemp(prefix=f'backup-{stamp()}-', dir=sep_dir(project)))
+    baseline_path = sep_dir(project) / XART_BASELINE
+    baseline = json.loads(baseline_path.read_text()) if baseline_path.is_file() else None
+    with connect(project, port, clear_leftover=False):
+        phone = Phone(project, port)
+        require_ios16_ramdisk(phone)
+        mounted = phone.out('mount', 30)
+        require(not re.search(r'^/dev/disk\d+s\d+ on ', mounted, re.M) and ' on /mnt7 ' not in mounted,
+                'A storage volume (or /mnt7) is already mounted; stopped before mounting anything.\n' + mounted.strip())
+        require('"sep-booted" = No' in phone.out('ioreg -r -c AppleSEPManager -w0 | grep sep-booted', 60),
+                'The SEP is not reported as off (sep-booted = No); stopped before mounting xART.')
+        require(phone.out('/System/Library/Filesystems/apfs.fs/apfs.util -p /dev/disk1s3', 30).split()[:1] == ['xART'],
+                'disk1s3 is not the xART volume; stopped.')
+        nvram, generation = nvram_snapshot(phone)
+        require('oblit-inprogress' not in nvram, 'NVRAM has oblit-inprogress; stopped.')
+        uuid = re.search(r'"IOPlatformUUID" = "([0-9A-F-]{36})"',
+                         phone.out('ioreg -d2 -c IOPlatformExpertDevice -w0 | grep IOPlatformUUID', 30))
+        require(uuid, 'Could not read the IOPlatformUUID (the gigalocker name); stopped.')
+        xids_before = container_xids(phone)
+        reads = {}
+        xart_readonly_mount(phone)
+        try:
+            gls = gl_files(phone)
+            require(len(gls) == 1 and gls[0][0] == GL_SIZE, f'Expected one 6 MiB gigalocker in xART, found {gls}.')
+            name = gls[0][1]
+            require(name == uuid.group(1) + '.gl', f'The gigalocker {name} is not named after this boot\'s IOPlatformUUID.')
+            (folder / 'xart-metadata.txt').write_text(
+                phone.out('ls -laeO@iR /mnt7; echo; stat -x /mnt7/' + shlex.quote(name) + '; echo; snaputil -l /mnt7; '
+                          'echo; df -k /mnt7', 60))
+            phone.pull(f'/mnt7/{name}', folder / 'read1.gl')
+            (folder / 'read2.gl').write_bytes(phone.read_bytes(f'dd if=/mnt7/{shlex.quote(name)} bs=1048576 2>/dev/null'))
+            phone.out('umount /mnt7', 30)
+            xart_readonly_mount(phone)
+            phone.pull(f'/mnt7/{name}', folder / 'read3.gl')
+        finally:
+            phone.out('umount /mnt7', 30)
+        xids_after = container_xids(phone)
+    for index in (1, 2, 3):
+        reads[index] = sha256(folder / f'read{index}.gl')
+    require(len(set(reads.values())) == 1, f'The three reads of the gigalocker differ ({reads}); stopped.')
+    slots = gl_slot_table((folder / 'read1.gl').read_bytes())
+    for index in (2, 3):
+        (folder / f'read{index}.gl').unlink()
+    (folder / 'read1.gl').rename(folder / name)
+    digest = reads[1]
+    record = {'gl': name, 'sha256': digest, 'size': GL_SIZE, 'slots': slots, 'nvram_generation': generation,
+              'container_before': xids_before, 'container_after': xids_after,
+              'baseline': baseline, 'matches_baseline': bool(baseline) and baseline.get('sha256') == digest,
+              'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+    (folder / 'backup.json').write_text(json.dumps(record, indent=2) + '\n')
+    (folder / 'nvram.txt').write_text(nvram)
+    for path in folder.iterdir():
+        path.chmod(0o600)
+    if baseline and not record['matches_baseline']:
+        raise PortError(f'xART changed since the last verified copy ({baseline.get("sha256", "?")[:12]}… → {digest[:12]}…). '
+                        f'Both copies are kept ({folder}); stopped. Nothing approved should have written xART.')
+    if not baseline:
+        baseline_path.write_text(json.dumps({'gl': name, 'sha256': digest, 'source': str(folder)}, indent=2) + '\n')
+    say(f'xART backed up read-only: {name}, sha256 {digest[:12]}…, read three times and matched, {len(slots)} records '
+        f'CRC-checked{", same as the last verified copy" if baseline else ""}. Saved in {folder}. Nothing was written.',
+        'success')
+    return record
 
 
 def sep_run(project: Project, port=2222, watch_seconds=120, load_timeout=180):
