@@ -176,7 +176,7 @@ class KeybagProgramSourceTests(unittest.TestCase):
         self.assertNotIn('/var/run/', marker)                    # the stock dirs_cleaner boot task wipes /var/run
 
 KLOG_GOOD = """
-[ 70.1]: nx_mount:1617: disk1 checkpoint search: largest xid 3461, best xid 3461 @ 57
+[ 70.1]: nx_mount:1617: disk1 checkpoint search: largest xid 3468, best xid 3468 @ 57
 [ 70.2]: nx_mount:1632: disk1 hibernate-lock mount, mount r/o
 [ 80.1]: nx_mount:1617: disk3 checkpoint search: largest xid 2, best xid 2 @ 1
 [ 81.0]: void AppleSEPManager::_notifyOSActiveGated(): SEP/OS is alive
@@ -218,7 +218,7 @@ class SepBootFindingsTests(unittest.TestCase):
         self.assertTrue(any('H6' in a for a in found['alarms']))
         log = KLOG_GOOD + '[ 80.2]: nx_mount:1632: disk3 hibernate-lock mount, mount r/o\n'
         self.assertTrue(any('H6R' in a for a in ios17_tests.sep_boot_findings(log, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms']))
-        log = KLOG_GOOD.replace('largest xid 3461', 'largest xid 3462')
+        log = KLOG_GOOD.replace('largest xid 3468', f'largest xid {ios17_tests.NVME_XID_BASELINE + 1}')
         self.assertTrue(any('baseline' in a for a in ios17_tests.sep_boot_findings(log, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms']))
 
     def test_rw_update_refusal_on_ram_and_foreign_external_device_are_alarms(self):
