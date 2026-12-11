@@ -144,7 +144,9 @@ PROGRAMS = {
     'plusra1n-usb': 'usb-entitlements.plist',
     'plusra1n-persona': 'entitlements.plist',
     'plusra1n-sep': 'entitlements.plist',          # spawns hdik/newfs_apfs/mount_apfs/seputil, which carry their own
-    'plusra1n-keybag': 'entitlements.plist',       # S1: a no-op; S2's keybag entitlements are added with that step
+    # plusra1n-keybag: + com.apple.keystore.device, the one extra right AKS selector 5 (set_system) and the handle-0
+    # save need (k17 user client, 77-sep-storage-plan.md 4.4 F6). It does nothing without plusra1n-keybag=1.
+    'plusra1n-keybag': 'keybag-entitlements.plist',
 }
 # Extra link flags per program (plusra1n-persona reads and writes the persona keybags with CoreFoundation; plusra1n-sep
 # finds the RAM disk and the SEP endpoint through IOKit).

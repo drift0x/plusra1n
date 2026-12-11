@@ -6,7 +6,7 @@
    What it does, each step only after the one before passed:
      0. gates: boot-arg plusra1n-sep=1; a once-per-boot O_EXCL marker; the SEP node and its xART child in the devicetree
         (NOSEP-1 off); nothing mounted on /private/xarts; Preboot not mounted (else init_data_protection loads its own
-        sepOS); AppleSEPManager sep-booted = No; no disk image attached yet; the pinned sepOS and gigalocker copies on
+        sepOS); AppleSEPManager matched and sep-booted = No; no disk image attached yet; the pinned sepOS and gigalocker copies on
         disk1s8 hash right; the host UUID names the gigalocker.
      1. hdik -nomount ram://65536: a 32 MiB RAM disk with no backing file.
      2. the RAM disk is found through IOKit (tools/xart/ramdisk-iokit.h: writable, exactly 32 MiB, under
@@ -18,8 +18,10 @@
      6. /usr/libexec/init_data_protection (seputil, gl_init without create: hands the kernel /private/xarts/<UUID>.gl),
         then /usr/libexec/seputil --load <pinned sepOS>, only if init_data_protection exited 5 with the Preboot-lookup
         failure line and both gigalocker lines (exit 0 would mean it loaded a sepOS itself).
-     7. waits for the SEP's sks endpoint with AppleSEPKeyStore attached, logs the result and leaves a marker in
-        /private/var/db/plusra1n (not /var/run, which the stock dirs_cleaner boot task wipes).
+     7. confirms the SEP is up and leaves a marker in /private/var/db/plusra1n (not /var/run, which the stock
+        dirs_cleaner boot task wipes). S1 (aks-endpoint=0 kept, AKS never talks to the SEP): sep-booted = Yes. S2: the
+        aks-ready.h rule (sep-booted, the AppleKeyStore service, the sep-endpoint,sks nub and AKS's own "negotiated"
+        kernel-log line), up to 30 s.
    Never: a disk number, another seputil option, a second gigalocker-init, an unmount, NVRAM, Effaceable, the real xART
    (disk1s3) or Preboot. Everything it writes is in RAM. Exits 0 always (the boot task has RequireSuccess): a refusal
    only means the boot goes on without the SEP. Progress goes to /dev/console and /private/var/log/plusra1n-sep.log. */
@@ -42,6 +44,7 @@
 
 #include "../xart/ramdisk-iokit.h"
 #include "sep-init-rule.h"
+#include "aks-ready.h"
 
 extern char **environ;
 
@@ -65,16 +68,18 @@ extern char **environ;
 #define LOG "/private/var/log/plusra1n-sep.log"
 #define DMESG_COPY "/private/var/log/plusra1n-sep-dmesg.txt"   /* kernel log as plusra1n-sep starts (H6 line) */
 #define MSGBUF_BYTES 1048576
+#define HANG_SPINDUMP "/private/var/log/plusra1n-sep-hang.spindump"
 /* Markers live in /private/var/db/plusra1n, not /var/run: the stock dirs_cleaner boot task (after usermanagerd) wipes
    /var/run (seputil verifier). Both are diagnostics plus the once-per-boot guard; plusra1n-keybag gates on the live SEP. */
 #define MARKS "/private/var/db/plusra1n"
 #define ONCE MARKS "/plusra1n-sep.once"     /* O_EXCL marker: this sequence runs at most once per boot */
-#define SEP_UP MARKS "/plusra1n-sep.up"     /* written once AppleSEPKeyStore is attached to sep-endpoint,sks */
+#define SEP_UP MARKS "/plusra1n-sep.up"     /* "sep" (S1: sep-booted) or "sks" (S2: aks-ready.h passed) */
 #define RAM_SECTORS 65536
 #define RAM_BYTES (RAM_SECTORS * 512LL)
 #define GL_SIZE (6 * 1024 * 1024)
 #define UF_COMPRESSED_FLAG 0x20
 #define GATE_ARG "plusra1n-sep=1"
+#define AKS_FAST_FAIL "aks-endpoint=0"
 
 static int log_fd = -1;
 
@@ -91,6 +96,22 @@ static void say(const char *fmt, ...)
     int fd = open("/dev/console", O_WRONLY | O_NOCTTY);
     if (fd >= 0) { write(fd, "plusra1n-sep: ", 14); write(fd, line, (size_t)n); close(fd); }
     if (log_fd >= 0) { write(log_fd, line, (size_t)n); fsync(log_fd); }
+}
+
+static int run(const char *path, char *const argv[], int seconds);
+
+/* A step hit its time limit: keep a stackshot (RAM /private/var/log) of where everything waits, once per boot. This is the
+   hang skeptic's stop rule (77-sep-storage-plan.md 4.3): on S2 a gated AKS call could block the very RAM-xART step that
+   would start the SEP. spindump has its own 60 s limit and is never waited on longer. */
+static void hang_evidence(const char *what)
+{
+    static int taken;
+    if (taken++) return;
+    say("HANG: %s hit its time limit; stackshot to " HANG_SPINDUMP, what);
+    char *argv[] = {"spindump", "-noIPC", "-notarget", "1", "100", "-stackshotsOnly", "-noProcessingWhileSampling",
+                    "-noSymbolicate", "-noBulkSymbolication", "-noText", "-o", HANG_SPINDUMP, NULL};
+    int rc = run("/usr/sbin/spindump", argv, 60);
+    say("stackshot exit %d", rc);
 }
 
 /* Run a program, its output appended to the log, waiting at most `seconds`. Returns its exit status, -1 if it could not
@@ -116,6 +137,7 @@ static int run(const char *path, char *const argv[], int seconds)
         usleep(100000);
     }
     say("%s still running after %d s; left running, not killed", path, seconds);
+    if (strcmp(path, "/usr/sbin/spindump")) hang_evidence(path);
     return -2;
 }
 
@@ -142,7 +164,7 @@ static int run_capture(const char *path, char *const argv[], int seconds, const 
             if (done < 0 && errno != EINTR) { status = -1; break; }
             usleep(100000);
         }
-        if (status == -2) say("%s still running after %d s; left running, not killed", path, seconds);
+        if (status == -2) { say("%s still running after %d s; left running, not killed", path, seconds); hang_evidence(path); }
     }
     ssize_t n = pread(fd, out, size - 1, 0);
     out[n > 0 ? n : 0] = 0;
@@ -208,13 +230,23 @@ static int sep_endpoint_present(const char *name)
     return 1;
 }
 
-/* AppleSEPKeyStore attached under the sks endpoint nub (the nub alone appears before AKS has negotiated; seputil
-   verifier). 1 when an AppleSEPKeyStore service exists in the registry. */
-static int keystore_attached(void)
+/* The key-store driver's service (kext com.apple.driver.AppleSEPKeyStore, IOClass AppleKeyStore on IOResources;
+   aks-ready.h). */
+static int keystore_service(void)
 {
-    io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSEPKeyStore"));
+    io_service_t s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(AKS_SERVICE_CLASS));
     if (s == MACH_PORT_NULL) return 0;
     IOObjectRelease(s);
+    return 1;
+}
+
+/* AppleSEPManager matched at all. AKS's is_sep_booted and seputil both wait for it with no (AKS) or a 60 s (seputil)
+   limit, and sep_booted() below reads "absent" as "not booted", so this is checked on its own first. */
+static int sep_manager_matched(void)
+{
+    io_service_t m = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSEPManager"));
+    if (m == MACH_PORT_NULL) return 0;
+    IOObjectRelease(m);
     return 1;
 }
 
@@ -254,19 +286,38 @@ extern int proc_kmsgbuf(void *buffer, uint32_t buffersize);   /* libSystem, not 
    (about 1 s after mount-phase-1 mounted disk1 and logged "disk1 hibernate-lock mount, mount r/o"), then make the kernel
    buffer larger so later lines stop pushing early ones out. Read-only on storage; RAM only. S1 2026-12-11: the second
    boot's sep-check log started at +42 s and had lost the H6 line. */
+static char kmsg[MSGBUF_BYTES + 1];
+
+/* The kernel log as one C string (NUL bytes dropped). Returns its length, or -1. */
+static int read_kernel_log(void)
+{
+    int got = proc_kmsgbuf(kmsg, MSGBUF_BYTES);
+    if (got <= 0) { kmsg[0] = 0; return -1; }
+    if (got > MSGBUF_BYTES) got = MSGBUF_BYTES;
+    int n = 0;
+    for (int i = 0; i < got; i++) if (kmsg[i]) kmsg[n++] = kmsg[i];
+    kmsg[n] = 0;
+    return n;
+}
+
 static void keep_kernel_log(void)
 {
-    static char buffer[MSGBUF_BYTES];
-    int got = proc_kmsgbuf(buffer, sizeof buffer);
+    int got = read_kernel_log();
     int fd = open(DMESG_COPY, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
     if (fd >= 0 && got > 0) {
-        for (int i = 0; i < got; i++) if (buffer[i]) write(fd, &buffer[i], 1);
+        write(fd, kmsg, (size_t)got);
         fsync(fd);
     }
     if (fd >= 0) close(fd);
     int size = MSGBUF_BYTES;
     int rc = sysctlbyname("kern.msgbuf", NULL, NULL, &size, sizeof size);
     say("kernel log kept: %d bytes in " DMESG_COPY "; kern.msgbuf %d -> %s", got, size, rc == 0 ? "set" : "unchanged");
+}
+
+static void mark_up(const char *what)
+{
+    int up = open(SEP_UP, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
+    if (up >= 0) { write(up, what, strlen(what)); fsync(up); close(up); }
 }
 
 static int stop(const char *why)
@@ -300,6 +351,7 @@ int main(void)
        would be a second load (seputil-order lane, gate a). */
     int preboot = mount_on(PREBOOT, NULL);
     if (preboot != 0) return stop(preboot < 0 ? "cannot list mounts" : "Preboot is mounted; init_data_protection would load its own sepOS");
+    if (!sep_manager_matched()) return stop("AppleSEPManager is not matched; AKS and seputil would wait for it");
     if (sep_booted()) return stop("AppleSEPManager already reports sep-booted = Yes; the SEP is up, not starting it again");
     int images = hdix_media_count();
     if (images != 0) return stop(images < 0 ? "cannot list IOMedia" : "a disk image is already attached");
@@ -315,7 +367,7 @@ int main(void)
     if (sha256_file(GL_SOURCE, hex, &size) != 0 || strcmp(hex, PLUSRA1N_GL_SHA256) != 0 || size != GL_SIZE)
         return stop("the gigalocker copy on disk1s8 is missing or does not hash to the pinned value");
     say("gates passed: boot-arg, once-marker, SEP node + xART child, /private/xarts free, Preboot unmounted, "
-        "sep-booted No, no disk image, UUID %s, sepOS and gigalocker hashes", text);
+        "AppleSEPManager matched, sep-booted No, no disk image, UUID %s, sepOS and gigalocker hashes", text);
 
     /* 1. RAM disk. */
     char ram_url[32];
@@ -408,17 +460,34 @@ int main(void)
     say("seputil --load exit %d", rc);
     if (rc != 0) return stop("seputil --load did not succeed");
 
-    /* 7. The SEP is up when AppleSEPKeyStore's endpoint exists. Leave a marker so plusra1n-keybag (a later boot task)
-       can confirm the SEP without re-deriving it; the endpoint itself stays the source of truth. */
-    for (int tenth = 0; tenth < 300; tenth++) {
-        if (sep_endpoint_present("sep-endpoint,sks") && keystore_attached()) {
-            int up = open(SEP_UP, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0600);
-            if (up >= 0) { write(up, "sks\n", 4); fsync(up); close(up); }
-            say("SEP UP: sep-endpoint,sks with AppleSEPKeyStore %.1f s after the load (marker " SEP_UP ")", tenth / 10.0);
+    /* 7. Confirm the SEP is up and leave a marker (diagnostics; plusra1n-keybag re-checks the live state itself). */
+    if (boot_arg_present(AKS_FAST_FAIL)) {
+        /* S1: aks-endpoint=0 makes AKS treat the SEP as not booted, so it never negotiates (boot 3: "SEP is not booted.
+           AKS request is not processed"); sep-booted is the whole answer here. */
+        for (int tenth = 0; tenth < 100; tenth++) {
+            if (sep_booted()) {
+                mark_up("sep\n");
+                say("SEP UP (S1): sep-booted = Yes %.1f s after the load; " AKS_FAST_FAIL " keeps AKS off the SEP (marker "
+                    SEP_UP ")", tenth / 10.0);
+                return 0;
+            }
+            usleep(100000);
+        }
+        say("sep-booted did not become Yes within 10 s of the load");
+        return 0;
+    }
+    const char *aks_why = "not checked";
+    for (int half = 0; half < 60; half++) {
+        read_kernel_log();
+        aks_why = aks_ready_refusal(sep_booted(), keystore_service(), sep_endpoint_present(SKS_NUB), kmsg);
+        if (!aks_why) {
+            mark_up("sks\n");
+            say("SEP UP: sep-booted, " AKS_SERVICE_CLASS ", " SKS_NUB " and AKS negotiated, %.1f s after the load (marker "
+                SEP_UP ")", half / 2.0);
             return 0;
         }
-        usleep(100000);
+        usleep(500000);
     }
-    say("sep-endpoint,sks with AppleSEPKeyStore did not appear within 30 s of the load");
+    say("AKS not ready within 30 s of the load: %s", aks_why);
     return 0;
 }

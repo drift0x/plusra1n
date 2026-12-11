@@ -102,8 +102,11 @@ class AppendCompatibleTests(unittest.TestCase):
         # The SEP-less boot hides /arm-io/sep from MobileGestalt (HasSEP) with one same-length node rename.
         self.assertEqual([(p['id'], p['node'], p['old'], p['new']) for p in spec['patches'] if p['kind'] == 'rename-node'],
                          [('NOSEP-1_hide_sep_from_mobilegestalt', '/device-tree/arm-io/sep', 'sep', 'nsp')])
-        # NOSLEEP-1 adds /defaults sleep-disabled (tests/test_nosleep_17.py); it is the only add-property entry.
-        self.assertEqual([p['id'] for p in spec['patches'] if p['kind'] == 'add-property'], ['NOSLEEP-1_defaults_sleep_disabled'])
+        # NOSLEEP-1 adds /defaults sleep-disabled (tests/test_nosleep_17.py) on every boot; NOEFF-1 adds /defaults
+        # no-effaceable-storage on the S2 keybag stage only (tests/test_sep_storage17.py). No other add-property entry.
+        self.assertEqual([(p['id'], p.get('sep_stages')) for p in spec['patches'] if p['kind'] == 'add-property'],
+                         [('NOSLEEP-1_defaults_sleep_disabled', None),
+                          ('NOEFF-1_defaults_no_effaceable_storage', ['keybag'])])
         # Every other iOS 17 entry is a PMU P1 hold: a same-length rename that only goes with an ios17-kernel --pmu kernel.
         # Touch Chestnut mitigation (a): the only replace-bytes entry, only with a powered touch kernel (requires_touch_power;
         # tests/test_touch_chestnut_17.py).

@@ -1500,7 +1500,15 @@ UF_COMPRESSED = 0x20
 RAM_ALARMS = (r'System Policy: .*deny.*(?:/mnt7|/private/xarts|/dev/r?disk|mount|seputil)|\[effaceable:|D-key effaceable|'
               r'Initialize effacable d_key|wipe effaceable|effacement notification|FATAL KEYBAG|REBOOTING INTO RECOVERY|'
               r'EFFACEABLE ROLL|storeBlastableBytes|effaceBlastableBytes|mobile_obliterator|hibernate-lock.*r/o|'
-              r'AppleSEPManagerARM\.cpp:(?:3600|3607|3622|3786)|commitEpochs|bncn_generate|Failed to initialize Gigalocker')
+              r'AppleSEPManagerARM\.cpp:(?:3600|3607|3622|3786)|commitEpochs|bncn_generate|Failed to initialize Gigalocker|'
+              # S2 (77-sep-storage-plan.md 4.4, keybag skeptic): usermanagerd's own recovery path (NVRAM usermanagerd=...,
+              # auto-boot=false, reboot), its volume-crypto panics, and any other Effaceable/BAG1/passcode activity.
+              r'UMD:FATAL OTI LOAD ERROR|UMD:REBOOTING INTO RECOVERY MODE|FATAL:Entering RECOVERYMODE|CALLING PANIC|'
+              r'MigrateMediaKey Faled|storeWipeIDInfo|loadBlastableBytes|Can\'t find EffaceableStorage kext|'
+              r'changeSystemSecret')
+# MobileKeyBag prints this before its no-effaceable-storage gate, so it is expected on a keybag boot whose live /defaults
+# carries the property (keybag lane F5) and an alarm on any other boot.
+EFFACEABLE_ROLL_SAFE = 'Saving SystemBag with EFFACEABLE ROLL'
 # The only proof that the kernel opened the RAM gigalocker (plan 76 section 1; iOS 16: "apfs_rawdev_create:637: disk1s3
 # Enable bypass mode on inode 16 on xART@disk1 as 2.0").
 XART_BYPASS = r'apfs_rawdev_create:\d+: (disk\d+s\d+) Enable bypass mode on inode (\d+) on (\S+)@(disk\d+)'
@@ -1860,7 +1868,8 @@ def status(project: Project):
 # buffer had lost by sep-check time on the second S1 boot (2026-12-11). Read together with the live log.
 SEP_DMESG_COPY = '/private/var/log/plusra1n-sep-dmesg.txt'
 SEP_BOOT_LOGS = ('/private/var/log/plusra1n-sep.log', '/private/var/log/plusra1n-sep-init.txt',
-                 '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log', SEP_DMESG_COPY)
+                 '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log',
+                 '/private/var/log/plusra1n-keybag.result', SEP_DMESG_COPY)
 MKBSTATE = 'mkbstate'                                # tools/ios17-tests/mkbstate (pinned in storage-test-cdhashes.json)
 MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpfs)
 # NVMe container baseline: the newest checkpoint xid after the last owner-approved disk1s8 write; the SEP stages must leave
@@ -1885,9 +1894,10 @@ def ram_volume_from_ioreg(text: str) -> tuple:
     return sorted({n for n in names if 's' not in n[4:]}), sorted({n for n in names if 's' in n[4:]})
 
 
-def sep_boot_findings(kernel_log: str, mounts: str, hdix: str, volume_roles: str) -> dict:
+def sep_boot_findings(kernel_log: str, mounts: str, hdix: str, volume_roles: str, noeff: bool = False) -> dict:
     """The plan-76 section 6 stop rules that can be read after the boot, from the kernel log, the mount table, the
-    disk-image media and the APFS volume roles. Pure (unit-tested on the Mac)."""
+    disk-image media and the APFS volume roles. noeff: the live /defaults carries no-effaceable-storage (S2), which makes
+    MobileKeyBag's "Saving SystemBag with EFFACEABLE ROLL" line expected. Pure (unit-tested on the Mac)."""
     wholes, ram_volumes = ram_volume_from_ioreg(hdix)
     found = {'ram_disks': wholes, 'ram_volumes': ram_volumes, 'alarms': [], 'notes': []}
     xarts = re.findall(r'^(/dev/disk\S+) on /private/xarts \(([^)]*)\)', mounts, re.M)
@@ -1937,6 +1947,8 @@ def sep_boot_findings(kernel_log: str, mounts: str, hdix: str, volume_roles: str
     for line in kernel_log.splitlines():
         # hibernate-lock lines are judged above (expected on NVMe, an alarm only on the RAM disk); format lines are
         # plusra1n-sep's own newfs_apfs on the RAM disk.
+        if noeff and EFFACEABLE_ROLL_SAFE in line and not re.search(RAM_ALARMS, line.replace(EFFACEABLE_ROLL_SAFE, '')):
+            continue
         if re.search(RAM_ALARMS, line) and not re.search(r'newfs|fsck_apfs|hibernate-lock', line):
             found['alarms'].append('kernel: ' + line.strip()[:200])
     found['sep_alive'] = 'SEP/OS is alive' in kernel_log
@@ -1944,6 +1956,55 @@ def sep_boot_findings(kernel_log: str, mounts: str, hdix: str, volume_roles: str
     found['aks_refused'] = len(re.findall(AKS_REFUSED, kernel_log))
     found['panic_lines'] = [l.strip()[:200] for l in kernel_log.splitlines() if re.search(r'panic|REQUIRE', l)][:10]
     return found
+
+
+# NVRAM watch (keybag skeptic): keybagd and usermanagerd write these on their fatal or report paths; AppleSEPManager reads
+# oblit-inprogress. Baseline = the phone's own `nvram -p` (2026-12-09 boot 53 and the 2026-12-10 xART backup, identical):
+# auto-boot true, the two leftovers of the old iOS 16 erase unchanged, none of the others present.
+NVRAM_BASELINE = {'auto-boot': 'true', 'obliteration': 'handle_message: Obliteration Complete%0a',
+                  'oblit-begins': 'OblitType: ObliterateDataPartition. Reason: EACS-Settings'}
+NVRAM_MUST_BE_ABSENT = ('usermanagerd', 'keybagd', 'mkb-reports', 'seshat-count', 'oblit-inprogress')
+NOEFF_LIVE = 'ioreg -p IODeviceTree -n defaults -r -d1 -w0 -l | grep -c no-effaceable-storage'
+KEYBAG_RESULT = '/private/var/log/plusra1n-keybag.result'
+
+
+def nvram_findings(text: str) -> list:
+    """Alarms from `nvram -p` (tab-separated name and value) against NVRAM_BASELINE. Pure."""
+    values = {}
+    for line in text.splitlines():
+        if '\t' in line:
+            name, value = line.split('\t', 1)
+            values[name.strip()] = value.rstrip('\r')
+    if not values:
+        return ['NVRAM could not be read (nvram -p gave nothing): the NVRAM watch cannot be proven']
+    alarms = [f'NVRAM {k} = {values.get(k)!r}, baseline {v!r}' for k, v in NVRAM_BASELINE.items() if values.get(k) != v]
+    alarms += [f'NVRAM {k} is set ({values[k][:80]!r})' for k in NVRAM_MUST_BE_ABSENT if k in values]
+    return alarms
+
+
+def sep_stage_findings(bootargs: str, noeff_count: str, sep_log: str, keybag_log: str) -> list:
+    """Stage-level stop rules (77-sep-storage-plan.md 4.3/4.4). Pure.
+    - The live /defaults carries no-effaceable-storage exactly on the keybag stage (NOEFF-1).
+    - A plusra1n-sep step that hit its time limit (a possible AKS-gate deadlock) is a stop.
+    - plusra1n-keybag's create step with an UNKNOWN outcome (still in the kernel at the watchdog) is a stop."""
+    alarms = []
+    keybag_stage = 'plusra1n-keybag=1' in bootargs.split()
+    try:
+        noeff = int(noeff_count.strip().splitlines()[-1]) > 0
+    except (ValueError, IndexError):
+        noeff = None
+    if noeff is None:
+        alarms.append('the live /defaults could not be read for no-effaceable-storage')
+    elif noeff != keybag_stage:
+        alarms.append(f'live /defaults no-effaceable-storage is {"present" if noeff else "absent"} on a '
+                      f'{"keybag" if keybag_stage else "non-keybag"} boot')
+    for line in sep_log.splitlines():
+        if line.startswith('HANG:') or 'still running after' in line:
+            alarms.append('plusra1n-sep: ' + line.strip()[:200])
+    for line in keybag_log.splitlines():
+        if 'outcome UNKNOWN' in line:
+            alarms.append('plusra1n-keybag: ' + line.strip()[:200])
+    return alarms
 
 
 def mkbstate_binary(project: Project) -> Path:
@@ -1960,7 +2021,8 @@ def sep_check(project: Project, port=2224):
     """After a SEP-stage storage boot (77-sep-storage-plan.md): read-only report of the Secure Enclave, the RAM xART, AKS
     and the lock state, against plan 76's stop rules. Uses the launchd SSH (phone port 2223). Its only writes are the
     kernel-log helper and the mkbstate probe, copied into the RAM /private/var (refused unless /private/var is the
-    tmpfs). Never runs seputil, mount, umount, nvram or anything that writes storage."""
+    tmpfs). Never runs seputil, mount, umount, an NVRAM write or anything that writes storage; NVRAM is only read
+    (`nvram -p`, the NVRAM watch)."""
     report, saved = [], {}
     with connect(project, port, remote_port=LAUNCHD_SSH):
         phone = Phone(project, port)
@@ -1990,6 +2052,8 @@ def sep_check(project: Project, port=2224):
         if 'plusra1n-keybag=1' in bootargs.split():
             report.append('plusra1n-keybag said:')
             report += ['  ' + l[:200] for l in saved['plusra1n-keybag.log'].splitlines() if l.strip()][-25:]
+            report.append('plusra1n-keybag result: ' + ' | '.join(l.strip() for l in
+                                                                  saved['plusra1n-keybag.result'].splitlines() if l.strip()))
         saved['sep-booted'] = phone.out(SEP_POLL, 30)
         report.append('AppleSEPManager: ' + (saved['sep-booted'].strip() or '(no sep-booted property)'))
         hdix = phone.out('ioreg -r -c IOHDIXController -l -w0 | grep -E \'"(BSD Name|Size|Writable)" =\'', 30)
@@ -2004,7 +2068,13 @@ def sep_check(project: Project, port=2224):
         saved['kernel-log'] = kernel_log
         early = saved.get(SEP_DMESG_COPY.rsplit('/', 1)[-1], '')
         early = '' if early.startswith('cat: ') else early               # 'cat: ...: No such file' when it was not kept
-        found = sep_boot_findings(early + '\n' + kernel_log, mounts, hdix, roles)
+        saved['noeff-live'] = phone.out(NOEFF_LIVE, 30)
+        saved['nvram'] = phone.out('nvram -p 2>&1', 30)
+        noeff_live = saved['noeff-live'].strip().splitlines()[-1:] == ['1']
+        found = sep_boot_findings(early + '\n' + kernel_log, mounts, hdix, roles, noeff=noeff_live)
+        found['alarms'] += nvram_findings(saved['nvram'])
+        found['alarms'] += sep_stage_findings(bootargs, saved['noeff-live'], saved['plusra1n-sep.log'],
+                                              saved['plusra1n-keybag.log'])
         probe = mkbstate_binary(project)
         if probe:
             phone.push(probe, f'cat > {MKBSTATE_COPY} && chmod 755 {MKBSTATE_COPY}')

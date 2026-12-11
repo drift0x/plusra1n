@@ -118,6 +118,17 @@
       "safety": "Adds one 4-byte property to /defaults (the node exists and has no sleep-disabled). No driver matches on it; no PMU/PMGR write. It removes the path that makes them (Quiesce/S2RT). A devicetree grown by add_property booted on this phone before (DT1_tristar, 2026-11-29). Before boot complete, sleep is already refused (systemBooting). Halt/shutdown is not affected: still force-reset only."
     },
     {
+      "id": "NOEFF-1_defaults_no_effaceable_storage",
+      "kind": "add-property",
+      "node": "/device-tree/defaults",
+      "property": "no-effaceable-storage",
+      "value": "01000000",
+      "enabled": true,
+      "sep_stages": ["keybag"],
+      "why": "S2 (keybag stage, 77-sep-storage-plan.md 4.3/4.4): with this property AKS takes its built-in 'fake key' branch (the Effaceable object pointer stays NULL, all 13 AKS Effaceable call sites are skipped) and MobileKeyBag's and keybagd's system/user-bag saves skip storeBlastableBytes/effaceBlastableBytes('BAG1'). Without it, the first AKS request with aks-endpoint=0 removed waits forever for AppleEffaceableStorage (held away by H3), and a no-passcode system-bag save would write or erase BAG1, which the iOS 16 Data volume needs. Readers (PROVEN, k17 and 21H461 userland): AKS 0x65ff718, APFS 0x66e35a0, MobileKeyBag MKBDeviceTreeContainsKey 0x7158 (IODeviceTree:/defaults), keybagd 0x100004cbc; all presence-only (any value). The phone's /defaults has no such property (n66ap-20B82 and -20H392 dtb captures).",
+      "safety": "Adds one 4-byte property to /defaults (the node exists and has no such property), only on the keybag stage. No driver matches on it. H3 (AppleEffaceableStorage held) stays: this is a second, independent guard, not a replacement. APFS also reads it: with it ON, APFS takes the media-key source from the on-disk mkey keybag, whose set path writes through an APFS transaction, so H6 must stay on every NVMe container (H6R keeps it). plusra1n-keybag refuses unless the live /defaults carries it."
+    },
+    {
       "id": "TOUCH-CHESTNUT-A_power_ana_options_off",
       "kind": "replace-bytes",
       "node": "/device-tree/arm-io/spi2/multi-touch",

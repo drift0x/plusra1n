@@ -106,7 +106,21 @@ class SepProgramSourceTests(unittest.TestCase):
     def test_spawns_only_the_expected_programs(self):
         spawned = set(re.findall(r'run(?:_capture)?\("(/[^"]+)"', self.code()))
         self.assertEqual(spawned, {'/usr/sbin/hdik', '/sbin/newfs_apfs', '/sbin/mount_apfs',
-                                   '/usr/libexec/init_data_protection', '/usr/libexec/seputil'})
+                                   '/usr/libexec/init_data_protection', '/usr/libexec/seputil', '/usr/sbin/spindump'})
+        # spindump only as hang evidence, once, after a step hit its time limit (never from itself)
+        code = self.code()
+        evidence = code[code.index('static void hang_evidence('):code.index('static int run(const char *path, char '
+                                                                              '*const argv[], int seconds)\n{')]
+        self.assertIn('run("/usr/sbin/spindump"', evidence)
+        self.assertEqual(code.count('run("/usr/sbin/spindump"'), 1)
+        self.assertIn('if (taken++) return;', evidence)
+        self.assertIn('if (strcmp(path, "/usr/sbin/spindump")) hang_evidence(path);', code)
+
+    def test_sep_manager_must_be_matched_before_the_booted_gate(self):
+        code = self.code()
+        main = code[code.index('int main(void)'):]
+        self.assertLess(main.index('if (!sep_manager_matched()) return stop('),
+                        main.index('if (sep_booted()) return stop("AppleSEPManager already'))
 
     def test_seputil_only_loads(self):
         code = self.code()
@@ -165,7 +179,11 @@ class SepCheckEarlyLogTests(unittest.TestCase):
     def test_source_joins_the_copy_before_the_findings(self):
         import inspect
         text = inspect.getsource(ios17_tests.sep_check)
-        self.assertIn("found = sep_boot_findings(early + '\\n' + kernel_log, mounts, hdix, roles)", text)
+        self.assertIn("found = sep_boot_findings(early + '\\n' + kernel_log, mounts, hdix, roles, noeff=noeff_live)",
+                      text)
+        self.assertIn("found['alarms'] += nvram_findings(saved['nvram'])", text)
+        self.assertIn("found['alarms'] += sep_stage_findings(bootargs,", text)
+        self.assertNotRegex(text, r'nvram (?!-p)')                         # NVRAM is only ever read
         self.assertIn("early = '' if early.startswith('cat: ') else early", text)
 
     def test_h6_line_only_in_the_copy_clears_the_alarm(self):
@@ -233,31 +251,91 @@ class SepInitRuleTests(unittest.TestCase):
 
 
 class KeybagProgramSourceTests(unittest.TestCase):
-    """plusra1n-keybag.c: a no-op without its boot-arg, every S2 gate before anything else, and (in this build) no
-    keybag-changing call at all."""
+    """plusra1n-keybag.c: a no-op without its boot-arg; every S2 gate before any AKS call; exactly one keybag-changing
+    call (MKBKeyBagCreateSystem(NULL, "/private/var")) in a watched child; no unlock, passcode, NVRAM or Effaceable."""
     source = (ROOT / 'tools/ios17-boot/plusra1n-keybag.c').read_text()
 
     def code(self):
         return re.sub(r'/\*.*?\*/', '', self.source, flags=re.S)
 
+    def calls(self):
+        return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', self.code())          # calls only: messages may name things
+
+    def body(self, name):
+        code = self.code()
+        start = code.index(name)
+        nxt = re.search(r'\n(?:static |int main)', code[start + 1:])
+        return code[start:start + 1 + nxt.start()] if nxt else code[start:]
+
     def test_without_the_boot_arg_it_writes_nothing(self):
-        main = self.code()[self.code().index('int main(void)'):]
-        gate = main.index('boot_arg_present(GATE_ARG)')
-        self.assertLess(gate, main.index('open(LOG'))
+        main = self.body('int main(int argc')
         self.assertIn('if (!boot_arg_present(GATE_ARG)) return 0;', main)
+        self.assertLess(main.index('boot_arg_present(GATE_ARG)'), main.index('open(LOG'))
 
-    def test_gates_in_order_and_refuses_after_them(self):
-        main = self.code()[self.code().index('int main(void)'):]
-        order = [main.index(k) for k in ('var_is_tmpfs()', 'AKS_FAST_FAIL', 'NOEFF_PROPERTY', '"sep-endpoint,sks"',
-                                         'keystore_attached()', 'SYSTEMBAG')]
+    def test_gates_in_order(self):
+        gates = self.body('static const char *gates(void)')
+        conditions = ('if (getuid() != 0) return', 'strcmp(fs.f_fstypename, "tmpfs")) return',
+                      'if (fs.f_flags & MNT_CPROTECT) return', 'if (boot_arg_present(AKS_FAST_FAIL)) return',
+                      'if (boot_arg_present(SHARED_DATAVOLUME)) return',
+                      'int noeff = dt_property("IODeviceTree:/defaults", NOEFF_PROPERTY);', 'if (noeff == 0) return',
+                      'int eapfs = dt_property("IODeviceTree:/filesystems", "e-apfs");', 'if (eapfs > 0) return',
+                      'if (service_of_class("AppleEffaceableStorage")) return',
+                      'const char *aks = aks_ready_refusal(', 'if (aks) return aks;', 'if (exists(SYSTEMBAG)) return',
+                      'if (exists(SYSTEMBAG_WRITING)) return', 'if (exists(USERBAG)) return', 'return NULL;')
+        for c in conditions:
+            self.assertEqual(gates.count(c), 1, c)
+        order = [gates.index(c) for c in conditions]
         self.assertEqual(order, sorted(order))
-        self.assertTrue(main.rstrip().rstrip('}').rstrip().endswith('return stop("the keybag creation step is not '
-                                                                     'built into this version yet");'))
+        self.assertIn('if (noeff < 0) return', gates)                    # strict: the node must open
+        self.assertIn('if (eapfs < 0) return', gates)
 
-    def test_no_keybag_changing_call_yet(self):
-        code = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', self.code())          # calls only: messages may name things
-        for forbidden in ('MKB', 'aks_', 'dlopen', 'posix_spawn', 'nvram', 'Effaceable', 'unlink(', 'rename('):
-            self.assertNotIn(forbidden, code, forbidden)
+    def test_every_aks_call_is_in_the_child_after_its_own_gates(self):
+        calls = self.calls()
+        child = self.body('static int create_child(void)')
+        for name in ('dlopen(', 'create_system(', 'get_system(', 'lock_state(', 'since_boot(', 'get_lock('):
+            self.assertNotIn(name, calls.replace(re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', child), ''), name)
+        order = [child.index(k) for k in ('gates()', 'dlopen(MKB', 'get_system(0, &handle)', 'AKS_NOT_FOUND',
+                                          'create_system(NULL, VAR)')]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual(child.count('create_system('), 1)
+        self.assertIn('#define VAR "/private/var"', self.source)
+
+    def test_no_unlock_passcode_nvram_or_effaceable_call(self):
+        calls = self.calls()
+        for forbidden in ('Unlock', 'unlock_', 'Passcode', 'passcode', 'CreateSystemUnwrapped', 'bootstrap',
+                          'setupallowlist', 'obliterat', 'nvram', 'IORegistryEntrySetCFProperty', 'Blastable',
+                          'Effaceable', 'keybagd', 'escrow', 'stash', 'rename(', 'fork('):
+            self.assertNotIn(forbidden, calls, forbidden)
+        self.assertEqual(sorted(set(re.findall(r'dlsym\(\w+, "(\w+)"\)', self.code()))),
+                         sorted(['MKBKeyBagCreateSystem', 'MKBGetDeviceLockState', 'MKBDeviceUnlockedSinceBoot',
+                                 'aks_get_system', 'aks_get_lock_state']))
+        self.assertEqual(re.findall(r'unlink\((\w+)\)', calls), ['FSYNC_PROBE'])
+
+    def test_watchdog_respawns_itself_and_never_waits_forever(self):
+        main = self.body('int main(int argc')
+        self.assertIn('posix_spawn(&pid, SELF,', main)
+        self.assertIn(f'#define SELF "{boot17.KEYBAG_PROGRAM}"', self.source)
+        self.assertIn('WNOHANG', main)
+        self.assertIn('#define WATCHDOG_SECONDS 30', self.source)
+        self.assertIn('outcome UNKNOWN', self.source)
+        self.assertLess(main.index('gates()'), main.index('posix_spawn'))
+
+    def test_lock_state_reading(self):
+        child = self.body('static int create_child(void)')
+        self.assertIn('lock < 0 ? "FAILURE', child)                       # a negative MKB value is an error
+        self.assertIn('return rc == 0 && after == 0 && lock == 3 ? 0 : 1;', child)
+
+    def test_records_outside_var_run(self):
+        for name in ('LOG', 'RESULT'):
+            path = re.search(rf'#define {name} VAR "([^"]+)"', self.source).group(1)
+            self.assertTrue(path.startswith('/log/'), name)
+
+    def test_entitlements_add_only_keystore_device(self):
+        import plistlib
+        self.assertEqual(boot17.PROGRAMS['plusra1n-keybag'], 'keybag-entitlements.plist')
+        base = plistlib.loads((ROOT / 'tools/ios17-boot/entitlements.plist').read_bytes())
+        keybag = plistlib.loads((ROOT / 'tools/ios17-boot/keybag-entitlements.plist').read_bytes())
+        self.assertEqual(keybag, {**base, 'com.apple.keystore.device': True})
 
     def test_registered_as_a_boot_program_with_its_switch(self):
         self.assertEqual(boot17.F0_TASKS['keybag'], boot17.KEYBAG_PROGRAM)
@@ -270,6 +348,124 @@ class KeybagProgramSourceTests(unittest.TestCase):
         written = marks + re.search(r'#define SEP_UP MARKS "([^"]+)"', sep).group(1)
         self.assertEqual(written, marker)                        # the marker plusra1n-sep writes is the one read here
         self.assertNotIn('/var/run/', marker)                    # the stock dirs_cleaner boot task wipes /var/run
+
+
+# E1 (plan 76 step 3c, no aks-endpoint=0), verbatim.
+AKS_E1 = """[  890.188323]: AppleSEPKeyStore:3059:0: SEP timeout multiplier = 1
+[  890.297102]: SEP EP 18 enabled
+[  890.383060]: void CoreAnalyticsHub::handleNagTimerExpiry(IOTimerEventSource *)::751:messageClients of 2 available events
+[  890.470733]: AppleSEPKeyStore:6175:0: negotiated to ipc header theirs:v2, ours:v2 -> negotiated:v2
+[  890.596662]: AppleSEPKeyStore:6157:0: re-seeded prng with 97 bytes
+"""
+# S1 boot 3 (aks-endpoint=0 kept), verbatim.
+AKS_S1 = """[   91.234789]: AppleSEPKeyStore:3023:121: SEP is not booted. AKS request is not processed
+[   91.240753]: AppleSEPKeyStore:3129:121: sep_endpoint() failed to initialize
+[   91.246554]: AppleSEPKeyStore:3239:121: no sks endpoint to send to
+[   91.252242]: AppleSEPKeyStore:12195:121: operation failed (sel: 17 ret: e00002d8)
+"""
+
+
+class AksReadyRuleTests(unittest.TestCase):
+    """tools/ios17-boot/aks-ready.h, compiled for the Mac: when plusra1n-sep writes "SEP UP" on S2 and when
+    plusra1n-keybag may make its first AKS call."""
+
+    def verdict(self, booted, service, nub, log):
+        import shutil
+        import subprocess
+        if not shutil.which('clang'):
+            self.skipTest('no clang')
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / 'rule.c'
+            src.write_text('#include <stdio.h>\n#include <stdlib.h>\n#include "aks-ready.h"\n'
+                           'int main(int c, char **v) { static char b[65536]; size_t n = fread(b, 1, sizeof b - 1, stdin);'
+                           ' b[n] = 0; const char *r = aks_ready_refusal(atoi(v[1]), atoi(v[2]), atoi(v[3]), b);'
+                           ' puts(r ? r : "READY"); return 0; }\n')
+            subprocess.run(['clang', '-Wall', '-Werror', '-I', str(ROOT / 'tools/ios17-boot'), '-o',
+                            str(Path(tmp) / 'rule'), str(src)], check=True, capture_output=True)
+            return subprocess.run([str(Path(tmp) / 'rule'), str(booted), str(service), str(nub)], input=log,
+                                  capture_output=True, text=True, check=True).stdout.strip()
+
+    def test_e1_is_ready(self):
+        self.assertEqual(self.verdict(1, 1, 1, AKS_E1), 'READY')
+        self.assertEqual(self.verdict(1, 1, 1, KLOG_GOOD), 'READY')
+
+    def test_s1_boot_3_is_not(self):
+        self.assertIn('negotiation', self.verdict(1, 1, 1, AKS_S1))
+
+    def test_each_missing_part_refuses(self):
+        self.assertIn('sep-booted', self.verdict(0, 1, 1, AKS_E1))
+        self.assertIn('AppleKeyStore service', self.verdict(1, 0, 1, AKS_E1))
+        self.assertIn('sep-endpoint,sks', self.verdict(1, 1, 0, AKS_E1))
+        line = AKS_E1.splitlines()[3]
+        cases = {
+            'version 0': line.replace('negotiated:v2', 'negotiated:v0'),
+            'no result': line.replace(' -> negotiated:v2', ''),
+            'other sender': line.replace('AppleSEPKeyStore:', 'AppleKeyStoreTest:'),
+            'split over two lines': line.replace(' -> ', '\n -> '),
+            'result before the header': '[1]: AppleSEPKeyStore:1:0: -> negotiated:v2 negotiated to ipc header',
+            'empty': '',
+        }
+        for name, log in cases.items():
+            self.assertNotEqual(self.verdict(1, 1, 1, log + '\n'), 'READY', name)
+
+    def test_both_programs_use_the_rule_and_the_real_class(self):
+        for name in ('plusra1n-sep.c', 'plusra1n-keybag.c'):
+            src = (ROOT / 'tools/ios17-boot' / name).read_text()
+            self.assertIn('#include "aks-ready.h"', src, name)
+            self.assertIn('aks_ready_refusal(sep_booted(),', src, name)
+            code = re.sub(r'/\*.*?\*/', '', src, flags=re.S)
+            self.assertNotIn('IOServiceMatching("AppleSEPKeyStore")', code, name)
+        rule = (ROOT / 'tools/ios17-boot/aks-ready.h').read_text()
+        self.assertIn('#define AKS_SERVICE_CLASS "AppleKeyStore"', rule)
+
+    def test_sep_step7_follows_the_stage(self):
+        src = re.sub(r'/\*.*?\*/', '', (ROOT / 'tools/ios17-boot/plusra1n-sep.c').read_text(), flags=re.S)
+        step = src[src.index('if (boot_arg_present(AKS_FAST_FAIL)) {'):]
+        s1, s2 = step.split('const char *aks_why', 1)
+        self.assertIn('sep_booted()', s1)
+        self.assertIn('mark_up("sep\\n")', s1)
+        self.assertNotIn('aks_ready_refusal', s1)
+        self.assertIn('mark_up("sks\\n")', s2)
+        self.assertIn(f'#define AKS_FAST_FAIL "{boot17.AKS_FAST_FAIL_ARG}"', src)
+
+
+class NoEffaceableProfileTests(unittest.TestCase):
+    def test_noeff_is_keybag_only_on_both_boards(self):
+        import json
+        specs = []
+        for board in ('n66ap-21H461', 'n66map-21H461'):
+            spec = json.loads((ROOT / f'profiles/targets/{board}/devicetree-patches.json').read_text())
+            noeff = [p for p in spec['patches'] if p['id'] == boot17.NOEFF_PATCH]
+            self.assertEqual(len(noeff), 1, board)
+            p = noeff[0]
+            self.assertEqual((p['kind'], p['node'], p['property'], p['sep_stages'], p['enabled']),
+                             ('add-property', '/device-tree/defaults', 'no-effaceable-storage', ['keybag'], True))
+            self.assertTrue(bytes.fromhex(p['value']))
+            specs.append(noeff)
+            for stage in (None, 'sep'):
+                ids = [q['id'] for q in swap_patches(spec['patches'], pmu=True, touch_power=True, sep_stage=stage)]
+                self.assertNotIn(boot17.NOEFF_PATCH, ids)
+        self.assertEqual(specs[0], specs[1])
+
+    def test_noeff_applies_to_a_defaults_node(self):
+        import json
+        import struct
+        from plusra1n import devicetree
+        spec = json.loads((ROOT / 'profiles/targets/n66ap-21H461/devicetree-patches.json').read_text())
+        noeff = [p for p in spec['patches'] if p['id'] == boot17.NOEFF_PATCH]
+
+        def node(props, children=()):
+            out = struct.pack('<II', len(props), len(children))
+            for k, v in props:
+                out += k.encode().ljust(32, b'\0') + struct.pack('<I', len(v)) + v + b'\0' * (-len(v) % 4)
+            return out + b''.join(children)
+        blob = node([('name', b'device-tree\0')], [node([('name', b'defaults\0'), ('use-lwvm', b'\0\0\0\0')])])
+        out = devicetree.apply_patches(blob, noeff)
+        props = devicetree.find(devicetree.parse(out), '/device-tree/defaults')['props']
+        self.assertEqual(props['no-effaceable-storage'], bytes.fromhex(noeff[0]['value']))
+        with self.assertRaises(PortError):                         # never twice
+            devicetree.apply_patches(out, noeff)
+
 
 KLOG_GOOD = """
 [ 70.1]: nx_mount:1617: disk1 checkpoint search: largest xid 3468, best xid 3468 @ 57
@@ -332,6 +528,80 @@ class SepBootFindingsTests(unittest.TestCase):
         self.assertTrue(ios17_tests.sep_boot_findings(KLOG_GOOD, mounts, HDIX_GOOD, ROLES_GOOD)['alarms'])
         log = KLOG_GOOD + '[ 90.0]: AppleKeyStore: D-key effaceable locker does not exist\n'
         self.assertTrue(ios17_tests.sep_boot_findings(log, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms'])
+
+
+
+NVRAM_PHONE = ('fm-activation-locked\tNO\nboot-args\t\nauto-boot\ttrue\nfm-spstatus\t\n'
+               'obliteration\thandle_message: Obliteration Complete%0a\nbootdelay\t0\n'
+               'oblit-begins\tOblitType: ObliterateDataPartition. Reason: EACS-Settings\nbacklight-level\t1000\n')
+
+
+class NvramWatchTests(unittest.TestCase):
+    def test_baseline_is_quiet(self):
+        self.assertEqual(ios17_tests.nvram_findings(NVRAM_PHONE), [])
+
+    def test_each_watched_change_alarms(self):
+        cases = {
+            'auto-boot false': NVRAM_PHONE.replace('auto-boot\ttrue', 'auto-boot\tfalse'),
+            'auto-boot gone': NVRAM_PHONE.replace('auto-boot\ttrue\n', ''),
+            'obliteration changed': NVRAM_PHONE.replace('Obliteration Complete', 'Obliteration Started'),
+            'oblit-begins changed': NVRAM_PHONE.replace('EACS-Settings', 'EraseInstall'),
+        }
+        for key in ios17_tests.NVRAM_MUST_BE_ABSENT:
+            cases[key] = NVRAM_PHONE + f'{key}\tsomething\n'
+        for name, text in cases.items():
+            self.assertTrue(ios17_tests.nvram_findings(text), name)
+
+    def test_unreadable_nvram_is_an_alarm(self):
+        self.assertTrue(ios17_tests.nvram_findings(''))
+        self.assertTrue(ios17_tests.nvram_findings('nvram: command not found\n'))
+
+
+class SepStageFindingsTests(unittest.TestCase):
+    S1 = 'rd=disk1s8 -v aks-endpoint=0 plusra1n-sep=1'
+    S2 = 'rd=disk1s8 -v plusra1n-sep=1 plusra1n-keybag=1'
+
+    def test_noeff_follows_the_stage(self):
+        f = ios17_tests.sep_stage_findings
+        self.assertEqual(f(self.S1, '0\n', '', ''), [])
+        self.assertEqual(f(self.S2, '1\n', '', ''), [])
+        self.assertTrue(f(self.S1, '1\n', '', ''))
+        self.assertTrue(f(self.S2, '0\n', '', ''))
+        self.assertTrue(f(self.S2, '', '', ''))
+
+    def test_hang_and_unknown_outcome_alarm(self):
+        f = ios17_tests.sep_stage_findings
+        self.assertTrue(f(self.S2, '1', 'HANG: /sbin/mount_apfs hit its time limit; stackshot to x\n', ''))
+        self.assertTrue(f(self.S2, '1', '/sbin/mount_apfs still running after 60 s; left running, not killed\n', ''))
+        self.assertTrue(f(self.S2, '1', '', 'create step still running after 30 s (pid 9): outcome UNKNOWN. It may\n'))
+        self.assertEqual(f(self.S2, '1', 'SEP UP: sep-booted, AppleKeyStore, sep-endpoint,sks and AKS negotiated\n',
+                           'create step finished: exit 0\n'), [])
+
+    def test_messages_match_the_programs(self):
+        sep = (ROOT / 'tools/ios17-boot/plusra1n-sep.c').read_text()
+        keybag = (ROOT / 'tools/ios17-boot/plusra1n-keybag.c').read_text()
+        self.assertIn('say("HANG: %s hit its time limit', sep)
+        self.assertIn('still running after %d s; left running, not killed', sep)
+        self.assertIn('outcome UNKNOWN. It may still finish', keybag)
+        self.assertIn('/private/var/log/plusra1n-keybag.result', ios17_tests.SEP_BOOT_LOGS)
+        self.assertIn('#define RESULT VAR "/log/plusra1n-keybag.result"', keybag)
+
+
+class KeybagStopLineTests(unittest.TestCase):
+    def test_umd_recovery_and_effaceable_lines_alarm(self):
+        for line in ('UMD:FATAL OTI LOAD ERROR', 'UMD:REBOOTING INTO RECOVERY MODE', 'FATAL:Entering RECOVERYMODE',
+                     'APFSVolumeMigrateMediaKey Faled 5 PANIC!!', 'CALLING PANIC!!', 'storeWipeIDInfo',
+                     'loadBlastableBytes', "Can't find EffaceableStorage kext!", 'FATAL KEYBAG ERROR',
+                     'changeSystemSecret'):
+            found = ios17_tests.sep_boot_findings(KLOG_GOOD + f'[ 95.0]: {line}\n', MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)
+            self.assertTrue(found['alarms'], line)
+
+    def test_effaceable_roll_line_only_with_live_noeff(self):
+        log = KLOG_GOOD + '[ 95.0]: Saving SystemBag with EFFACEABLE ROLL\n'
+        self.assertTrue(ios17_tests.sep_boot_findings(log, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD)['alarms'])
+        self.assertEqual(ios17_tests.sep_boot_findings(log, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD, noeff=True)['alarms'], [])
+        worse = KLOG_GOOD + '[ 95.0]: Saving SystemBag with EFFACEABLE ROLL storeBlastableBytes\n'
+        self.assertTrue(ios17_tests.sep_boot_findings(worse, MOUNTS_GOOD, HDIX_GOOD, ROLES_GOOD, noeff=True)['alarms'])
 
 
 if __name__ == '__main__':
