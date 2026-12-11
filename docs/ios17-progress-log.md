@@ -444,6 +444,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   10:22 AM: the chip boots (firmware 7.64.133.15), `en0` up. **Setup lists Wi-Fi networks.** No on-screen keyboard
   appears for the password. Details: 77-s2-boot.md.
 
+## 2026-12-11 — 77 S2 + keyboard: Wi-Fi joined in Setup; activation needs internet
+- Owner-approved `install17 keyboard` 10:42 AM (`KBLayouts_iPhone.dat`), baseline 3476, S2 boot 10:44 AM: **the
+  on-screen keyboard works**; the Wi-Fi password was typed and the network joined (check mark). Setup now shows
+  "Unable to Activate … without an internet connection". Details: 77-s2-boot.md.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

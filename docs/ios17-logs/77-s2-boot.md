@@ -99,3 +99,15 @@ the keyboard comes out 0x0 (also the cause of the Dec 9 passcode prompt with no 
 disk1s8 (uploaded as `.plusra1n-part`, size-checked, renamed only if the target is absent), verified by `install17
 check`, removable. Data file only, no rebuild. Not yet on the phone.
 
+## Keyboard installed and working; activation needs internet (10:41-10:50 AM)
+
+Ramdisk DFU 10:41 AM (battery 100 %), `install17 check` OK, owner-approved `install17 keyboard` 10:42 AM:
+`KBLayouts_iPhone.dat` on disk1s8, hash matches; check also confirms the 34 Wi-Fi files. NVMe xid 3475 -> 3476 (two
+reads); baseline 3476 with the owner's OK (`9b2260c`). S2 boot 10:44 AM (same bundle): sep-check STOP-RULE ALARMS none,
+SEP up and AKS negotiated, keybag created, lock state 3, xid 3476 (reading plusra1n-sep's log once hit an SSH
+"banner exchange" timeout; the kernel lines cover it).
+- **Owner: the on-screen keyboard appears; the Wi-Fi password was typed and the network shows the check mark.**
+- Setup then stopped at **"Unable to Activate: This iPhone cannot be activated without an internet connection"**
+  (photo kept local: plusra1n-research `2026-12-11-s2-keyboard/03-unable-to-activate.jpg`). Next: read-only checks of
+  the Wi-Fi association, address, DNS and reachability, with the owner's OK.
+
