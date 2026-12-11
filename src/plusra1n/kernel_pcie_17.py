@@ -217,16 +217,26 @@ def check_unique_classes(kc, spec: dict) -> int:
     return count
 
 
-def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e1') -> tuple[bytes, dict]:
+def variant_holds(variant: str, release_modem: bool = False) -> tuple:
+    """The holds a PCIe variant applies; release_modem (78-baseband-plan.md, e3 only) leaves out H2 alone."""
+    require(variant in VARIANTS, f'Unknown PCIe hold variant {variant!r}; use one of {", ".join(VARIANTS)}.')
+    require(not release_modem or variant == 'e3', 'Releasing the modem hold (H2) is an e3 storage-kernel option only.')
+    return tuple(h for h in VARIANTS[variant] if not (release_modem and h == 'H2'))
+
+
+def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e1', release_modem: bool = False) -> tuple[bytes, dict]:
+    """release_modem (78-baseband-plan.md): the e3 storage kernel without hold H2, so AppleBasebandPCI may match the
+    phone's modem port (pci-bridge2/baseband-pcie). Only on e3; every other hold is unchanged."""
     from .kc import KC
     from .kernel_d2255_17 import hold_personality, prelink_walk
     from .kernel_rehost import apply_stages, donor_path
     require(variant in VARIANTS, f'Unknown PCIe hold variant {variant!r}; use one of {", ".join(VARIANTS)}.')
+    holds = variant_holds(variant, release_modem)
     spec = load_json(project.profile_path(PROFILE))
     source = work / 'pcie-source.raw'
     source.write_bytes(kernel)
     kc = KC(source)
-    record = {'gates': gates(kc, spec), 'variant': variant}
+    record = {'gates': gates(kc, spec), 'variant': variant, 'modem_released': bool(release_modem)}
     before = prelink_walk(kc)
     stage_work = Path(tempfile.mkdtemp(prefix='pcie-', dir=work))
     try:
@@ -240,7 +250,7 @@ def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e
     expected = [RENAMED.get(b, b) for b in before]
     require(after == expected, f'kalloc walk reaches {len(after)} kexts after the PCIe stages, {len(before)} before.')
     record.update(receipt=receipt, kalloc_walk_kexts=len(after), unique_classes=check_unique_classes(after_kc, spec), holds=[])
-    for hid in VARIANTS[variant]:
+    for hid in holds:
         if hid in CODE_HOLDS:
             data = apply_code_hold(data, after_kc, hid)
             va, old, new, _ = CODE_HOLDS[hid]

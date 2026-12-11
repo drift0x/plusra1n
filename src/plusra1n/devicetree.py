@@ -257,7 +257,8 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
 SEP_STAGES = (None, 'sep', 'keybag')
 
 
-def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage: str | None = None) -> list[dict]:
+def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage: str | None = None,
+                 modem: bool = False) -> list[dict]:
     """The devicetree-patches.json entries an iOS 17 kernel-swap bundle applies: enabled ones, requires_pmu only with a
     --pmu kernel, requires_touch_power only with a touch kernel that powers the touch chip (kernel_touch_17
     POWERED_TOUCH_VARIANTS). build_kernel_swap_sshrd and boot17.enabled_swap_devicetree_patches both use this one
@@ -265,8 +266,12 @@ def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage
 
     sep_stage (77-sep-storage-plan.md; boot17.STORAGE_SEP): None = the SEP-less boot; 'sep' = the SEP is started on the
     storage boot; 'keybag' = SEP + RAM system keybag. Entries with `sep_stages` (a list of stage names, null for None)
-    apply only in those stages: NOSEP-1 only without the SEP, the no-effaceable-storage property only with the keybag."""
+    apply only in those stages: NOSEP-1 only without the SEP, the no-effaceable-storage property only with the keybag.
+
+    modem (78-baseband-plan.md; the kernel receipt's 'modem'): entries with `modem_off_only` (P1-hold-baseband) are
+    left out on the modem stage, so AppleBasebandN71 matches the phone's baseband node."""
     require(sep_stage in SEP_STAGES, f'Unknown SEP stage {sep_stage!r}.')
     return [p for p in patches if p.get('enabled', True) and (not p.get('requires_pmu') or pmu)
             and (not p.get('requires_touch_power') or touch_power)
-            and ('sep_stages' not in p or sep_stage in p['sep_stages'])]
+            and ('sep_stages' not in p or sep_stage in p['sep_stages'])
+            and not (modem and p.get('modem_off_only'))]

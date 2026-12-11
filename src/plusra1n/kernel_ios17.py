@@ -178,7 +178,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
                        pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
                        sep_unlock: bool = True, acm_nowait: bool = True, touch: str | None = None,
-                       h6r: bool = False) -> dict:
+                       h6r: bool = False, modem: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -194,6 +194,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     # H6R (77-sep-storage-plan.md): only on the e3 storage kernel, on top of H6. The variant passed down becomes 'e3r';
     # every other `pcie == 'e3'` decision below (rootful, lockstate, trailer, touch) is unchanged.
     require(not h6r or pcie == 'e3', '--h6r is an e3 storage-kernel stage (it needs H6): add --pcie e3.')
+    # 78-baseband-plan.md: the modem stage releases kernel hold H2 (AppleBasebandPCI) on the e3 storage kernel with H6R
+    # (it only runs on the SEP + keybag storage boot); the devicetree hold P1-hold-baseband follows the receipt's 'modem'.
+    require(not modem or (pcie == 'e3' and h6r), '--modem is an e3 storage-kernel option with H6R: add --pcie e3 --h6r.')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
     if touch is not None:     # 56-touch-plan.md: pinned on the last clean display boot (d5d), e3 storage kernel only
@@ -264,7 +267,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         if pcie:
             require(sn2400 and charging, '--pcie is profiled on the P5 charging kernel: add --pmu --sn2400 --charging.')
             from .kernel_pcie_17 import apply_pcie_17
-            patched, pcie_record = apply_pcie_17(project, patched, work, pcie)
+            patched, pcie_record = apply_pcie_17(project, patched, work, pcie, release_modem=modem)
         # F0 blocker B2 (2026-12-06): sealed-root auth in bsd_init. Same three sites as iOS 16 kernel_base.rootful();
         # only on e3 (storage boot), after H6. XNU + APFS code is untouched by the PCIe re-host; KC is rebuilt from the
         # current bytes so file offsets match any earlier same-size edits.
@@ -383,7 +386,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'h6r': h6r_record, 'modem': bool(modem), 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

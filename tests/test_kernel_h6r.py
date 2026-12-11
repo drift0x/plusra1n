@@ -115,7 +115,8 @@ class CaveDecisionTests(unittest.TestCase):
         self.assertLess(body.index('apply_touch_17(project'), body.index('apply_h6r_17(patched'))
         self.assertLess(body.index('apply_display_17(project'), body.index('apply_h6r_17(patched'))
         self.assertLess(body.index('apply_h6r_17(patched'), body.index("if fmt == 'lzss':\n            # img4lib"))
-        self.assertIn("apply_pcie_17(project, patched, work, pcie)", body)
+        # H6R is not a PCIe variant: the variant passes through unchanged (78: plus the modem hold option, H2 only).
+        self.assertIn("apply_pcie_17(project, patched, work, pcie, release_modem=modem)", body)
 
 
 @unittest.skipUnless(K17.is_file(), 'research kernel k17.raw not present')

@@ -58,6 +58,7 @@
       "new": "baseband,h41",
       "requires_pmu": true,
       "enabled": true,
+      "modem_off_only": true,
       "hypothesis": "PMU P1 hold (REHOST.md PMU plan, O4): keep this driver from matching so the first D2255 boot changes only the PMU. AppleBasebandN71 would power the modem rail via PMU GPIOs (pmu_exton, bb_ldo, bb_on) and enable PMU IRQ 0x31 once the PMU registers.",
       "safety": "RAM-only research bundle; equal-length rename verified absent from the iOS 17 prelink XML; applied only with an ios17-kernel --pmu kernel. Re-enable one per later step."
     },

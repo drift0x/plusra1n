@@ -1,0 +1,8 @@
+{
+  "note": "78-baseband-plan.md: the phone's own modem file system, read only from its Baseband Data volume (disk1s4, bbfs/efs1.bin, IMGEFS1, encrypted by the modem) on the iOS 16 ramdisk 2026-12-11 ~11:20 AM ET; two reads identical, NVMe xids unchanged. Kept in the private research folder, never in git. install17 patches copies it to disk1s8 root-only; plusra1n-bbfs serves it from RAM on the modem stage. firmware_sha256: iOS 17 (21H461) /usr/standalone/update/Mav13.Release.bbfw (Mav13-11.00.01, older than the Mav13-12.00.00 the modem runs), held aside by install17 modem-block.",
+  "file": "2026-12-11-baseband-data/efs1.bin",
+  "sha256": "f91c49595e45ed4b4c36c147453eb9ccf5b720ad9787f9b884ea37c3f4502b0e",
+  "size": 1048576,
+  "firmware_sha256": "3c07e6f89fcb172e8e8ca5b644aa2c4dae49a4e1dfb34498afd147ade2a15394",
+  "firmware_size": 30735929
+}

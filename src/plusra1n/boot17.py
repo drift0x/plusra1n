@@ -31,6 +31,13 @@ EARLYBOOT = '/usr/local/bin/plusra1n-earlyboot'
 SEP_PROGRAM = '/usr/local/bin/plusra1n-sep'
 SEP_SHARE = '/usr/local/share/plusra1n/sep'      # plusra1n-sep's pinned sepOS + gigalocker copy (must match plusra1n-sep.c)
 KEYBAG_PROGRAM = '/usr/local/bin/plusra1n-keybag'
+# 78-baseband-plan.md: the modem's own file system (bbfs/efs1.bin from the phone's Baseband Data volume, read-only
+# backup) is copied onto disk1s8 root-only and served from RAM at boot by plusra1n-bbfs (finish-obliteration slot).
+BBFS_PROGRAM = '/usr/local/bin/plusra1n-bbfs'
+BBFS_SHARE = '/usr/local/share/plusra1n/bbfs'      # must match plusra1n-bbfs.c
+BBFS_PIN = 'bbfs-baseline.json'                    # 21H461 profile: sha256 and size of the backup
+MODEM_FIRMWARE = '/usr/standalone/update/Mav13.Release.bbfw'   # iOS 17's (older) modem firmware, held aside on modem boots
+MODEM_FIRMWARE_HELD = MODEM_FIRMWARE + '.plusra1n-held'
 IDENTIFIER_PREFIX = 'com.plusra1n.'
 
 
@@ -57,7 +64,8 @@ F0_TASKS = {
     'data-protection': SEP_PROGRAM,   # S1/S2 only (plusra1n-sep=1): SEP + xART served from RAM (stock: init_data_protection)
     'fsck-safe': NOOP,
     'fsck': NOOP,
-    'finish-obliteration': NOOP,      # mobile_obliterator: never on these boots
+    'finish-obliteration': BBFS_PROGRAM,   # stock: mobile_obliterator (never on these boots). plusra1n-bbfs does nothing
+                                           # without plusra1n-modem=1 (78-baseband-plan.md)
     'finish-restore': NOOP,
     'recovery-mode': NOOP,            # `nvram auto-boot=false`: an NVRAM write
     'auearlyboot': NOOP,              # accessory firmware updates
@@ -147,6 +155,7 @@ PROGRAMS = {
     # plusra1n-keybag: + com.apple.keystore.device, the one extra right AKS selector 5 (set_system) and the handle-0
     # save need (k17 user client, 77-sep-storage-plan.md 4.4 F6). It does nothing without plusra1n-keybag=1.
     'plusra1n-keybag': 'keybag-entitlements.plist',
+    'plusra1n-bbfs': 'entitlements.plist',         # copies the modem file system into RAM; no IOKit
 }
 # Extra link flags per program (plusra1n-persona reads and writes the persona keybags with CoreFoundation; plusra1n-sep
 # finds the RAM disk and the SEP endpoint through IOKit).
@@ -173,8 +182,28 @@ def sep_assets(project: Project) -> dict:
     raise AssertionError(f'No verified xART backup for {board} (ios17-test sep-backup); the SEP boot program needs it.')
 
 
+def bbfs_asset(project: Project) -> dict:
+    """The verified backup of the phone's modem file system (Baseband Data volume, bbfs/efs1.bin, read only on the iOS 16
+    ramdisk 2026-12-11): {'file', 'sha256', 'size'}. Pinned in the 21H461 profile; the copy lives in the private research
+    folder, never in git."""
+    from .ios17_tests import RESEARCH, sha256 as file_sha256
+    from .core import load_json
+    pin = load_json(project.profile_path(BBFS_PIN))
+    require(re.fullmatch(r'[0-9a-f]{64}', pin.get('sha256', '')) and pin.get('size') == 1048576
+            and re.fullmatch(r'[A-Za-z0-9._/-]+', pin.get('file', '')) and '..' not in pin['file'], f'{BBFS_PIN}: bad pin.')
+    path = RESEARCH / pin['file']
+    require(path.is_file() and path.stat().st_size == pin['size'] and file_sha256(path) == pin['sha256'],
+            f'The modem file-system backup {path} is missing or does not match {BBFS_PIN}.')
+    return {'file': path, 'sha256': pin['sha256'], 'size': pin['size'], 'firmware_sha256': pin['firmware_sha256']}
+
+
 def program_defines(project: Project, name: str) -> list:
-    """Compile-time pins: plusra1n-sep refuses any sepOS or gigalocker copy that does not hash to these."""
+    """Compile-time pins: plusra1n-sep refuses any sepOS or gigalocker copy that does not hash to these; plusra1n-bbfs
+    refuses any modem file-system copy but the verified backup, and recognises iOS 17's modem firmware by its hash."""
+    if name == 'plusra1n-bbfs':
+        asset = bbfs_asset(project)
+        require(re.fullmatch(r'[0-9a-f]{64}', asset['firmware_sha256']), f'{BBFS_PIN}: bad firmware pin.')
+        return [f'-DPLUSRA1N_EFS_SHA256="{asset["sha256"]}"', f'-DPLUSRA1N_MODEM_FW_SHA256="{asset["firmware_sha256"]}"']
     if name != 'plusra1n-sep':
         return []
     assets = sep_assets(project)
@@ -233,6 +262,12 @@ STORAGE_TOUCH = 't4f'
 # devicetree property /defaults no-effaceable-storage, aks-endpoint=0 removed, boot-arg plusra1n-keybag=1: plusra1n-keybag
 # creates a fresh no-passcode system keybag in RAM /private/var. No stage writes xART, Preboot or disk1s8.
 STORAGE_SEP = 'keybag'   # 2026-12-11: S2 build (S1 proven on boot 3; step F done, plan 77 sections 8-9)
+# 78-baseband-plan.md: None = the modem stays held (devicetree P1-hold-baseband + kernel H2). 'modem' = both released on
+# the S2 (keybag) storage boot, boot-arg plusra1n-modem=1 (plusra1n-bbfs serves the modem file system from RAM), and the
+# iOS 17 modem firmware held aside on disk1s8 (install17 modem-block). Never on without the owner's approval.
+STORAGE_MODEM = None
+MODEM_ARG = 'plusra1n-modem=1'
+MODEM_PATCH = 'P1-hold-baseband'
 SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}
 AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
 # 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
@@ -413,14 +448,14 @@ def enabled_swap_devicetree_patches(other: Project, kstage: dict, sep_stage=None
     spec = load_json(spec_file)
     touch = recorded_touch(other, kstage)
     return [p['id'] for p in swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),
-                                          sep_stage=sep_stage)]
+                                          sep_stage=sep_stage, modem=bool(kstage.get('modem')))]
 
 
 def kernel_project(project: Project) -> Project:
     return Project(project.root, project.target.split('-')[0] + '-21H461')
 
 
-def storage_boot_args(project: Project, sep_stage=None) -> str:
+def storage_boot_args(project: Project, sep_stage=None, modem=None) -> str:
     # iOS 17 storage boot only (F3-noSEP): extra args such as aks-endpoint=0 (AppleSEPKeyStore's "SEP not expected" path, so AKS
     # requests fail fast instead of waiting forever for sep-endpoint,sks). Kept out of system_boot_args, which the iOS 16.1
     # full boot also uses with a real SEP. SEP stages (STORAGE_SEP): plusra1n-sep=1 / plusra1n-keybag=1 turn the SEP and
@@ -434,7 +469,9 @@ def storage_boot_args(project: Project, sep_stage=None) -> str:
     require(words.count(AKS_FAST_FAIL_ARG) == 1, f'The storage profile must carry {AKS_FAST_FAIL_ARG} exactly once.')
     if sep_stage == 'keybag':
         words.remove(AKS_FAST_FAIL_ARG)
-    arguments = ' '.join(words + list(SEP_STAGE_ARGS[sep_stage]))
+    require(modem in (None, 'modem'), f'Unknown modem stage {modem!r}.')
+    require(modem is None or sep_stage == 'keybag', 'The modem stage needs the SEP + keybag stage (activation needs both).')
+    arguments = ' '.join(words + list(SEP_STAGE_ARGS[sep_stage]) + ([MODEM_ARG] if modem else []))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
@@ -526,13 +563,35 @@ def require_sep_stage_devicetree(patch_ids: list, sep_stage) -> None:
             f'SEP stage {sep_stage!r}: the devicetree must {"" if sep_stage == "keybag" else "not "}carry {NOEFF_PATCH}.')
 
 
-def require_sep_stage_args(arguments: str, sep_stage) -> None:
-    """The boot-args of a bundle agree with its SEP stage: the switches exactly as SEP_STAGE_ARGS, aks-endpoint=0 on
-    every stage but keybag (where AKS must reach the running SEP)."""
+def require_modem_stage(kstage: dict, patch_ids: list, modem) -> None:
+    """78-baseband-plan.md: kernel and devicetree agree with the modem stage. The kernel releases H2 exactly on the modem
+    stage (receipt 'modem'), and the devicetree carries P1-hold-baseband exactly when it does not."""
+    require(bool(kstage.get('modem')) == (modem is not None),
+            f"Modem stage {modem!r}, but the kernel was built with modem={bool(kstage.get('modem'))}: rebuild with build "
+            'ios17 --replace.')
+    require((MODEM_PATCH in patch_ids) == (modem is None),
+            f'Modem stage {modem!r}: the devicetree must {"not " if modem else ""}carry {MODEM_PATCH}.')
+
+
+def require_modem_install(other: Project, installed: dict) -> None:
+    """78-baseband-plan.md: before a modem boot, disk1s8 holds the pinned modem file-system copy (install17 patches)
+    and the iOS 17 modem firmware is held aside (install17 modem-block)."""
+    asset = bbfs_asset(other)
+    require((installed.get('bbfs_files') or {}) == {f'{BBFS_SHARE}/efs1.bin': asset['sha256']},
+            'The modem stage needs the modem file-system copy on disk1s8: run install17 patches.')
+    block = other.read_state()['stages'].get('install17-modem-block') or {}
+    require(block.get('state') == 'held', 'The modem stage needs iOS 17\'s modem firmware held aside first: install17 '
+            'modem-block.')
+
+
+def require_sep_stage_args(arguments: str, sep_stage, modem=None) -> None:
+    """The boot-args of a bundle agree with its SEP stage: the switches exactly as SEP_STAGE_ARGS (plus plusra1n-modem=1
+    on the modem stage), aks-endpoint=0 on every stage but keybag (where AKS must reach the running SEP)."""
     words = arguments.split()
     switches = tuple(w for w in words if w.startswith('plusra1n-'))
-    require(switches == SEP_STAGE_ARGS[sep_stage],
-            f'SEP stage {sep_stage!r} needs the switches {SEP_STAGE_ARGS[sep_stage]}, the boot-args have {switches}.')
+    wanted = SEP_STAGE_ARGS[sep_stage] + ((MODEM_ARG,) if modem else ())
+    require(switches == wanted, f'SEP stage {sep_stage!r} / modem {modem!r} needs the switches {wanted}, the boot-args have '
+            f'{switches}.')
     require((AKS_FAST_FAIL_ARG in words) == (sep_stage != 'keybag'),
             f'SEP stage {sep_stage!r}: {AKS_FAST_FAIL_ARG} must be {"absent" if sep_stage == "keybag" else "present"}.')
 
@@ -567,7 +626,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             f"{', touch ' + STORAGE_TOUCH if STORAGE_TOUCH else ''})…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
                            gpu=True, gpu_shims=True, display=STORAGE_DISPLAY, touch=STORAGE_TOUCH,
-                           h6r=STORAGE_SEP is not None)
+                           h6r=STORAGE_SEP is not None, modem=STORAGE_MODEM is not None)
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',
@@ -613,6 +672,13 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     if STORAGE_SEP:   # plusra1n-sep's pinned files must be on disk1s8 too (install17 patches with this engine)
         require(len(installed.get('sep_files') or {}) == 2,
                 'The SEP stage needs the sepOS + gigalocker copies on disk1s8: run install17 patches.')
+    # 78-baseband-plan.md: a launchd that runs plusra1n-bbfs (finish-obliteration) needs the program on disk1s8; the
+    # modem stage also needs its file-system copy there and the iOS 17 modem firmware held aside.
+    if STORAGE_MODEM or 'plusra1n-bbfs' in programs:
+        require('plusra1n-bbfs' in programs, 'The installed launchd runs plusra1n-bbfs, but disk1s8 does not have it: run '
+                'install17 patches.')
+    if STORAGE_MODEM:
+        require_modem_install(other, installed)
     swap = kernel_swap_folder(project, other.target)
     # Reuse the kernel-swap bundle only if it has this kernel AND today's devicetree patch list (a profile change such as
     # NOSLEEP-1 leaves the kernel hash unchanged, so the hash alone would keep a stale devicetree).
@@ -624,6 +690,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
         build_kernel_swap_sshrd(project, other.target, replace=True, allow_touch=STORAGE_TOUCH, sep_stage=STORAGE_SEP)
     source = check_images(swap)
     require_sep_stage_devicetree(source.get('devicetree_patches', []), STORAGE_SEP)
+    require_modem_stage(kstage, source.get('devicetree_patches', []), STORAGE_MODEM)
     # 2026-12-09 (boots 51-53): the storage boot idle-slept ~7-8 min in and never woke; sleep must stay off (REHOST.md P1-P4).
     require(NOSLEEP_PATCH in source.get('devicetree_patches', []),
             f'The storage boot needs the devicetree patch {NOSLEEP_PATCH} (/defaults sleep-disabled): without it the phone '
@@ -632,8 +699,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require_chestnut_in_bundle(STORAGE_TOUCH, source.get('devicetree_patches', []), 'The kernel-swap bundle')
     identity = project.stage('device')['identity']
     _, ticket = split_image((swap / 'sep.img4').read_bytes())
-    arguments = storage_boot_args(project, STORAGE_SEP)
-    require_sep_stage_args(arguments, STORAGE_SEP)
+    arguments = storage_boot_args(project, STORAGE_SEP, STORAGE_MODEM)
+    require_sep_stage_args(arguments, STORAGE_SEP, STORAGE_MODEM)
     destination = project.output / OUTPUT
     if destination.exists():
         require(replace, f'Output already exists: {destination}. Use --replace to rebuild.')
@@ -689,6 +756,7 @@ def build_storage17(project: Project, *, replace=False) -> dict:
                           'ibec_patches': [p['id'] for p in spec['patches']],
                           'devicetree_patches': source.get('devicetree_patches', []),
                           'sep_stage': STORAGE_SEP, 'h6r': bool((kstage.get('h6r') or {}).get('sites')),
+                          'modem': STORAGE_MODEM,
                           'research_unverified': True})
         check_images(images)
         publish_replacing(images, destination)
@@ -814,7 +882,10 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     require(record.get('sep_stage') == STORAGE_SEP,
             f"This storage bundle is SEP stage {record.get('sep_stage')!r}; the engine is set to {STORAGE_SEP!r}. "
             'Rebuild it: build ios17 --replace.')
-    require_sep_stage_args(record.get('boot_args') or '', STORAGE_SEP)
+    require(record.get('modem') == STORAGE_MODEM,
+            f"This storage bundle is modem stage {record.get('modem')!r}; the engine is set to {STORAGE_MODEM!r}. "
+            'Rebuild it: build ios17 --replace.')
+    require_sep_stage_args(record.get('boot_args') or '', STORAGE_SEP, STORAGE_MODEM)
     require_sep_stage_devicetree(record.get('devicetree_patches', []), STORAGE_SEP)
     require(bool(record.get('h6r')) == (STORAGE_SEP is not None), 'The bundle receipt and the SEP stage disagree on H6R.')
     require(NOSLEEP_PATCH in record.get('devicetree_patches', []),
@@ -829,6 +900,9 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     # 61-touch-stage0.md 0d: a powered touch kernel boots only with the Chestnut devicetree patch (options 03 -> 00).
     require_chestnut_in_bundle(touch, record.get('devicetree_patches', []), 'This storage bundle')
     require_sep_stage_kernel(other.stage('kernel'), STORAGE_SEP)
+    require_modem_stage(other.stage('kernel'), record.get('devicetree_patches', []), STORAGE_MODEM)
+    if STORAGE_MODEM:
+        require_modem_install(other, other.read_state()['stages'].get('install17-patches') or {})
     require(record.get('kernel_raw_sha256') == other.stage('kernel')['raw_sha256'],
             f"This storage bundle carries kernel {str(record.get('kernel_raw_sha256'))[:12]}, but the recorded iOS 17 "
             f"kernel is {other.stage('kernel')['raw_sha256'][:12]}. Rebuild it: build ios17 --replace.")
@@ -878,6 +952,12 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                           'RAM /private/var (no-effaceable-storage set; Effaceable stays held).' if STORAGE_SEP == 'keybag'
                           else ' AKS keeps failing fast (aks-endpoint=0): no keybag on this boot.'),
                        'START SEP' if STORAGE_SEP == 'sep' else 'SEP KEYBAG')
+    if STORAGE_MODEM:
+        confirm_action('This boot also releases the cellular modem (78-baseband-plan.md): the devicetree and kernel holds '
+                       'come off, so AppleBasebandN71 powers the modem through the PMU and AppleBasebandPCI links it on PCIe '
+                       'port 2. plusra1n-bbfs serves the modem\'s own file system from RAM (a copy of the Baseband Data '
+                       'backup); the real volume is never mounted. iOS 17\'s modem firmware is held aside on disk1s8, so '
+                       'nothing can flash the modem. Do not use any Reset in Settings on this boot.', 'START MODEM')
     if touch:
         confirm_action(*touch_confirmation(touch))
     if pin and pin != 396:

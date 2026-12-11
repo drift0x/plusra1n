@@ -259,6 +259,18 @@ def build_storage_payload(project: Project, media: dict) -> dict:
             require(file_sha256(target) == digest, f'{name} does not hash to its pinned value; refusing to build.')
         sep_files = {f'{SEP_SHARE}/sep-firmware.img4': assets['sepos_sha256'],
                      f"{SEP_SHARE}/{assets['gl_name']}": assets['gl_sha256']}
+        # 78-baseband-plan.md: plusra1n-bbfs's input, the verified backup of the modem's own file system (Baseband Data
+        # bbfs/efs1.bin). Root-only on disk1s8; plusra1n-bbfs copies it into RAM on the modem stage only.
+        from .boot17 import BBFS_SHARE, bbfs_asset
+        bbfs = bbfs_asset(project)
+        bbfs_dir = tree / BBFS_SHARE.lstrip('/')
+        bbfs_dir.mkdir(parents=True, exist_ok=True)
+        bbfs_dir.chmod(0o700)
+        target = bbfs_dir / 'efs1.bin'
+        shutil.copyfile(bbfs['file'], target)
+        target.chmod(0o600)
+        require(file_sha256(target) == bbfs['sha256'], 'efs1.bin does not hash to its pinned value; refusing to build.')
+        bbfs_files = {f'{BBFS_SHARE}/efs1.bin': bbfs['sha256']}
         with attached(project, media_folder17(project) / 'root.dmg', Path(tmp) / 'root', readonly=True) as root:
             launchd, cdhashes['launchd'] = build_launchd(project, root / 'sbin/launchd', out)
             skipped = sorted(str(path.relative_to(tree)) for path in tree.rglob('*')
@@ -269,7 +281,8 @@ def build_storage_payload(project: Project, media: dict) -> dict:
         project.run([project.tool('gtar'), '--format=posix', '--no-xattrs', '--no-acls', '--owner=0', '--group=0',
                      '--numeric-owner', '-cf', payload, '-C', tree, '.'], timeout=600)
     say(f'Storage-boot payload built (left out, already in iOS 17: {", ".join(skipped) or "nothing"}).', 'info')
-    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped, 'sep_files': sep_files}
+    return {'payload': payload, 'launchd': launchd, 'cdhashes': cdhashes, 'skipped': skipped, 'sep_files': sep_files,
+            'bbfs_files': bbfs_files}
 
 
 def install_patches17(project: Project, ssh, writer: Project, media: dict):
@@ -348,7 +361,8 @@ sync
                                          'skipped': built['skipped'], 'launchd_cache_sizes': sizes,
                                          'launchd_cache_holdback': list(HOLDBACK_SERVICES),
                                          'launchd_cache_extra': {job['Label']: path for path, job in EXTRA_DAEMONS.items()},
-                                         'sep_files': built.get('sep_files', {})})
+                                         'sep_files': built.get('sep_files', {}),
+                                         'bbfs_files': built.get('bbfs_files', {})})
     say('iOS 17 first-boot changes installed: SSH payload, RAM /var early-boot program, USB device-mode program, '
         'F0 launchd' + (', launchd service cache with ' + ', '.join(job['Label'] for job in EXTRA_DAEMONS.values())
                         if EXTRA_DAEMONS else '') + '. Rebuild the storage boot (build ios17 --replace) before booting.',
@@ -375,6 +389,12 @@ def check17(project: Project, ssh, writer: Project):
         require(remote_sha256(ssh, TARGET + path) == digest, f'{path} on disk1s8 does not hash to its recorded value.')
     if patches.get('sep_files'):
         say(f"SEP boot files in place ({len(patches['sep_files'])}, hashes match).", 'success')
+    for path, digest in (patches.get('bbfs_files') or {}).items():  # the modem file-system copy plusra1n-bbfs serves
+        require(remote_sha256(ssh, TARGET + path) == digest, f'{path} on disk1s8 does not hash to its recorded value.')
+    if patches.get('bbfs_files'):
+        say(f"Modem file-system copy in place ({len(patches['bbfs_files'])}, hash matches).", 'success')
+    from .modem17 import check_modem_block17
+    check_modem_block17(project, ssh)          # iOS 17 modem firmware held aside (install17 modem-block), when recorded
     gpu = project.read_state()['stages'].get('install17-gpu') or {}
     if gpu and not gpu.get('removed'):   # A9 Metal user driver: every file of the recorded bundle, by size
         parent = TARGET + gpu['folder'].rsplit('/', 1)[0]
@@ -541,6 +561,10 @@ def run(project: Project, step: str, port=2222):
         elif step == 'keyboard-remove':
             from .keyboard17 import remove_keyboard17
             remove_keyboard17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step in ('modem-block', 'modem-unblock'):
+            from .modem17 import block_modem17
+            block_modem17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh),
+                          restore=step == 'modem-unblock')
         else:
             install_rootfs17(project, ssh, writer, media)
             install_cryptex17(project, ssh, writer, media)

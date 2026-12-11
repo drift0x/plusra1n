@@ -1409,7 +1409,7 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         touch_file = other.target_dir / TOUCH_PROFILE
         check_touch_power_patches(spec['patches'], load_json(touch_file) if touch_file.is_file() else None)
         swap_dt = swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),
-                               sep_stage=sep_stage)
+                               sep_stage=sep_stage, modem=bool(kstage.get('modem')))
         if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
             from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
             check_devicetree(spec)

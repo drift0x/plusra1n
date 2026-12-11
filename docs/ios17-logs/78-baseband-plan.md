@@ -161,3 +161,41 @@ So the RAM-copy design holds: on the modem boot, serve `bbfs/efs1.bin` (and an e
 read-write, so whatever the modem writes stays in RAM and is gone at the next boot.
 
 No code changed for this plan yet.
+
+## 7. Modem stage built on the Mac (2026-12-11, ~11:25-11:50 AM ET; owner OK; nothing on the phone)
+
+- **Kernel:** `build_ios17_kernel(modem=True)` (only with `--pcie e3 --h6r`) passes `release_modem` to the PCIe stage,
+  whose `variant_holds('e3', True)` drops **H2 only**; the kernel receipt records `'modem': True`.
+- **Devicetree:** `P1-hold-baseband` carries `"modem_off_only": true` (both boards); `swap_patches(..., modem=)` reads the
+  kernel receipt's `modem`, so kernel and devicetree cannot disagree. `boot17.require_modem_stage` checks both.
+- **Boot:** `boot17.STORAGE_MODEM` (default **None**) — `'modem'` only with `STORAGE_SEP = 'keybag'`; boot-arg
+  `plusra1n-modem=1`; bundle receipt `'modem'`; typed confirmation **`START MODEM`** (no Settings resets); the build and
+  the boot refuse unless disk1s8 holds the pinned modem file-system copy and the firmware is held aside.
+- **`plusra1n-bbfs`** (`tools/ios17-boot/plusra1n-bbfs.c`), launchd boot task `finish-obliteration` (stock:
+  mobile_obliterator; the task keeps `RequireSuccess` and `RebootOnExitCode 89`, and the program always exits 0). Without
+  the boot-arg it does nothing. Gates, before any write: RAM tmpfs `/private/var`; nothing mounted on `baseband_data`;
+  `baseband_data` is the skeleton's empty `_wireless` (25) folder in the tmpfs; `/usr/standalone/update/Mav13.Release.bbfw`
+  absent and the held copy hashing to the pin; the source copy hashing to the pin. Then it makes `bbfs/` (0710),
+  `bbfs/backup/` (0700) and `bbfs/efs1.bin` (0600, `O_EXCL`), all `_wireless`, and reads the copy back by sha256.
+- **Install:** `install17 patches` adds `/usr/local/share/plusra1n/bbfs/efs1.bin` (root 0600, pinned
+  `bbfs-baseline.json`, source = the research backup) and records `bbfs_files`; `install17 check` verifies it.
+  **`install17 modem-block` / `modem-unblock`** (`src/plusra1n/modem17.py`): rename `Mav13.Release.bbfw` <->
+  `Mav13.Release.bbfw.plusra1n-held` in the same folder, only when it is iOS 17's own file (sha256 `3c07e6f8…`),
+  typed tokens `HOLD MODEM FIRMWARE` / `RESTORE MODEM FIRMWARE`; `install17 check` verifies the recorded state.
+- **sep-check:** `plusra1n-bbfs.log`, the modem manager's own logs (`/private/var/wireless/Library/Logs/AppleBasebandManager`)
+  and `/usr/standalone/update` are read; stops on any updater flash/erase/sync command line (`EraseEFS`, `UpdateMain`,
+  `UpdateGold`, `Sync*`, `ProvisionQuery`, "Baseband Update is complete", …), on the firmware at its update path on a
+  modem boot, and on bbfs not served (or running without the boot-arg); modem kernel lines and CommCenter/abm-helper
+  processes are reported.
+- **Dry run of the install build:** only `launchd` (`76c6de8a…`, new boot-task slot) and `plusra1n-bbfs` (`89d333a3…`)
+  are new; every other program is byte-identical; the payload carries the bbfs copy. Tests: 1052 run, only the known
+  STORAGE_TOUCH failure; mutation checks on plusra1n-bbfs's gates all caught.
+
+### Next phone steps (each with the owner's OK)
+
+1. Ramdisk DFU, battery. Typed `INSTALL IOS17 BOOT PROGRAMS` (`install17 patches`: new launchd, plusra1n-bbfs, the bbfs
+   copy) and typed `HOLD MODEM FIRMWARE` (`install17 modem-block`). `install17 check`; xid re-read and baseline.
+2. Mac: `STORAGE_MODEM = 'modem'`, `build ios17 --replace` (kernel without H2, devicetree without P1-hold-baseband), plan.
+3. DFU for the S2 + modem boot (tokens `BOOT IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`); sep-check
+   (modem section, no updater lines), then Setup's activation with the owner at the phone.
+

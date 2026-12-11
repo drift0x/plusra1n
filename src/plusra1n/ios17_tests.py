@@ -1869,7 +1869,7 @@ def status(project: Project):
 SEP_DMESG_COPY = '/private/var/log/plusra1n-sep-dmesg.txt'
 SEP_BOOT_LOGS = ('/private/var/log/plusra1n-sep.log', '/private/var/log/plusra1n-sep-init.txt',
                  '/private/var/log/plusra1n-sep-load.txt', '/private/var/log/plusra1n-keybag.log',
-                 '/private/var/log/plusra1n-keybag.result', SEP_DMESG_COPY)
+                 '/private/var/log/plusra1n-keybag.result', '/private/var/log/plusra1n-bbfs.log', SEP_DMESG_COPY)
 MKBSTATE = 'mkbstate'                                # tools/ios17-tests/mkbstate (pinned in storage-test-cdhashes.json)
 MKBSTATE_COPY = '/private/var/plusra1n-mkbstate'   # RAM_TMP (the earlyboot tmpfs)
 # NVMe container baseline: the newest checkpoint xid after the last owner-approved disk1s8 write; the SEP stages must leave
@@ -1985,6 +1985,36 @@ def nvram_findings(text: str) -> list:
     return alarms
 
 
+# 78-baseband-plan.md: the baseband updater's flash / erase / NV-sync commands (libBBUpdaterDynamic command names and
+# its completion line). Any of them in the modem manager's own logs on a modem boot is a stop.
+MODEM_UPDATER_ALARMS = (r'\b(?:EraseEFS|UpdateMain|UpdateGold|SyncCalibration|SyncFATPCalibration|SyncStatic|SyncDynamic|'
+                        r'SyncStaticDynamic|ProvisionQuery)\b|Baseband Update is complete|BBUpdaterExtremeCreate|'
+                        r'Beginning IMEI SVN check and update|restoring baseband migration data')
+ABM_LOGS = '/private/var/wireless/Library/Logs/AppleBasebandManager'
+MODEM_KERNEL = r'AppleBaseband|baseband-pcie|pci-bridge2|apcie2|BasebandN71|MAVControl|MAVPDP|bb_on|bb_ldo|pmu_exton'
+
+
+def modem_findings(bootargs: str, bbfs_log: str, abm_text: str, firmware_listing: str) -> list:
+    """Modem-stage stop rules (78-baseband-plan.md). Pure.
+    - On a modem boot plusra1n-bbfs must have served the modem file system from RAM; on any other boot it must be silent.
+    - iOS 17's modem firmware must not be at its update path (held aside) on a modem boot.
+    - No baseband updater flash / erase / sync command in the modem manager's logs."""
+    alarms = []
+    modem = 'plusra1n-modem=1' in bootargs.split()
+    served = 'modem file system in RAM' in bbfs_log
+    if modem and not served:
+        alarms.append('plusra1n-bbfs did not serve the modem file system from RAM: '
+                      + (bbfs_log.strip().splitlines() or ['(no log)'])[-1][:200])
+    if not modem and bbfs_log.strip() and not bbfs_log.startswith('cat: '):
+        alarms.append('plusra1n-bbfs ran on a boot without plusra1n-modem=1')
+    if modem and 'Mav13.Release.bbfw' in firmware_listing.replace('Mav13.Release.bbfw.plusra1n-held', ''):
+        alarms.append('iOS 17 modem firmware is at its update path on a modem boot (block not in place)')
+    for line in abm_text.splitlines():
+        if re.search(MODEM_UPDATER_ALARMS, line):
+            alarms.append('modem updater: ' + line.strip()[:200])
+    return alarms
+
+
 def sep_stage_findings(bootargs: str, noeff_count: str, sep_log: str, keybag_log: str) -> list:
     """Stage-level stop rules (77-sep-storage-plan.md 4.3/4.4). Pure.
     - The live /defaults carries no-effaceable-storage exactly on the keybag stage (NOEFF-1).
@@ -2052,6 +2082,9 @@ def sep_check(project: Project, port=2224):
         sep_log = saved['plusra1n-sep.log']
         report.append('plusra1n-sep said:')
         report += ['  ' + l[:200] for l in sep_log.splitlines() if l.strip()][-25:]
+        if 'plusra1n-modem=1' in bootargs.split():
+            report.append('plusra1n-bbfs said:')
+            report += ['  ' + l[:200] for l in saved['plusra1n-bbfs.log'].splitlines() if l.strip()][-10:]
         if 'plusra1n-keybag=1' in bootargs.split():
             report.append('plusra1n-keybag said:')
             report += ['  ' + l[:200] for l in saved['plusra1n-keybag.log'].splitlines() if l.strip()][-25:]
@@ -2078,6 +2111,13 @@ def sep_check(project: Project, port=2224):
         found['alarms'] += nvram_findings(saved['nvram'])
         found['alarms'] += sep_stage_findings(bootargs, saved['noeff-live'], saved['plusra1n-sep.log'],
                                               saved['plusra1n-keybag.log'])
+        # 78-baseband-plan.md: the modem stage (read-only: the modem manager's own log files, the update folder listing).
+        saved['abm-logs'] = phone.out(f"find {ABM_LOGS} -type f 2>/dev/null | head -50 | while read f; do echo \"== $f\"; "
+                                      f"tail -n 400 \"$f\"; done", 60)
+        saved['modem-firmware'] = phone.out('ls -la /usr/standalone/update/ 2>&1', 20)
+        found['alarms'] += modem_findings(bootargs, saved['plusra1n-bbfs.log'], saved['abm-logs'], saved['modem-firmware'])
+        found['modem_kernel'] = [l.strip()[:200] for l in (early + '\n' + kernel_log).splitlines()
+                                 if re.search(MODEM_KERNEL, l)][-40:]
         probe = mkbstate_binary(project)
         if probe:
             phone.push(probe, f'cat > {MKBSTATE_COPY} && chmod 755 {MKBSTATE_COPY}')
@@ -2086,7 +2126,7 @@ def sep_check(project: Project, port=2224):
         else:
             saved['mkbstate'] = '(mkbstate not available or not trusted by this boot: skipped)'
         _, ps = phone.sh('ps -axo pid=,etime=,comm= 2>&1 | grep -E "SpringBoard|keybagd|usermanagerd|seputil|'
-                         'mobile_obliterator|containermanagerd|backboardd" | grep -v grep', 20)
+                         'mobile_obliterator|containermanagerd|backboardd|CommCenter|abm-helper|WirelessRadioManager" | grep -v grep', 20)
         saved['ps'] = ps
         pattern = '|'.join(WATCHED + ('keybagd', 'seputil'))
         _, log = phone.sh(f"grep -h -E '{pattern}' {LAUNCHD_LOGS} 2>/dev/null | head -n 4000", 60)
@@ -2098,6 +2138,9 @@ def sep_check(project: Project, port=2224):
                   f"{'yes' if found['aks_negotiated'] else 'no'}; e00002d8 lines {found['aks_refused']}")
     report.append(f"APFS: hibernate-lock (read-only) on {found['hibernate_locked'] or 'NOTHING'}; checkpoint xids "
                   f"{found['checkpoint_xids'] or 'not in the log'} (NVMe baseline {NVME_XID_BASELINE})")
+    if found.get('modem_kernel'):
+        report.append('Modem (kernel lines):')
+        report += ['  ' + l for l in found['modem_kernel']]
     report.append('Lock state (mkbstate):')
     report += ['  ' + l[:300] for l in saved['mkbstate'].splitlines() if l.strip()][:12]
     report.append('Processes:')
