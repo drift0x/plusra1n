@@ -319,3 +319,20 @@ Cellular libraries extracted from the 21H461 shared cache (dsc_extractor; the un
   present (J72a 57 starts `C2KRadioModule`; candidates J72t 68/73, J128 38, J99 33), or which member at +0x180 is null.
 - Nothing written outside RAM on this boot; the crash loop is CommCenter only (SpringBoard etc. running).
 
+### M7 (Mac only, 2026-12-11 ~12:50-1:15 PM ET): why the signal-strength driver is missing
+
+- The Qualcomm factory's slot `createSignalStrengthCommandDriver` (MCommandDriversFactory vtable 0x229b6dcd0 +0x20 ->
+  0x201aec564) asks `libTelephonyCapabilities` 0x228b4cf1c for a driver type and builds `QMISignalStrengthCommandDriver`
+  for 1, `Mav20SignalStrengthCommandDriver` for 2, **nothing for anything else**.
+- 0x228b4cf1c returns `table[TelephonyRadiosGetRadio() - 2]` for radio 2..13 (table at 0x228b5fb04:
+  `1,1,3,0,3,3,3,2,2,2,2,2`), else 0 (stub 0x229104de4 -> 0x1960f9a6c `TelephonyRadiosGetRadio`, reads +0x62c; resolved
+  through subcaches .38/.47/.48). **Radio 1** (the Mav13-era iPads J72a/J72t-68/J99/J128, all dropped from iOS 17) is
+  below the table, so the factory returns null and SignalStrengthController dereferences it (the crash). The safe-reset
+  table (`TelephonyCapabilitiesRadioGetSafeResetTime`) also starts at radio 2: iOS 17 no longer supports radio 1.
+- **Revised patch (proposed, not built):** one word instead of five. The table's own J72 entry for product 73 (handler
+  0x1961188e0) stores product 73, **radio 2**, vendor 1 and exits; radio 2 -> type 1 -> `QMISignalStrengthCommandDriver`.
+  Replace the first instruction of the no-match path, `adrp x9` at 0x1961187ac (file 0x18647ac, `f02f4ea9`), with
+  `b 0x1961188e0` (`1400004d`); the old five-word edit is dropped. Unmatched models then behave exactly like that table
+  entry (as matched models do, +0x748 keeps the parsed model type). Radio 2 is the oldest Qualcomm radio iOS 17 still
+  supports; other code that keys on radio 2 (ABM, CommCenter) is not yet mapped — the same stop lines apply.
+
