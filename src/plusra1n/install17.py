@@ -423,6 +423,17 @@ def check17(project: Project, ssh, writer: Project):
         require(remote_sha256(ssh, f"{TARGET}/{vspec['path']}") == want,
                 f"{vspec['path']} on disk1s8 is not the {state} file the records expect.")
         say(f"Modem-vendor cache patch: {state} ({vspec['path'].rsplit('/', 1)[1]} matches the record).", 'success')
+    act = project.read_state()['stages'].get(f'system-patch-{ACTIVATION_INTERNAL}') or {}
+    aspec = PATCHES_BY_BUILD.get(project.profile['target']['build'], {}).get(ACTIVATION_INTERNAL)
+    if aspec and act:   # 78 40-41: mobileactivationd is_internal_build patch, by sha256 as recorded
+        state = act.get('state')
+        require(state in ('installed', 'restored'),
+                f"install17 {'activation-internal-patch' if state == 'installing' else 'activation-internal-patch-restore'} "
+                'did not finish; run it again.')
+        want = act['patched_sha256'] if state == 'installed' else aspec['original_sha256']
+        require(remote_sha256(ssh, f"{TARGET}/{aspec['path']}") == want,
+                f"{aspec['path']} on disk1s8 is not the {state} file the records expect.")
+        say(f"mobileactivationd internal-build patch: {state} (matches the record).", 'success')
     from .wifi17 import check_wifi17
     check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
     from .basebandfw17 import check_basebandfw17
@@ -505,6 +516,7 @@ def remove_gpu17(project: Project, ssh, writer: Project):
 
 PROX = 'backboardd-proximity'
 MODEM_VENDOR = 'telephony-modem-vendor'   # 78-baseband-plan.md M6: shared-cache patch, iPad 6 modem profile for N66
+ACTIVATION_INTERNAL = 'mobileactivationd-internal'   # 78-baseband-plan.md 40-41: force is_internal_build false (-42052 experiment)
 
 
 def build_prox17(project: Project) -> dict:
@@ -543,6 +555,12 @@ def run(project: Project, step: str, port=2222):
         receipt = build(project, MODEM_VENDOR)
         say(f"Modem-vendor cache patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash {receipt['cdhash']}.",
             'success')
+        return
+    if step == 'activation-internal-patch-build':
+        from .system_patches import build
+        receipt = build(project, ACTIVATION_INTERNAL)
+        say(f"mobileactivationd internal-build patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash "
+            f"{receipt['cdhash']}.", 'success')
         return
     if step == 'baseband-fw-build':
         from .basebandfw17 import build_basebandfw17
@@ -590,6 +608,13 @@ def run(project: Project, step: str, port=2222):
                     verify=lambda: verify_target17(project, writer, ssh), restore_command='install17 modem-vendor-restore',
                     after=' Rebuild the storage boot (build ios17 --replace) so its trust cache matches; boot ios17 '
                           'refuses until then.')
+        elif step in ('activation-internal-patch', 'activation-internal-patch-restore'):
+            from .system_patches import install
+            install(project, ssh, ACTIVATION_INTERNAL, restore=step == 'activation-internal-patch-restore',
+                    verify=lambda: verify_target17(project, writer, ssh),
+                    restore_command='install17 activation-internal-patch-restore',
+                    after=' Rebuild the storage boot (build ios17 --replace) so its trust cache trusts the re-signed '
+                          'mobileactivationd; boot ios17 refuses until then.')
         elif step == 'baseband-fw':
             from .basebandfw17 import install_basebandfw17
             install_basebandfw17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))

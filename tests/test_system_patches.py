@@ -131,3 +131,26 @@ class PatchSpecTests(unittest.TestCase):
         class Q:
             profile = {'target': {'build': '20B82', 'version': '16.1'}}
         self.assertEqual(patch_spec(Q(), 'backboardd-proximity')['original_sha256'][:8], '636a605a')
+
+
+class ActivationInternalPatchTests(unittest.TestCase):
+    def test_spec_forces_is_internal_build_false(self):
+        spec = PATCHES_BY_BUILD['21H461']['mobileactivationd-internal']
+        self.assertEqual(spec['path'], 'usr/libexec/mobileactivationd')
+        self.assertEqual(spec['identifier'], 'com.apple.mobileactivationd')
+        self.assertEqual(spec['edits'], [(0x160fc, 0x39405000, 0x52800000)])   # ldrb w0,[x0,#0x14] -> movz w0,#0
+        self.assertEqual(spec['restart'], 'mobileactivationd')
+
+    def test_patch_changes_only_the_one_instruction(self):
+        edits = PATCHES_BY_BUILD['21H461']['mobileactivationd-internal']['edits']
+        data = fake_binary(edits)
+        spec = {**PATCHES_BY_BUILD['21H461']['mobileactivationd-internal'],
+                'original_sha256': hashlib.sha256(data).hexdigest(), 'build_label': '21H461'}
+        out = patch_bytes(data, spec)
+        self.assertEqual(struct.unpack_from('<I', out, 0x160fc)[0], 0x52800000)
+        self.assertEqual(sum(1 for a, b in zip(data, out) if a != b), 3)   # 0x39405000 and 0x52800000 share byte 0
+
+    def test_commands_wiring(self):
+        from plusra1n.system_patches import COMMANDS
+        self.assertEqual(COMMANDS['mobileactivationd-internal'],
+                         ('install17 activation-internal-patch', 'install17 activation-internal-patch-restore'))

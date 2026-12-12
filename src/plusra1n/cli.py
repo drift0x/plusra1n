@@ -119,7 +119,9 @@ def parser():
                                       'prox-build', 'prox', 'prox-restore', 'wifi-build', 'wifi', 'wifi-remove',
                                       'keyboard-build', 'keyboard', 'keyboard-remove', 'modem-block', 'modem-unblock',
                                       'modem-vendor-build', 'modem-vendor', 'modem-vendor-restore',
-                                      'baseband-fw-build', 'baseband-fw', 'baseband-fw-remove'])
+                                      'baseband-fw-build', 'baseband-fw', 'baseband-fw-remove',
+                                      'activation-internal-patch-build', 'activation-internal-patch',
+                                      'activation-internal-patch-restore'])
     i17.add_argument('--port', type=int, default=2222)
     commands.add_parser('ios17-lockprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the keystore lock-state logic (strings + code windows) to work/ios17-lockprobe.txt; no phone, no kernel change')
     commands.add_parser('ios17-aksprobe', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the AppleSEPKeyStore/AKS dispatch, the "SEP not booted" gate and every 0xe00002d8 error-return site to work/ios17-aksprobe.txt; no phone, no kernel change')

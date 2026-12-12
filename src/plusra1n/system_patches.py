@@ -113,6 +113,16 @@ PATCHES_BY_BUILD = {
                       (0x59780, 0x54000721, NOP)],   # b.ne 0x100059864    (Placement != 1)
             'restart': 'backboardd',
         },
+        'mobileactivationd-internal': {
+            'path': 'usr/libexec/mobileactivationd',
+            'identifier': 'com.apple.mobileactivationd',
+            'original_sha256': '9eccf095b345afd5a324938c1d7a4583f91b1080da20bb765883bc277da535b4',
+            # -[DeviceType is_internal_build] (0x1000160fc): ldrb w0,[x0,#0x14] -> movz w0,#0, so the method always
+            # returns false (78-baseband-plan.md 40-41: our CSR-disabled boot makes os_variant report internal, which
+            # pushes activation onto QA certs the device lacks -> -42052). Original kept; experiment.
+            'edits': [(0x160fc, 0x39405000, 0x52800000)],
+            'restart': 'mobileactivationd',
+        },
         'telephony-modem-vendor': {
             'kind': 'dyld-cache',
             'source': 'cryptex-system',
@@ -127,7 +137,9 @@ PATCHES_BY_BUILD = {
 }
 # install17 commands per patch (the message shown when an install or restore did not finish).
 COMMANDS = {'backboardd-proximity': ('install17 prox', 'install17 prox-restore'),
-            'telephony-modem-vendor': ('install17 modem-vendor', 'install17 modem-vendor-restore')}
+            'telephony-modem-vendor': ('install17 modem-vendor', 'install17 modem-vendor-restore'),
+            'mobileactivationd-internal': ('install17 activation-internal-patch',
+                                           'install17 activation-internal-patch-restore')}
 
 # Back-compat for tests/imports that still read PATCHES (always the 20B82 pins).
 PATCHES = PATCHES_BY_BUILD['20B82']
