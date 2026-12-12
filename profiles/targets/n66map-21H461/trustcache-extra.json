@@ -133,6 +133,12 @@
       "cdhash": "3699effec85e742a97bdbf789a289cfa45cc6241",
       "hash_type": 2,
       "flags": 0
+    },
+    {
+      "id": "acm-probe: acmprobe (78 section 24, raw credential-manager probe on the E1 boot)",
+      "cdhash": "0bf2f5a221176ab47b4b4e49a388855e2b576ad6",
+      "hash_type": 2,
+      "flags": 0
     }
   ],
   "gpu_test_note": "GPU userland test files (REHOST.md 'GPU userland'): extracted standalone iOS 17 Metal/IOGPU/compiler libraries, the 16.7.16 AGXMetalA9 driver, the shim dylib and metaltest; they only run when staged into tmpfs by hand during a RAM-only research boot. Sources and hashes: plusra1n-research/ios17/2026-12-05-gpu/userland/."

@@ -1105,7 +1105,18 @@ def e1_bundle_check(project: Project) -> dict:
             'The kernel-swap bundle was rebuilt after the last boot, so the phone may be running an older kernel; stopped.')
     patches = list(receipt.get('devicetree_patches') or [])
     return {'kernel_raw_sha256': raw, 'kernelcache_img4_sha256': shipped, 'boot_args': receipt.get('boot_args'),
-            'devicetree_patches': patches, 'nosep_dt': NOSEP_DT in patches, 'booted_at': boot['at'], 'built_at': build['at']}
+            'devicetree_patches': patches, 'nosep_dt': NOSEP_DT in patches, 'booted_at': boot['at'], 'built_at': build['at'],
+            'folder': str(folder)}
+
+
+def bundle_trusts(folder: Path, cdhash: str) -> bool:
+    """Whether a bundle's own trustcache.img4 (the one sent to the phone) lists `cdhash` (40 hex)."""
+    from .img4 import split_image
+    from .trustcache import im4p_trustcache_payload, parse_trustcache
+    im4p = split_image((Path(folder) / 'trustcache.img4').read_bytes())[0]
+    _, payload = im4p_trustcache_payload(im4p)
+    wanted = bytes.fromhex(cdhash)
+    return any(entry == wanted for entry, _ in parse_trustcache(payload).entries)
 
 
 def _when(text: str):
@@ -1732,6 +1743,13 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
         require(probe is not None, 'The pinned acmprobe (storage-test-cdhashes.json) is missing; stopped.')
     else:
         bundle = e1_bundle_check(project)
+        # 78 section 24: the same probe on the iOS 17 kernel with the bare ramdisk userland, when this bundle trusts it.
+        try:
+            probe = acmprobe_binary(project)
+        except PortError:
+            probe = None
+        if probe is not None and not bundle_trusts(bundle['folder'], cdhash_of(probe)):
+            probe = None
     if reuse:
         previous = previous_ram_run(project)
         require(previous.get('mode') == 'ram-xart' and previous.get('load_attempted') is False
@@ -1917,8 +1935,8 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
                                               'AppleCredentialManager; do echo "== $c"; ioreg -r -c $c -w0 | head -4; '
                                               'done', 120))
                     note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
-                    if variant == 'stock15' and any('= Yes' in line for line in watch[-3:]):
-                        # 78 section 20: the SEP is up on the 15.8.8 kernel; ask its credential manager (raw mode).
+                    if probe is not None and any('= Yes' in line for line in watch[-3:]):
+                        # 78 sections 20 and 24: the SEP is up; ask its credential manager (raw mode).
                         phone.push(probe, f'cat > {ACMPROBE_COPY_STOCK}')
                         require(phone.remote_sha256(ACMPROBE_COPY_STOCK) == sha256(probe),
                                 'The acmprobe copy on the phone differs; not running it.')
