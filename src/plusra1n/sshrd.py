@@ -664,10 +664,11 @@ def check_ramdisk_boot_args(arguments: str):
             'The stock SSHRD must boot the ramdisk (rd=md0) and nothing else.')
 
 
-def check_stock_sshrd(project: Project) -> tuple[Path, dict, bytes]:
-    """Verify the phone-free bundle from prepare-stock-sshrd. Reads files only."""
+def check_stock_sshrd(project: Project, name: str = 'stock-sshrd') -> tuple[Path, dict, bytes]:
+    """Verify the phone-free bundle from prepare-stock-sshrd (or its no-storage variant). Reads files only."""
     require(project.research, 'The stock SSHRD validation boot is a research-target aid.')
-    folder = project.output / 'stock-sshrd'
+    require(name in ('stock-sshrd', STOCK_NOSTORAGE), f'Unknown stock SSHRD bundle {name!r}.')
+    folder = project.output / name
     require((folder / 'receipt.json').is_file(), f'No stock SSHRD bundle at {folder}. Run prepare-stock-sshrd first.')
     record = load_json(folder / 'receipt.json')
     require(record.get('stage') == 'stock-sshrd-prep' and record.get('sep_loaded') is False,
@@ -686,7 +687,74 @@ def check_stock_sshrd(project: Project) -> tuple[Path, dict, bytes]:
         require(path.is_file() and digest_file(path) == expected, f'Stock SSHRD image changed or missing: {name}')
         _, actual = split_image(path.read_bytes())
         require(actual == ticket, f'Mixed ticket in {name}')
+    if folder.name == STOCK_NOSTORAGE:
+        require(record.get('variant') == 'nostorage' and record.get('devicetree_holds') == [list(h) for h in STORAGE_HOLDS],
+                'The no-storage stock SSHRD receipt does not list exactly the reviewed devicetree holds.')
     return folder, record, ticket
+
+
+# 78 section 20: the stock 15.8.8 SSHRD with the phone's storage hidden, so the RAM-only SEP baseline (sep-ram-stock)
+# runs where no NVMe, Effaceable or real xART exists, as plan 76 requires for formatting a RAM disk. Same-length
+# compatible renames: only AppleS8000PCIe matches 'apcie,s8000' and only AppleNVMeMMU matches 'nvme-mmu,s8000' in the
+# 15.8.8 kernel, so the PCIe complex (NVMe s3e, Wi-Fi, modem) never comes up. Kernel, ramdisk and trust cache are the
+# stock bundle's files, byte for byte.
+STOCK_NOSTORAGE = 'stock-sshrd-nostorage'
+STORAGE_HOLDS = (('/device-tree/arm-io/apcie', 'compatible', 'apcie,s8000', 'apcie,h8000'),
+                 ('/device-tree/arm-io/nvme-mmu0', 'compatible', 'nvme-mmu,s8000', 'nvme-mmu,h8000'))
+
+
+def prepare_stock_sshrd_nostorage(project: Project):
+    """Phone-free: the stock 15.8.8 SSHRD bundle with only its devicetree changed (STORAGE_HOLDS). Never touches the
+    phone. The stock bundle must exist and verify first."""
+    from .devicetree import parse, replace_string_entry
+    stock, record, ticket = check_stock_sshrd(project)
+    destination = project.output / STOCK_NOSTORAGE
+    require(not destination.exists(), f'Output already exists: {destination}')
+    parent = project.work / 'build'
+    parent.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='stock-sshrd-nostorage-', dir=parent))
+    images = work / 'images'
+    images.mkdir()
+    try:
+        for name in ('kernelcache.img4', 'ramdisk.img4', 'trustcache.img4'):
+            shutil.copyfile(stock / name, images / name)
+        dtb = work / 'devicetree.dtb'
+        project.run([project.tool('img4'), '-i', stock / 'devicetree.img4', '-o', dtb])
+        original = dtb.read_bytes()
+        patched = original
+        for path, prop, old, new in STORAGE_HOLDS:
+            patched = replace_string_entry(patched, path, prop, old, new)
+        require(len(patched) == len(original), 'The devicetree size changed.')
+        changed = sum(1 for a, b in zip(original, patched) if a != b)
+        require(changed == 2, f'Expected exactly two changed devicetree bytes (s->h twice), found {changed}.')
+        comps = {n['path']: n['props'].get('compatible', b'') for n in parse(patched)}
+        require(b'apcie,s8000' not in b'|'.join(comps.values()) and b'nvme-mmu,s8000' not in b'|'.join(comps.values()),
+                'A storage compatible string is still present after the holds.')
+        (work / 'devicetree.patched.dtb').write_bytes(patched)
+        make_image(project, work / 'devicetree.patched.dtb', images / 'devicetree.img4', ticket, 'rdtr', raw=True)
+        roundtrip = work / 'devicetree.roundtrip'
+        project.run([project.tool('img4'), '-i', images / 'devicetree.img4', '-o', roundtrip])
+        require(roundtrip.read_bytes() == patched, 'The packed devicetree does not decode to the patched one.')
+        built = {}
+        for path in sorted(images.glob('*.img4')):
+            _, actual_ticket = split_image(path.read_bytes())
+            require(actual_ticket == ticket, f'Mixed IM4M in {path.name}')
+            built[path.name] = digest_file(path)
+        for name in ('kernelcache.img4', 'ramdisk.img4', 'trustcache.img4'):
+            require(built[name] == record['images_built_without_phone'][name], f'{name} differs from the stock bundle.')
+        new_record = {**record, 'images_built_without_phone': built, 'variant': 'nostorage',
+                      'devicetree_holds': [list(h) for h in STORAGE_HOLDS], 'stock_devicetree': stock.name}
+        save_json(images / 'receipt.json', new_record)
+        ticket_file = images / 'build.im4m'
+        ticket_file.write_bytes(ticket)
+        ticket_file.chmod(0o600)
+        publish_directory(images, destination)
+        project.record('prepare-stock-sshrd-nostorage', {'folder': str(destination), 'receipt': new_record})
+        say('Stock SSHRD (no storage) prepared WITHOUT the phone: stock kernel, ramdisk and trust cache; devicetree '
+            'holds apcie,s8000 and nvme-mmu,s8000, so no NVMe, Effaceable or real xART exists on that boot.', 'success')
+        return new_record
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def check_stock_chain(project: Project, ticket: bytes) -> Path | None:
@@ -1490,12 +1558,19 @@ def restore_sep_image(project: Project) -> Path:
 
 
 def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, keep_watchdog=False, with_sep=False,
-                     with_rsep=False, panic_reboot=False, panic_hold=False):
-    """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB."""
-    if not plan and not (project.output / 'stock-sshrd' / 'receipt.json').is_file():
+                     with_rsep=False, panic_reboot=False, panic_hold=False, no_storage=False):
+    """Boot the stock 15.8.8 SSHRD (no ported code) on the phone and verify SSH over USB. no_storage=True boots the
+    STOCK_NOSTORAGE variant (78 section 20): the phone's storage stays hidden; the SEP is loaded later from RAM."""
+    if no_storage:
+        require(not (with_sep or with_rsep or keep_watchdog or panic_reboot),
+                'The no-storage stock SSHRD sends no SEP image and keeps the plain chain (only --panic-hold may be added).')
+        if not plan and not (project.output / STOCK_NOSTORAGE / 'receipt.json').is_file():
+            say('No-storage stock SSHRD bundle not built yet; preparing it now (Mac only)...', 'info')
+            prepare_stock_sshrd_nostorage(project)
+    elif not plan and not (project.output / 'stock-sshrd' / 'receipt.json').is_file():
         say('Stock SSHRD bundle not built yet; preparing it now...', 'info')
         prepare_stock_sshrd(project)
-    bundle, record, ticket = check_stock_sshrd(project)
+    bundle, record, ticket = check_stock_sshrd(project, STOCK_NOSTORAGE if no_storage else 'stock-sshrd')
     chain = check_stock_chain(project, ticket)
     require(sum((keep_watchdog, panic_reboot, panic_hold)) <= 1, 'Use only one of --keep-watchdog, --panic-reboot, --panic-hold.')
     if keep_watchdog:
@@ -1547,14 +1622,14 @@ def boot_stock_sshrd(project: Project, *, port=2222, plan=False, wait_ssh=True, 
         chain = build_stock_chain(project, ticket)
     project.run([project.tool('gaster'), 'reset'], private=True)
     run_boot_steps(project, ecid, stock_boot_sequence(bundle, chain, identity['CPID'], sep=sep))
-    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'keep_watchdog': keep_watchdog, 'panic_reboot': panic_reboot, 'panic_hold': panic_hold,
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': False, 'no_storage': no_storage, 'keep_watchdog': keep_watchdog, 'panic_reboot': panic_reboot, 'panic_hold': panic_hold,
                                         'bundle_ticket_sha256': record['ticket_sha256']})
     say('Boot commands sent. Watch the phone: verbose text should scroll. A panic stays on screen.', 'success')
     if not wait_ssh:
         return steps
     with forward(project, port):
         output = wait_for_ssh(project, port)
-    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True,
+    project.record('boot-stock-sshrd', {'ecid': ecid, 'commands_sent': True, 'ssh_verified': True, 'no_storage': no_storage,
                                         'bundle_ticket_sha256': record['ticket_sha256'], 'ssh_banner': output.strip()[-400:]})
     say(f'SSH over USB works: {output.strip()}', 'success')
     say(f'Open a shell with ./run.sh --target {project.target} ssh --port {port}. Nothing is mounted.', 'info')

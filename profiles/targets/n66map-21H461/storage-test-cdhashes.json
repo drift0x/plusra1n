@@ -27,9 +27,9 @@
       "enabled": true
     },
     {
-      "id": "sep-test: acmprobe, read-only ACM probe (ping, get-environment-variable 0..47, one context create deleted at once; raw mode: ping byte sweeps + one unknown command) via iOS 17 LocalAuthentication (2026-12-11, 78-baseband-plan.md section 15; tools/ios17-tests/acmprobe)",
-      "cdhash": "58854bb35474dc916b3d023f28292bc7b7212baa",
-      "sha256": "1e7686e70f0637f00c4d09ff31b085bb84f2846643aed1f23d412dbb9bc48148",
+      "id": "sep-test: acmprobe, read-only ACM probe (ping, get-environment-variable 0..47, one context create deleted at once; raw mode: ping byte sweeps + one unknown command; iOS 15.0+, also run by sep-ram-stock) via iOS 17 LocalAuthentication (2026-12-11, 78-baseband-plan.md section 15; tools/ios17-tests/acmprobe)",
+      "cdhash": "0bf2f5a221176ab47b4b4e49a388855e2b576ad6",
+      "sha256": "07a33298924849ae6e39a242e472688accc7f935b8688982641e8993bc03f25d",
       "enabled": true
     }
   ]

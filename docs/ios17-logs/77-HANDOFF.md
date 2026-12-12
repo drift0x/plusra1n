@@ -1,12 +1,12 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7:10 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7:35 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
 > boot) shows the SEP refuses every ACM command, even ping; every kernel layer matches iOS 16.7, so it is SEP-side
 > state. The raw probe (7:03 PM boot) shows it refuses even an unknown command the same way. The SEP runs the 15.8.8
-> sepOS. The owner gave a standing go (~6:45 PM): stop only for a DFU or a Mac prompt. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
+> sepOS. A RAM-only baseline on the stock 15.8.8 kernel (storage hidden) is built, not run. The owner gave a standing go (~6:45 PM): stop only for a DFU or a Mac prompt. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
 > acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
@@ -160,12 +160,15 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   and byte-6 value), ping + payload and unknown command 240 all -3 from the SEP: it refuses every request before
   reading it. The SEP runs the **15.8.8 sepOS**; the ACM protocol (init `SCRD 0a 28`, command header) is the same in
   15.8.8, 16.7 and 17. **Phone last known: on this 7:03 PM boot, 56 % and charging at 7:00 PM.**
-- **Next (needs the owner):** a baseline from the iOS 16.7.16 port (`n66ap-20H392`) on this phone: does its credential
-  manager answer commands, and in what order do SEP messages arrive? It runs the 15.8.8 SEP on the real xART (normal
-  for that port; plan 76's residual "hidden counter" risk applies). For any probe boot: battery over port 2223
-  (`/usr/sbin/ioreg -w0 -l`, grep CurrentCapacity), only the phone on USB, owner DFU, `boot ios17` (tokens `BOOT
-  IOS17`, `SEP KEYBAG`, `START MODEM`, `TOUCH T4F`, `CPU 912`), sep-check, `ios17-test acm-probe`. Separate, later:
-  MobileGestalt reads no IMEI (78 section 12).
+- **The iOS 16 ports are no longer on the phone** (install17 deleted the old disk1s8), so they cannot be the baseline.
+- **Stock 15.8.8 baseline built (~7:10-7:32 PM ET, Mac only; 78 section 20):** `stock-sshrd-nostorage` (stock SSHRD,
+  devicetree holds `apcie,s8000` and `nvme-mmu,s8000`: no NVMe / Effaceable / real xART on that boot) and `ios17-test
+  sep-ram-stock` (the 3c RAM-xART recipe with a stock-kernel B0, then `acmprobe raw`). Probe rebuilt for iOS 15.0+
+  (cdhash `0bf2f5a2…`), iOS 17 bundle rebuilt (kernel unchanged).
+- **Next (needs the owner):** battery over port 2223 on the current iOS 17 boot (`/usr/sbin/ioreg -w0 -l`, grep
+  CurrentCapacity), only the phone on USB, owner DFU, `boot-stock-sshrd --no-storage` (token `BOOT STOCK RAMDISK`),
+  `ios17-test sep-ram-stock` (token `LOAD SEP`). Yes from the credential manager -> the cause is iOS 17's kernel side;
+  -3 again -> the late-load / RAM-xART path. Separate, later: MobileGestalt reads no IMEI (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from

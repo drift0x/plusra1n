@@ -688,3 +688,35 @@ state), and the next step is a baseline from stock iOS 16.7 on this phone.
   credential-manager lines.
 - **Next (needs the owner):** a baseline from the iOS 16.7.16 port on this phone (does its credential manager answer
   commands, and in what order do the SEP messages arrive?), weighed against running the 15.8.8 SEP on the real xART.
+
+## 20. Baseline on the stock 15.8.8 kernel, storage hidden: built (2026-12-11 ~7:10-7:32 PM ET, Mac only, owner OK)
+
+**Why:** the iOS 16 ports that worked with this 15.8.8 SEP were deleted when iOS 17 was installed (install17 replaces
+disk1s8), so they cannot be the baseline. A RAM-only run on the phone's own stock 15.8.8 kernel answers the question
+instead: with the SEP loaded late from userland on a RAM xART (as our iOS 17 boot does), does its credential manager
+answer? Yes -> the cause is in iOS 17's kernel side; no -> it is the late-load / RAM-xART path.
+
+**Safety design:** plan 76 allows formatting a RAM disk only where no NVMe exists. The stock ramdisk sees NVMe,
+Effaceable and the real xART, and the 15.8.8 kernel has no H6 read-only hold. So the boot hides storage instead:
+`stock-sshrd-nostorage` is the stock 15.8.8 SSHRD (kernel `76259fe8…`, ramdisk `f2728656…`, trust cache `98d14728…`,
+byte-identical to the stock bundle) with a devicetree changed in exactly two bytes: `apcie,s8000` -> `apcie,h8000` and
+`nvme-mmu,s8000` -> `nvme-mmu,h8000`. In the 15.8.8 kernel only AppleS8000PCIe matches the first and only AppleNVMeMMU
+the second, so PCIe (NVMe s3e, Wi-Fi, modem) never comes up: the same storage-free environment as the E1 kernel of the
+3c run. `boot-stock-sshrd --no-storage --plan` passes (retained, verified iBSS/iBEC; no SEP image sent). The stock
+firmware resources were re-extracted from the pinned 15.8.8 IPSW already in `inputs/ipsw` (`fetch-bootstrap`).
+
+**Run:** `ios17-test sep-ram-stock` = sep-ram (the 3c recipe, unchanged steps and guards) with `variant='stock15'`:
+Mac-side check that the last boot was the no-storage bundle; B0 on the phone (Darwin 21, the stock ramdisk boot-args,
+no disk nodes / NVMe / PCIe or NVMe-MMU driver, `apcie,h8000` live, no Effaceable, no IONVRAM resource, sep-booted
+No, one xART node); then hdik ram:// 32 MiB, newfs_apfs, mount at /mnt7 (the restore seputil's xART path, as in 3c),
+gigalocker byte copy, `seputil --gigalocker-init`, `seputil --load` of the phone's sepOS; once sep-booted = Yes, the
+pinned `acmprobe raw` is copied into /mnt1 (hash-checked; its chmod allowed once) and run, and the kernel's ACM answers
+are tallied. Typed tokens: `BOOT STOCK RAMDISK` (boot), `LOAD SEP` (before gigalocker-init).
+
+**Probe:** rebuilt for iOS 15.0+ with an IOKit `Versions/A` fallback (the ramdisk has no shared cache): cdhash
+`0bf2f5a2…`, pinned for both boards; iOS 17 bundle rebuilt (kernel `a474a3a3440c…` unchanged, trust cache 2602 with the
+new cdhash). Tests: 14 new or updated (holds against the phone's devicetree and the 15.8.8 kernel, B0 refusals, wiring);
+full suite 1096, only the known STORAGE_TOUCH failure.
+
+**Next (needs the owner):** battery check over port 2223 on the current iOS 17 boot, owner DFU, `boot-stock-sshrd
+--no-storage`, `ios17-test sep-ram-stock`.

@@ -523,6 +523,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   refuses all work after accepting the init. The SEP runs the 15.8.8 sepOS (correction); the ACM protocol is the same
   in 15.8.8, 16.7 and 17. Next: a baseline from the iOS 16.7.16 port (needs the owner). Details: 78 section 19.
 
+## 2026-12-11 — 78: stock 15.8.8 baseline built, storage hidden (Mac only, ~7:10-7:32 PM ET)
+- The iOS 16 ports are gone (install17 replaced disk1s8), so the baseline is a RAM-only run on the phone's stock 15.8.8
+  kernel: `boot-stock-sshrd --no-storage` (devicetree holds apcie and nvme-mmu: no NVMe, Effaceable or real xART) and
+  `ios17-test sep-ram-stock` (the 3c recipe, then the raw ACM probe). Built and tested; not run. Details: 78 section 20.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -539,7 +544,7 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   blocked because every ACM command fails. ACM-SCRD-RETRY (5:54 PM boot) fixed the lost SEP init, but commands 25 / 36 /
   51 are still refused with -3; the kernel builds them as on iOS 16.7. Probes (6:38 and 7:03 PM boots): the SEP (15.8.8
   sepOS) refuses every ACM request, even an unknown command, before reading it; every kernel layer matches iOS 16.7.
-  Next: a baseline from the iOS 16.7.16 port (78 section 19).
+  Next: the stock 15.8.8 RAM-only baseline (78 section 20).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

@@ -53,7 +53,7 @@ class SourceSafetyTests(unittest.TestCase):
 class WiringTests(unittest.TestCase):
     def test_cli_and_runner(self):
         cli = (ROOT / 'src/plusra1n/cli.py').read_text()
-        self.assertIn("'sep-check', 'acm-probe'])", cli)
+        self.assertIn("'sep-check', 'acm-probe', 'sep-ram-stock'])", cli)
         self.assertIn("t.acm_probe(project, port=args.port if args.port != 2222 else 2224)", cli)
         src = (ROOT / 'src/plusra1n/ios17_tests.py').read_text()
         body = src[src.index('def acm_probe('):src.index('# ----', src.index('def acm_probe('))]

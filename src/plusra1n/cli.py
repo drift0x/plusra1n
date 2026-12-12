@@ -94,6 +94,7 @@ def parser():
     stock_boot.add_argument('--with-rsep', action='store_true', help='Research (H3): send the captured SEP retagged as RestoreSEP (rsep, same ticket) via rsepfirmware')
     stock_boot.add_argument('--panic-reboot', action='store_true', help='Research (H7): boot with an iBEC whose boot args let a kernel panic reboot (debug=, panic-wait-forever=1 and wdt=-1 removed)')
     stock_boot.add_argument('--panic-hold', action='store_true', help='Research (H7): boot with an iBEC whose boot args keep a kernel panic on screen (only debug= removed)')
+    stock_boot.add_argument('--no-storage', action='store_true', help='Research (78 section 20): boot the stock-sshrd-nostorage variant (devicetree holds apcie,s8000 and nvme-mmu,s8000: no NVMe, Effaceable or real xART on that boot) for the RAM-only SEP baseline (ios17-test sep-ram-stock)')
     stock_boot.add_argument('--keep-watchdog', action='store_true', help='Reboot experiment: boot with an iBEC that leaves the watchdog on (wdt=-1 removed)')
     commands.add_parser('reset-phone-steps', help='After a restore: forget this phone\'s setup progress (saved first); keeps firmware and kernel work')
     commands.add_parser('nokpp-kernel', help='Research (no-KPP kernel targets): the 16.x kernel with its KPP monitor removed (kernel unchanged), for a RAM-only kernel test; no phone required')
@@ -125,7 +126,7 @@ def parser():
     commands.add_parser('ios17-aksprobe3', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the content-protection set-protection-class / key-wrap functions (kernel side of F_SETPROTECTIONCLASS), flagging which build 0xe00002d8, to work/ios17-aksprobe3.txt; no phone, no kernel change')
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk; sep-run = full RAM-xART run, sep-handshake = seputil --load only, no xART, on the E1 storage-link boot; sep-ram = the same boot with xART served from a RAM disk); never writes the phone\'s storage')
-    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render', 'sep-check', 'acm-probe'])
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render', 'sep-check', 'acm-probe', 'sep-ram-stock'])
     t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17); render: the metaltest program or its folder')
     t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
     t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
@@ -297,7 +298,7 @@ def main(argv=None):
         elif args.command == 'prepare-stock-sshrd':
             prepare_stock_sshrd(project)
         elif args.command == 'boot-stock-sshrd':
-            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog, with_sep=args.with_sep, with_rsep=args.with_rsep, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold)
+            boot_stock_sshrd(project, port=args.port, plan=args.plan, wait_ssh=not args.no_ssh_wait, keep_watchdog=args.keep_watchdog, with_sep=args.with_sep, with_rsep=args.with_rsep, panic_reboot=args.panic_reboot, panic_hold=args.panic_hold, no_storage=args.no_storage)
         elif args.command == 'prepare-install':
             with installation_lock(project):
                 prepare_patches(project)
@@ -356,6 +357,8 @@ def main(argv=None):
                 t.sep_ram(project, port=args.port, reuse=args.reuse_ram_xart)
             elif args.action == 'sep-check':
                 t.sep_check(project, port=args.port if args.port != 2222 else 2224)
+            elif args.action == 'sep-ram-stock':
+                t.sep_ram(project, port=args.port, variant='stock15')
             elif args.action == 'acm-probe':
                 t.acm_probe(project, port=args.port if args.port != 2222 else 2224)
             elif args.action == 'system':

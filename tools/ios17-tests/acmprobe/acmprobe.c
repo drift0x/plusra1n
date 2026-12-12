@@ -14,7 +14,8 @@
    layout LibCall_BuildCommand writes. Only ping (cmd 29) is varied: byte 5 swept 0..255, then byte 6 swept 0..255
    (each sweep stops at the first success); then controls: plain ping, ping with a 4-byte zero payload, and one
    unknown command number (240, no payload) to see whether the SEP answers it differently from ping. No other
-   command is sent. IOKit is dlopen'ed. */
+   command is sent. IOKit is dlopen'ed (Versions/A path on the stock 15.8.8 ramdisk, which has no shared
+   cache). Built for iOS 15.0 so the same binary runs on the 15.8.8 ramdisk baseline (78 section 20) and on iOS 17. */
 #include <dlfcn.h>
 #include <mach/mach.h>
 #include <stdint.h>
@@ -23,6 +24,7 @@
 
 #define LA "/System/Library/Frameworks/LocalAuthentication.framework/LocalAuthentication"
 #define IOKIT "/System/Library/Frameworks/IOKit.framework/IOKit"
+#define IOKIT_A "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit"   /* 15.8.8 ramdisk: no shared cache */
 #define CMD_PING 29
 #define CMD_UNKNOWN 240
 
@@ -77,6 +79,7 @@ static void sweep(const char *name, int byte_index)
 static int raw_mode(void)
 {
     void *iokit = dlopen(IOKIT, RTLD_NOW);
+    if (!iokit) iokit = dlopen(IOKIT_A, RTLD_NOW);
     if (!iokit) { printf("IOKIT_DLOPEN_FAILED %s\n", dlerror()); return 2; }
     matching_fn matching = (matching_fn)dlsym(iokit, "IOServiceMatching");
     getservice_fn getservice = (getservice_fn)dlsym(iokit, "IOServiceGetMatchingService");

@@ -993,6 +993,53 @@ def b0_checks(phone, note, ram_image=False) -> dict:
             'xart_dt_node': 1, 'dt_sep_node_renamed_nsp': 'NSP=1' in dt_info.replace(' ', '')}
 
 
+def b0_stock_checks(phone, note, boot_args: str) -> dict:
+    """78 section 20, the stock 15.8.8 no-storage SSHRD version of b0_checks (read-only): Darwin 21, the stock ramdisk
+    boot arguments, the devicetree storage holds live (apcie,h8000), no PCIe / NVMe-MMU driver, no disk nodes, no NVMe,
+    no Effaceable, no IONVRAM resource, the SEP not started, one xART devicetree node."""
+    major = phone.darwin_major()
+    require(major == 21, f'This baseline needs the stock 15.8.8 ramdisk (Darwin 21); the phone is on Darwin {major}; stopped.')
+    args = phone.out('sysctl -n kern.bootargs', 30)
+    note('bootargs', args)
+    require(args.split() == boot_args.split(), f'The booted arguments are not the stock ramdisk ones ({args.strip()}); stopped.')
+    storage = phone.out(STORAGE_PROBE)
+    note('storage-before', storage)
+    problems = storage_problems(storage)
+    require(not problems, f'Storage is visible on this boot ({"; ".join(problems)}): not the no-storage bundle. Nothing '
+            'ran; force-reset.')
+    pcie = phone.out('ioreg -r -c AppleS8000PCIe -w0 | head -2; ioreg -r -c AppleNVMeMMU -w0 | head -2; echo PCIE_END; '
+                     'ioreg -p IODeviceTree -r -d1 -n apcie -w0 | grep compatible', 60)
+    note('pcie-held', pcie)
+    head, _, dt = pcie.partition('PCIE_END')
+    require('AppleS8000PCIe' not in head and 'AppleNVMeMMU' not in head, 'A PCIe or NVMe-MMU driver is attached; stopped.')
+    require('apcie,h8000' in dt and 'apcie,s8000' not in dt, 'The live devicetree does not carry the apcie hold; stopped.')
+    held_checks(phone, note)
+    sep = phone.out('ioreg -r -d1 -w0 -c AppleSEPManager | grep -E "sep-booted|class"')
+    note('sep-before', sep)
+    booted = re.findall(r'"sep-booted" = (\w+)', sep)
+    require(booted == ['No'], f'The Secure Enclave is not in the expected not-booted state ({booted or "no answer"}); stopped.')
+    dt_count = phone.out('ioreg -p IODeviceTree -n xART -w0 | grep -c "o xART"').strip()
+    require(dt_count == '1', f'Expected exactly one xART devicetree node, found {dt_count or "none"}; stopped.')
+    return {'bootargs': 'stock ramdisk', 'storage': 'none (apcie held)', 'effaceable': 'none', 'ionvram': 'not published',
+            'sep_booted': 'No', 'xart_dt_node': 1}
+
+
+def stock_nostorage_check(project: Project) -> dict:
+    """Mac side for the stock baseline: the no-storage bundle verifies, and the last recorded stock SSHRD boot used it
+    (no_storage, SSH verified) after it was built. Nothing touches the phone."""
+    from .sshrd import STOCK_NOSTORAGE, check_stock_sshrd
+    folder, record, _ = check_stock_sshrd(project, STOCK_NOSTORAGE)
+    stages = project.read_state().get('stages', {})
+    boot, build = stages.get('boot-stock-sshrd') or {}, stages.get('prepare-stock-sshrd-nostorage') or {}
+    require(boot.get('no_storage') is True and boot.get('ssh_verified') is True and boot.get('at'),
+            'The last recorded stock SSHRD boot was not the no-storage bundle with SSH verified. Boot it with '
+            '"boot-stock-sshrd --no-storage" first.')
+    require(build.get('at') and _when(boot['at']) >= _when(build['at']),
+            'The no-storage bundle was rebuilt after the last boot; stopped.')
+    return {'nosep_dt': False, 'kernel_raw_sha256': record['images_built_without_phone']['kernelcache.img4']['sha256'],
+            'devicetree_patches': ['HOLD ' + h[2] for h in record['devicetree_holds']], 'boot_args': record['boot_args']}
+
+
 def held_checks(phone, note, name='effaceable-nvram'):
     """No Effaceable storage class and no published IONVRAM resource (ioreg must be seen answering)."""
     held = phone.out('for c in AppleEffaceableStorage AppleEffaceableBlockDevice; do ioreg -r -c $c -w0 | head -2; done; '
@@ -1627,15 +1674,24 @@ def reuse_ram_xart(phone, note, target: str, gl_sha: str) -> tuple:
     return volume, check_gl_copy(phone, note, target, gl_sha)
 
 
-def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reuse=False):
+def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reuse=False, variant='e1'):
     """Plan 76 step 3c (R1-E1): on the E1 storage-link iOS 17 boot (no storage reachable at all), serve xART from RAM and
     start the phone's own sepOS. A 32 MiB `hdik ram://` disk (no backing file), formatted APFS there, mounted read-write
     at /mnt7 on its first and only mount, gets a byte copy of the verified gigalocker backup; then `seputil
     --gigalocker-init` and `seputil --load`. Never unmounts, never touches NVMe / Effaceable / NVRAM; every write is to
     the RAM disk and is allowed one exact command at a time after its check.
     reuse=True (--reuse-ram-xart): the same boot after an earlier sep-ram stopped before the SEP; nothing is written,
-    the RAM xART it built is re-proven (reuse_ram_xart) and the run continues from the kernel-log baseline."""
-    bundle = e1_bundle_check(project)
+    the RAM xART it built is re-proven (reuse_ram_xart) and the run continues from the kernel-log baseline.
+    variant='stock15' (78 section 20, `ios17-test sep-ram-stock`): the same steps on the stock 15.8.8 SSHRD with the
+    phone's storage hidden (boot-stock-sshrd --no-storage), then the pinned acmprobe in raw mode once the SEP is up."""
+    require(variant in ('e1', 'stock15'), f'Unknown sep-ram variant {variant!r}.')
+    if variant == 'stock15':
+        require(not reuse, '--reuse-ram-xart is for the E1 run only.')
+        bundle = stock_nostorage_check(project)
+        probe = acmprobe_binary(project)
+        require(probe is not None, 'The pinned acmprobe (storage-test-cdhashes.json) is missing; stopped.')
+    else:
+        bundle = e1_bundle_check(project)
     if reuse:
         previous = previous_ram_run(project)
         require(previous.get('mode') == 'ram-xart' and previous.get('load_attempted') is False
@@ -1656,12 +1712,13 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
         (folder / f'{name}.txt').write_text(text)
         log.append(f'== {name}\n{text}')
 
-    summary = {'mode': 'ram-xart', 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'sepos_origin': origin,
+    summary = {'mode': 'ram-xart', 'variant': variant, 'at': time.strftime('%Y-%m-%dT%H:%M:%S'), 'sepos_origin': origin,
                'sepos_sha256_prefix': sep_sha[:12], 'kernel_raw_prefix': bundle['kernel_raw_sha256'][:12],
                'devicetree_patches': bundle['devicetree_patches'], 'gl_sha256_prefix': gl_sha[:12],
                'gl_source': str(gl_file.parent.name), 'load_attempted': False, 'ssh_lost': False,
                'reused_ram_xart': reuse}
-    say(f'E1 bundle checked (kernel {E1_LINK_RAW}…, SEP node not renamed); sepOS {sep_sha[:12]}… ({origin}); gigalocker '
+    say(('Stock 15.8.8 no-storage bundle checked (devicetree holds apcie and nvme-mmu)' if variant == 'stock15' else
+         f'E1 bundle checked (kernel {E1_LINK_RAW}…, SEP node not renamed)') + f'; sepOS {sep_sha[:12]}… ({origin}); gigalocker '
         f'{gl_sha[:12]}… from {gl_file.parent.name}.', 'success')
     stream, watch, after_sha = None, [], None
     baseline, own_format, xart_volume = frozenset(), frozenset(), None
@@ -1669,12 +1726,14 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
         with connect(project, port, clear_leftover=False):
             phone = RamXartPhone(Phone(project, port))
             try:
-                summary['b0'] = b0_checks(phone, note, ram_image=reuse)
+                summary['b0'] = (b0_stock_checks(phone, note, bundle['boot_args']) if variant == 'stock15'
+                                 else b0_checks(phone, note, ram_image=reuse))
                 summary['boot_session'] = phone.out('sysctl -n kern.bootsessionuuid', 30).strip()
                 uuid = re.search(r'"IOPlatformUUID" = "([0-9A-F-]+)"', phone.out('ioreg -rd1 -c IOPlatformExpertDevice -w0'))
                 require(uuid and f'{uuid.group(1)}.gl' == gl, 'The phone\'s UUID does not match the gigalocker; stopped.')
-                say('B0 passed: iOS 17 RAM boot with E1 arguments, no storage / Effaceable / IONVRAM, SEP not started, '
-                    'UUID matches.', 'success')
+                say(('B0 passed: stock 15.8.8 ramdisk, storage held' if variant == 'stock15' else
+                     'B0 passed: iOS 17 RAM boot with E1 arguments') + ', no storage / Effaceable / IONVRAM, SEP not '
+                    'started, UUID matches.', 'success')
                 phone.tmpfs('/mnt1', '64m')
                 phone.tmpfs('/mnt9', '64m')
                 phone.out('cp /usr/local/bin/plusra1n-dmesg /mnt1/ && chmod 755 /mnt1/plusra1n-dmesg')
@@ -1781,6 +1840,19 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
                                               'AppleCredentialManager; do echo "== $c"; ioreg -r -c $c -w0 | head -4; '
                                               'done', 120))
                     note('dmesg-after-watch', phone.out('/mnt1/plusra1n-dmesg', 60))
+                    if variant == 'stock15' and any('= Yes' in line for line in watch[-3:]):
+                        # 78 section 20: the SEP is up on the 15.8.8 kernel; ask its credential manager (raw mode).
+                        phone.push(probe, f'cat > {ACMPROBE_COPY_STOCK}')
+                        require(phone.remote_sha256(ACMPROBE_COPY_STOCK) == sha256(probe),
+                                'The acmprobe copy on the phone differs; not running it.')
+                        phone.allow(f'chmod 755 {ACMPROBE_COPY_STOCK}')
+                        phone.out(f'chmod 755 {ACMPROBE_COPY_STOCK}', 30)
+                        raw = phone.out(f'{ACMPROBE_COPY_STOCK} raw 2>&1', 300)
+                        note('acmprobe-raw', raw)
+                        after_probe = phone.out('/mnt1/plusra1n-dmesg', 60)
+                        note('dmesg-after-probe', after_probe)
+                        summary['acmprobe_raw'] = [l for l in raw.splitlines() if l.strip()][:12]
+                        summary['acm_sep_answers'] = acm_tally(after_probe)
                     try:
                         phone.pull(target, folder / 'gl-after.bin')
                         after_sha = sha256(folder / 'gl-after.bin')
@@ -2171,8 +2243,18 @@ def sep_check(project: Project, port=2224):
 
 
 ACMPROBE_COPY = '/private/var/plusra1n-acmprobe'   # RAM_TMP (the earlyboot tmpfs)
+ACMPROBE_COPY_STOCK = '/mnt1/plusra1n-acmprobe'      # sep-ram-stock: the ramdisk's RAM tmpfs
 ACM_KERNEL = re.compile(r'SEP cmd\(|handleSEPMessage|AppleCredentialManagerUserClient|SEPEndpoint enabled|'
                         r'SEP/OS is alive|ACMContextCreate')
+
+
+def acm_tally(kernel_log: str) -> dict:
+    """'cmd N: acmErr E' -> count, from the kernel's "SEP cmd(N)~... acmErr=E" lines."""
+    tally = {}
+    for cmd, err in re.findall(r'SEP cmd\((\d+)\)~\d+ .*?acmErr=(-?\d+)', kernel_log):
+        key = f'cmd {cmd}: acmErr {err}'
+        tally[key] = tally.get(key, 0) + 1
+    return tally
 
 
 def acmprobe_binary(project: Project) -> Path:
