@@ -1042,3 +1042,24 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
   same-boot tests (CommCenter restart, factory data): CommCenter/ABM/AMFDR could not write anything after ~07:42.
   The factory-data test has to be repeated with free space in /var.
 - **Infrastructure fix needed:** a larger /private/var tmpfs (or trimming what fills it) for every S2 boot from now on.
+
+## 34. Fair factory-data test: still no IMEI; CommCenter cannot read the local factory data (2026-12-12 12:36-12:40 PM ET, owner OK)
+
+- **Freed RAM /var (owner OK):** no `rm` on the system; the 13 files under `mobile/Library/LASD` and `db/analyticsd` were
+  truncated with shell redirection (RAM tmpfs only, mount checked first): /private/var 100 % -> 78 % (~115 MB free).
+- **CommCenter restarted with free space and the Hardware volume mounted read-only** (09:38:39 PST, kill -9 3868): prefs
+  written again (09:38), modem booted (`Baseband image push time = 22401 millisec`, `bootup succeeded` 09:39:03), DMS reply
+  09:39:15 again `setting meid` only, no `updating imei`; prefs: meid "", imei_svns, no imeis. `Unable to supply
+  dictionary; MEID(ready=1) and IMEI(ready=0)` at 09:38:41.
+- **Factory data still not read:** at 09:38:44 the same `AMFDRDataLocalCopy: Failed to read data: code=4` /
+  `AMFDRDataCopy: bbcl|bbpv|bbpc:<id> get data failed - foundData is NULL: code=10`, although
+  `/private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata/bbcl-<id>` and `bbpv-<id>` exist and
+  no sandbox denial was logged. So libamsupport looks elsewhere, wants another form, or its verification fails (each
+  record has seal/trust objects). Note: on Dec 11 4:33 PM the same lookups failed and the IMEI was still there, so the
+  factory data is not what normally supplies the IMEI; it may (unproven) be how a modem with a defaulted EFS is
+  re-provisioned.
+- **Housekeeping:** Mac free space fell to ~400 MB; my own unpacked log folders (duplicates of the kept tars) were removed
+  (now ~790 MB free). The Hardware volume stays mounted read-only until the phone powers off (RAM only).
+- **Where this leaves the IMEI:** the modem runs on a default EFS and the phone's replayed EFS image is not accepted;
+  the factory data is present on the phone (and Apple keeps it server-side for restores), so the identity is not
+  necessarily lost for good, but on our boots nothing yet delivers it to the modem.

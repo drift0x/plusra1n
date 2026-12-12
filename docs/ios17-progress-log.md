@@ -587,6 +587,10 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - Hardware volume mounted read-only (bbcl, bbpv present); CommCenter restarted; still no IMEI. /private/var (512 MiB tmpfs)
   has been 100 % full since ~07:42 PST, which invalidates the same-boot tests. 78 section 33.
 
+## 2026-12-12 — 78: fair factory-data test: still no IMEI (12:36-12:40 PM ET)
+- /var freed (RAM caches truncated), CommCenter restarted with the factory data mounted: still no IMEI; CommCenter still
+  cannot read the local factory data although it exists. Next: why (Mac only). 78 section 34.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
