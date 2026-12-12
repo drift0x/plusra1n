@@ -641,6 +641,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   `internal_build: true` (production system, but cs_enforcement_disable/AMFI-off make os_variant report internal) and has
   `UseQACertificates`. Likely internal -> QA certs the device lacks -> -42052. Candidate fix (RAM only, to design): force
   os_variant to production before activation, then retry.
+- **Experiment result (78 section 42):** built install17 activation-internal-patch, applied it (disk1s8, original kept,
+  cdhash in the rebuilt trust cache), booted. The daemon logs internal_build: false now, but activation fails identically
+  at -42052. So the internal-build/QA theory is REFUTED. Patch left installed (harmless, reversible). -42052 is a
+  FairPlay signature-compute failure independent of internal_build; remaining leads are a 15.8.8-sepOS-vs-iOS-17 FairPlay
+  identity mismatch or the request contents.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
