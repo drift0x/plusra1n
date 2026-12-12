@@ -606,6 +606,17 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   known STORAGE_TOUCH failure.
 - Experimental release (owner request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.1
   (pre-release; built from a clean export of aab2b2e; DMG sha256 7cb4de4f...; bundle scanned for personal data: none).
+- **IMEI back (1:35-2:30 PM ET, 78 section 35):** iOS's mount phase bind-mounts the Hardware volume's factory data onto
+  /System/Library/Caches/com.apple.factorydata (bindfs, read-only, needs com.apple.private.bindfs-allow); our earlyboot
+  replaced that phase and skipped it. `fdrbind` / `ios17-test fdr-bind` + CommCenter restart: IMEI, MEID, IMEI SVN
+  present (boots 1:55 and 2:27 PM ET). earlyboot does the bind itself on the modem stage after `install17 patches`.
+- **Activation reaches FairPlay (2:31-2:34 PM ET, 78 section 36):** session with Apple's server opened and answered, then
+  "Failed to compute activation signature: -42052" (FairPlay), locally, twice. The screen slept once and would not wake
+  (known port bug: a slept screen does not wake); rebooted and kept awake by tapping.
+- App: **Get modem identity** (`ios17-test modem-identity`: fdr-bind + CommCenter restart + IMEI wait + bbfs-save), run
+  by the Full system card after its checks; Check phone shows the newest activation error. Experimental release (owner
+  request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.2 (pre-release; clean export of
+  be11c8e; DMG sha256 29eede9c...; bundle scanned for personal data: none).
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It

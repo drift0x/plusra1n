@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~2:36 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~2:50 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -233,6 +233,8 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   plusra1n-research/ios17/2026-12-12-activation-fairplay/.
 - **Next (read-only, Mac-first):** what -42052 is and what the FairPlay signing reads (provisioning/sync, Data volume,
   xART/effaceable, or a cert input). Then a decision with the owner: chase FairPlay or accept the SIM-less state.
+- **App (2:40-2:50 PM ET):** Get modem identity button (`ios17-test modem-identity`), run by the Full system card; Check
+  phone shows the newest activation error. Experimental app release 0.1.6-exp.2 in drift0x/plusra1n-experimental.
 - **Permanent IMEI fix (when wanted):** install17 patches (earlyboot binds factory data on the modem stage; varsize 768)
   = a disk1s8 write, needs the owner's typed OK.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
