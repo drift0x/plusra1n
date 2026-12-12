@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "applies_to_both_boards": true,
+ "note": "iOS 17.7.11 (21H461) SEP storage boot: the phone's SEP runs the 15.8.8 sepOS, whose credential manager predates the iOS 16+ 28-byte v1 request header that sendSEPCommand writes in front of every req=4 command; it reads the header as the command and answers acmErr -3 (kACMErrorBadParameter) to everything after the header-less init. The 15.8.8 kernel writes the command alone and accepts an 8-byte reply header. ACM-V0: req=4 takes the header-less path (b.ne -> b), and the reply floor is 8 bytes (cmp #0xb -> #0x7). e3 kernel, with ACM-NOWAIT and ACM-SCRD-RETRY. 78-baseband-plan.md section 26.",
+ "reference_kernel": {
+  "member": "kernelcache.release.ipad7b",
+  "build": "21H461",
+  "raw_sha256": "5c0822a78a10191b56edd468f100b331b0e86bcafa3fdcc5d974dadc427dbec9"
+ },
+ "sites": [
+  {
+   "id": "req4_without_v1_header",
+   "va": "0xfffffff0068edeb8",
+   "expected": "0x540001a1",
+   "replacement": "0x1400000d",
+   "kind": "bne_to_b",
+   "guards": {
+    "-8": "0xf9400bbb",
+    "-4": "0x7100129f",
+    "4": "0xb400323b",
+    "8": "0x79400762",
+    "52": "0xb400015a"
+   },
+   "why": "sendSEPCommand (0xfffffff0068eddf0): after ldr x27, [x29, #0x10] (the v1 header) and cmp w20, #4 (req=4), b.ne 0xfffffff0068edeec (the no-header writeToSEPBuffer(cmd, len, 0, 0) path used by req=1) becomes b to the same place; guards: the header load, the req compare, cbz x27 and ldrh w2, [x27, #2] (header size), and cbz x26 at the target"
+  },
+  {
+   "id": "reply_floor_v1_header_8",
+   "va": "0xfffffff0068ee190",
+   "expected": "0xf1002d3f",
+   "replacement": "0xf1001d3f",
+   "kind": "cmp_imm_0xb_to_0x7",
+   "guards": {
+    "-16": "0x7100129f",
+    "-12": "0x54000381",
+    "-4": "0xf940aa69",
+    "4": "0x54001ea9"
+   },
+   "why": "sendSEPCommand reply path for req=4: cmp x9, #0xb (response length must exceed the 12-byte iOS 17 reply header) becomes cmp x9, #0x7 (exceed 8, the 15.8.8 floor for its 8-byte v1 reply header); the header is then skipped by its own size field as before; guards: cmp w20, #4, b.ne, ldr x9, [x19, #0x150] and b.ls"
+  }
+ ]
+}

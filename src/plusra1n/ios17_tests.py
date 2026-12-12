@@ -2574,6 +2574,9 @@ def kernel_patch_stamp(project: Project) -> list:
     acm_scrd = _sites('acm_scrd')
     parts.append(f'acm-scrd-retry {acm_scrd} site' if acm_scrd is not None
                  else 'acm-scrd-retry OFF (no ACM-NOWAIT, or built before the patch landed)')
+    acm_v0 = _sites('acm_v0')
+    parts.append(f'acm-v0 {acm_v0} sites' if acm_v0 is not None
+                 else 'acm-v0 OFF (no ACM-NOWAIT, or built before the patch landed)')
     for key, label in (('pcie', 'pcie'), ('gpu', 'gpu'), ('display', 'display'), ('pmu', 'pmu'), ('sn2400', 'sn2400')):
         if rec.get(key):
             parts.append(label)

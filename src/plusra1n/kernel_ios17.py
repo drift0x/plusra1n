@@ -391,6 +391,18 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             sc_path.unlink(missing_ok=True)
             say(f"e3 ACM SCRD init retry: {len(acm_scrd_record['sites'])} site (a failed SEP init is sent again "
                 "instead of latching).", 'info')
+        # 78 section 26 (2026-12-12): the phone's 15.8.8 SEP predates the iOS 16+ 28-byte request header and refuses
+        # every req=4 command that carries it (acmErr -3). ACM-V0: req=4 is written without the header and the reply
+        # floor is the 15.8.8 one (8 bytes). Same condition and place as ACM-SCRD-RETRY.
+        acm_v0_record = None
+        if pcie == 'e3' and acm_nowait:
+            from .kernel_acmv0_17 import apply_acmv0_17, PROFILE as ACM_V0_PROFILE
+            v0_path = work / 'acm-v0-input.raw'
+            v0_path.write_bytes(patched)
+            patched, acm_v0_record = apply_acmv0_17(patched, KC(v0_path), load_json(project.profile_path(ACM_V0_PROFILE)))
+            v0_path.unlink(missing_ok=True)
+            say(f"e3 ACM 15.8.8 request format: {len(acm_v0_record['sites'])} sites (no v1 header on SEP commands, "
+                "8-byte reply header accepted).", 'info')
         if fmt == 'lzss':
             # img4lib re-encodes the patched payload as LZSS and keeps only the arm64 slice, like Apple's A9 kernels.
             (work / 'kernel.bpatch').write_text(bpatch(data, patched))
@@ -411,7 +423,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'acm_scrd': acm_scrd_record,'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'acm_scrd': acm_scrd_record, 'acm_v0': acm_v0_record,'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)
