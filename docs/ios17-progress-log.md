@@ -578,6 +578,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   rewritten at boot. The modem runs on defaults; hypothesis: it rejects the old pinned efs1 as stale. No more modem
   boots until understood. 78 section 31.
 
+## 2026-12-12 — 78: second workflow + factory-data lead (~11:50 AM-12:28 PM ET)
+- Identity missing at the modem's first answer; iOS has no version check; modem-side state is the leading (unproven)
+  explanation. New: the Hardware volume (disk1s5) with the baseband factory data is not mounted on our boots, so
+  CommCenter's bbcl/bbpv/bbpc lookups fail. Next: read-only mount + one CommCenter restart (owner OK). 78 section 32.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

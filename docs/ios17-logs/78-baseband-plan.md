@@ -996,3 +996,30 @@ were empty today (copied read-only).
   may now reject the old image as stale and fall back to defaults.
 - **Caution until understood:** no further modem boots (`START MODEM`) and never mount disk1s4 writable, so a defaulted
   image can never replace the phone's real one.
+
+## 32. Why the modem has no identity: second workflow + the factory-data lead (2026-12-12 ~11:50 AM-12:28 PM ET)
+
+Owner-requested workflow (7 agents, read-only; neither verifier refuted the mechanism). Key facts re-checked by hand.
+- **The identity was already missing at the first DMS reply** (07:36:49.083 PST), six seconds before the modem's first
+  RFS sync (07:36:54.977): the sync recorded the loss, it did not cause it. Dec 11 had the IMEI before its sync too.
+- **AP side has no version check:** BBUpdater's boot loader (libBBUpdaterDynamic 0x1fdf30bac) checks efsN.bin only by size
+  (header image_src + code_size + 0x28 == file size); f91c passes. The RFS sync token is in memory only (state+0xc8) and
+  starts at 0 every boot; "Old = 0 New = 2" is normal. ABM's health-module EFS erase path was not started. A sync saves the
+  modem's m9kefs1 record as bbfs/efs1.bin (old file moved to backup/ during the write, then deleted), so backup/ is
+  normally empty and Mav13 uses only efs1.bin.
+- Header correction: the changed 4 bytes are at file offset 0x33-0x36 (section 31 said 0x2f; 0x2f holds 0x01).
+- **Leading explanation:** modem-side state that survives power-off (the modem's Sahara hello reports a "SPI NOR vendor";
+  repair sources describe a baseband EEPROM with IMEI/calibration) rejects the replayed Dec 2 image as stale and the
+  modem starts a default EFS. Dec 11 4:33 PM was the first replay (worked; its sync was lost at power-off); every later
+  boot with logs failed, and the evening boots' radio timing looks like today's. Not proven (the deciding abm:bbu lines,
+  e.g. "Baseband indicating EFS erase", "EFS file verify status", "Loaded EFS1", are <private>). Kernel/power timing
+  differences at the 5:54 PM kernel change are an alternative candidate.
+- **Factory-data lead (new, PROVEN in the logs):** on both days CommCenter (libamsupport) asked for the baseband factory
+  records `bbcl`, `bbpv`, `bbpc` and got `AMFDRDataLocalCopy: Failed to read data: code=4` / `foundData is NULL: code=10`.
+  The local factory-data store is `/private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata`
+  (strings in the 21H461 cache) on the **Hardware** volume, disk1s5, which a stock phone mounts at /private/var/hardware.
+  On our boots /private/var/hardware is an empty tmpfs folder (checked read-only), so the modem never gets its factory
+  calibration/provisioning. Whether those records exist on this phone and restore its identity is the next question.
+- **Safety:** never mount disk1s4 writable; no normal (untethered) start of the phone until understood (after a dead
+  battery or force reset, go straight to DFU/Recovery); no Apple restore/update without the owner's decision; never
+  serve or promote the defaulted 0649 image; the f91c original stays pinned and is the only identity-bearing copy.
