@@ -817,3 +817,24 @@ full suite 1096, only the known STORAGE_TOUCH failure.
 `boot ios16-sshrd --kernel-from n66ap-21H461`, `ios17-test sep-ram` (token `LOAD SEP`). Probe answers -> the iOS 17
 kernel is fine and the cause is something on the S2 boot (another SEP client or the boot order); -3 -> the iOS 17
 (T8010) kernel itself.
+
+## 25. E1 + probe result: the iOS 17 kernel itself (2026-12-12 10:00-10:08 AM ET)
+
+- **Build:** owner approved the admin dialog; kernel-swap bundle = E1 kernel `70dde81a7d25…`, devicetree P1 holds +
+  NOSLEEP-1 (no NOSEP-1, as 3c), trust cache +24 including the probe (`bundle_trusts` True). NOSEP-1 back on after.
+- **Boot:** owner DFU 10:00 AM, `boot ios16-sshrd --kernel-from n66ap-21H461` (token `BOOT IOS16 RAMDISK`), SSH OK on
+  Darwin 23.6.0 (T8010 kernel). Battery not measured (the phone had been on USB power since the evening).
+- **sep-ram (10:01-10:08 AM):** B0 passed; RAM xART on `disk1s1`, gigalocker-init, `seputil --load`: SEP/OS alive,
+  verdict XART-SERVED (bypass line, as 3c), no stop lines.
+- **Credential manager, bare ramdisk userland:** init `cmd(10)` acmErr 0 at +0.9 s after SEP alive; the kernel's own
+  `cmd(25)` -3 at once; the raw probe: **every ping (byte 5 x256, byte 6 x256, plain, with payload) and cmd 240: -3**
+  (0xE00002C9). The same refusal as the full S2 boot (section 19).
+- **Answer:** with no iOS 17 daemons and no other SEP clients, the iOS 17 kernel still gets -3 for every command;
+  the stock 15.8.8 kernel on the same phone, sepOS and RAM xART path gets answers (section 23). **The cause is in the
+  iOS 17 (T8010) kernel.** Userland, keybag, biometrics and boot order are ruled out.
+- **Phone:** left on this E1 boot with the SEP running (force reset whenever convenient). The `n66ap-21H461` kernel
+  record is the E1 kernel: rebuild the S2 kernel before any `boot ios17`.
+- **Next (Mac only):** compare the ACM -> SEP path of the 15.8.8 kernel (works with this SEP) against 17, below the
+  credential manager: what differs between the req=1 init (accepted) and a req=4 command (refused), in AppleSEPManager
+  endpoint/OOL handling and the A7IOP mailbox of the T8010 build. Also check whether the iOS 16.7 port's credential
+  manager ever really worked with this sepOS (the "16.7 works" premise).

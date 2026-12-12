@@ -550,6 +550,10 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   same endpoint 10, no SEP DART on this phone). sep-ram (E1) now runs the raw probe when its bundle trusts it; E1 kernel
   rebuilt (70dde81a7d25, as 3c). The bundle build waits for the owner's admin dialog. Details: 78 section 24.
 
+## 2026-12-12 — 78: E1 + probe: the cause is in the iOS 17 kernel (10:00-10:08 AM ET)
+- iOS 17 kernel with a bare ramdisk, SEP loaded on a RAM xART: init accepted, every command -3 (ping included), as on
+  the full boot. With the stock 15.8.8 kernel the same SEP answers. Userland and boot order ruled out. 78 section 25.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
