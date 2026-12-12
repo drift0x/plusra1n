@@ -619,6 +619,15 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   be11c8e; DMG sha256 29eede9c...; bundle scanned for personal data: none).
 - **IMEI fix permanent (2:53-3:01 PM ET, 78 section 37):** owner-approved `install17 patches` (disk1s8 only); the next
   boot had the factory data bound by earlyboot and IMEI/MEID present from the first CommCenter; RAM /var 768 MB.
+- Experimental release (owner request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.3
+  (pre-release; clean export of a829e9f; DMG sha256 9021af6c...; bundle scanned for personal data: none).
+- **After-restore path audit (owner question, 3:10 PM ET), not complete:** (1) `prepare-install17` (iOS 17 media on the
+  Mac) is not a step of "Install everything (after a restore)"; install17 refuses without it. (2) No command captures
+  the phone's own personalized Mav13 modem firmware: baseband-fw.json points at a hand-read copy (2026-12-11) in the
+  private research folder and at the Dec 2 restore's Preboot hash folder; a new restore changes both, so `install17
+  baseband-fw` would refuse. Needs a read-only `baseband-fw-capture --pin` like bbfs-capture. (3) The card's note says
+  "Install screen up to its capture step"; install17 also needs the 16.7.16 installer ramdisk built and booted, and on
+  16 GB phones "Make room". Never tested end to end from a restore.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It

@@ -238,6 +238,9 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **IMEI fix PERMANENT (2:53-3:01 PM ET, 78 section 37):** owner-approved `install17 patches` (disk1s8 only). Every
   S2 boot now mounts the Hardware volume read-only and binds the factory data in earlyboot: IMEI/MEID present from the
   first CommCenter, no button. RAM /var 768 MB. `modem-identity` skips the restart when the IMEI is already there.
+- Experimental app release 0.1.6-exp.3 (permanent IMEI fix). **After-restore path not complete** (progress log): add
+  `prepare-install17` to the card, a read-only `baseband-fw-capture --pin` (phone's personalized Mav13 from Preboot),
+  and exact Install-screen prerequisites in the card note. Not tested end to end from a restore.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.
