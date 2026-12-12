@@ -1093,3 +1093,12 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
   the Hardware volume: bbcl, bbpv present, bbpc missing.
 - **Next (needs one DFU, no storage write):** rebuild the S2 boot so fdrbind is trusted, boot, then `diag`, `fdr-bind`,
   `commcenter-restart`, `diag`: does the modem get its identity back from its factory data?
+- **Result (boot 1:55 PM ET, no storage write): the modem has its identity again.** fdr-bind: `MOUNT rc=0`, bindfs
+  read-only, the folder now lists FSCl, NvMR, bbcl, bbpv, ccrt, hop0, mandev, scrt, seal, trustobject. Diag before the
+  CommCenter restart: IMEI MISSING, MEID missing. CommCenter restarted 1:58:41 PM ET (112 -> 373); diag 2:00 PM ET:
+  **IMEI present, MEID present, IMEI SVN present.** So the missing identity was iOS 17 not seeing the phone's factory
+  data (our mount phase skipped Apple's bind), not a lost modem state.
+- bbfs-save at 2:00 and 2:01 PM ET: both `4438a129c2da…` (IMEI present), stable; kept in plusra1n-research/ios17/efs-saves.
+- RAM /var reached 508 of 512 MB about 5 minutes after the restart (files ~238 MB per du, rest held by open deleted
+  files); var-trim freed 32 MB, then growth ~0.4 MB/min. plusra1n-varsize=768 takes effect only after install17 patches.
+
