@@ -534,6 +534,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   with a full `ioreg -w0 -l` (not part of the test) then hung the phone: blank, off USB, no self-reset. That hang is
   already documented (sep-research H2 notes). SEP not loaded, probe not run, nothing written. Details: 78 section 21.
 
+## 2026-12-11 — 78: stock baseline attempt 2 stopped at the RAM xART; GPT fix proven on the phone (9:34-9:45 PM ET)
+- Boot OK, B0 passed; the run stopped before the SEP: on 15.8.8, newfs_apfs on the bare ram:// disk leaves no volume
+  node (its APFS only probes APFS-typed partitions) and file-backed hdik images attach read-only. A GPT written onto
+  the RAM disk makes it re-probe into disk0s1; formatting that gives a read-write xART (proven twice, RAM only).
+  sep-ram-stock now does this (stock15 only). Battery not measurable on this ramdisk. Details: 78 section 22.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

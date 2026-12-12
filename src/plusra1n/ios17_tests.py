@@ -15,6 +15,7 @@ import re
 import shlex
 import shutil
 import signal
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -1056,7 +1057,7 @@ def ram_disk_check(phone, device: str, note, whole=False, name='ram-disk-check')
     descendant) and every /dev/disk* node on the phone must belong to that image. On E1 no storage node exists, so the
     image itself becomes disk0 (2026-12-06 B-hdik.txt): the proof is membership in the disk-image tree, not the number.
     whole=True also accepts the image's whole-disk node (for the format step of sep-ram)."""
-    require(re.fullmatch(r'/dev/disk\d+s\d+', device or '') or (whole and re.fullmatch(r'/dev/disk\d+', device or '')),
+    require(re.fullmatch(r'/dev/disk\d+s\d+(?:s1)?', device or '') or (whole and re.fullmatch(r'/dev/disk\d+', device or '')),
             f'{device!r} is not a {"node" if whole else "volume node"} of the RAM image; stopped.')
     text = phone.out('ls /dev/disk* 2>&1; echo HDIX_BEGIN; ioreg -r -c IOHDIXController -l -w0 | grep "BSD Name"; '
                      'echo HDIX_END; ioreg -r -c AppleEmbeddedNVMeController -w0 | head -3', 60)
@@ -1541,6 +1542,45 @@ def sep_handshake(project: Project, port=2222, watch_seconds=120, load_timeout=9
 RAM_XART_SECTORS = 65536                  # hdik ram://65536: 32 MiB, no backing file, created writable (plan 76 s3)
 RAM_XART_BYTES = RAM_XART_SECTORS * 512
 RAM_XART_ATTACH = f'hdik -nomount ram://{RAM_XART_SECTORS} 2>&1; echo HDIK_END; ls /dev/disk* 2>&1'
+# Stock 15.8.8 (78 section 22): its APFS only probes media typed as an APFS partition, so newfs_apfs on the bare ram://
+# disk leaves no volume node, and file-backed hdik images attach read-only (newfs/mount: Permission denied). Writing a
+# GPT onto the RAM disk makes the kernel re-probe it on close (disk0s1, APFS type); newfs_apfs of disk0s1 then gives
+# the xART volume disk0s1s1, which mounts read-write. Proven on the phone 2026-12-11 9:39-9:41 PM ET (RAM only).
+RAM_GPT_HEAD = '/mnt9/gpt-head.bin'
+RAM_GPT_TAIL = '/mnt9/gpt-tail.bin'
+APFS_PART_TYPE = '7C3457EF-0000-11AA-AA11-00306543ECAC'
+
+
+def ram_gpt_layout(sectors=RAM_XART_SECTORS) -> tuple:
+    """(head, tail): a deterministic GPT for a `sectors`-sector disk with one APFS partition. head = LBA 0-39
+    (protective MBR, primary header, 128 entries, padding), tail = LBA sectors-33 .. sectors-1 (backup entries and
+    header). Partition LBA 40 .. last usable rounded down to 4 KiB, as hdiutil's GPTSPUD lays it out."""
+    import uuid
+    require(65536 <= sectors <= 0xFFFFFFFF, f'Unexpected RAM disk size ({sectors} sectors).')
+    last_usable = sectors - 34
+    first, last = 40, 40 + ((last_usable - 40 + 1) // 8) * 8 - 1
+    entry = bytearray(128)
+    entry[0:16] = uuid.UUID(APFS_PART_TYPE).bytes_le
+    entry[16:32] = uuid.UUID('504C5553-5241-314E-0000-0000000000A1').bytes_le
+    struct.pack_into('<QQQ', entry, 32, first, last, 0)
+    entries = bytes(entry) + bytes(127 * 128)
+    entries_crc = zlib.crc32(entries) & 0xFFFFFFFF
+
+    def header(current, backup, entries_lba):
+        h = bytearray(512)
+        h[0:8] = b'EFI PART'
+        struct.pack_into('<IIIIQQQQ', h, 8, 0x00010000, 92, 0, 0, current, backup, 34, last_usable)
+        h[56:72] = uuid.UUID('504C5553-5241-314E-0000-0000000000A0').bytes_le
+        struct.pack_into('<QIII', h, 72, entries_lba, 128, 128, entries_crc)
+        struct.pack_into('<I', h, 16, zlib.crc32(bytes(h[:92])) & 0xFFFFFFFF)
+        return bytes(h)
+
+    mbr = bytearray(512)
+    mbr[446:462] = bytes([0, 0, 2, 0, 0xEE, 0xFF, 0xFF, 0xFF]) + struct.pack('<II', 1, min(sectors - 1, 0xFFFFFFFF))
+    mbr[510:512] = b'\x55\xaa'
+    head = bytes(mbr) + header(1, sectors - 1, 2) + entries + bytes(6 * 512)
+    tail = entries + header(sectors - 1, 1, sectors - 33)
+    return head, tail
 GL_INIT = '/usr/libexec/seputil --gigalocker-init 2>&1'
 UF_COMPRESSED = 0x20
 # Plan 76 section 6 stop lines for the SEP steps (checked live on kernel lines that are new since the SEP baseline).
@@ -1766,14 +1806,51 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
                     media = hdix_media(phone, note)
                     require(media.get(nodes[0]) == (RAM_XART_BYTES, True),
                             f'{disk} is not the 32 MiB writable RAM disk ({media.get(nodes[0])}); stopped.')
+                    format_target = disk
+                    if variant == 'stock15':
+                        # 78 section 22: give the RAM disk a GPT (written only to this checked RAM disk) so the 15.8.8
+                        # kernel re-probes it into one APFS-typed partition; that partition is what gets formatted.
+                        head, tail = ram_gpt_layout()
+                        for remote, data in ((RAM_GPT_HEAD, head), (RAM_GPT_TAIL, tail)):
+                            local = folder / Path(remote).name
+                            local.write_bytes(data)
+                            phone.push(local, f'cat > {remote}')
+                            require(phone.remote_sha256(remote) == sha256(local),
+                                    f'The copy of {remote} on the phone differs; stopped.')
+                        ram_disk_check(phone, disk, note, whole=True, name='ram-disk-check-before-gpt')
+                        raw = '/dev/r' + nodes[0]
+                        for remote, seek, count in ((RAM_GPT_HEAD, 0, len(head) // 512),
+                                                    (RAM_GPT_TAIL, RAM_XART_SECTORS - 33, len(tail) // 512)):
+                            dd = f'dd if={remote} of={raw} bs=512 seek={seek} conv=notrunc 2>&1'
+                            phone.allow(dd)
+                            rc, text = phone.sh(dd, 60)
+                            note('gpt-dd', f'{dd}\nrc={rc}\n{text}')
+                            require(rc == 0 and f'{count}+0 records out' in text,
+                                    f'Writing the GPT to the RAM disk failed (rc {rc}): {text.strip()[-200:]}; stopped.')
+                        part = disk + 's1'
+                        for _ in range(10):
+                            after = phone.out('ls /dev/disk* 2>&1', 30)
+                            if nodes[0] + 's1' in disk_nodes(after):
+                                break
+                            phone.out('sleep 1', 30)
+                        note('disks-after-gpt', after)
+                        require(disk_nodes(after) == [nodes[0], nodes[0] + 's1'],
+                                f'The RAM disk did not come back as one partition ({after.strip()}); stopped.')
+                        ram_disk_check(phone, part, note, name='ram-disk-check-partition')
+                        format_target = part
                     # Format the RAM disk (it is the only disk on this boot).
-                    newfs = f'newfs_apfs -v xART {disk} 2>&1'
+                    newfs = f'newfs_apfs -v xART {format_target} 2>&1'
                     phone.allow(newfs)
                     rc, text = phone.sh(newfs, 120)
                     note('newfs', f'rc={rc}\n{text}')
                     require(rc == 0, f'newfs_apfs on the RAM disk failed (rc {rc}): {text.strip()[-200:]}; stopped.')
-                    volumes = phone.out('for d in /dev/disk*s*; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util '
-                                        '-p $d 2>/dev/null); done')
+                    list_volumes = ('for d in /dev/disk*s*; do echo $d $(/System/Library/Filesystems/apfs.fs/apfs.util '
+                                    '-p $d 2>/dev/null); done')
+                    for _ in range(10):
+                        volumes = phone.out(list_volumes)
+                        if any(l.strip().endswith(' xART') for l in volumes.splitlines()):
+                            break
+                        phone.out('sleep 1', 30)
                     note('volumes', volumes)
                     xart = [l.split()[0] for l in volumes.splitlines() if l.strip().endswith(' xART')]
                     require(len(xart) == 1, f'Expected one xART volume on the RAM disk, found {len(xart)}; stopped.')
