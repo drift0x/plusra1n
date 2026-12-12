@@ -1418,3 +1418,55 @@ So real activation would make server-tied services (iMessage/FaceTime/push/App S
 the Mac. The only thing it buys over the hactivation hotfix is those online services; both are tethered and both reach
 the home screen. Decision deferred: do the Data-Protection push only if the online services are wanted.
 
+## 48. Vetted plan for real activation (Data Protection bring-up) — workflow investigate/verify/synthesize (2026-12-12 ~5:10-5:25 PM ET, Mac only)
+
+A read-only multi-agent workflow (5 investigators, each adversarially verified, then synthesized) designed the real-
+activation bring-up. **Verdict: qualified NO-GO as a reliable deliverable; viable only as a scoped, owner-approved
+destructive experiment if online services are genuinely wanted.** Every dimension was buildable but every decisive step
+is unproven and testable only by irreversible phone writes; iOS 16 Data Protection is destroyed (restore mandatory);
+real panic/bootloop risk; and even a flawless bring-up may not clear -42052 (the root cause is best-supported, not
+proven). Tethered either way; the only gain over the hactivation hotfix is online services.
+
+**Corrections the verifiers forced (investigators were over-optimistic):**
+- A NEW disk1s9 Data volume is REFUSED by install17's layout-equality guards and wiped on every iOS 17 reinstall. Must
+  either rewrite those guards or reuse the stock Data volume disk1s2 (shared with stock iOS 15, per 20B82
+  known_limitations — not iOS 16). Real engine work, not a copy of system_role_placeholder.
+- The NVMe-container read-write relaxation is NOT analogous to H6R: H6R is fail-closed and returns rw only for an
+  exactly-32-MiB RAM device. This is net-new fail-OPEN kernel work; the read-only mark is at nx (container) level, so it
+  exposes the WHOLE shared container (omap/checkpoints/space-manager shared with iOS 16 Data, xART, disk1s8) — not
+  confinable to one volume.
+- Literal-'keybag' bug: storage_boot_args removes aks-endpoint=0 only when sep_stage=='keybag', and require_sep_stage_args
+  enforces the inverse. A new stage named anything else would carry aks-endpoint=0, AKS fast-fails, the keybag create
+  never runs, DFU wasted. The new SEP stage must fix these literal checks.
+- Un-held H3 with no H9 (effaceable write filter) or H7 (NVMe write-protect), both unbuilt, is the maximally-unprotected
+  state the hold architecture was built to avoid. Accept only because iOS 16 loss is acceptable here.
+- Unencrypted /var buys nothing for activation; it must be a real encrypted (MNT_CPROTECT) Data volume, which pulls in
+  the effaceable+keybag work — the three must be done together (effaceable-unhold alone is destructive-with-zero-benefit).
+- FairPlay RNG ('arc4random not implemented') is probably a RED HERRING: it fires only at driver init, and the identical
+  string is compiled into the 16.7.16 kernelcache that activates fine. Pursue last, only if activation still fails.
+
+**Ordered plan (each step Mac or phone:DFU+write; step 9 = point of no return for iOS 16):**
+1. (Mac) Decide Data-volume strategy and rewrite the install17 layout-equality guards (reuse disk1s2, or allow disk1s9).
+2. (Mac) Kernel: new fail-OPEN NVMe-container rw relaxation (new build flag, CODE_HOLDS cave + pins, relax nx_rw_update).
+3. (Mac) Kernel: skip H3 via an orthogonal build flag (never a new 'pcie==e3'-gated variant name).
+4. (Mac) New SEP stage ('realkeybag') in devicetree.SEP_STAGES + boot17; FIX the literal 'keybag' checks in
+   storage_boot_args / require_sep_stage_args; keep SEP up, keep H6R, keep aks-endpoint=0 absent.
+5. (Mac) boot17 F0_TASKS + plusra1n-earlyboot.c: on the new stage mount the persistent cprotect Data volume rw on
+   /private/var instead of tmpfs; drop the varsize RAM path; skeleton copy becomes first-run seeding.
+6. (Mac) plusra1n-keybag.c: invert gates for real mode (require cprotect persistent /var, NOEFF absent,
+   AppleEffaceableStorage present); design the first-boot-create vs later-boot-load (stock keybagd) switch.
+7. (Mac) Update check17 pins + trust-cache cdhashes; extend tests; keep obliterator/SepUpdateTimer holdbacks in force.
+8. (Mac) build ios17 --replace; confirm receipt (H3 dropped, NVMe-rw present, NOEFF absent on the stage, aks-endpoint=0 absent).
+9. (phone: DFU+write) From the iOS 16 ramdisk, provision+record the persistent Data volume (FIRST destructive NVMe write;
+   resolve the disk via IOKit, never a typed disk number — H7 unbuilt).
+10. (phone: DFU+write) First real-keybag boot: NVMe-rw mount of cprotect /var (riskiest, never-exercised), effaceable
+    driver must ATTACH (only the nub was ever proven, never attach), MKBKeyBagCreateSystem writes a real BAG1 — iOS 16
+    Data Protection permanently lost. Watch usermanagerd/keybagd crypto-migration panics.
+11. (phone: DFU+write) Reboot: confirm the persisted systembag.kb loads and /private/var survives the power-cycle.
+12. (phone) Revert hactivation, retry real activation, observe whether -42052 clears. Success hopeful, not proven.
+13. (phone, CONTINGENT) Only if step 12 still fails on RNG: wire a FairPlayIOKit entropy source (likely unnecessary).
+
+**Riskiest, least de-riskable:** step 2/10, the NVMe-container rw relaxation — net-new fail-open kernel work, exposes the
+shared container, the ported e3 kernel has never written NAND via APFS, and it is provable only by a destructive DFU
+write. Decision deferred to the owner; nothing applied.
+

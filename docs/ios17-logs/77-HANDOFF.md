@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~5:05 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~5:25 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -438,3 +438,11 @@ storage kernel with `build ios17` if one is needed.
   if needed, (5) retry activation. Effaceable driver is held, not broken; main unknown is step 2 (never run un-held). All
   recoverable by restore. STAYS TETHERED regardless (checkm8, non-persistent BootROM); real activation only adds online
   services over the hactivation hotfix. Decision deferred to a fresh session; low battery now.
+- **Vetted real-activation plan (78 section 48, workflow investigate/verify/synthesize):** QUALIFIED NO-GO as a reliable
+  deliverable; viable only as an owner-approved destructive experiment. Buildable but every decisive step is unproven and
+  testable only by irreversible writes; iOS 16 DP destroyed (restore mandatory); panic risk; -42052 fix hopeful not
+  proven; tethered either way, only adds online services. Verifier corrections: new disk1s9 is rejected by install17
+  guards (reuse disk1s2 or rewrite guards); NVMe-rw relaxation is net-new fail-OPEN (not H6R-like) and exposes the whole
+  shared container; new SEP stage must fix the literal 'keybag' boot-arg checks; FairPlay RNG is likely a red herring
+  (same string in the 16.7.16 kernel that activates). 13-step ordered plan in section 48; step 9 = point of no return.
+  Nothing applied; decision is the owner's.
