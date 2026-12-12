@@ -243,6 +243,7 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   `baseband-fw-capture --pin` (read-only Preboot copy of the phone's Mav13); the firmware folder follows the iOS 17
   boot ticket (SHA-1 of the 16.1 target's captured ticket), not the Preboot folder; card note lists Install steps 1-5
   for 16.1 and 16.7.16. Never run end to end from a restore; the old-ticket-after-restore question is open.
+- Experimental app release 0.1.6-exp.4 (the after-restore path).
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

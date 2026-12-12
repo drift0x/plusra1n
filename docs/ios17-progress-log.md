@@ -631,6 +631,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - **Gaps closed on the Mac (78 section 38):** `prepare-install17` and `baseband-fw-capture --pin` in the after-restore
   card; modem firmware folder computed from the iOS 17 boot ticket (D21E…, the 16.1 target's) instead of a constant;
   card note lists the prerequisites for both iOS 16 targets. Tests: only the known STORAGE_TOUCH failure.
+- Experimental release (owner request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.4
+  (pre-release; clean export of 3ca7452; DMG sha256 a4d77e94...; bundle scanned for personal data: none).
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
