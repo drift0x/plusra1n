@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~9:50 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~9:25 AM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -174,10 +174,14 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   its partition formatted; proven on the phone (RAM only). The battery cannot be read on the stock ramdisk (placeholder
   values); last real reading 50 % at 7:33 PM, then ~40 min on a charger. **Phone last known: on that ramdisk with test
   RAM disks attached (needs a forced reset; B0 cannot pass on it again).**
-- **Next (needs the owner):** forced reset, owner DFU (only the phone on USB), `boot-stock-sshrd --no-storage` (token
-  `BOOT STOCK RAMDISK`), `ios17-test sep-ram-stock` (token `LOAD SEP`). Yes from the credential manager -> the cause is
-  iOS 17's kernel side; -3 again -> the late-load / RAM-xART path. Never a full `ioreg -l` on the stock ramdisk.
-  Separate, later: MobileGestalt reads no IMEI (78 section 12).
+- **Stock baseline answered (2026-12-12 9:12-9:16 AM ET, 78 section 23):** on the stock 15.8.8 kernel, with the SEP
+  loaded late on a RAM xART exactly as on iOS 17, the SEP's credential manager answers (init 0, ping 0, unknown cmd 240
+  -3 as it should). **The cause of the iOS 17 -3 is on iOS 17's kernel side**, not the late load or the RAM xART.
+  Phone last known: on that stock ramdisk, SEP running (force reset whenever convenient).
+- **Next (Mac only, read-only):** diff what a req=4 command goes through after the credential manager in the iOS 17 and
+  16.7 kernels (AppleSEPManager endpoint send, the 16 KB OOL buffer allocate/register/map, message format): req=1 (init)
+  works on iOS 17 and every req=4 fails. Never a full `ioreg -l` on the stock ramdisk. Separate, later: MobileGestalt
+  reads no IMEI (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from

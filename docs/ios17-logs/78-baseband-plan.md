@@ -760,3 +760,25 @@ full suite 1096, only the known STORAGE_TOUCH failure.
   refused by shape. The E1 path is unchanged. Tests: 9 new; full suite 1104, only the known STORAGE_TOUCH failure.
 - **Phone last known:** still on that ramdisk with test RAM disks attached, so B0 cannot pass again: the next run needs
   a fresh boot (forced reset, owner DFU).
+
+## 23. Stock baseline result: the stock 15.8.8 kernel's credential manager is answered by the same SEP (2026-12-12 9:12-9:16 AM ET)
+
+- **Boot:** owner DFU 9:12 AM (after a forced reset), `boot-stock-sshrd --no-storage` 9:13 AM, SSH OK (Darwin 21.6.0).
+  Battery not measurable on this ramdisk (section 22); the phone was on USB power overnight.
+- **sep-ram-stock (9:13-9:15 AM):** B0 passed; the section 22 GPT step worked (`disk0s1`, then `disk0s1s1` = xART,
+  read-write at /mnt7, gigalocker byte copy verified); `seputil --gigalocker-init` completed; `seputil --load` of the
+  phone's 15.8.8 sepOS: Tz0, IMG4, trace boot timer, **SEP/OS is alive** (+57 s boot time), `sep-booted` Yes for the
+  whole 120 s watch. Verdict GO, no stop lines. Shmbuf `{ 0x816a84000, 0x5a000 }`.
+- **acmprobe raw (+183 s):** `IOServiceOpen` 0; **init `cmd(10)` acmErr=0; ping `cmd(29)` acmErr=0 four times (byte-5,
+  byte-6, plain, with payload); unknown `cmd(240)` -3** (the correct refusal of a nonexistent command: a working
+  control). On iOS 17 the same probe got -3 for every command, ping included (section 19).
+- **Answer:** with the SEP loaded late from userland on a RAM xART, exactly as on our iOS 17 boot, the 15.8.8 SEP's
+  credential manager works. **The late-load / RAM-xART path is ruled out; the cause is on iOS 17's kernel side.**
+- **Side note (weak lead):** 15.x kernels give the SEP a 0x5a000-byte shmbuf; the iOS 16.1 ramdisk kernel and iOS 17
+  give 0x5b000. iOS 16 worked with this SEP, so the size alone is probably not the cause.
+- **Also seen:** the init here is lazy (sent when the probe first opened the user client, `getSEPEndpoint: Initializing
+  SEP endpoint`), right before the first command; on iOS 17 it is sent at boot +56 s by the system's own clients.
+- **Next (Mac only, read-only):** diff the iOS 17 and iOS 16.7 kernel paths that a req=4 command uses after the
+  credential manager (AppleSEPManager endpoint send, the 16 KB OOL buffer allocate/register/map, and the message
+  format), since req=1 (init) works on iOS 17 and every req=4 fails before the SEP reads it. Phone: left on this
+  ramdisk with the SEP running; force reset whenever convenient (nothing on it needs keeping).

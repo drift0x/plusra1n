@@ -540,6 +540,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   the RAM disk makes it re-probe into disk0s1; formatting that gives a read-write xART (proven twice, RAM only).
   sep-ram-stock now does this (stock15 only). Battery not measurable on this ramdisk. Details: 78 section 22.
 
+## 2026-12-12 — 78: stock baseline answered: the cause is iOS 17's kernel side (9:12-9:16 AM ET)
+- Stock 15.8.8 ramdisk, storage hidden, SEP loaded late on a RAM xART (as on iOS 17): SEP/OS alive, and its credential
+  manager answers: init 0, ping 0 (x4), unknown command 240 -3 (correct). On iOS 17 every command got -3. The
+  late-load / RAM-xART path is ruled out. Next: Mac-only diff of the iOS 17 vs 16.7 req=4 send path. Details: 78 s23.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
