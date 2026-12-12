@@ -547,6 +547,21 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// One engine command on its own build folder (the iOS 17 phone tools: diagnostics, logs, same-boot modem steps).
+    /// Prompts become buttons as everywhere; read-only commands just run.
+    func runEngine(_ arguments: [String], build: String = "20B82", title: String) {
+        let id = arguments.joined(separator: " ")
+        perform { [self] in
+            append("\(title)…", .info)
+            beginAction(id, title: "\(title)…")
+            defer { endAction(id) }
+            try await backend.command(arguments, build: build, target: target) { line in
+                Task { @MainActor in self.receive(line) }
+            }
+            append("\(title): done.", .success)
+        }
+    }
+
     func runMaintenance(_ command: String, title: String) {
         perform { [self] in
             append("\(title)…", .info)

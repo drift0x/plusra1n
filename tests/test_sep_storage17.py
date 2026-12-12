@@ -20,6 +20,15 @@ def project(profile=PROFILE):
 
 
 class StageArgsTests(unittest.TestCase):
+    def test_sep_stages_get_the_larger_ram_var_once(self):
+        for stage in ('sep', 'keybag'):
+            words = boot17.storage_boot_args(project(), stage).split()
+            self.assertEqual(words.count(boot17.VAR_SIZE_ARG), 1, stage)
+            boot17.require_sep_stage_args(' '.join(words), stage)
+        self.assertNotIn(boot17.VAR_SIZE_ARG, boot17.storage_boot_args(project(), None))
+        with self.assertRaises(Exception):
+            boot17.require_sep_stage_args(boot17.storage_boot_args(project(), 'sep') + ' plusra1n-varsize=512', 'sep')
+
     def test_sep_less_boot_is_unchanged(self):
         args = boot17.storage_boot_args(project(), None)
         self.assertIn('aks-endpoint=0', args.split())

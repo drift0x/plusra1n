@@ -61,6 +61,7 @@ def parser():
     build.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16", "ios17"])
     build.add_argument('--replace', action='store_true', help='A9 research: keep the existing bundle aside (renamed, never deleted) and rebuild')
     build.add_argument('--kernel-from', metavar='TARGET', help='A9 research (ios16-sshrd): this SSHRD with only the kernel replaced by TARGET\'s packaged kernel')
+    build.add_argument('--keep-sep-node', action='store_true', help='A9 research (with --kernel-from): leave the SEP node unrenamed (no NOSEP-1) in this kernel-swap bundle, for the RAM-only SEP tests (sep-ram with the acmprobe, 78 sections 24-25)')
     start = commands.add_parser("boot", help="Explicitly boot an SSHRD or full iOS on its verified device")
     start.add_argument("stage", choices=["bootstrap", "ios16-sshrd", "ios16", "ios17"])
     start.add_argument('--plan', action='store_true', help='A9 research: verify the bundle and print every device step; never touches USB')
@@ -126,7 +127,7 @@ def parser():
     commands.add_parser('ios17-aksprobe3', help='Research (iOS 17, Mac only, read-only): decode the pinned iOS 17 kernel and dump the content-protection set-protection-class / key-wrap functions (kernel side of F_SETPROTECTIONCLASS), flagging which build 0xe00002d8, to work/ios17-aksprobe3.txt; no phone, no kernel change')
     commands.add_parser('prepare-install17', help='iOS 17 install media on the Mac (INSTALL_PLAN.md M1/M2): partial download of the OS image, both Cryptexes and their trust caches, checked against the pinned BuildManifest; OS image decoded straight to a raw APFS container; no phone')
     t17 = commands.add_parser('ios17-test', help='Research (iOS 17, after a RAM-only iOS 17 boot): GPU Metal test, display colour-bar/splash test, battery reading, charging monitor, and the RAM-only Secure Enclave test (capture/verify on the iOS 16.1 SSH ramdisk; sep-run = full RAM-xART run, sep-handshake = seputil --load only, no xART, on the E1 storage-link boot; sep-ram = the same boot with xART served from a RAM disk); never writes the phone\'s storage')
-    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render', 'sep-check', 'acm-probe', 'sep-ram-stock', 'diag', 'phone-logs', 'hardware-ro', 'commcenter-restart', 'var-trim'])
+    t17.add_argument('action', choices=['import', 'status', 'gpu', 'display', 'battery', 'charge', 'sep-capture', 'sep-backup', 'sep-run', 'sep-handshake', 'sep-ram', 'sep-verify', 'system', 'render', 'sep-check', 'acm-probe', 'sep-ram-stock', 'diag', 'phone-logs', 'hardware-ro', 'commcenter-restart', 'var-trim', 'bbfs-capture'])
     t17.add_argument('--from', dest='source', help='import: the ios17 research folder (default ~/Developer/plusra1n-research/ios17); render: the metaltest program or its folder')
     t17.add_argument('--mode', help='gpu: blit (default) or compile; display: probe (default), fill or swap')
     t17.add_argument('--pattern', help='display: vbars, bands, splash or solid:RRGGBB')
@@ -135,6 +136,8 @@ def parser():
     t17.add_argument('--wait-mode', type=int, choices=[0, 1], help='display swap: SwapWait mode (1 = return once shown)')
     t17.add_argument('--force', action='store_true', help='import: copy and check again even if already imported')
     t17.add_argument('--port', type=int, default=2222)
+    t17.add_argument('--rebaseline', action='store_true', help='sep-backup only, and only after a restore: record a changed xART as the new verified baseline (asks first; the old one is kept)')
+    t17.add_argument('--pin', action='store_true', help='bbfs-capture only, and only after a restore: point bbfs-baseline.json at the new copy (asks first; the old pin is kept in the file)')
     t17.add_argument('--reuse-ram-xart', action='store_true', help='sep-ram: same E1 boot after a sep-ram that stopped before the SEP: re-prove the RAM xART it built (no write) and continue')
     ios17.add_argument('--charging', action='store_true', help='Research, SAFETY-CRITICAL (P5): restore Apple\'s function-usb_500_100 lookup (drop change #4) so USB current reaches the charger; needs --pmu --sn2400 and the charger released')
     ios17.add_argument('--no-rehost', action='store_true', help='Skip the A9 driver re-host stages in rehost.json (R1 AppleTwisterErrorHandler, R2 AppleS8000, R3a iOS 16 ApplePMGR, R3b AppleS8000PMGR), to bisect a boot')
@@ -148,6 +151,7 @@ def parser():
     live.add_argument('--port', type=int, default=2222, help='Local forwarded SSH port (default: 2222; an existing forward is reused)')
     live.add_argument('--format', choices=['text', 'app'], default='text', help='app: one tab-separated record per line for the Mac app')
     live.add_argument('--interval', type=float, default=0.25, help='Seconds between kernel-log polls (default 0.25)')
+    live.add_argument('--remote-port', type=int, help='Phone SSH port (default: try 22, then 2223, the iOS 17 launchd SSH)')
     bootlog = commands.add_parser('bootlog', help='Research (n66): boot-time logger for the full system (install / remove in the 16.1 SSHRD; fetch after a boot attempt)')
     bootlog.add_argument('action', choices=['install', 'remove', 'fetch'])
     bootlog.add_argument('--port', type=int, default=2222)
@@ -268,7 +272,7 @@ def main(argv=None):
         elif args.command == "build":
             if args.stage == 'ios16-sshrd' and args.kernel_from:
                 from .sshrd import build_kernel_swap_sshrd
-                build_kernel_swap_sshrd(project, args.kernel_from, replace=args.replace)
+                build_kernel_swap_sshrd(project, args.kernel_from, replace=args.replace, keep_sep_node=args.keep_sep_node)
             elif args.stage == 'ios16-sshrd':
                 build_ios16(project, replace=args.replace)
             elif args.stage == 'ios16':
@@ -348,7 +352,7 @@ def main(argv=None):
             elif args.action == 'sep-capture':
                 t.sep_capture(project, port=args.port)
             elif args.action == 'sep-backup':
-                t.sep_backup(project, port=args.port)
+                t.sep_backup(project, port=args.port, rebaseline=args.rebaseline)
             elif args.action == 'sep-run':
                 t.sep_run(project, port=args.port)
             elif args.action == 'sep-handshake':
@@ -361,6 +365,9 @@ def main(argv=None):
                 t.sep_ram(project, port=args.port, variant='stock15')
             elif args.action == 'acm-probe':
                 t.acm_probe(project, port=args.port if args.port != 2222 else 2224)
+            elif args.action == 'bbfs-capture':
+                from . import ios17_diag as d
+                d.bbfs_capture(project, port=args.port, pin=args.pin)
             elif args.action in ('diag', 'phone-logs', 'hardware-ro', 'commcenter-restart', 'var-trim'):
                 from . import ios17_diag as d
                 port = args.port if args.port != 2222 else d.DIAG_PORT
@@ -384,7 +391,7 @@ def main(argv=None):
             stage_apps_for_update(project)
         elif args.command == 'console':
             from .phone_console import console
-            console(project, port=args.port, fmt=args.format, interval=args.interval)
+            console(project, port=args.port, fmt=args.format, interval=args.interval, remote_port=args.remote_port)
         elif args.command == 'bootlog':
             from .bootlog import install_bootlog, remove_bootlog, fetch_bootlog
             ssh = InstallSSH(project, args.port)

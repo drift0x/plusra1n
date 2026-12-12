@@ -112,8 +112,16 @@ def helper_binary(project: Project) -> Path:
     return cached
 
 
+# Phone SSH ports the console tries in turn when none is given: 2223 first (the iOS 17 storage boot's launchd SSH; its
+# port 22 is earlyboot's SSH, whose sessions drop at once), then 22 (the ramdisks and iOS 16; 2223 is closed there, so
+# that try fails fast). 2026-12-12: the app's console never showed iOS 17 kernel lines before this.
+AUTO_REMOTE_PORTS = (2223, 22)
+
+
 class Console:
-    def __init__(self, project: Project, port: int, fmt: str, interval: float):
+    def __init__(self, project: Project, port: int, fmt: str, interval: float, remote_port=None):
+        require(remote_port is None or 1 <= remote_port <= 65535, 'Invalid phone SSH port.')
+        self.remote_port = remote_port
         require(fmt in ('text', 'app'), 'Unknown console format.')
         require(0.1 <= interval <= 5, 'The poll interval must be between 0.1 and 5 seconds.')
         self.project, self.port, self.fmt, self.interval = project, port, fmt, interval
@@ -223,16 +231,24 @@ class Console:
             stop['now'] = True
             raise KeyboardInterrupt
         signal.signal(signal.SIGTERM, handler)
+        remotes = (self.remote_port,) if self.remote_port else AUTO_REMOTE_PORTS
+        tries = 10 ** 9 if len(remotes) == 1 else 3     # alternate between the ports when none was given
         try:
-            with forward(self.project, self.port, use_existing=True):
-                waiting_said = False
-                while not stop['now'] and not self.orphaned():
-                    if not waiting_said:
-                        self.status('waiting', 'Waiting for the phone to answer over USB SSH…')
-                        waiting_said = True
-                    if self.session():
-                        waiting_said = False
-                    time.sleep(2)
+            waiting_said = False
+            turn = 0
+            while not stop['now'] and not self.orphaned():
+                remote = remotes[turn % len(remotes)]
+                turn += 1
+                with forward(self.project, self.port, use_existing=True, remote_port=remote):
+                    for _ in range(tries):
+                        if stop['now'] or self.orphaned():
+                            break
+                        if not waiting_said:
+                            self.status('waiting', 'Waiting for the phone to answer over USB SSH…')
+                            waiting_said = True
+                        if self.session():
+                            waiting_said = False
+                        time.sleep(2)
         except KeyboardInterrupt:
             pass
         finally:
@@ -240,5 +256,5 @@ class Console:
             self.file.close()
 
 
-def console(project: Project, *, port=2222, fmt='text', interval=0.25):
-    Console(project, port, fmt, interval).run()
+def console(project: Project, *, port=2222, fmt='text', interval=0.25, remote_port=None):
+    Console(project, port, fmt, interval, remote_port=remote_port).run()

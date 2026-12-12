@@ -19,11 +19,11 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
 
 | Screen | What it does | Engine command it will call |
 | --- | --- | --- |
-| Boot | Device status, target (iPhone 6s Plus · iOS 16.1), one-click tethered boot | `boot ios16 --panic-hold` (the configuration that reaches the home screen) |
+| Boot | Device status, the target picker (iOS 17.7.11 first, then iOS 16; Experiments with the current tests and the folded iOS 17 kernel ladder), one-click tethered boot | iOS 17 full system: `build ios17 --replace` + `boot ios17 --plan` on the Mac, then `boot ios17`, then `ios17-test diag`, `sep-check`, `acm-probe` |
 | DFU guide | iPhone 6s Plus timing from `DFUTiming`, by starting state (normal iOS 8 s + 8 s, Recovery 10 s + 15 s; locked in at Start) with countdown; stops when DFU is detected | `irecovery -m` polling |
 | Install | The 10-step pipeline with per-step run/retry | `start` … `install finalize` |
 | Extras | Optional, reversible add-ons: AssistiveTouch, TrollStore helper, full-system SSH, jailbreak (checkm8, coming soon) | `assistive-touch`, `install trollstore`, … |
-| Research | Kernel stage progress, the transplant survey table, and **Installed system fixes** (re-apply/restore the backboardd display fix, check/create the System placeholder) | `survey`; `install backboardd-proximity-patch/-restore`, `install virtualaudio-haptics-patch/-restore` (partial haptics fix), `install system-role-placeholder` |
+| Research | Kernel stage progress, the transplant survey table, and **Installed system fixes** (re-apply/restore the backboardd display fix, check/create the System placeholder) | `survey`; `install backboardd-proximity-patch/-restore`, `install virtualaudio-haptics-patch/-restore` (partial haptics fix), `install system-role-placeholder`; for iOS 17 targets the **iOS 17 phone tools** card (`ios17-test diag`, `sep-check`, `acm-probe`, `phone-logs`, `hardware-ro`, `commcenter-restart`, `var-trim`; on the iOS 16 SSH ramdisk `sep-backup`, `bbfs-capture`) |
 | Console | The phone's live text (kernel log, what scrolls on its screen) over USB; starts by itself after a boot; red banner with the time and last line when the phone stops answering; filter, follow, copy, show saved file. Also a compact live card on the Boot screen | `console --format app --port 2223` |
 | Log | Every command and its output, copyable | — |
 
@@ -49,7 +49,7 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   confirmations stay in the terminal engine only; the app replaces them with buttons.
 - `deviceState()`: `Darwin/irecovery -q` (DFU / Recovery, board from `MODEL`), else `ideviceinfo` for normal mode.
   The board picks the engine target folder.
-- Targets: iOS 16.1 full system (`boot ios16 --panic-hold`, Working since 2026-11-30), the 16.1 SSH ramdisk (`boot ios16-sshrd`), and the 16.7.16 kernel
+- Targets: **iOS 17.7.11 full system** (`boot ios17`: the phone's own SEP with a RAM keybag, touch, GPU, Wi-Fi, modem; default card since 2026-12-12), **Update boot programs** (`install17 check` + `patches`, then `build ios17 --replace`), **Install everything (after a restore)** (one iOS 16.7.16 SSH-ramdisk session: `ios17-test sep-capture`, `sep-backup --rebaseline`, `bbfs-capture --pin`, `install17 all`, `gpu`, `prox`, `keyboard`, `wifi`, `modem-vendor`, `modem-block`, `baseband-fw`, `check`, then `build ios17 --replace`; every write asks), the iOS 16.1 and 16.7.16 SSH ramdisks, and the iOS 16 full systems, which the engine refuses while disk1s8 holds iOS 17 (`require_ios16_on_disk`).
   test (`boot ios16-sshrd --kernel-from n66ap-20H392`).
 - iOS 17 kernel tests (Experiments, RAM only, Samsung A9 / N66AP only): every configuration the engine builds — iOS 16
   userland (`--userland 16`), SSH (`--userland 17`), power (`+ --pmu --sn2400 --charging`), storage link (`+ --pcie e1`,
@@ -64,7 +64,7 @@ Requires macOS 14+ and Xcode or the Swift 5.9+ toolchain. You can also open
   the storage-link kernel (`sep-run`, asks `LOAD SEP` first), check on the 16.1 SSH ramdisk (`sep-verify`), plus the
   handshake-only card (`sep-handshake`: seputil --load only, no xART; not tried on hardware yet). None of them
   writes the phone's storage.
-- iOS 17 full system from storage (`boot ios17`, 2026-12-10: the GPU draws the lock screen and setup screen cleanly; no
+- iOS 17 research cards (Experiments): SEP test 2 (E1 kernel, `build ios16-sshrd --kernel-from <board>-21H461 --replace --keep-sep-node`, then `ios17-test sep-ram` with the credential-manager probe), the stock 15.8.8 baseline (`boot-stock-sshrd --no-storage`, then `ios17-test sep-ram-stock`), the GPU/display/battery tests, and the earlier kernel ladder folded under its own heading. Safety in the app: never let the phone start up on its own after an iOS 17 test (force reset straight into DFU); no restore or Finder update without deciding first.
   touch, no Secure Enclave): after the boot it runs `ios17-test system`, then `ios17-test render` (the GPU render matrix,
   `metaltest -R`, over the launchd SSH on phone port 2223; only the program the boot's trust cache lists, copied into the
   RAM /private/var/tmp and removed after). Its GPU driver has its own cards: **Install GPU driver** (`install17 check`,

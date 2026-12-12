@@ -668,7 +668,7 @@ def xart_readonly_mount(phone: 'Phone'):
         raise PortError('xART is not mounted read-only from /dev/disk1s3 on /mnt7; unmounted and stopped. ' + ' | '.join(lines))
 
 
-def sep_backup(project: Project, port=2222):
+def sep_backup(project: Project, port=2222, rebaseline=False, ask=input):
     """Read-only backup of xART on the iOS 16.1 SSH ramdisk (76-sep-xart-plan.md section 5). xART holds one file, the
     gigalocker; an APFS volume has no byte image of its own and the container is 15 GB, so the backup is that file, read
     three times (cat, dd, cat after a read-only remount), every slot CRC-checked, plus metadata, the snapshot list and the
@@ -726,8 +726,17 @@ def sep_backup(project: Project, port=2222):
     for path in folder.iterdir():
         path.chmod(0o600)
     if baseline and not record['matches_baseline']:
-        raise PortError(f'xART changed since the last verified copy ({baseline.get("sha256", "?")[:12]}… → {digest[:12]}…). '
-                        f'Both copies are kept ({folder}); stopped. Nothing approved should have written xART.')
+        if not rebaseline:
+            raise PortError(f'xART changed since the last verified copy ({baseline.get("sha256", "?")[:12]}… → {digest[:12]}…). '
+                            f'Both copies are kept ({folder}); stopped. Nothing approved should have written xART. '
+                            'Only after a restore: run sep-backup --rebaseline.')
+        # 78 section 34 / app reinstall flow: after a restore xART is new; the owner confirms, the old baseline is kept.
+        from .confirm import confirm_action
+        confirm_action(f'xART differs from the last verified copy ({baseline.get("sha256", "?")[:12]}… -> {digest[:12]}…). '
+                       'That is expected only after a restore. Record this copy as the new baseline (the old one is kept)?',
+                       'NEW XART BASELINE', ask=ask)
+        baseline_path.rename(baseline_path.with_name(f'xart-baseline.before-{stamp()}.json'))
+        baseline = None
     if not baseline:
         baseline_path.write_text(json.dumps({'gl': name, 'sha256': digest, 'source': str(folder)}, indent=2) + '\n')
     say(f'xART backed up read-only: {name}, sha256 {digest[:12]}…, read three times and matched, {len(slots)} records '
@@ -1088,7 +1097,7 @@ def e1_bundle_check(project: Project) -> dict:
     raw = receipt.get('kernel_raw_sha256') or ''
     require(raw.startswith(E1_LINK_RAW), f'The kernel-swap bundle carries kernel {raw[:12] or "?"}…, not the E1 storage-link '
             f'kernel {E1_LINK_RAW}…. Rebuild: ios17-kernel --trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400 '
-            '--charging --pcie e1, then build ios16-sshrd --kernel-from ' + kernel_target + ' --replace. If the rebuilt '
+            '--charging --pcie e1, then build ios16-sshrd --kernel-from ' + kernel_target + ' --replace --keep-sep-node. If the rebuilt '
             'raw differs, stop and find out why before any boot.')
     require(str(receipt.get('userland')) == '17', 'The kernel-swap bundle is not the iOS 17 userland one; stopped.')
     shipped = ((receipt.get('images') or {}).get('kernelcache.img4') or {}).get('sha256')
@@ -1757,7 +1766,7 @@ def sep_ram(project: Project, port=2222, watch_seconds=120, load_timeout=90, reu
                 'Reuse needs the last sep-ram run to have stopped before the Secure Enclave on this boot (no '
                 'gigalocker-init, SSH kept); it did not. Force reset and run sep-ram on a fresh E1 boot; stopped.')
     require(not bundle['nosep_dt'], f'The E1 bundle still renames the SEP node ({NOSEP_DT}): AppleSEPXART needs '
-            '/arm-io/sep/iop-sep-nub/xART. Build it with NOSEP-1 off for this run (plan 76 step 3b); stopped.')
+            '/arm-io/sep/iop-sep-nub/xART. Rebuild it with build ios16-sshrd --kernel-from <board>-21H461 --replace --keep-sep-node; stopped.')
     source, sep_sha, origin = handshake_sepos(project)
     gl_file, gl, gl_sha = ram_gl_source(project)
     gl_bytes = gl_file.read_bytes()

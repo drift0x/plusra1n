@@ -9,7 +9,9 @@
 #include <spawn.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <sys/stat.h>
+#include <sys/sysctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -234,11 +236,32 @@ static int mark_no_sep(int var) {
         "\t</dict>\n");
 }
 
+/* RAM /private/var size in MB: boot-arg plusra1n-varsize=<MB> (256..1024), else 512 (78-baseband-plan.md section 33:
+   with the SEP working, 512 MB filled up within minutes of Setup on 2026-12-12). */
+static long var_size_mb(void) {
+    char args[1024] = {0};
+    size_t len = sizeof args - 1;
+    if (sysctlbyname("kern.bootargs", args, &len, NULL, 0) != 0) return 512;
+    const char *key = "plusra1n-varsize=";
+    for (char *p = args; (p = strstr(p, key)); p += strlen(key)) {
+        if (p != args && p[-1] != ' ') continue;
+        char *end = NULL;
+        long mb = strtol(p + strlen(key), &end, 10);
+        if (end && (*end == ' ' || *end == 0) && mb >= 256 && mb <= 1024) return mb;
+    }
+    return 512;
+}
+
 int main(void) {
     int made_containers = 0;
     /* Keep a handle on the system volume's /private/var before the tmpfs hides it. */
     int skeleton = open("/private/var", O_RDONLY | O_DIRECTORY);
-    char *mount_argv[] = {"mount_tmpfs", "-s", "512m", "/private/var", NULL};
+    char size[16];
+    snprintf(size, sizeof size, "%ldm", var_size_mb());
+    char *mount_argv[] = {"mount_tmpfs", "-s", size, "/private/var", NULL};
+    char line[96];
+    snprintf(line, sizeof line, "plusra1n-earlyboot: RAM /private/var %s\n", size);
+    console(line);
     if (run("/sbin/mount_tmpfs", mount_argv) != 0) {
         fprintf(stderr, "plusra1n-earlyboot: tmpfs on /private/var failed (errno %d)\n", errno);
         return 0;                              /* keep booting: launchd shows what fails next */

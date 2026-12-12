@@ -219,21 +219,53 @@ struct DeviceCard: View {
 struct TargetPicker: View {
     @EnvironmentObject var model: AppModel
     @State private var showExperiments = false
+    @State private var showLadder = false
+
+    private var main: [PortTarget] { PortTarget.all.filter { !$0.isExperiment } }
+    private var tests: [PortTarget] { PortTarget.all.filter { $0.isExperiment && !$0.isKernelStep } }
+    private var ladder: [PortTarget] { PortTarget.all.filter(\.isKernelStep) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TargetGrid(targets: PortTarget.all.filter { !$0.isExperiment })
+            section("iOS 17.7.11", main.filter { $0.version.hasPrefix("iOS 17") })
+            section("iOS 16", main.filter { !$0.version.hasPrefix("iOS 17") })
             DisclosureGroup(isExpanded: $showExperiments) {
-                TargetGrid(targets: PortTarget.all.filter(\.isExperiment)).padding(.top, 8)
+                VStack(alignment: .leading, spacing: 10) {
+                    TargetGrid(targets: tests)
+                    DisclosureGroup(isExpanded: $showLadder) {
+                        TargetGrid(targets: ladder).padding(.top, 8)
+                    } label: {
+                        Text("Earlier kernel steps (the iOS 17 bring-up ladder)")
+                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
+                            .onTapGesture { withAnimation { showLadder.toggle() } }
+                    }
+                }
+                .padding(.top, 8)
             } label: {
-                Label("Experiments: kernel tests (RAM only)", systemImage: "flask")
+                Label("Experiments (RAM only)", systemImage: "flask")
                     .font(.callout.weight(.medium)).foregroundStyle(.secondary)
                     .contentShape(Rectangle())
                     .onTapGesture { withAnimation { showExperiments.toggle() } }
             }
         }
-        .onAppear { if model.target.isExperiment { showExperiments = true } }
-        .onChange(of: model.target) { _, target in if target.isExperiment { showExperiments = true } }
+        .onAppear { reveal(model.target) }
+        .onChange(of: model.target) { _, target in reveal(target) }
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, _ targets: [PortTarget]) -> some View {
+        if !targets.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                TargetGrid(targets: targets)
+            }
+        }
+    }
+
+    private func reveal(_ target: PortTarget) {
+        if target.isExperiment { showExperiments = true }
+        if target.isKernelStep { showLadder = true }
     }
 }
 

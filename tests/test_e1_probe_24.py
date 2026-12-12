@@ -70,5 +70,28 @@ class WiringTests(unittest.TestCase):
         self.assertIn("'folder': str(folder)", inspect.getsource(t.e1_bundle_check))
 
 
+
+class KeepSepNodeTests(unittest.TestCase):
+    def test_option_drops_only_nosep_and_only_without_a_sep_stage(self):
+        from plusra1n import sshrd
+        source = inspect.getsource(sshrd.build_kernel_swap_sshrd)
+        self.assertIn("if keep_sep_node:", source)
+        self.assertIn("require(sep_stage is None", source)
+        self.assertIn("not p['id'].startswith('NOSEP-')", source)
+
+    def test_cli_passes_the_flag(self):
+        from plusra1n import cli
+        source = inspect.getsource(cli)
+        self.assertIn("'--keep-sep-node'", source)
+        self.assertIn("keep_sep_node=args.keep_sep_node", source)
+
+    def test_var_size_bounds_in_earlyboot(self):
+        source = (ROOT / 'tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        self.assertIn('"plusra1n-varsize="', source)
+        self.assertIn('mb >= 256 && mb <= 1024', source)
+        self.assertIn('return 512;', source)
+        from plusra1n import boot17
+        self.assertTrue(256 <= boot17.VAR_SIZE_MB <= 1024)
+
 if __name__ == '__main__':
     unittest.main()

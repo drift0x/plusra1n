@@ -325,10 +325,10 @@ class Boot17Tests(unittest.TestCase):
         self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('build_storage_payload('))
         self.assertLess(body.index("'INSTALL IOS17 BOOT PROGRAMS'"), body.index('ssh.upload('))
         models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
-        install = models[models.index('id: "21H461-full-install"'):models.index('id: "21H461-full",')]
+        install = models[models.index('id: "21H461-full-install"'):models.index('id: "21H461-reinstall"')]
         self.assertIn('engineBuild: "20H392", bootCommand: ["boot", "ios16-sshrd"]', install)
         self.assertLess(install.index('["install17", "check"]'), install.index('["install17", "patches"]'))
-        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-sshrd"')]
+        full = models[models.index('id: "21H461-full",'):models.index('id: "20B82",')]
         self.assertIn('status: .testing', full)
         self.assertIn('bootCommand: ["boot", "ios17"]', full)
         self.assertLess(full.index('["build", "ios17", "--replace"]'), full.index('["boot", "ios17", "--plan"]'))
@@ -403,9 +403,12 @@ class Boot17Tests(unittest.TestCase):
         for forbidden in ('mount_', 'nvram', 'kill', 'launchctl', 'tmpfs ', '/mnt'):
             self.assertNotIn(forbidden, body, forbidden)
         models = root.joinpath('app/Sources/Plusra1n/Models.swift').read_text()
-        full = models[models.index('id: "21H461-full",'):models.index('id: "21H461-gpu-install"')]
-        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "system"]),\n'
-                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "render"])]', full)
+        full = models[models.index('id: "21H461-full",'):models.index('id: "20B82",')]
+        self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "diag"]),\n'
+                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "sep-check"]),\n'
+                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "acm-probe"])]', full)
+        tools = root.joinpath('app/Sources/Plusra1n/Views/PhoneToolsCard.swift').read_text()
+        self.assertIn('arguments: ["ios17-test", "system"]', tools)
 
     def test_console_helper_uses_only_commands_the_ios17_system_has(self):
         from plusra1n import phone_console as c

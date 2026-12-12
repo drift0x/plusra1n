@@ -322,3 +322,71 @@ def var_trim(project: Project, port=DIAG_PORT, ask=input) -> dict:
     count = re.search(r'TRUNCATED=(\d+)', out)
     say(f'{count.group(1) if count else "?"} cache files emptied. Before: {before}. After: {after}.', 'success')
     return {'before': before, 'after': after}
+
+
+# ------------------------------------------------------------------------------------------------------- bbfs-capture
+
+BASEBAND_VOLUME = '/dev/disk1s4'
+BBFS_MOUNT = '/mnt4'
+EFS_SIZE = 1 << 20
+
+
+def bbfs_capture(project: Project, port=2222, pin=False, ask=input) -> dict:
+    """Read-only copy of the phone's own modem file system (Baseband Data, disk1s4: bbfs/efs1.bin) on the iOS 16 SSH
+    ramdisk, read twice and compared, for a fresh install after a restore (78-baseband-plan.md sections 10 and 32). Only
+    `mount_apfs -o ro`, reads and `umount`; the container checkpoint must be unchanged afterwards. The pin
+    (bbfs-baseline.json) is not changed: the result says how to update it."""
+    import json as _json
+    from .ios17_tests import RESEARCH, container_xids, require_ios16_ramdisk, sha256
+    out_root = RESEARCH if RESEARCH.is_dir() else tests_dir(project)
+    folder = out_root / f'{time.strftime("%Y-%m-%d")}-baseband-data-{stamp()}'
+    with connect(project, port, clear_leftover=False):
+        phone = Phone(project, port)
+        require_ios16_ramdisk(phone)
+        mounted = phone.out('mount', 30)
+        require(not re.search(r'^/dev/disk\d+s\d+ on ', mounted, re.M) and f' on {BBFS_MOUNT} ' not in mounted,
+                'A storage volume (or /mnt4) is already mounted; stopped before mounting anything.\n' + mounted.strip())
+        name = phone.out(f'{APFS_UTIL} -p {BASEBAND_VOLUME}', 30).strip()
+        require(name == 'Baseband Data', f'{BASEBAND_VOLUME} is not the Baseband Data volume ({name!r}); stopped.')
+        before = container_xids(phone)
+        phone.out(f'mkdir -p {BBFS_MOUNT}', 20)
+        phone.out(f'mount_apfs -o ro {BASEBAND_VOLUME} {BBFS_MOUNT} 2>&1', 60)
+        try:
+            line = next((l for l in phone.out('mount', 30).splitlines() if f' on {BBFS_MOUNT} ' in l), '')
+            require(line.startswith(BASEBAND_VOLUME + ' ') and 'read-only' in line,
+                    f'Baseband Data is not mounted read-only ({line or "not mounted"}); stopped.')
+            listing = phone.out(f'ls -laR {BBFS_MOUNT}/bbfs', 30)
+            folder.mkdir(parents=True)
+            phone.pull(f'{BBFS_MOUNT}/bbfs/efs1.bin', folder / 'efs1.bin')
+            second = phone.read_bytes(f'dd if={BBFS_MOUNT}/bbfs/efs1.bin bs=1048576 2>/dev/null')
+        finally:
+            phone.out(f'umount {BBFS_MOUNT}', 30)
+        after = container_xids(phone)
+    data = (folder / 'efs1.bin').read_bytes()
+    require(data == second, 'The two reads of efs1.bin differ; stopped (both kept).')
+    require(len(data) == EFS_SIZE and data[0x28:0x2f] == b'IMGEFS1', 'efs1.bin is not a 1 MiB IMGEFS1 image; stopped.')
+    require(before == after, f'The container checkpoint changed during a read-only copy ({before} -> {after}).')
+    digest = sha256(folder / 'efs1.bin')
+    (folder / 'listing.txt').write_text(listing)
+    record = {'sha256': digest, 'size': len(data), 'container': after, 'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+    (folder / 'capture.json').write_text(_json.dumps(record, indent=2) + '\n')
+    for path in folder.iterdir():
+        path.chmod(0o600)
+    pin_file = project.root / 'profiles/targets' / f'{project.target.split("-")[0]}-21H461' / 'bbfs-baseline.json'
+    pinned = _json.loads(pin_file.read_text()).get('sha256') if pin_file.is_file() else None
+    say(f'Modem file system copied read-only: sha256 {digest[:12]}…, read twice and matched, container unchanged. '
+        f'Saved in {folder}.', 'success')
+    if pinned and pinned != digest and not pin:
+        say(f'It differs from the pinned copy ({pinned[:12]}…). After a restore, run bbfs-capture --pin to serve this one '
+            '(then install17 patches); the old copy is kept.', 'warning')
+    elif pin and pinned != digest:
+        require(folder.parent == RESEARCH and pin_file.is_file(), 'The pin needs the private research folder and the profile.')
+        confirm_action(f'Point the modem file-system pin at this copy ({digest[:12]}…; was {(pinned or "none")[:12]}…)? Only '
+                       'after a restore: the modem file system on the phone was rewritten by the restore. The old copy and '
+                       'its pin note are kept.', 'NEW MODEM BASELINE', ask=ask)
+        spec = _json.loads(pin_file.read_text())
+        spec.setdefault('previous', []).append({'file': spec.get('file'), 'sha256': spec.get('sha256')})
+        spec.update({'file': f'{folder.name}/efs1.bin', 'sha256': digest, 'size': len(data)})
+        pin_file.write_text(_json.dumps(spec, indent=2) + '\n')
+        say(f'Modem file-system pin updated ({pin_file.name}); run install17 patches to install it.', 'success')
+    return record

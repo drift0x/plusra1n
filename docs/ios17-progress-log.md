@@ -591,6 +591,20 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - /var freed (RAM caches truncated), CommCenter restarted with the factory data mounted: still no IMEI; CommCenter still
   cannot read the local factory data although it exists. Next: why (Mac only). 78 section 34.
 
+## 2026-12-12 — everything wired into the app + engine cleanup (owner request, ~12:50-1:20 PM ET)
+- New engine commands for what was run by hand: `ios17-test diag` (read-only state: battery, RAM /var, factory data, IMEI
+  present or missing, activation log), `phone-logs` (unified log -> .logarchive + text on the Mac), `hardware-ro`
+  (factory data read-only), `commcenter-restart`, `var-trim` (ask first; RAM only), `bbfs-capture [--pin]` (Baseband
+  Data read-only on the iOS 16 ramdisk), `sep-backup --rebaseline` (after a restore only; asks); `build ios16-sshrd
+  --kernel-from ... --keep-sep-node` (E1 SEP tests without hand-editing NOSEP-1).
+- RAM /var size: plusra1n-earlyboot reads `plusra1n-varsize=<MB>` (256-1024, default 512); SEP-stage storage boots pass
+  768 (takes effect after the next `install17 patches`). The iOS 16 full-system boot is refused while disk1s8 holds iOS 17.
+  The console now tries the iOS 17 launchd SSH (2223) first: the app's live console works on iOS 17 (300 lines in 20 s).
+- App: iOS 17 Full system is the first card (diag, sep-check, acm-probe after boot); Update boot programs; Install
+  everything (after a restore) in one SSH-ramdisk session; SEP test 2 (E1 + probe), stock 15.8.8 baseline; iOS 17 phone
+  tools card; picker grouped (iOS 17 / iOS 16 / tests / folded kernel ladder); stale notes fixed. Tests: 1153, only the
+  known STORAGE_TOUCH failure.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

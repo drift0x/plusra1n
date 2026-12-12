@@ -267,6 +267,10 @@ STORAGE_SEP = 'keybag'   # 2026-12-11: S2 build (S1 proven on boot 3; step F don
 # iOS 17 modem firmware held aside on disk1s8 (install17 modem-block). Never on without the owner's approval.
 STORAGE_MODEM = 'modem'   # 2026-12-11: first modem-stage build (owner OK; 78-baseband-plan.md section 7)
 MODEM_ARG = 'plusra1n-modem=1'
+# 78-baseband-plan.md section 33: the RAM /private/var size (MB) plusra1n-earlyboot mounts (default 512 without it; read only
+# by an earlyboot installed after 2026-12-12). 768 leaves room for the services a working SEP starts.
+VAR_SIZE_MB = 768
+VAR_SIZE_ARG = f'plusra1n-varsize={VAR_SIZE_MB}'
 MODEM_PATCH = 'P1-hold-baseband'
 SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}
 AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
@@ -471,7 +475,9 @@ def storage_boot_args(project: Project, sep_stage=None, modem=None) -> str:
         words.remove(AKS_FAST_FAIL_ARG)
     require(modem in (None, 'modem'), f'Unknown modem stage {modem!r}.')
     require(modem is None or sep_stage == 'keybag', 'The modem stage needs the SEP + keybag stage (activation needs both).')
-    arguments = ' '.join(words + list(SEP_STAGE_ARGS[sep_stage]) + ([MODEM_ARG] if modem else []))
+    # The larger RAM /var only on the SEP stages (the services a working SEP starts fill 512 MB); the SEP-less boot is unchanged.
+    arguments = ' '.join(words + ([VAR_SIZE_ARG] if sep_stage else []) + list(SEP_STAGE_ARGS[sep_stage])
+                         + ([MODEM_ARG] if modem else []))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
@@ -588,7 +594,8 @@ def require_sep_stage_args(arguments: str, sep_stage, modem=None) -> None:
     """The boot-args of a bundle agree with its SEP stage: the switches exactly as SEP_STAGE_ARGS (plus plusra1n-modem=1
     on the modem stage), aks-endpoint=0 on every stage but keybag (where AKS must reach the running SEP)."""
     words = arguments.split()
-    switches = tuple(w for w in words if w.startswith('plusra1n-'))
+    require(sum(w.startswith('plusra1n-varsize=') for w in words) <= 1, 'More than one plusra1n-varsize= boot-arg.')
+    switches = tuple(w for w in words if w.startswith('plusra1n-') and not w.startswith('plusra1n-varsize='))
     wanted = SEP_STAGE_ARGS[sep_stage] + ((MODEM_ARG,) if modem else ())
     require(switches == wanted, f'SEP stage {sep_stage!r} / modem {modem!r} needs the switches {wanted}, the boot-args have '
             f'{switches}.')

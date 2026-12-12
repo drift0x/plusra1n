@@ -15,8 +15,13 @@ struct ResearchView: View {
                 stat("Donor", model.target.donor, .secondary)
             }
 
+            if model.target.version.hasPrefix("iOS 17") || model.target.id.hasPrefix("t17-") {
+                PhoneToolsCard()
+            }
             AppleAppsCard()
-            MaintenanceCard()
+            if model.target.version.hasPrefix("iOS 16") {
+                MaintenanceCard()
+            }
 
             Card(padding: 0) {
                 VStack(spacing: 0) {

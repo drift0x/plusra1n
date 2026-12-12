@@ -5,6 +5,7 @@ from __future__ import annotations
 from .console import say
 
 import hashlib
+import json
 import os
 import platform
 import plistlib
@@ -470,12 +471,42 @@ def build_system(project: Project, *, replace=False):
     say('Full iOS 16.1 boot bundle built: disk1s8, unchanged HC3 kernel, no AVE and no ramdisk.', 'success')
 
 
+def installed_systems(project: Project) -> dict:
+    """{'ios16': newest install-rootfs time, 'ios17': newest install17-rootfs time} over this board's targets (ISO strings)."""
+    board = project.target.split('-')[0]
+    found = {'ios16': '', 'ios17': ''}
+    for folder in sorted((project.root / 'work/targets').glob(f'{board}-*')):
+        state = folder / 'state.json'
+        if not state.is_file():
+            continue
+        try:
+            stages = json.loads(state.read_text()).get('stages', {})
+        except ValueError:
+            continue
+        for key, slot in (('install-rootfs', 'ios16'), ('install17-rootfs', 'ios17')):
+            at = (stages.get(key) or {}).get('at') or ''
+            found[slot] = max(found[slot], at)
+    return found
+
+
+def require_ios16_on_disk(project: Project):
+    """disk1s8 holds one system. install17 replaces iOS 16 with iOS 17, so an iOS 16 full-system boot afterwards would run
+    the iOS 16 kernel against the iOS 17 system (and a full boot mounts volumes writable): refused until iOS 16 is
+    installed again (2026-12-12, app cleanup)."""
+    systems = installed_systems(project)
+    require(not systems['ios17'] or systems['ios16'] > systems['ios17'],
+            f"disk1s8 holds iOS 17 (installed {systems['ios17'][:16].replace('T', ' ')}), not iOS 16; the iOS 16 full-system "
+            'boot is refused. Boot iOS 17 instead, or reinstall iOS 16 first.')
+
+
 def boot(project: Project, stage: str, *, port=2222, plan=False, wait_ssh=True, kernel_from=None, panic_reboot=False,
          panic_hold=False, verbose=False):
     require(kernel_from is None or stage == 'ios16-sshrd', '--kernel-from only applies to ios16-sshrd.')
     require(not (panic_reboot or panic_hold) or stage == 'ios16', '--panic-reboot/--panic-hold apply to the full-system boot (ios16) only.')
     if stage == 'ios16-sshrd' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
         return boot_ios16_sshrd_a9(project, port=port, plan=plan, wait_ssh=wait_ssh, kernel_from=kernel_from)
+    if stage == 'ios16':
+        require_ios16_on_disk(project)
     if stage == 'ios16' and project.research and project.profile['device']['cpid'] in A9_CPIDS:
         return boot_ios16_a9(project, plan=plan, panic_reboot=panic_reboot, panic_hold=panic_hold, verbose=verbose)
     require(not plan, '--plan is only implemented for the A9 research boots.')
@@ -1390,7 +1421,8 @@ def fetch_userland17(project: Project) -> dict:
     return out
 
 
-def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False, allow_touch=None, sep_stage=None):
+def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=False, allow_touch=None, sep_stage=None,
+                            keep_sep_node=False):
     """Research, one variable: this target's verified 16.1 SSHRD with ONLY the kernel replaced by another target's
     packaged kernel (e.g. the 16.7.16 chain). Same bootchain, DT, SEP, ramdisk and trustcache, same ticket; the
     ramdisk only provides SSH, so this tests the other kernel on its own. No admin dialog, phone-free.
@@ -1478,6 +1510,11 @@ def build_kernel_swap_sshrd(project: Project, kernel_target: str, *, replace=Fal
         check_touch_power_patches(spec['patches'], load_json(touch_file) if touch_file.is_file() else None)
         swap_dt = swap_patches(spec['patches'], pmu=bool(kstage.get('pmu')), touch_power=touch_powers_chip(touch),
                                sep_stage=sep_stage, modem=bool(kstage.get('modem')))
+        if keep_sep_node:
+            # 78 sections 24-25 (E1 + probe, sep-ram): the RAM SEP test needs /arm-io/sep/iop-sep-nub/xART, so the
+            # SEP-hiding rename (NOSEP-1) is left out of this bundle only; the profile is not edited.
+            require(sep_stage is None, '--keep-sep-node is for the RAM-only kernel tests (no SEP stage).')
+            swap_dt = [p for p in swap_dt if not p['id'].startswith('NOSEP-')]
         if kstage.get('rehost'):   # a re-hosted kernel: no alias may also start the A10 twins (checked again here,
             from .kernel_rehost import check_devicetree    # because the aliases are applied at bundle time)
             check_devicetree(spec)

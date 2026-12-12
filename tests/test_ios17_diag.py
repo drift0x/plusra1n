@@ -148,5 +148,60 @@ class GuardTests(unittest.TestCase):
                 self.assertIn('-r -c', call, call)
 
 
+
+class BbfsCaptureTests(unittest.TestCase):
+    def run_capture(self, answers):
+        phone = FakePhone({'uname -r': '22.1.0\n', **answers})
+        import plusra1n.ios17_tests as t
+        old = (d.connect, d.Phone, t.require_ios16_ramdisk, t.container_xids)
+        d.connect = nothing
+        d.Phone = lambda project, port: phone
+        t.require_ios16_ramdisk = lambda ph: None
+        t.container_xids = lambda ph: {'xid': 1}
+        try:
+            d.bbfs_capture(type('P', (), {'target': 'n66ap-20B82', 'root': Path('.')})(), port=2222)
+        finally:
+            d.connect, d.Phone, t.require_ios16_ramdisk, t.container_xids = old
+        return phone
+
+    def test_refuses_the_wrong_volume(self):
+        with self.assertRaisesRegex(PortError, 'not the Baseband Data volume'):
+            self.run_capture({'mount': '/dev/md0 on / (hfs)\n', 'apfs.util': 'xART\n'})
+
+    def test_refuses_when_storage_is_already_mounted(self):
+        with self.assertRaisesRegex(PortError, 'already mounted'):
+            self.run_capture({'mount': '/dev/disk1s1 on /mnt1 (apfs)\n'})
+
+    def test_only_read_only_mount_and_reads(self):
+        source = inspect.getsource(d.bbfs_capture)
+        self.assertIn("mount_apfs -o ro {BASEBAND_VOLUME}", source)
+        self.assertIn("'read-only' in line", source)
+        self.assertIn("umount {BBFS_MOUNT}", source)
+        for word in ('newfs', ' rm ', 'cat >', 'dd of=', '-o rw', 'mount -u'):
+            self.assertNotIn(word, source)
+
+
+class AfterRestoreTests(unittest.TestCase):
+    def test_sep_backup_rebaseline_asks_and_keeps_the_old_baseline(self):
+        from plusra1n import ios17_tests as t
+        source = inspect.getsource(t.sep_backup)
+        self.assertIn("rebaseline=False", source)
+        self.assertIn("'NEW XART BASELINE'", source)
+        self.assertIn("xart-baseline.before-", source)
+        self.assertIn("run sep-backup --rebaseline", source)
+
+    def test_bbfs_pin_asks_keeps_history_and_only_with_research(self):
+        source = inspect.getsource(d.bbfs_capture)
+        self.assertIn("'NEW MODEM BASELINE'", source)
+        self.assertIn("setdefault('previous', [])", source)
+        self.assertIn("folder.parent == RESEARCH", source)
+        self.assertIn("indent=2", source)
+
+    def test_cli_flags(self):
+        from plusra1n import cli
+        source = inspect.getsource(cli)
+        self.assertIn("rebaseline=args.rebaseline", source)
+        self.assertIn("pin=args.pin", source)
+
 if __name__ == '__main__':
     unittest.main()
