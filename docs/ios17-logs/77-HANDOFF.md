@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:02 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:35 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -238,9 +238,11 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **IMEI fix PERMANENT (2:53-3:01 PM ET, 78 section 37):** owner-approved `install17 patches` (disk1s8 only). Every
   S2 boot now mounts the Hardware volume read-only and binds the factory data in earlyboot: IMEI/MEID present from the
   first CommCenter, no button. RAM /var 768 MB. `modem-identity` skips the restart when the IMEI is already there.
-- Experimental app release 0.1.6-exp.3 (permanent IMEI fix). **After-restore path not complete** (progress log): add
-  `prepare-install17` to the card, a read-only `baseband-fw-capture --pin` (phone's personalized Mav13 from Preboot),
-  and exact Install-screen prerequisites in the card note. Not tested end to end from a restore.
+- Experimental app release 0.1.6-exp.3 (permanent IMEI fix).
+- **After-restore gaps closed on the Mac (78 section 38):** card runs `prepare-install17` first and
+  `baseband-fw-capture --pin` (read-only Preboot copy of the phone's Mav13); the firmware folder follows the iOS 17
+  boot ticket (SHA-1 of the 16.1 target's captured ticket), not the Preboot folder; card note lists Install steps 1-5
+  for 16.1 and 16.7.16. Never run end to end from a restore; the old-ticket-after-restore question is open.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

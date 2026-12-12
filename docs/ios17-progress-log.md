@@ -628,6 +628,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   baseband-fw` would refuse. Needs a read-only `baseband-fw-capture --pin` like bbfs-capture. (3) The card's note says
   "Install screen up to its capture step"; install17 also needs the 16.7.16 installer ramdisk built and booted, and on
   16 GB phones "Make room". Never tested end to end from a restore.
+- **Gaps closed on the Mac (78 section 38):** `prepare-install17` and `baseband-fw-capture --pin` in the after-restore
+  card; modem firmware folder computed from the iOS 17 boot ticket (D21E…, the 16.1 target's) instead of a constant;
+  card note lists the prerequisites for both iOS 16 targets. Tests: only the known STORAGE_TOUCH failure.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It

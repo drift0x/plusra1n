@@ -298,5 +298,32 @@ Sat Dec 12 11:32:24 2026 [167] <debug> (0x1) MA: -[MobileActivationDaemon create
         self.assertLess(early, source.index('commcenter_restart(project'))
         self.assertIn("'restarted': False", source)
 
+
+class BasebandFwCaptureTests(unittest.TestCase):
+    def test_capture_only_reads(self):
+        source = inspect.getsource(d.baseband_fw_capture)
+        self.assertIn("mount_apfs -o ro {volume} {PREBOOT_MOUNT}", source)
+        self.assertIn("'read-only' in line", source)
+        self.assertIn('before == after', source)
+        self.assertIn("phone.out(f'umount {PREBOOT_MOUNT}', 30)", source)
+        for word in ('phone.push', ' rm ', 'mount_apfs -o rw', '-o update', 'dd of='):
+            self.assertNotIn(word, source)
+        self.assertLess(source.index('try:'), source.index("umount {PREBOOT_MOUNT}"))
+
+    def test_capture_finds_preboot_by_name_and_one_hash_folder(self):
+        source = inspect.getsource(d.baseband_fw_capture)
+        self.assertIn("n == 'Preboot'", source)
+        self.assertIn('len(preboot) == 1', source)
+        self.assertIn('len(hashes) == 1 and hashes == found', source)
+        self.assertIn('present == NAMES', source)
+
+    def test_pin_names_the_folder_after_the_ios17_boot_ticket_and_asks_first(self):
+        source = inspect.getsource(d.baseband_fw_capture)
+        self.assertIn('boot_hash = ios17_boot_hash(project)', source)
+        self.assertIn("'folder': folder_for(boot_hash)", source)
+        self.assertNotIn('folder_for(preboot_hash)', source)
+        self.assertLess(source.index("'NEW MODEM FIRMWARE BASELINE'"), source.index('pin_file.write_text'))
+        self.assertIn("spec.setdefault('previous', [])", source)
+
 if __name__ == '__main__':
     unittest.main()

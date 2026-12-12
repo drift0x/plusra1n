@@ -1141,3 +1141,26 @@ cert-chain input is missing. Decision point for the owner: how far to chase Fair
   restart): **IMEI, MEID, IMEI SVN present.** bbfs-save `60f259ec…` (IMEI present). Battery 83 %.
 - `ios17-test modem-identity` now checks first and, with the IMEI present, only saves the modem file system (no restart).
 
+## 38. After-restore path: the modem firmware is captured, and its folder follows the boot ticket (2026-12-12, Mac only)
+
+- **Two different hashes (checked on the Mac):** the iOS 17 storage boot signs every image with the iOS 16.1 target's
+  captured ticket (`work/targets/n66ap-20B82/.../build.im4m`, SHA-1 `D21E5FAD…`); the modem manager asks for
+  `/private/preboot/<that hash>/usr/local/standalone/firmware/Baseband/Mav13`. The real Preboot folder the firmware is
+  read from is named after its apticket.der (`DC69CDE1…`, the 16.7.16 capture). So the install folder must follow the
+  boot ticket, not Preboot.
+- `basebandfw17`: no constant hash any more. `ios17_boot_hash()` = SHA-1 of the 16.1 target's captured ticket;
+  `install17 baseband-fw` refuses unless the pin's folder equals it ("run baseband-fw-capture --pin"). Today both are
+  `D21E5FAD…`, so nothing changes on this phone.
+- **New `ios17-test baseband-fw-capture [--pin]`** (iOS 16 SSH ramdisk, read-only): finds the volume named Preboot, mounts
+  it `-o ro` at /mnt6, takes the one boot-hash folder holding the Mav13 firmware, reads the 11 files twice, container
+  checkpoint unchanged, umount. `--pin` (typed `NEW MODEM FIRMWARE BASELINE`) points baseband-fw.json at the copy with
+  the folder named after the boot ticket and records the Preboot folder; the old pin stays under `previous`.
+- App: "Install everything (after a restore)" now runs `prepare-install17` on the Mac first and
+  `baseband-fw-capture --pin` after `bbfs-capture --pin`; its note lists the Install-screen prerequisites (steps 1-5 for
+  both iOS 16.1 and 16.7.16, Make room on 16 GB phones; the iOS 16 install itself is not needed: install17 creates
+  disk1s8 with `INSTALL DISK1S8` when there is no old system). Phone tools: "Copy modem firmware".
+- **Still unproven (never run from a restore):** after a restore the iOS 17 boot keeps the 16.1 target's Dec 2 ticket
+  unless that target is captured again; whether the SEP and the modem accept the old ticket with a re-personalized
+  firmware is unknown. If the modem log shows `FW path … does not exist` with another hash, re-capture the 16.1 target,
+  rerun baseband-fw-capture --pin and install17 baseband-fw.
+

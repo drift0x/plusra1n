@@ -48,6 +48,8 @@ struct PhoneToolsCard: View {
              arguments: ["ios17-test", "sep-backup"]),
         Tool(title: "Copy modem file system", detail: "Read-only copy of the phone's own Baseband Data (bbfs/efs1.bin), read twice and compared.",
              arguments: ["ios17-test", "bbfs-capture"]),
+        Tool(title: "Copy modem firmware", detail: "Read-only copy of the phone's own personalized modem firmware (Mav13) from its Preboot volume, read twice and compared.",
+             arguments: ["ios17-test", "baseband-fw-capture"]),
     ]
 
     var body: some View {

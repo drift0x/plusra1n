@@ -9,6 +9,8 @@ from plusra1n import basebandfw17 as bf
 from plusra1n.core import PortError
 
 ROOT = Path(__file__).resolve().parents[1]
+D21E = 'D21E5FAD36B11763981856231181B83AA78D863E'      # SHA-1 of the iOS 16.1 target's captured ticket (2026-12-12)
+FOLDER = bf.folder_for(D21E)
 
 
 def spec(board='n66ap'):
@@ -20,7 +22,8 @@ class PinTests(unittest.TestCase):
         self.assertEqual(spec('n66ap'), spec('n66map'))
         self.assertEqual(spec()['folder'], '/private/preboot/D21E5FAD36B11763981856231181B83AA78D863E/usr/local/'
                                            'standalone/firmware/Baseband/Mav13')
-        self.assertEqual(spec()['folder'], bf.FOLDER)
+        self.assertEqual(spec()['folder'], FOLDER)
+        self.assertEqual(bf.boot_hash_of(spec()['folder']), D21E)
         self.assertEqual({f['name'] for f in spec()['files']}, bf.NAMES)
         ticket = next(f for f in spec()['files'] if f['name'] == 'bbticket.der')
         self.assertEqual(ticket['sha256'], '3591c549c49458661c76111e828463f2c49fa5807e6fb14ed79815fdac81e801')
@@ -65,9 +68,10 @@ class InstallTests(unittest.TestCase):
         project, ssh = mock.MagicMock(), FakeSSH()
         tar = mock.MagicMock()
         tar.stat.return_value.st_size = 99
-        built = {'tar': tar, 'tar_sha256': 'c' * 64, 'files': dict(self.FILES)}
+        built = {'tar': tar, 'tar_sha256': 'c' * 64, 'files': dict(self.FILES), 'folder': FOLDER}
         seq = iter([before, after or dict.fromkeys(self.FILES, 'ours')])
         with mock.patch.object(bf, 'build_basebandfw17', return_value=built), \
+                mock.patch.object(bf, 'ios17_boot_hash', return_value=D21E), \
                 mock.patch.object(bf, 'remote_states', side_effect=lambda *a: next(seq)), \
                 mock.patch.object(bf, 'require_preboot_folder') as guard, \
                 mock.patch.object(bf, 'remove_legacy') as legacy, \
@@ -96,6 +100,15 @@ class InstallTests(unittest.TestCase):
         self.assertNotRegex(script, r'/mnt6|disk1s6|rm -r|usr/standalone')
         self.assertEqual(project.record.call_args[0][0], bf.STAGE)
 
+    def test_refuses_a_pin_for_another_ticket(self):
+        built = {'tar': mock.MagicMock(), 'tar_sha256': 'c' * 64, 'files': dict(self.FILES), 'folder': FOLDER}
+        with mock.patch.object(bf, 'build_basebandfw17', return_value=built), \
+                mock.patch.object(bf, 'ios17_boot_hash', return_value='DC69CDE1' + '0' * 32), \
+                mock.patch.object(bf, 'confirm_action') as confirm:
+            with self.assertRaisesRegex(PortError, 'baseband-fw-capture --pin'):
+                bf.install_basebandfw17(mock.MagicMock(), FakeSSH(), mock.MagicMock(), verify=lambda: {'installation_id': 'x'})
+        confirm.assert_not_called()
+
     def test_refuses_a_foreign_file(self):
         with self.assertRaises(PortError):
             self.run_install({'sbl1.mbn': 'foreign', 'bbticket.der': 'absent'})
@@ -115,7 +128,8 @@ class TarNameTests(unittest.TestCase):
     (pax 'path' records). Every member name must fit a plain ustar name."""
 
     def test_member_names_fit_the_ramdisk_tar(self):
-        self.assertEqual(bf.FOLDER, f'{bf.HASH_FOLDER}/{bf.INNER}')
+        self.assertIsNotNone(bf.FOLDER_RE.fullmatch(FOLDER))
+        self.assertEqual(FOLDER, f'/private/preboot/{D21E}/{bf.INNER}')
         self.assertFalse(bf.INNER.startswith('/'))
         for name in bf.NAMES:
             self.assertLessEqual(len(f'{bf.INNER}/{name}'), 100, name)
@@ -136,7 +150,7 @@ class TarNameTests(unittest.TestCase):
             project.work = tmp / 'work'
             tar = project.work / 'basebandfw17' / 'plusra1n-basebandfw.tar'
             project.run.side_effect = lambda *a, **k: tar.write_bytes(b'tar')
-            with mock.patch.object(bf, 'load_pins', return_value={'source': 'fw', 'files': files}), \
+            with mock.patch.object(bf, 'load_pins', return_value={'source': 'fw', 'files': files, 'folder': FOLDER}), \
                     mock.patch.object(ios17_tests, 'RESEARCH', research), mock.patch.object(bf, 'say'):
                 bf.build_basebandfw17(project)
             argv = [str(a) for a in project.run.call_args[0][0]]
@@ -162,8 +176,9 @@ class FakeRun:
 
 class PrebootGuardTests(unittest.TestCase):
     def test_plain_empty_or_our_folder_passes(self):
-        for listing in ('', bf.BOOT_HASH + '\n'):
-            bf.require_preboot_folder(FakeRun({'/sbin/mount': '/dev/disk1s8 on /mnt8 (apfs)\n', 'ls -A': listing}), '/mnt8')
+        for listing in ('', D21E + '\n'):
+            bf.require_preboot_folder(FakeRun({'/sbin/mount': '/dev/disk1s8 on /mnt8 (apfs)\n', 'ls -A': listing}), '/mnt8',
+                                      D21E)
 
     def test_refuses_a_mounted_preboot_foreign_entries_or_no_folder(self):
         cases = [{'/sbin/mount': '/dev/disk1s6 on /mnt8/private/preboot (apfs)\n', 'ls -A': ''},
@@ -171,7 +186,7 @@ class PrebootGuardTests(unittest.TestCase):
                  {'/sbin/mount': '', 'ls -A': '__NOTDIR__\n'}]
         for answers in cases:
             with self.assertRaises(PortError, msg=str(answers)):
-                bf.require_preboot_folder(FakeRun(answers), '/mnt8')
+                bf.require_preboot_folder(FakeRun(answers), '/mnt8', D21E)
 
 
 class LegacyAndRemoveTests(unittest.TestCase):
@@ -190,24 +205,45 @@ class LegacyAndRemoveTests(unittest.TestCase):
     def test_remove_never_touches_preboot_itself(self):
         ssh = FakeRun({})
         seq = iter([{'sbl1.mbn': 'ours'}, {'sbl1.mbn': 'absent'}])
-        pins = {'files': [{'name': 'sbl1.mbn', 'sha256': 'a' * 64}]}
+        pins = {'files': [{'name': 'sbl1.mbn', 'sha256': 'a' * 64}], 'folder': FOLDER}
         with mock.patch.object(bf, 'load_pins', return_value=pins), \
                 mock.patch.object(bf, 'remote_states', side_effect=lambda *a: next(seq)), \
                 mock.patch.object(bf, 'confirm_action'):
             bf.remove_basebandfw17(mock.MagicMock(), ssh, mock.MagicMock(), verify=lambda: {'installation_id': 'x'})
         rmdirs = [l.split()[1] for l in ssh.scripts[0].splitlines() if l.startswith('rmdir')]
-        self.assertEqual(rmdirs[-1], '/mnt8/private/preboot/' + bf.BOOT_HASH)
+        self.assertEqual(rmdirs[-1], '/mnt8/private/preboot/' + D21E)
         self.assertNotIn('/mnt8/private/preboot', rmdirs)
 
 
 class CheckTests(unittest.TestCase):
     def test_check_uses_the_recorded_folder(self):
-        for record, expected in (({'files': {'a': 'x'}}, bf.LEGACY_FOLDER), ({'files': {'a': 'x'}, 'folder': bf.FOLDER}, bf.FOLDER)):
+        for record, expected in (({'files': {'a': 'x'}}, bf.LEGACY_FOLDER), ({'files': {'a': 'x'}, 'folder': FOLDER}, FOLDER)):
             project = mock.MagicMock()
             project.read_state.return_value = {'stages': {bf.STAGE: record}}
             with mock.patch.object(bf, 'remote_states', return_value={'a': 'ours'}) as states:
                 bf.check_basebandfw17(project, mock.MagicMock())
             self.assertEqual(states.call_args[0][1], '/mnt8' + expected)
+
+
+class BootHashTests(unittest.TestCase):
+    def test_the_folder_follows_the_ios17_boot_ticket(self):
+        import hashlib
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            ticket = Path(tmp) / 'build.im4m'
+            ticket.write_bytes(b'ticket bytes')
+            builder = mock.MagicMock()
+            builder.stage.return_value = {'ticket': str(ticket)}
+            with mock.patch.object(bf, 'Project', return_value=builder) as made:
+                value = bf.ios17_boot_hash(SimpleNamespace(root=Path(tmp), target='n66ap-21H461'))
+            self.assertEqual(made.call_args[0][1], 'n66ap-20B82')
+            self.assertEqual(value, hashlib.sha1(b'ticket bytes').hexdigest().upper())
+
+    def test_check_refuses_an_unexpected_recorded_folder(self):
+        project = mock.MagicMock()
+        project.read_state.return_value = {'stages': {bf.STAGE: {'files': {'a': 'x'}, 'folder': '/private/var/Mav13'}}}
+        with self.assertRaises(PortError):
+            bf.check_basebandfw17(project, mock.MagicMock())
 
 
 class WiringTests(unittest.TestCase):

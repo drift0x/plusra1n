@@ -404,6 +404,104 @@ def bbfs_capture(project: Project, port=2222, pin=False, ask=input) -> dict:
     return record
 
 
+
+# ---------------------------------------------------------------------------------------------- baseband-fw-capture
+
+PREBOOT_MOUNT = '/mnt6'
+
+
+def baseband_fw_capture(project: Project, port=2222, pin=False, ask=input) -> dict:
+    """Read-only copy of the phone's own personalized modem firmware (Mav13, flashless: loaded into the modem at every
+    boot) from its Preboot volume, on the iOS 16 SSH ramdisk, for a fresh install after a restore (basebandfw17,
+    78-baseband-plan.md M8). Finds the Preboot volume by name, mounts it read-only, takes the one boot-hash folder that
+    holds usr/local/standalone/firmware/Baseband/Mav13, reads the 11 files twice and compares; only `mount_apfs -o ro`,
+    reads and `umount`, and the container checkpoint must be unchanged. --pin (asks) points baseband-fw.json at the copy;
+    its install folder is named after the iOS 17 boot's ticket (basebandfw17.ios17_boot_hash), not the Preboot folder
+    it was read from (the old pin is kept under 'previous'); install17 baseband-fw then installs it."""
+    import json as _json
+    from .basebandfw17 import NAMES, PIN, boot_hash_of, folder_for, ios17_boot_hash
+    from .img4 import PREBOOT_HASH_RE
+    from .ios17_tests import RESEARCH, container_xids, require_ios16_ramdisk, sha256
+    out_root = RESEARCH if RESEARCH.is_dir() else tests_dir(project)
+    folder = out_root / f'{time.strftime("%Y-%m-%d")}-baseband-fw-{stamp()}'
+    inner = 'usr/local/standalone/firmware/Baseband/Mav13'
+    with connect(project, port, clear_leftover=False):
+        phone = Phone(project, port)
+        require_ios16_ramdisk(phone)
+        mounted = phone.out('mount', 30)
+        require(not re.search(r'^/dev/disk\d+s\d+ on ', mounted, re.M) and f' on {PREBOOT_MOUNT} ' not in mounted,
+                'A storage volume (or /mnt6) is already mounted; stopped before mounting anything.\n' + mounted.strip())
+        names = {i: phone.out(f'{APFS_UTIL} -p /dev/disk1s{i} 2>/dev/null', 20).strip() for i in range(1, 13)}
+        preboot = [f'/dev/disk1s{i}' for i, n in names.items() if n == 'Preboot']
+        require(len(preboot) == 1, f'Expected exactly one volume named Preboot, found {preboot}; stopped.')
+        volume = preboot[0]
+        before = container_xids(phone)
+        phone.out(f'mkdir -p {PREBOOT_MOUNT}', 20)
+        phone.out(f'mount_apfs -o ro {volume} {PREBOOT_MOUNT} 2>&1', 60)
+        try:
+            line = next((l for l in phone.out('mount', 30).splitlines() if f' on {PREBOOT_MOUNT} ' in l), '')
+            require(line.startswith(volume + ' ') and 'read-only' in line,
+                    f'Preboot is not mounted read-only ({line or "not mounted"}); stopped.')
+            found = phone.out(f'for d in {PREBOOT_MOUNT}/*; do [ -d "$d/{inner}" ] && echo "${{d##*/}}"; done', 30).split()
+            hashes = [h for h in found if re.fullmatch(PREBOOT_HASH_RE, h)]
+            require(len(hashes) == 1 and hashes == found,
+                    f'Expected exactly one Preboot boot-hash folder with the Mav13 firmware, found {found}; stopped.')
+            preboot_hash = hashes[0].upper()
+            source = f'{PREBOOT_MOUNT}/{hashes[0]}/{inner}'
+            listing = phone.out(f'ls -la {source}', 30)
+            present = set(phone.out(f'ls {source}', 30).split())
+            require(present == NAMES, f'The Mav13 folder does not hold exactly the 11 expected files: {sorted(present)}')
+            (folder / 'Mav13').mkdir(parents=True)
+            seconds = {}
+            for name in sorted(NAMES):
+                phone.pull(f'{source}/{name}', folder / 'Mav13' / name)
+                seconds[name] = phone.read_bytes(f'cat {source}/{name}')
+        finally:
+            phone.out(f'umount {PREBOOT_MOUNT}', 30)
+        after = container_xids(phone)
+    require(before == after, f'The container checkpoint changed during a read-only copy ({before} -> {after}).')
+    files = []
+    for name in sorted(NAMES):
+        path = folder / 'Mav13' / name
+        data = path.read_bytes()
+        require(data == seconds[name] and len(data) > 0, f'The two reads of {name} differ (or it is empty); stopped.')
+        files.append({'name': name, 'sha256': sha256(path), 'size': len(data)})
+        path.chmod(0o600)
+    boot_hash = ios17_boot_hash(project)
+    record = {'preboot_hash': preboot_hash, 'boot_hash': boot_hash, 'files': files, 'container': after,
+              'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+    (folder / 'listing.txt').write_text(listing)
+    (folder / 'capture.json').write_text(_json.dumps(record, indent=2) + '\n')
+    for path in (folder / 'listing.txt', folder / 'capture.json'):
+        path.chmod(0o600)
+    say(f'Modem firmware copied read-only: 11 files from Preboot folder {preboot_hash[:8]}…, each read twice and matched, '
+        f'container unchanged; the iOS 17 boot looks for it under {boot_hash[:8]}…. Saved in {folder}.', 'success')
+    pin_file = project.root / 'profiles/targets' / f'{project.target.split("-")[0]}-21H461' / PIN
+    spec = _json.loads(pin_file.read_text()) if pin_file.is_file() else None
+    same = bool(spec) and spec.get('folder') == folder_for(boot_hash) and \
+        sorted((f['name'], f['sha256']) for f in spec.get('files', [])) == sorted((f['name'], f['sha256']) for f in files)
+    if same:
+        say('It matches the pinned modem firmware; nothing to change.', 'success')
+    elif not pin:
+        say('It differs from the pinned modem firmware. After a restore, run baseband-fw-capture --pin to use this one '
+            '(then install17 baseband-fw); the old copy is kept.', 'warning')
+    else:
+        require(folder.parent == RESEARCH and spec is not None, 'The pin needs the private research folder and the profile.')
+        old = spec.get('folder', '')
+        confirm_action(f'Point the modem firmware pin at this copy (install folder {boot_hash[:8]}…; was '
+                       f'{(old.split("/")[3] if old.count("/") > 3 else "none")[:8]}…)? Only after a restore: the restore '
+                       're-personalized the firmware. The old copy and its pin are kept.', 'NEW MODEM FIRMWARE BASELINE',
+                       ask=ask)
+        spec.setdefault('previous', []).append({'folder': spec.get('folder'), 'source': spec.get('source'),
+                                                'files': spec.get('files')})
+        spec.update({'folder': folder_for(boot_hash), 'source': f'{folder.name}/Mav13', 'files': files,
+                     'preboot_folder': preboot_hash})
+        boot_hash_of(spec['folder'])
+        pin_file.write_text(_json.dumps(spec, indent=2) + '\n')
+        say(f'Modem firmware pin updated ({pin_file.name}); install17 baseband-fw installs it.', 'success')
+    return record
+
+
 # ------------------------------------------------------------------------------------------------------------ fdr-bind
 
 FDRBIND_COPY = '/private/var/plusra1n-fdrbind'
