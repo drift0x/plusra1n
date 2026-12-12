@@ -720,3 +720,16 @@ full suite 1096, only the known STORAGE_TOUCH failure.
 
 **Next (needs the owner):** battery check over port 2223 on the current iOS 17 boot, owner DFU, `boot-stock-sshrd
 --no-storage`, `ios17-test sep-ram-stock`.
+
+## 21. Stock baseline, attempt 1: lost to a hand-run full `ioreg -l` (2026-12-11 8:50-8:52 PM ET)
+
+- **Battery:** not read before the boot. The phone was already leaving the iOS 17 boot (SSH resets) when DFU appeared at
+  ~8:50 PM; last reading 50 % at 7:33 PM, not charging. The iOS 17 boot does not charge.
+- **Boot (8:51 PM):** `boot-stock-sshrd --no-storage` (receipt boot-args `rd=md0 debug=0x2014e cs_enforcement_disable=1
+  panic-wait-forever=1 -v keepsyms=1 panic=0 wdt=-1`); SSH OK, `Darwin 21.6.0 ... RELEASE_ARM64_S8000 iPhone8,2`.
+- **Hang (8:51:40 PM):** `ioreg -r -c AppleSmartBattery` returned nothing (no such class on iPhone; the gauge is
+  `AppleHDQGasGaugeControl`). A follow-up **full `ioreg -w0 -l`**, run by hand outside the test, hung the phone: SSH
+  reset, off USB by 8:51:55 PM, screen blank, no self-reset (`wdt=-1`). This is the documented stock-15.8.8 `ioreg -l`
+  hang (sep-research.md, H2 notes). `sep-ram-stock`'s own command guard refuses this dump; the hand-run read bypassed it.
+- **Result:** none. The SEP was not loaded, the probe did not run, and nothing was written (RAM-only boot, storage hidden).
+- **Next:** forced reset, charge, owner DFU, the same two steps; battery only with a class-restricted read.

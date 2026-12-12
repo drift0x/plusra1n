@@ -528,6 +528,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   kernel: `boot-stock-sshrd --no-storage` (devicetree holds apcie and nvme-mmu: no NVMe, Effaceable or real xART) and
   `ios17-test sep-ram-stock` (the 3c recipe, then the raw ACM probe). Built and tested; not run. Details: 78 section 20.
 
+## 2026-12-11 — 78: stock baseline attempt 1 lost to a hand-run `ioreg -l` (8:50-8:52 PM ET)
+- Owner DFU ~8:50 PM (battery unread: SSH on the iOS 17 boot was already going down; last reading 50 % at 7:33 PM, not
+  charging). `boot-stock-sshrd --no-storage` booted fine at 8:51 PM (Darwin 21.6.0, SSH OK). A hand-run battery read
+  with a full `ioreg -w0 -l` (not part of the test) then hung the phone: blank, off USB, no self-reset. That hang is
+  already documented (sep-research H2 notes). SEP not loaded, probe not run, nothing written. Details: 78 section 21.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

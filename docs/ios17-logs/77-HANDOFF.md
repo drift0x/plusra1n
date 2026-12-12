@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7:35 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~8:58 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -165,10 +165,15 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   devicetree holds `apcie,s8000` and `nvme-mmu,s8000`: no NVMe / Effaceable / real xART on that boot) and `ios17-test
   sep-ram-stock` (the 3c RAM-xART recipe with a stock-kernel B0, then `acmprobe raw`). Probe rebuilt for iOS 15.0+
   (cdhash `0bf2f5a2…`), iOS 17 bundle rebuilt (kernel unchanged).
-- **Next (needs the owner):** battery over port 2223 on the current iOS 17 boot (`/usr/sbin/ioreg -w0 -l`, grep
-  CurrentCapacity), only the phone on USB, owner DFU, `boot-stock-sshrd --no-storage` (token `BOOT STOCK RAMDISK`),
-  `ios17-test sep-ram-stock` (token `LOAD SEP`). Yes from the credential manager -> the cause is iOS 17's kernel side;
-  -3 again -> the late-load / RAM-xART path. Separate, later: MobileGestalt reads no IMEI (78 section 12).
+- **Stock baseline attempt 1 (8:50-8:52 PM ET, 78 section 21): lost.** The boot worked (Darwin 21.6.0, SSH OK), then a
+  hand-run full `ioreg -w0 -l` (a battery read outside the test) hung the stock ramdisk: blank, off USB, no self-reset
+  (known: sep-research H2). Nothing written, SEP not loaded. **Never run a full `ioreg -l` on the stock ramdisk**; only
+  `-r -c` / `-n` reads. **Phone last known: hung on that boot; needs a forced reset (hold Power + Home).**
+- **Next (needs the owner):** forced reset, charge (the iOS 17 boot does not charge; last reading 50 % at 7:33 PM), only
+  the phone on USB, owner DFU, `boot-stock-sshrd --no-storage` (token `BOOT STOCK RAMDISK`), battery with a
+  class-restricted read only (gauge class `AppleHDQGasGaugeControl`; untested on this ramdisk), then `ios17-test
+  sep-ram-stock` (token `LOAD SEP`). Yes from the credential manager -> the cause is iOS 17's kernel side; -3 again ->
+  the late-load / RAM-xART path. Separate, later: MobileGestalt reads no IMEI (78 section 12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
