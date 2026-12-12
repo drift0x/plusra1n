@@ -517,6 +517,12 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   refusal is SEP-side state. New `acmprobe raw` (direct user client: ping byte sweeps + one unknown command), pinned
   and in the bundle, not run. Details: 78 section 18.
 
+## 2026-12-11 — 78: raw probe boot (7:03 PM ET): the SEP refuses every request before reading it
+- Battery 56 % charging, owner DFU 7:03 PM; sep-check STOP-RULE ALARMS none. 514 pings with every byte-5 and byte-6
+  value, a ping with payload, and an unknown command (240) all got the same -3 from the SEP: its credential manager
+  refuses all work after accepting the init. The SEP runs the 15.8.8 sepOS (correction); the ACM protocol is the same
+  in 15.8.8, 16.7 and 17. Next: a baseline from the iOS 16.7.16 port (needs the owner). Details: 78 section 19.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
@@ -531,8 +537,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   choice): get from Setup to the home screen without a passcode. Exact steps and rules: 77-HANDOFF.md.
 - **Afternoon (78):** Wi-Fi and keyboard work in Setup; the cellular modem boots under iOS 17 (4:33 PM). Activation is
   blocked because every ACM command fails. ACM-SCRD-RETRY (5:54 PM boot) fixed the lost SEP init, but commands 25 / 36 /
-  51 are still refused with -3; the kernel builds them as on iOS 16.7. The read-only ACM probe (6:38 PM boot) shows the SEP
-  refuses every ACM command, even ping; the kernel side matches iOS 16.7 throughout. Next: the raw probe (78 section 18).
+  51 are still refused with -3; the kernel builds them as on iOS 16.7. Probes (6:38 and 7:03 PM boots): the SEP (15.8.8
+  sepOS) refuses every ACM request, even an unknown command, before reading it; every kernel layer matches iOS 16.7.
+  Next: a baseline from the iOS 16.7.16 port (78 section 19).
 
 ## Where it stood (2026-12-10)
 - Working on iOS 17 from disk1s8 without SEP: display, GPU UI, touch (lock screen / Hello screen), USB SSH.

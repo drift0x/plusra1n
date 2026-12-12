@@ -660,3 +660,31 @@ with a 4-byte payload, and one unknown command number (240). Only ping and that 
 **How to read it:** any byte-5/6 value accepted -> a version-byte mismatch; the unknown command answered with something
 other than -3 -> the SEP parses requests and refuses per command; everything -3 -> refused before parsing (session
 state), and the next step is a baseline from stock iOS 16.7 on this phone.
+
+## 19. Raw probe boot: the SEP refuses every request before reading it (2026-12-11, standing owner OK)
+
+- **7:00 PM ET:** only the iPhone on USB; battery over port 2223: 56 %, charging. Owner DFU 7:03 PM (the boot verified
+  `iPhone8,2 / n66ap / DFU`); boot 7:03 PM with the section 18 bundle, same five tokens; iOS +24 s, SSH OK.
+- **sep-check (uptime 88 s): STOP-RULE ALARMS none**, SEP UP, xid 3489.
+- **acm-probe raw (7:05 PM):** `IOServiceOpen` OK. Ping with byte 5 = 0..255: 256 x 0xE00002C9; byte 6 = 0..255:
+  256 x 0xE00002C9; plain ping, ping + 4-byte payload: 0xE00002C9. **Unknown command 240 reached the SEP
+  (`SEP cmd(240) ... acmErr=-3`) and got the same -3 as ping.** Kernel tally for the run: cmd 29 x514, cmd 25 x27,
+  cmd 36 x1, cmd 240 x1, every one `acmErr=-3`.
+- **Reading:** the SEP's credential manager answers a command that does not exist exactly like a ping, so it refuses
+  every request before looking at the command or its bytes. It is not our request format, a version byte or a
+  particular command: after accepting the init it is in a state that refuses all work.
+- **Correction to sections 15-18:** this phone's SEP runs the **iOS 15.8.8 sepOS** (the phone's own official build;
+  plan 76), not a 16.7 one. The iOS 16.1 and 16.7.16 ports run on the same 15.8.8 SEP with "SEP & passcode verified"
+  (STATUS.md), so the 16.7 comparison was still the useful reference. The 15.8.8 kernel's driver (k15-iphone.raw,
+  Darwin 21.6, S8000) builds the same init (`SCRD 0a 28`) and the same command header: the protocol is the same in
+  15.8.8, 16.7 and 17. Precedent: the 15.8.8 SEP already rejects iOS 16's newer Touch ID template commands
+  (STATUS.md).
+- Also ruled out: the SEP-initiated messages seen on these boots (`AppleSEPGenericTransfer` 0xfc/0xff, a
+  `handleSEPMessage: Got message from SEP` line) are Touch ID traffic, not the credential manager.
+- **Biggest remaining difference from the working iOS 16 ports:** how the SEP is started. The ports let the kernel boot
+  it early from iBoot's firmware; our storage boot loads it late from userland (`seputil --load` by plusra1n-sep, after
+  the RAM xART exists), and iOS 17's AppleSEPBooter::bootSEP differs from 16.7's (a new "BootPatch" step in the early
+  ROM exchange). The SEP boots and serves xART and AKS either way. No saved baseline log from an iOS 16 port contains
+  credential-manager lines.
+- **Next (needs the owner):** a baseline from the iOS 16.7.16 port on this phone (does its credential manager answer
+  commands, and in what order do the SEP messages arrive?), weighed against running the 15.8.8 SEP on the real xART.
