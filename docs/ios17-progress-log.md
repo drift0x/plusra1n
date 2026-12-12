@@ -559,6 +559,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   use none, so the SEP refuses everything after the header-less init. New kernel stage ACM-V0 (2 words in
   sendSEPCommand: no header for req=4; 8-byte reply floor). S2 bundle rebuilt (kernel 28313411f0dd). 78 section 26.
 
+## 2026-12-12 — 78: ACM-V0 works on the phone (10:34-10:40 AM ET)
+- S2 + modem boot, battery 100 %: the SEP's credential manager now answers iOS 17 (ACMPing 0 via LocalAuthentication,
+  ~23 system commands answered, no cmd 36 error). Left: cmd 25 -7/-1 for some variables, cmd 51 -3. Next: activation
+  in Setup. 78 section 27.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

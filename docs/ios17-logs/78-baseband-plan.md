@@ -872,3 +872,20 @@ kernel is fine and the cause is something on the S2 boot (another SEP client or 
 **Next (needs the owner):** the S2 + modem boot (`boot ios17`, tokens as before), `ios17-test sep-check` and
 `acm-probe` (port 2224): ping should answer 0 now; then read cmd 25 / 36 / 51 and try activation in Setup. Battery: not
 measurable on the ramdisks (placeholder values); read it over port 2223 right after the S2 boot.
+
+## 27. ACM-V0 on the phone: the SEP's credential manager answers iOS 17 (2026-12-12 10:34-10:40 AM ET)
+
+- **Boot:** owner DFU 10:34 AM, `boot ios17` (S2 + modem, kernel `28313411f0dd…`, tokens BOOT IOS17, SEP KEYBAG, START
+  MODEM, TOUCH T4F, CPU 912); iOS +24 s, SSH OK. **Battery 100 %** (StateOfCharge 100, 4.094 V, 27.9 °C), read over
+  port 2223 with a class-restricted `ioreg -r -c AppleARMPMUCharger` (the phone charged on USB overnight).
+- **sep-check (10:36 AM): STOP-RULE ALARMS none**; lock state 3; SpringBoard, keybagd, CommCenter up.
+- **Credential manager:** init `cmd(10)` 0; then **about 23 commands answered with no error** (each reply parsed; the
+  expected `requestId(n) != responseId(0)` log, since 15.8.8 replies carry no id). Remaining errors: `cmd(25)` -7 / -1 for
+  a few environment variables, `cmd(51)` -3 (likely newer than 15.8.8), and the probe's deliberate `cmd(240)` -3.
+  **No `cmd(36)` (context create) error** on this boot; before ACM-V0 it failed on every boot.
+- **acm-probe (10:36 AM):** `ACMPing` through iOS 17's LocalAuthentication = **0**; raw ping (plain, with payload) = 0;
+  unknown cmd 240 = -3 (correct refusal). The probe's default mode then segfaulted after the first
+  ACMGetEnvironmentVariable (a probe bug: its guessed prototype now gets real answers), so it did not reach its own
+  context-create step.
+- **Next (owner):** try activation in Setup on this boot. Lockdown asks for pairing on the phone ("Trust"), so the
+  activation state was not read over USB.
