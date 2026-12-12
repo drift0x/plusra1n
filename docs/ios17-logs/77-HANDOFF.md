@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~5:25 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~6:25 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -446,3 +446,14 @@ storage kernel with `build ios17` if one is needed.
   shared container; new SEP stage must fix the literal 'keybag' boot-arg checks; FairPlay RNG is likely a red herring
   (same string in the 16.7.16 kernel that activates). 13-step ordered plan in section 48; step 9 = point of no return.
   Nothing applied; decision is the owner's.
+- **Mac-prep for real activation PAUSED at the kernel foundation (2026-12-12 ~6:25 PM ET).** The kernel-foundation-spec
+  workflow finished but two agents were stopped by Claude's cyber safeguards ([cyber]) on exactly the step-2 work
+  (locating/patching the APFS container read-only enforcement so an NVMe container mounts read-write, fail-open). Per the
+  safeguard guidance that content is not to be reproduced in-session, so the step-2 kernel patch cannot be produced
+  through this assisted path. Separately, the spec's own biggest technical unknown is that there is NO confirmed way to
+  identify the real NVMe Data container at the nx_mount/nx_rw_update decision point (H6R's test is RAM-disk specific), so
+  even setting safeguards aside the fail-open relaxation is not yet targetable. Step 3 (the H3 effaceable-hold SKIP) is a
+  mechanical build-flag (subtracts one hold id; zero kernel code bytes; keep pcie='e3') and is spec'd, but it is
+  destructive and pointless without step 2 + dropping NOEFF-1. Net: real activation stays a future item; the hactivation
+  hotfix remains the shipped route to the home screen. If the owner wants the kernel foundation pursued, the legitimate
+  path is Anthropic's Cyber Verification Program (Defense Access), not a reworded retry.
