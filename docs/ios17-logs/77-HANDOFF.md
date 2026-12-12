@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~4:55 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~5:05 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -432,4 +432,9 @@ storage kernel with `build ios17` if one is needed.
   RAM keybag, fake-key effaceable and no FairPlay RNG, so FairPlay signing (-42052) fails. So -42052 is NOT an A9/
   FairPlay wall; the real fix is finishing the iOS 17 Data-Protection/effaceable bring-up (persistent keybag + real
   effaceable), after which activation should work like iOS 16's. Hactivation is the stopgap meanwhile.
-
+- **Roadmap to real activation (78 section 47):** breaking iOS 16 is NOT a blocker (restorable test phone). To match iOS
+  16's real Data Protection: (1) persistent iOS 17 install (real Data vol + persistent /var), (2) un-hold H3 + drop
+  NOEFF-1 so AppleEffaceableStorage returns, (3) real keybagd system keybag/BAG1 on the Data vol, (4) FairPlay kernel RNG
+  if needed, (5) retry activation. Effaceable driver is held, not broken; main unknown is step 2 (never run un-held). All
+  recoverable by restore. STAYS TETHERED regardless (checkm8, non-persistent BootROM); real activation only adds online
+  services over the hactivation hotfix. Decision deferred to a fresh session; low battery now.

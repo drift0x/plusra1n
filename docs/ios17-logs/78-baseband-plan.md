@@ -1385,3 +1385,36 @@ Protection / effaceable / device-key foundation that iOS 16 already has — NOT 
 bring-up** — a real persistent keybag and real effaceable storage, as the iOS 16 port has — rather than by cracking
 CoreFP. That is the real path; hactivation stays the stopgap until then.
 
+## 47. Roadmap to real activation, and the tethered bound (2026-12-12 ~4:55-5:05 PM ET, discussion)
+
+Following section 46 (iOS 16 activates because it has real Data Protection; the iOS 17 boot fakes it), worked out what
+matching iOS 16 would take and what it would and would not buy.
+
+**The iOS-16 conflict is NOT a real blocker.** The real effaceable `BAG1` key and xART are shared, so giving iOS 17 a
+real keybag overwrites them and invalidates iOS 16's Data Protection (76-sep-xart-plan.md: "a permanent loss of the iOS
+16 data... today only H3 prevents this"). But this is a test phone with no data, and iOS 16 is fully reinstallable
+(restore to 15.8.8 + "Install everything"). So "it breaks iOS 16" just means "restore afterward," not a cost that blocks
+the work. This supersedes the earlier framing that treated protecting iOS 16 as a hard constraint; the standing rule
+"the shared xART is never written" would be a deliberate choice to revisit for this purpose, write by write.
+
+**The effaceable driver is HELD, not broken.** H3 keeps `AppleEffaceableStorage` absent on purpose; the hardware is the
+phone's own. Un-holding it should bring a working driver back — unproven only because it has never been exercised on this
+boot.
+
+**Roadmap to real activation (each step a DFU + typed-approval write; all recoverable by restore):**
+1. Make iOS 17 a PERSISTENT install: a real Data volume and persistent /var, not today's RAM /var + read-only root.
+2. Un-hold H3 and drop the `NOEFF-1` devicetree key so `AppleEffaceableStorage` returns and AKS leaves the fake-key branch.
+3. Let `keybagd` create a real system keybag (real `BAG1`) on that Data volume instead of the RAM keybag (plusra1n-keybag).
+4. Wire up the FairPlay kernel RNG (`FairPlayIOKit: arc4random not implemented`) if the signer needs it (iOS 16 signs, so
+   its kernel has entropy or FairPlay doesn't use the kernel driver's RNG — to confirm).
+5. Retry activation: with a real device-key foundation it should sign for real (no -42052), like iOS 16.
+Main unknown: step 2 (the effaceable driver has never run un-held on this boot). Worst case of any misstep: a restore.
+
+**Tethered is inherent and unchanged by any of this.** checkm8 is a non-persistent BootROM exploit, so every power-on
+needs the Mac to re-send the exploit + boot chain. "Persistent install" above means persistent ON-DISK STATE (keybag,
+effaceable, Data, activation record all survive across boots on the NAND); it does NOT mean self-booting. An untethered
+iOS 17 on the 6s Plus is not reachable by this route (would need a signed boot path Apple never issues for this device).
+So real activation would make server-tied services (iMessage/FaceTime/push/App Store) work on a phone you still boot from
+the Mac. The only thing it buys over the hactivation hotfix is those online services; both are tethered and both reach
+the home screen. Decision deferred: do the Data-Protection push only if the online services are wanted.
+
