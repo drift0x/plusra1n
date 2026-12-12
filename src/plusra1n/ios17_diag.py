@@ -1,0 +1,324 @@
+"""iOS 17 phone diagnostics and the same-boot modem actions (docs/ios17-logs/78-baseband-plan.md sections 27-34).
+
+Everything here runs over the iOS 17 storage boot's launchd SSH (phone port 2223) on a phone that is already booted.
+These are the steps that were run by hand on 2026-12-12, made safe and repeatable:
+
+- diag (read-only): battery from AppleARMPMUCharger only (never a full `ioreg -l`: it hangs the stock ramdisk and is
+  refused here everywhere), RAM /private/var space, the Hardware volume mount, CommCenter's identity entries
+  (IMEI/MEID present or not; the values are never printed or saved in the report), the newest activation log lines
+  (long digit runs redacted) and the modem's kernel state.
+- phone-logs (read-only on the phone): copies the unified log (/private/var/db/diagnostics, plus uuidtext into a shared
+  Mac cache) and turns it into a .logarchive and a text log on the Mac, with the activation log and CommCenter's prefs.
+  Everything lands under work/ (git-ignored; it can hold personal data).
+- hardware-ro: mounts the phone's own Hardware volume (disk1s5, factory data) read-only at /private/var/hardware, as a
+  stock iOS does; refuses anything but the volume named Hardware, and checks the mount is read-only.
+- commcenter-restart (asks first): stops CommCenter; launchd starts a new one, which power-cycles the modem and asks it
+  again for its identity. Writes nothing.
+- var-trim (asks first): empties the location and analytics caches in the RAM /private/var (truncates the files, which
+  frees the space even while a daemon holds them open). RAM only; refused unless /private/var is the tmpfs.
+"""
+from __future__ import annotations
+
+import json
+import plistlib
+import re
+import shutil
+import subprocess
+import tarfile
+import time
+import uuid
+from pathlib import Path
+
+from .confirm import confirm_action
+from .console import say
+from .core import Project, require
+from .ios17_tests import LAUNCHD_SSH, Phone, connect, save_run, stamp, tests_dir
+
+DIAG_PORT = 2224
+NOBACKUP_PREFS = '/private/var/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist'
+ACTIVATION_LOG = '/private/var/mobile/Library/Logs/mobileactivationd/mobileactivationd.log.0'
+HARDWARE_VOLUME = '/dev/disk1s5'
+HARDWARE_MOUNT = '/private/var/hardware'
+FACTORY_DATA = HARDWARE_MOUNT + '/FactoryData/System/Library/Caches/com.apple.factorydata'
+TRIM_DIRS = ('/private/var/mobile/Library/LASD', '/private/var/db/analyticsd')
+LONG_DIGITS = re.compile(r'\d{14,}')
+APFS_UTIL = '/System/Library/Filesystems/apfs.fs/apfs.util'
+
+
+def redact(text: str) -> str:
+    """Hide anything that could be an IMEI/MEID/serial-like digit run."""
+    return LONG_DIGITS.sub('<digits>', text)
+
+
+def _phone(project: Project, port: int):
+    return connect(project, port, remote_port=LAUNCHD_SSH)
+
+
+def _wait_ios17(phone: Phone):
+    rc, text = 255, ''
+    for _ in range(12):
+        rc, text = phone.sh('uname -r', 20)
+        if rc == 0 and text.strip():
+            break
+        time.sleep(5)
+    require(rc == 0 and text.strip().split('.')[0] == '23',
+            'The phone did not answer as iOS 17 on its launchd SSH (port 2223). Boot iOS 17 first.')
+
+
+def _require_ram_var(phone: Phone):
+    mounts = phone.out('/sbin/mount', 20)
+    require(re.search(r'^tmpfs on /private/var \(tmpfs', mounts, re.M),
+            '/private/var is not the RAM tmpfs on this boot; refusing.')
+    return mounts
+
+
+# ------------------------------------------------------------------------------------------------------------- parsing
+
+BATTERY_KEYS = ('CurrentCapacity', 'MaxCapacity', 'Voltage', 'Temperature', 'IsCharging', 'ExternalConnected',
+                'CapacityEstimated', 'BootVoltage')
+
+
+def parse_battery(text: str) -> dict:
+    """The battery fields from `ioreg -r -c AppleARMPMUCharger -w0 -l` (top-level keys only)."""
+    out = {}
+    for key in BATTERY_KEYS:
+        found = re.search(r'^\s*\|?\s*"%s" = ([^\s]+)' % key, text, re.M)
+        if found:
+            out[key] = found.group(1)
+    soc = re.search(r'"StateOfCharge"=(\d+)', text)     # the gauge's own value inside BatteryData
+    if soc:
+        out['StateOfCharge'] = soc.group(1)
+    return out
+
+
+def battery_summary(fields: dict) -> str:
+    if not fields:
+        return 'battery: no AppleARMPMUCharger values'
+    if fields.get('CapacityEstimated') == 'Yes':        # the ramdisks: placeholder values (BootVoltage 65535 is normal)
+        return 'battery: not measurable on this boot (the charger reports placeholder values)'
+    parts = [f"{fields.get('CurrentCapacity', '?')} %"]
+    if 'StateOfCharge' in fields:
+        parts[0] += f" (gauge {fields['StateOfCharge']} %)"
+    if 'Voltage' in fields:
+        parts.append(f"{int(fields['Voltage']) / 1000:.3f} V")
+    if fields.get('Temperature', '').isdigit():
+        parts.append(f"{int(fields['Temperature']) / 100:.1f} °C")
+    parts.append('charging' if fields.get('IsCharging') == 'Yes' else 'not charging')
+    parts.append('external power' if fields.get('ExternalConnected') == 'Yes' else 'on battery')
+    return 'battery: ' + ', '.join(parts)
+
+
+def identity_summary(prefs: dict) -> dict:
+    """IMEI/MEID presence from CommCenter's device_specific_nobackup prefs; values are never returned."""
+    imeis = prefs.get('imeis')
+    imei_present = False
+    if isinstance(imeis, dict):
+        imei_present = any(isinstance(v, str) and v for v in imeis.values())
+    elif isinstance(imeis, (list, tuple)):
+        imei_present = any((isinstance(v, str) and v) or (isinstance(v, dict) and any(v.values())) for v in imeis)
+    elif isinstance(imeis, str):
+        imei_present = bool(imeis)
+    meid = prefs.get('meid')
+    return {'imei_present': imei_present, 'meid_present': isinstance(meid, str) and bool(meid),
+            'imei_svn_present': bool(prefs.get('imei_svns'))}
+
+
+def df_summary(text: str) -> str:
+    for line in text.splitlines():
+        cols = line.split()
+        if len(cols) >= 6 and cols[-1] == '/private/var':
+            used, avail = int(cols[2]), int(cols[3])
+            total = used + avail
+            return f'/private/var: {used // 1024} of {total // 1024} MB used, {avail // 1024} MB free'
+    return '/private/var: unknown'
+
+
+# ---------------------------------------------------------------------------------------------------------------- diag
+
+def diag(project: Project, port=DIAG_PORT) -> dict:
+    """Read-only state of the running iOS 17 boot: battery, RAM space, factory data, modem identity, activation."""
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        mounts = phone.out('/sbin/mount', 20)
+        battery = parse_battery(phone.out('/usr/sbin/ioreg -r -c AppleARMPMUCharger -w0 -l', 60))
+        df = phone.out('df -k /private/var', 20)
+        try:
+            prefs = plistlib.loads(phone.read_bytes(f'cat {NOBACKUP_PREFS}', 60))
+        except Exception:
+            prefs = None
+        activation = phone.out(f'tail -4 {ACTIVATION_LOG} 2>/dev/null', 20)
+        commcenter = phone.out('ps -A -o pid,etime,comm | grep -E "/CommCenter$"', 20).strip()
+    identity = identity_summary(prefs) if isinstance(prefs, dict) else None
+    hw_line = next((l for l in mounts.splitlines() if ' on /private/var/hardware ' in l), '')
+    hardware = bool(hw_line)
+    cc = commcenter.split()
+    report = [
+        battery_summary(battery),
+        df_summary(df),
+        'Hardware volume (factory data): ' + ('mounted read-only' if 'read-only' in hw_line else
+                                              'mounted' if hw_line else 'not mounted'),
+        'CommCenter: ' + (f'pid {cc[0]}, up {cc[1]}' if len(cc) >= 2 else 'not running'),
+    ]
+    if identity is None:
+        report.append('modem identity: CommCenter prefs not readable yet')
+    else:
+        report.append(f"modem identity: IMEI {'present' if identity['imei_present'] else 'MISSING'}, MEID "
+                      f"{'present' if identity['meid_present'] else 'missing'}, IMEI SVN "
+                      f"{'present' if identity['imei_svn_present'] else 'missing'}")
+    report.append('activation log (newest):')
+    report += ['  ' + redact(l.split('MA: ', 1)[-1])[:200] for l in activation.splitlines() if l.strip()]
+    for line in report:
+        say(line, 'warning' if 'MISSING' in line or ' 0 MB free' in line else 'info')
+    path = save_run(project, 'diag', '\n'.join(report))
+    say(f'Diagnostics saved: {path}', 'success')
+    return {'battery': battery, 'identity': identity, 'hardware_mounted': hardware}
+
+
+# ---------------------------------------------------------------------------------------------------------- phone-logs
+
+def boot_uuid(timesync_dir: Path) -> str:
+    """The newest boot UUID in a unified-log timesync folder (boot records start 0xb0 0xbb; UUID at +8)."""
+    files = sorted(timesync_dir.glob('*.timesync'))
+    require(files, 'No timesync file in the copied log.')
+    data = files[-1].read_bytes()
+    found, i = [], 0
+    while i + 24 <= len(data):
+        if data[i:i + 2] == b'\xb0\xbb':
+            found.append(str(uuid.UUID(bytes=data[i + 8:i + 24])).upper())
+            i += 48
+        else:
+            i += 1
+    require(found, 'No boot record in the timesync file.')
+    return found[-1]
+
+
+def archive_info(boot: str, wall_ns: int) -> bytes:
+    ref = {'ContinuousTime': 0, 'UUID': boot}
+    info = {'ArchiveIdentifier': str(uuid.uuid4()).upper(), 'OSArchiveVersion': 4,
+            'EndTimeRef': {'ContinuousTime': 10 ** 15, 'UUID': boot, 'WallTime': wall_ns}}
+    for key in ('HighVolumeMetadata', 'LiveMetadata', 'PersistMetadata', 'SignpostMetadata', 'SpecialMetadata'):
+        info[key] = {'OldestTimeRef': dict(ref)}
+    return plistlib.dumps(info, fmt=plistlib.FMT_XML)
+
+
+def _extract(blob: bytes, dest: Path, keep_existing=False):
+    import io
+    with tarfile.open(fileobj=io.BytesIO(blob)) as tar:
+        for member in tar.getmembers():
+            name = Path(member.name)
+            require(not name.is_absolute() and '..' not in name.parts, f'Unsafe path in the log copy: {member.name}')
+            if not (member.isfile() or member.isdir()):
+                continue
+            target = dest / name
+            if keep_existing and target.exists() and member.isfile():
+                continue
+            tar.extract(member, dest, filter='data')
+
+
+def phone_logs(project: Project, port=DIAG_PORT) -> Path:
+    """Copy the phone's unified log and turn it into a .logarchive + all.log on the Mac (read-only on the phone)."""
+    root = tests_dir(project) / 'logs'
+    folder = root / stamp()
+    shared = root / 'uuidtext'                                    # shared cache of format files across copies
+    folder.mkdir(parents=True)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        diagnostics = phone.read_bytes('cd /private/var/db && tar -cf - diagnostics', 600)
+        uuidtext = phone.read_bytes('cd /private/var/db && tar -cf - uuidtext', 900)
+        (folder / 'mobileactivationd.log').write_text(redact(phone.out(f'cat {ACTIVATION_LOG} 2>/dev/null', 30)))
+        try:
+            (folder / 'commcenter-nobackup.plist').write_bytes(phone.read_bytes(f'cat {NOBACKUP_PREFS}', 60))
+        except Exception:
+            pass
+        (folder / 'var-df.txt').write_text(phone.out('df -k /private/var', 20))
+    archive = folder / 'phone.logarchive'
+    archive.mkdir()
+    _extract(diagnostics, folder / 'copy')
+    _extract(uuidtext, root, keep_existing=True)                  # merges into logs/uuidtext
+    for item in (folder / 'copy' / 'diagnostics').iterdir():
+        shutil.move(str(item), archive / item.name)
+    shutil.rmtree(folder / 'copy')
+    for item in shared.iterdir():                                 # APFS clones: no extra disk space
+        subprocess.run(['cp', '-Rc', str(item), str(archive / item.name)], check=True)
+    (archive / 'Info.plist').write_bytes(archive_info(boot_uuid(archive / 'timesync'), time.time_ns()))
+    text = folder / 'all.log'
+    with open(text, 'w') as handle:
+        result = subprocess.run(['/usr/bin/log', 'show', '--archive', str(archive), '--info', '--debug',
+                                 '--style', 'compact'], stdout=handle, stderr=subprocess.PIPE, text=True)
+    require(result.returncode == 0, f'log show failed: {result.stderr.strip()[-300:]}')
+    lines = sum(1 for _ in open(text, errors='replace'))
+    say(f'Phone logs copied: {folder} ({lines} log lines in all.log; it can hold personal data, keep it local).',
+        'success')
+    return folder
+
+
+# ------------------------------------------------------------------------------------------------------- hardware-ro
+
+def hardware_ro(project: Project, port=DIAG_PORT) -> dict:
+    """Mount the phone's own Hardware volume (factory data) read-only at /private/var/hardware, as stock iOS does."""
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        mounts = _require_ram_var(phone)
+        if ' on /private/var/hardware ' not in mounts:
+            name = phone.out(f'{APFS_UTIL} -p {HARDWARE_VOLUME}', 20).strip()
+            require(name == 'Hardware', f'{HARDWARE_VOLUME} is not the Hardware volume ({name!r}); refusing.')
+            listing = phone.out(f'ls -A {HARDWARE_MOUNT}', 20).strip()
+            require(listing == '', f'{HARDWARE_MOUNT} is not the empty RAM folder; refusing.')
+            phone.out(f'mount_apfs -o ro,nodev,nosuid {HARDWARE_VOLUME} {HARDWARE_MOUNT} 2>&1', 60)
+            mounts = phone.out('/sbin/mount', 20)
+        line = next((l for l in mounts.splitlines() if ' on /private/var/hardware ' in l), '')
+        require(line.startswith(HARDWARE_VOLUME + ' ') and 'read-only' in line,
+                f'The Hardware volume is not mounted read-only ({line or "not mounted"}).')
+        names = phone.out(f'ls {FACTORY_DATA} 2>/dev/null', 20).split()
+    kinds = sorted({n.split('-', 1)[0] for n in names})
+    say(f'Hardware volume mounted read-only at {HARDWARE_MOUNT}; factory records: {", ".join(kinds) or "none"}.',
+        'success')
+    for want in ('bbcl', 'bbpv', 'bbpc'):
+        say(f'  baseband record {want}: {"present" if want in kinds else "missing"}', 'info')
+    return {'records': kinds}
+
+
+# ------------------------------------------------------------------------------------------------- commcenter-restart
+
+def commcenter_restart(project: Project, port=DIAG_PORT, ask=input) -> dict:
+    """Stop CommCenter so launchd starts a fresh one; the modem is power-cycled and asked for its identity again."""
+    confirm_action('Restart CommCenter on the phone: launchd starts a new one, which power-cycles the modem and asks it '
+                   'again for its identity. Nothing is written to the phone\'s storage.', 'RESTART COMMCENTER', ask=ask)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        old = phone.out('ps -A -o pid,comm | grep -E "/CommCenter$"', 20).split()
+        require(old and old[0].isdigit(), 'CommCenter is not running.')
+        phone.out(f'kill -9 {old[0]}', 20)
+        new = None
+        for _ in range(12):
+            time.sleep(5)
+            row = phone.out('ps -A -o pid,comm | grep -E "/CommCenter$"', 20).split()
+            if row and row[0].isdigit() and row[0] != old[0]:
+                new = row[0]
+                break
+    require(new, 'launchd did not start a new CommCenter within a minute.')
+    say(f'CommCenter restarted ({old[0]} -> {new}); give the modem ~30 s, then run diag.', 'success')
+    return {'old': int(old[0]), 'new': int(new)}
+
+
+# ------------------------------------------------------------------------------------------------------------ var-trim
+
+def var_trim(project: Project, port=DIAG_PORT, ask=input) -> dict:
+    """Empty the location and analytics caches in the RAM /private/var (the 2026-12-12 full-/var fix)."""
+    confirm_action('Empty the location (LASD) and analytics caches in the phone\'s RAM /private/var. RAM only; iOS rebuilds '
+                   'them. Nothing on the phone\'s storage is touched.', 'TRIM RAM VAR', ask=ask)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        _require_ram_var(phone)
+        before = df_summary(phone.out('df -k /private/var', 20))
+        globs = ' '.join(f'{d}/* {d}/*/* {d}/*/*/*' for d in TRIM_DIRS)
+        out = phone.out(f'n=0; for f in {globs}; do [ -f "$f" ] && : > "$f" && n=$((n+1)); done; echo TRUNCATED=$n', 120)
+        after = df_summary(phone.out('df -k /private/var', 20))
+    count = re.search(r'TRUNCATED=(\d+)', out)
+    say(f'{count.group(1) if count else "?"} cache files emptied. Before: {before}. After: {after}.', 'success')
+    return {'before': before, 'after': after}
