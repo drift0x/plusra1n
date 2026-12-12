@@ -1194,3 +1194,33 @@ iOS 17 is unproven here; the screen must be kept awake to drive the Setup Wi-Fi 
 must consider the device eligible, and the SEP-held FairPlay key path could still error. Not a wall yet, but several
 unknowns.
 
+## 40. -42052: the boot is misdetected as an Apple-INTERNAL build, so activation uses QA certs (2026-12-12 ~3:35-3:50 PM ET, read-only, Wi-Fi up)
+
+Captured the unified log of a failing activation with Wi-Fi joined (en0 default via 192.168.4.1), copied to the Mac
+(work/.../ios17-tests/logs/20261212-153526/all.log; private). The sequence (phone clock PST, ET = +3h):
+
+- 12:35:27 Setup -> `createTunnel1SessionInfo`; `Generated new DRM session`; 12:35:42 server reply handled
+  (`handleSessionResponse: Session message`). So FairPlay's DRM handshake WITH Apple's server succeeds.
+- 12:35:43-44 `mobileactivationd` does SEP work via CryptoTokenKit: `SEPClientObject: createKey / getKey / operation`
+  (no error logged) -> the SEP signing path works.
+- 12:35:50 `createTunnel1ActivationInfo … Failed to create activation info` / `Failed to compute activation signature:
+  -42052` (SourceLine 2310, then 707). **The failure is LOCAL (compute), after the server handshake and the SEP ops.**
+- Not the cause: no network (Wi-Fi was up), FindMyDevice (fmip "timed out" is downstream), NFC "Unresponsive hardware"
+  (expected on this port). The BAA prefetch registered only AFTER the failure (12:35:59) and is a background activity.
+
+**Root-cause lead (from `mobileactivationd`):** its startup logs **`internal_build: true`** on this boot, although the
+system is production (no `/AppleInternal`, `SystemVersion` ReleaseType absent/`User`, `kern.osreleasetype = User`). The
+binary has `is_internal_build`, imports `os_variant_allows_internal_security_policies`, and carries the string
+**`UseQACertificates`**. On a jailbroken boot (`cs_enforcement_disable=1`, AMFI off) the kernel sets the os_variant
+"allows internal security policies" bit (`kern.osvariant_status = 8070450536461281324` here), so Apple daemons switch to
+internal behaviour. The likely chain: internal_build -> activation uses **QA** certificates/keys, which a production
+device does not have, so computing the activation signature fails locally with -42052. (Consistent with the DRM session
+and SEP ops both succeeding.)
+
+**Candidate fix (RAM only, no storage write; to design):** make os_variant report a production variant before
+mobileactivationd reads it, e.g. set `kern.osvariant_status` to a production value early (it is cached per process; the
+first reader seeds the sysctl for the rest), then restart Setup/mobileactivationd and retry. Unknowns: whether the sysctl
+is writable after boot, the exact production value for this device, timing before the first reader, and whether the QA
+path is truly the cause (not yet traced in the obfuscated binary). Alternative: a targeted mobileactivationd patch to
+force is_internal_build false (needs the function located; the error-string xrefs go through pointer tables).
+

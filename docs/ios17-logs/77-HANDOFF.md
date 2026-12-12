@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:30 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:50 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -245,9 +245,13 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   for 16.1 and 16.7.16. Never run end to end from a restore; the old-ticket-after-restore question is open.
 - Experimental app release 0.1.6-exp.4 (the after-restore path).
 - **FairPlay -42052 (78 section 39):** the activation signature is FairPlay's; fairplaydeviceidentityd depends on BAA
-  (Basic Attestation Authority) certs from Apple. My "no network" reading was on the wrong boot (owner had joined Wi-Fi
-  on the failing 2:27 PM boot, and the session got a server reply), so the cause is open. Next (no write): boot, Wi-Fi,
-  activation, then phone-logs and read the FairPlay/BAA lines.
+  (Basic Attestation Authority) certs from Apple.
+- **-42052 lead (78 section 40, Wi-Fi up, log captured):** the DRM session with Apple's server AND the SEP signing ops
+  both succeed; the failure is local, computing the activation signature. `mobileactivationd` logs `internal_build:
+  true` though the system is production: our jailbroken boot (cs_enforcement_disable, AMFI off) makes os_variant report
+  "internal", and the daemon has `UseQACertificates`. Likely: internal -> QA activation certs the device lacks -> local
+  -42052. **Candidate fix (RAM only, to design):** force os_variant/`kern.osvariant_status` to production before
+  mobileactivationd reads it, then retry; or patch is_internal_build false. Not yet implemented.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.
