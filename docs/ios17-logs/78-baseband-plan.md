@@ -782,3 +782,38 @@ full suite 1096, only the known STORAGE_TOUCH failure.
   credential manager (AppleSEPManager endpoint send, the 16 KB OOL buffer allocate/register/map, and the message
   format), since req=1 (init) works on iOS 17 and every req=4 fails before the SEP reads it. Phone: left on this
   ramdisk with the SEP running; force reset whenever convenient (nothing on it needs keeping).
+
+## 24. Narrowing to the iOS 17 kernel: E1 + probe (2026-12-12 ~9:20-10:20 AM ET, Mac only)
+
+**Read-only comparisons after section 23 (all on the Mac):**
+- **The iOS 17 kernel is a T8010 (A10, iPad7b) build;** 15.8.8 and 16.7 are S8000. Its AppleSEPManager adds an SEP MPM
+  DART mapper, dynamic-object mapping, `SEPApNonce`/`SEPEpoch` endpoints and `AppleSEPXART::_getApManifestHash`.
+- **Buffer addressing looks the same:** `AppleSEPControl::cmsgSET_OOL_IN/OUT` is the same code in 16.7 and 17 (opcode
+  4/5 with the length, then 2/3 with the address >> 12 from `IOSlaveMemory` vtable 0x80); the phone's devicetree gives
+  the SEP no DART (no `iommu-parent`, no SEP mapper), so its buffers stay physical on both kernels. Weak lead only.
+- **Same endpoint:** the credential manager is SEP endpoint 10 on both boots (`SEP EP 10 enabled`).
+- **Red herring:** the iOS 17 assert `_sepContext.responseDataLength >= sizeof(SCRDResponsePayload_v1)` follows each -3
+  (cmd 25 at +58.87 s); it is a consequence of the refusal, not a separate cause. All three kernels have that check.
+- **xART traffic differs but is explained by userland:** iOS 17 fetched SEP-xART 0xc991 and USER-xART 0x46dd (the same
+  records as the stock boot), then saved many new USER/SEP-xART records (keybag and locker work by iOS 17's daemons).
+- **Remaining split:** on the stock ramdisk almost nothing else talks to the SEP; on the S2 boot keystore, biometrics,
+  Lockdown Mode and the RAM keybag do. The test that separates "iOS 17 kernel" from "iOS 17 userland" is the same raw
+  probe on the **iOS 17 kernel with a bare ramdisk** (the E1 kernel-swap bundle of 3c).
+
+**Built:**
+- `sep-ram` (E1) now also runs the pinned `acmprobe raw` once the SEP is up, only when the booted bundle's own
+  trustcache.img4 lists the probe's cdhash (`bundle_trusts`). The probe's cdhash `0bf2f5a2…` is added to both
+  `*-21H461/trustcache-extra.json` (kernel-swap bundles only). The iOS 17 restore ramdisk has
+  `IOKit.framework/Versions/A/IOKit` and `libSystem` (checked read-only on the Mac), all the probe links. Tests: 6 new;
+  full suite 1109, only the known STORAGE_TOUCH failure. Commit `6e0b2d6`.
+- The `n66ap-21H461` kernel is rebuilt with the E1 flags (`--trailer monitor16 --fb-ladder --userland 17 --pmu --sn2400
+  --charging --pcie e1`): raw `70dde81a7d25fd4e…`, identical to 3c. **The S2 storage kernel record is therefore
+  replaced; rebuild the S2 kernel before the next `boot ios17`.**
+- The kernel-swap bundle build (`build ios16-sshrd --kernel-from n66ap-21H461 --replace`, NOSEP-1 off in the working
+  copy for that build only) stopped at the macOS administrator dialog (`hdiutil create ... -copyuid root`): nobody was
+  there to approve it. NOSEP-1 is back on (matches git); the previous bundle is untouched.
+
+**Next (needs the owner):** approve the admin dialog during the bundle build, then force reset + DFU,
+`boot ios16-sshrd --kernel-from n66ap-21H461`, `ios17-test sep-ram` (token `LOAD SEP`). Probe answers -> the iOS 17
+kernel is fine and the cause is something on the S2 boot (another SEP client or the boot order); -3 -> the iOS 17
+(T8010) kernel itself.

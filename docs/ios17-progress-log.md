@@ -545,6 +545,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   manager answers: init 0, ping 0 (x4), unknown command 240 -3 (correct). On iOS 17 every command got -3. The
   late-load / RAM-xART path is ruled out. Next: Mac-only diff of the iOS 17 vs 16.7 req=4 send path. Details: 78 s23.
 
+## 2026-12-12 — 78: next split prepared: the probe on the iOS 17 kernel with a bare ramdisk (Mac only, ~9:20-10:20 AM)
+- Static checks found no send-path or addressing difference (iOS 17 is a T8010 kernel build; same OOL control code,
+  same endpoint 10, no SEP DART on this phone). sep-ram (E1) now runs the raw probe when its bundle trusts it; E1 kernel
+  rebuilt (70dde81a7d25, as 3c). The bundle build waits for the owner's admin dialog. Details: 78 section 24.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
