@@ -31,6 +31,12 @@
       "cdhash": "0bf2f5a221176ab47b4b4e49a388855e2b576ad6",
       "sha256": "07a33298924849ae6e39a242e472688accc7f935b8688982641e8993bc03f25d",
       "enabled": true
+    },
+    {
+      "id": "fdr-test: fdrbind, one read-only bindfs mount of the phone own factory data onto /System/Library/Caches/com.apple.factorydata as iOS mount phase does (2026-12-12, 78 section 35; tools/ios17-tests/fdrbind)",
+      "cdhash": "1e5ffb51e2265f1be3c8a81b7e995165a1dd54b7",
+      "sha256": "4aea44152204dc50257a07b8e92bc85622c462acf228014c2ea10ca6ddbfa42d",
+      "enabled": true
     }
   ]
 }

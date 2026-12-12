@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <sys/mount.h>
+#include <sys/param.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/wait.h>
@@ -236,6 +238,39 @@ static int mark_no_sep(int var) {
         "\t</dict>\n");
 }
 
+static int boot_arg_present(const char *word) {
+    char args[1024] = {0};
+    size_t len = sizeof args - 1;
+    if (sysctlbyname("kern.bootargs", args, &len, NULL, 0) != 0) return 0;
+    size_t wl = strlen(word);
+    for (char *p = args; (p = strstr(p, word)); p += wl)
+        if ((p == args || p[-1] == ' ') && (p[wl] == ' ' || p[wl] == 0)) return 1;
+    return 0;
+}
+
+/* 78-baseband-plan.md section 35: the phone's own factory data, as iOS's mount phase does (stock /sbin/mount -P 1):
+   the Hardware volume at /private/var/hardware (here read-only), then bindfs its FactoryData copy onto
+   /System/Library/Caches/com.apple.factorydata, the only place libamsupport reads (CommCenter's baseband calibration and
+   provisioning, bbcl/bbpv). Only on the modem stage (boot-arg plusra1n-modem=1). Read-only; refuses anything whose
+   FactoryData folder is not where the Hardware volume keeps it. */
+#define HW_MOUNT "/private/var/hardware"
+#define FDR_SOURCE HW_MOUNT "/FactoryData/System/Library/Caches/com.apple.factorydata"
+#define FDR_DEST "/System/Library/Caches/com.apple.factorydata"
+static void mount_factory_data(void) {
+    char *argv[] = {"mount_apfs", "-o", "ro,nodev,nosuid", "/dev/disk1s5", HW_MOUNT, NULL};
+    if (run("/sbin/mount_apfs", argv) != 0) { console("plusra1n-earlyboot: Hardware volume not mounted\n"); return; }
+    struct statfs fs;
+    if (statfs(FDR_SOURCE, &fs) != 0 || strcmp(fs.f_mntonname, HW_MOUNT) != 0 || !(fs.f_flags & MNT_RDONLY)) {
+        unmount(HW_MOUNT, 0);
+        console("plusra1n-earlyboot: disk1s5 has no factory data where the Hardware volume keeps it; unmounted\n");
+        return;
+    }
+    if (mount("bindfs", FDR_DEST, MNT_RDONLY | MNT_NOSUID | MNT_NODEV | MNT_DONTBROWSE, (void *)FDR_SOURCE) == 0)
+        console("plusra1n-earlyboot: factory data bound read-only\n");
+    else
+        console("plusra1n-earlyboot: factory data bind failed\n");
+}
+
 /* RAM /private/var size in MB: boot-arg plusra1n-varsize=<MB> (256..1024), else 512 (78-baseband-plan.md section 33:
    with the SEP working, 512 MB filled up within minutes of Setup on 2026-12-12). */
 static long var_size_mb(void) {
@@ -268,6 +303,7 @@ int main(void) {
     }
     int var = open("/private/var", O_RDONLY | O_DIRECTORY);
     if (skeleton >= 0 && var >= 0) copy_tree(skeleton, var, 0);
+    if (boot_arg_present("plusra1n-modem=1")) mount_factory_data();
     if (var >= 0) {
         /* F3-noSEP: keybagd's boot task needs the SEP to create /private/var/keybags; without it usermanagerd cannot write
            persona.kb/usersession.kb, aborts, and containermanagerd (and every sandboxed daemon behind it) waits forever. */

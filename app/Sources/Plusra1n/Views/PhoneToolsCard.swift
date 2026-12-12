@@ -22,6 +22,8 @@ struct PhoneToolsCard: View {
              arguments: ["ios17-test", "acm-probe"]),
         Tool(title: "System check", detail: "Which services run or crashed, containers, personas and a stackshot (RAM only).",
              arguments: ["ios17-test", "system"]),
+        Tool(title: "Save modem file system", detail: "Copies what the modem saved this boot to the Mac (read twice), noting whether it had its IMEI, so it can be given back next boot.",
+             arguments: ["ios17-test", "bbfs-save"]),
         Tool(title: "Copy phone logs", detail: "The phone's unified log as a .logarchive and text on this Mac (local only; it can hold personal data).",
              arguments: ["ios17-test", "phone-logs"]),
     ]
@@ -29,6 +31,10 @@ struct PhoneToolsCard: View {
     private let runningChanges: [Tool] = [
         Tool(title: "Mount factory data (read-only)", detail: "The phone's own Hardware volume at /private/var/hardware, as stock iOS mounts it. Read-only.",
              arguments: ["ios17-test", "hardware-ro"]),
+        Tool(title: "Give iOS its factory data", detail: "Read-only bind of the phone's own factory data where iOS reads it (as stock iOS's mount step does), so the modem can get its calibration and provisioning. Then restart CommCenter.",
+             arguments: ["ios17-test", "fdr-bind"]),
+        Tool(title: "Serve saved modem file system", detail: "Gives the modem the newest copy saved while it had its IMEI, then restarts CommCenter. Asks first.",
+             arguments: ["ios17-test", "bbfs-serve"]),
         Tool(title: "Restart CommCenter", detail: "iOS starts it again, which power-cycles the modem and asks it for its identity. Asks first.",
              arguments: ["ios17-test", "commcenter-restart"]),
         Tool(title: "Free RAM space", detail: "Empties the location and analytics caches in the RAM /var (iOS rebuilds them). Asks first.",

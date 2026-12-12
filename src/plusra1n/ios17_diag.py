@@ -390,3 +390,142 @@ def bbfs_capture(project: Project, port=2222, pin=False, ask=input) -> dict:
         pin_file.write_text(_json.dumps(spec, indent=2) + '\n')
         say(f'Modem file-system pin updated ({pin_file.name}); run install17 patches to install it.', 'success')
     return record
+
+
+# ------------------------------------------------------------------------------------------------------------ fdr-bind
+
+FDRBIND_COPY = '/private/var/plusra1n-fdrbind'
+FACTORY_DEST = '/System/Library/Caches/com.apple.factorydata'
+
+
+def fdrbind_binary(project: Project):
+    """The pinned fdrbind build (private research folder or tools/ios17-tests/fdrbind), or None."""
+    from .ios17_tests import RESEARCH, cdhash_of, storage_test_programs
+    programs = storage_test_programs(project)
+    for candidate in (RESEARCH / 'tools/fdrbind/fdrbind', project.root / 'tools/ios17-tests/fdrbind/fdrbind'):
+        if candidate.is_file() and cdhash_of(candidate) in programs:
+            return candidate
+    return None
+
+
+def fdr_bind(project: Project, port=DIAG_PORT) -> dict:
+    """78-baseband-plan.md section 35: give iOS 17 the phone's own factory data the way iOS's mount phase does: the
+    Hardware volume read-only at /private/var/hardware (hardware-ro), then fdrbind's one read-only bindfs mount of its
+    FactoryData/System/Library/Caches/com.apple.factorydata onto /System/Library/Caches/com.apple.factorydata, the only
+    place libamsupport (AMFDRDataLocalCopy) reads. RAM only: the helper goes into the RAM /private/var; nothing is
+    written to the phone's storage. Then restart CommCenter (commcenter-restart) so the modem is set up with it."""
+    from .ios17_tests import sha256
+    binary = fdrbind_binary(project)
+    require(binary is not None, 'fdrbind is missing or not a test program this boot trusts (storage-test-cdhashes.json). '
+            'Build tools/ios17-tests/fdrbind, keep its pin enabled and rebuild the boot (build ios17 --replace) first.')
+    hardware_ro(project, port=port)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        _require_ram_var(phone)
+        phone.push(binary, f'cat > {FDRBIND_COPY} && chmod 755 {FDRBIND_COPY}')
+        require(phone.remote_sha256(FDRBIND_COPY) == sha256(binary), 'The fdrbind copy on the phone differs.')
+        rc, out = phone.sh(f'{FDRBIND_COPY} 2>&1', 60)
+        names = phone.out(f'ls {FACTORY_DEST} 2>/dev/null', 20).split()
+    kinds = sorted({n.split('-', 1)[0] for n in names})
+    say(redact(out.strip()), 'success' if rc == 0 else 'error')
+    require(rc == 0, 'The factory-data bind mount did not succeed (see the line above).')
+    say(f'Factory data now visible at {FACTORY_DEST}: {", ".join(kinds) or "nothing"}. Next: restart CommCenter so the '
+        'modem is set up with it, then run diag.', 'success' if 'bbcl' in kinds else 'warning')
+    return {'records': kinds}
+
+
+# ------------------------------------------------------------------------------------------- bbfs-save / bbfs-serve
+
+RAM_EFS = '/private/var/wireless/baseband_data/bbfs/efs1.bin'
+DEFAULTED_EFS = {'0649980e5592f9fb39736d60c7109700bedec02c1a39c3af34512875eeb88e21'}   # 2026-12-12: no IMEI/MEID (78 s31)
+
+
+def _efs_root(project: Project) -> Path:
+    from .ios17_tests import RESEARCH
+    return (RESEARCH if RESEARCH.is_dir() else tests_dir(project)) / 'efs-saves'
+
+
+def _identity_now(phone: Phone):
+    try:
+        return identity_summary(plistlib.loads(phone.read_bytes(f'cat {NOBACKUP_PREFS}', 60)))
+    except Exception:
+        return None
+
+
+def bbfs_save(project: Project, port=DIAG_PORT) -> dict:
+    """78-baseband-plan.md sections 31-35: keep what the modem saved this boot. A stock iPhone writes every modem sync to
+    Baseband Data; our boots serve a RAM copy and lose it at power-off, so the modem is fed an old image next time. This
+    copies the RAM bbfs/efs1.bin to the Mac (read twice, must match) with whether the modem had its IMEI at that moment.
+    Read-only on the phone."""
+    import json as _json
+    from .ios17_tests import sha256
+    root = _efs_root(project)
+    root.mkdir(parents=True, exist_ok=True)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        first = phone.read_bytes(f'cat {RAM_EFS}', 120)
+        second = phone.read_bytes(f'cat {RAM_EFS}', 120)
+        identity = _identity_now(phone)
+        boot = phone.out('sysctl -n kern.boottime', 20).strip()
+    require(first == second, 'The two reads of the RAM efs1.bin differ (the modem was syncing); try again.')
+    require(len(first) == EFS_SIZE and first[0x28:0x2f] == b'IMGEFS1', 'The RAM efs1.bin is not a 1 MiB IMGEFS1 image.')
+    imei = bool(identity and identity['imei_present'])
+    path = root / f'efs1-{stamp()}-{"imei" if imei else "noimei"}.bin'
+    path.write_bytes(first)
+    path.chmod(0o600)
+    digest = sha256(path)
+    record = {'sha256': digest, 'imei_present': imei, 'identity': identity, 'boot': boot,
+              'at': time.strftime('%Y-%m-%dT%H:%M:%S')}
+    path.with_suffix('.json').write_text(_json.dumps(record, indent=2) + '\n')
+    say(f'Modem file system saved: {path.name} (sha256 {digest[:12]}…, IMEI {"present" if imei else "MISSING"} when saved).',
+        'success' if imei else 'warning')
+    return record
+
+
+def newest_imei_save(project: Project):
+    """The newest image saved by bbfs-save while the IMEI was present, or None."""
+    import json as _json
+    root = _efs_root(project)
+    good = []
+    for record in sorted(root.glob('efs1-*-imei.json')):
+        try:
+            if _json.loads(record.read_text()).get('imei_present') is True and record.with_suffix('.bin').is_file():
+                good.append(record.with_suffix('.bin'))
+        except ValueError:
+            continue
+    return good[-1] if good else None
+
+
+def bbfs_serve(project: Project, efs: Path = None, port=DIAG_PORT, ask=input) -> dict:
+    """Feed the modem a saved file system (from bbfs-save) on this boot: write it over the RAM bbfs/efs1.bin (RAM only;
+    owner and mode kept), then restart CommCenter so the modem is power-cycled and loads it. Only images saved while the
+    IMEI was present; never the known defaulted image."""
+    import json as _json
+    from .ios17_tests import sha256
+    if efs is None:
+        efs = newest_imei_save(project)
+        require(efs is not None, 'No modem file system saved with the IMEI present yet (bbfs-save on a boot where diag '
+                'shows the IMEI).')
+    efs = Path(efs)
+    require(efs.is_file() and efs.with_suffix('.json').is_file(), f'{efs} is not a saved image (bbfs-save) with its record.')
+    record = _json.loads(efs.with_suffix('.json').read_text())
+    digest = sha256(efs)
+    require(digest == record.get('sha256'), 'The saved image does not match its record.')
+    require(digest not in DEFAULTED_EFS, 'That is the known defaulted image (no IMEI/MEID); refusing.')
+    require(record.get('imei_present') is True, 'That image was saved while the modem had no IMEI; refusing to serve it.')
+    data = efs.read_bytes()
+    require(len(data) == EFS_SIZE and data[0x28:0x2f] == b'IMGEFS1', 'Not a 1 MiB IMGEFS1 image.')
+    confirm_action(f'Serve the saved modem file system {efs.name} ({digest[:12]}…) on this boot: it replaces the RAM copy '
+                   'and CommCenter is restarted so the modem loads it. RAM only; nothing on the phone\'s storage changes.',
+                   'SERVE MODEM FILE SYSTEM', ask=ask)
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        _require_ram_var(phone)
+        phone.push(efs, f'cat > {RAM_EFS}')
+        require(phone.remote_sha256(RAM_EFS) == digest, 'The served copy on the phone differs.')
+    commcenter_restart(project, port=port, ask=lambda prompt: 'RESTART COMMCENTER')
+    say('Served. Give the modem ~30 s, then run diag (IMEI present?).', 'success')
+    return {'served': digest}

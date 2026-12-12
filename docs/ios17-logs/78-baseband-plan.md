@@ -1063,3 +1063,26 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
 - **Where this leaves the IMEI:** the modem runs on a default EFS and the phone's replayed EFS image is not accepted;
   the factory data is present on the phone (and Apple keeps it server-side for restores), so the identity is not
   necessarily lost for good, but on our boots nothing yet delivers it to the modem.
+
+## 35. Why iOS 17 never sees the modem's factory data: the mount phase's bind mounts (2026-12-12 ~1:35-1:46 PM ET, Mac only)
+
+- `libamsupport` (AMFDRDataLocalCopy, 21H461 shared cache subcache .31) reads factory data only from
+  `/System/Library/Caches/com.apple.factorydata` (or `/mnt1/...` in restore mode); it never names the Hardware volume.
+- On the installed iOS 17 system that folder is the empty directory from the iPad image (checked read-only on the phone);
+  no firmlinks file, no fstab, no bind-mount tool.
+- **The iOS 17 `/sbin/mount` binary does it in its boot phase:** strings `/private/var/hardware/FactoryData`,
+  `/System/Library/Caches/com.apple.factorydata`, `bindfs`; at 0x100006808 it calls
+  `mount("bindfs", dest, MNT_RDONLY|MNT_NOSUID|MNT_NODEV|MNT_DONTBROWSE (0x100019), source)` (skipping a dest that is
+  already bindfs), for (a) `/private/preboot/<boot>/usr/standalone/firmware` -> `/usr/standalone/firmware` and (b)
+  `/private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata` -> the factory-data folder.
+  **plusra1n-earlyboot replaces that mount phase (`mount -P 1`) and does neither**, so CommCenter's bbcl/bbpv/bbpc lookups
+  fail on every boot (code=4), with or without the Hardware volume mounted.
+- **Built:** `tools/ios17-tests/fdrbind` (one read-only bindfs mount, only from the read-only Hardware volume; cdhash
+  `1e5ffb51…`, pinned in both storage-test-cdhashes.json); `ios17-test fdr-bind` (hardware-ro, then fdrbind from the RAM
+  /private/var). Permanent: plusra1n-earlyboot now mounts the Hardware volume read-only and does the same bind on the
+  modem stage (`plusra1n-modem=1`); takes effect after the next `install17 patches`.
+- **Modem file-system persistence (via the Mac):** `ios17-test bbfs-save` (RAM efs1.bin -> Mac, read twice, records
+  whether the IMEI was present; first save = the defaulted 0649 image, IMEI missing) and `ios17-test bbfs-serve [--efs]`
+  (asks; serves only an image saved with the IMEI present, never 0649; restarts CommCenter).
+- **Next (needs one DFU, no storage write):** rebuild the S2 boot so fdrbind is trusted, boot, then `diag`, `fdr-bind`,
+  `commcenter-restart`, `diag`: does the modem get its identity back from its factory data?

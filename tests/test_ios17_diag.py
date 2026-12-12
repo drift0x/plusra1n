@@ -203,5 +203,55 @@ class AfterRestoreTests(unittest.TestCase):
         self.assertIn("rebaseline=args.rebaseline", source)
         self.assertIn("pin=args.pin", source)
 
+
+class FactoryDataTests(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parents[1]
+
+    def test_fdrbind_does_only_the_read_only_bind(self):
+        source = (self.ROOT / 'tools/ios17-tests/fdrbind/fdrbind.c').read_text()
+        self.assertIn('mount("bindfs", DEST, MNT_RDONLY | MNT_NOSUID | MNT_NODEV | MNT_DONTBROWSE, (void *)SOURCE)', source)
+        self.assertIn('"/private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata"', source)
+        self.assertIn('!(fs.f_flags & MNT_RDONLY)', source)
+        for word in ('open(', 'write(', 'unlink', 'rename'):
+            self.assertNotIn(word, source)
+
+    def test_fdr_bind_mounts_hardware_read_only_first(self):
+        source = inspect.getsource(d.fdr_bind)
+        self.assertLess(source.index('hardware_ro(project'), source.index('phone.push(binary'))
+        self.assertIn('_require_ram_var(phone)', source)
+
+    def test_earlyboot_binds_factory_data_only_on_the_modem_stage(self):
+        source = (self.ROOT / 'tools/ios17-boot/plusra1n-earlyboot.c').read_text()
+        self.assertIn('if (boot_arg_present("plusra1n-modem=1")) mount_factory_data();', source)
+        self.assertIn('"ro,nodev,nosuid", "/dev/disk1s5"', source)
+        self.assertIn('unmount(HW_MOUNT, 0);', source)
+        self.assertIn('mount("bindfs", FDR_DEST, MNT_RDONLY | MNT_NOSUID | MNT_NODEV | MNT_DONTBROWSE', source)
+
+
+class EfsPersistenceTests(unittest.TestCase):
+    def test_serve_refuses_defaulted_and_no_imei_images(self):
+        import json
+        with tempfile.TemporaryDirectory() as folder:
+            data = bytearray(d.EFS_SIZE)
+            data[0x28:0x2f] = b'IMGEFS1'
+            path = Path(folder) / 'efs1-x-noimei.bin'
+            path.write_bytes(bytes(data))
+            from plusra1n.ios17_tests import sha256
+            path.with_suffix('.json').write_text(json.dumps({'sha256': sha256(path), 'imei_present': False}))
+            with self.assertRaisesRegex(PortError, 'no IMEI'):
+                d.bbfs_serve(None, path, ask=lambda prompt: 'SERVE MODEM FILE SYSTEM')
+        self.assertIn('0649980e5592f9fb39736d60c7109700bedec02c1a39c3af34512875eeb88e21', d.DEFAULTED_EFS)
+
+    def test_serve_asks_and_restarts_commcenter(self):
+        source = inspect.getsource(d.bbfs_serve)
+        self.assertIn("'SERVE MODEM FILE SYSTEM'", source)
+        self.assertLess(source.index("confirm_action("), source.index("phone.push(efs"))
+        self.assertIn('commcenter_restart(project', source)
+
+    def test_save_is_read_only(self):
+        source = inspect.getsource(d.bbfs_save)
+        self.assertNotIn('phone.push', source)
+        self.assertIn("first == second", source)
+
 if __name__ == '__main__':
     unittest.main()
