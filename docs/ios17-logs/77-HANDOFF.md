@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:49 AM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:56 AM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -199,9 +199,12 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **Activation after ACM-V0 (10:39-10:49 AM ET, 78 section 28):** two attempts, same generic screen; the real error
   (mobileactivationd's own log) is `Failed to retrieve IMEI` before any request to Apple; no ACM error any more.
   CommCenter logs `IMEI(ready=0)` although the modem booted; not a timing issue. **Remaining blocker: the IMEI.**
-- **Next (Mac only):** where CommCenter marks the IMEI ready (iOS 17 iPad CommCenter, iPhone modem, No SIM) and what
-  MobileGestalt's IMEI query expects (on Dec 11 CommCenter had it but MobileGestalt still saw none). Logs:
-  plusra1n-research `2026-12-12-acmv0-activation/`. Never a full `ioreg -l` on a ramdisk.
+- **IMEI first look (~10:50-10:56 AM ET, 78 section 29):** CommCenter's equipment info needs a per-slot IMEI map entry
+  that is never filled on this boot; the modem answers the serial-number request on both days. Open: where that reply
+  becomes the IMEI entry and why it is not stored (slot key, No SIM, iPad build). Phone last known: on the 10:34 AM S2
+  boot at Setup, not charging (100 % at 10:36 AM).
+- **Next (Mac only):** continue in CommCenter (`plusra1n-research/ios17/2026-12-12-commcenter/`). Never a full `ioreg -l`
+  on a ramdisk. Logs: `2026-12-12-acmv0-activation/`.
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from

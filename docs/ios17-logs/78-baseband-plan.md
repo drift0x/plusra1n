@@ -912,3 +912,20 @@ measurable on the ramdisks (placeholder values); read it over port 2223 right af
   how MobileGestalt reads CommCenter's equipment dictionary (Dec 11).
 - **Next (Mac only):** find where CommCenter sets IMEI ready (iOS 17 iPad CommCenter on the iPhone modem; per-slot
   `subscr.sim.1`, No SIM) and what MobileGestalt's IMEI query expects.
+
+## 29. Why CommCenter has no IMEI: first look (2026-12-12 ~10:50-10:56 AM ET, Mac only, read-only)
+
+- CommCenter (21H461 iPad build, copied read-only from the phone to plusra1n-research `2026-12-12-commcenter/`).
+- `Unable to supply dictionary; MEID(ready=%d) and IMEI(ready=%lu)` is logged from 0x1007faae8, in the per-slot
+  copyMobileEquipmentInfo path (the same function logs `Invalid slot %s for copyMobileEquipmentInfo` at 0x1007faa78).
+  `MEID(ready)` = byte [obj+0x200] (MEID string at +0x1e8); `IMEI(ready)` = 1 only if the std::map at [obj+0x208/0x210]
+  (int key, probably the SIM slot) holds an entry for the queried slot. Today that map has no entry.
+- Another component keeps IMEIs in a per-slot map at [obj+0xd8], logs `#I IMEI = %s` (0x1011b31c0), republishes
+  them (0x1011b3304; slots 0-3; `Unhandled SIM slot for IMEI %s`, `#I Setting the IMEI: %s`), with a `device_imeis`
+  REST property and `/cc/prefs-nb/imeis`. None of these lines are in either day's log, so that map may never be filled.
+- Both days look the same up to here: modem booted, DMS client started, `Get Device Serial Numbers` (QMI DMS 0x0025)
+  sent and answered (payload redacted in the log), operating mode kOnline, No SIM, `bundle type (kUnknown) is not SIM
+  based`, `schedule timer for RUIM alert`. Dec 11 still showed the IMEI in symptomsd's CTShim list at 13:39 (4.5 min
+  after the modem booted) yet MobileGestalt reported none; today CommCenter reports IMEI(ready=0) at 1.5-12 min.
+- **Open:** where the DMS serial-number reply is turned into the IMEI entry, and why it is not stored on this boot
+  (slot key, No SIM, or the iPad build's capabilities). Needs more of CommCenter read by hand (large binary).
