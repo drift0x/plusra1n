@@ -354,6 +354,9 @@ extension Extra {
               symbol: "shippingbox", available: true,
               choices: ["Tips", "Stocks", "Weather", "Measure", "Compass", "Voice Memos"], choice: "Tips", choiceLabel: "Host app"),
         Extra(id: "jailbreak", title: "Jailbreak (checkm8)", detail: "Rootful Procursus bootstrap, Sileo and ElleKit on the port's system volume. Backed up first; uninstall removes it.", symbol: "lock.open", available: false),
+        Extra(id: "hactivate", title: "Activation bypass (hacktivation)",
+              detail: "Gets the iOS 17 port past the activation screen to the home screen when it can't activate with Apple. Flips Apple's own factory hactivation flag in mobileactivationd (short-circuits the activation state to Activated). Boot the iOS 16 SSH ramdisk first; after it, rebuild the iOS 17 boot (Full system) and reboot. It's a LOCAL bypass, not real activation: iMessage/FaceTime, push and the App Store still won't work. The original is kept and the switch removes it.",
+              symbol: "lock.open.laptopcomputer", available: true),
         Extra(id: "ssh", title: "Full-system SSH", detail: "Keep root SSH over USB enabled after install.", symbol: "terminal", available: true),
     ]
 }

@@ -197,6 +197,12 @@ final class RunShBackend: Plusra1nBackend {
         case ("assistive-touch", true): try await engine(target, ["assistive-touch"], log: log)
         case ("trollstore", true):
             try await engine(target, ["install", "trollstore", "--host-app", extra.choice ?? "Tips"], log: log)
+        case ("hactivate", true):
+            try await engine(target, ["install17", "activation-hactivate"], build: "21H461", log: log)
+            log(LogLine(text: "Now rebuild the iOS 17 boot (Full system \u{2192} prepare) and reboot iOS 17.", tone: .info))
+        case ("hactivate", false):
+            try await engine(target, ["install17", "activation-hactivate-restore"], build: "21H461", log: log)
+            log(LogLine(text: "Now rebuild the iOS 17 boot (Full system \u{2192} prepare) and reboot iOS 17.", tone: .info))
         case ("ssh", _): throw BackendError(message: "Full-system SSH is chosen during Install (the installer asks).")
         default: throw BackendError(message: "\(extra.title) can't be \(enabled ? "installed" : "removed") from the app yet.")
         }
@@ -237,7 +243,11 @@ final class RunShBackend: Plusra1nBackend {
     }
 
     private func state(_ target: PortTarget) -> [String: [String: Any]] {
-        let url = root.appendingPathComponent("work/targets/\(target.engineTarget(board: board))/state.json")
+        rawState(engineTarget: target.engineTarget(board: board))
+    }
+
+    private func rawState(engineTarget: String) -> [String: [String: Any]] {
+        let url = root.appendingPathComponent("work/targets/\(engineTarget)/state.json")
         guard let data = try? Data(contentsOf: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         return json["stages"] as? [String: [String: Any]] ?? [:]
@@ -318,6 +328,9 @@ final class RunShBackend: Plusra1nBackend {
         var out = Set<String>()
         if (stages["install-patches"]?["ssh"] as? Bool) == true { out.insert("ssh") }
         if stages["install-trollstore"] != nil { out.insert("trollstore") }
+        // The hactivation patch records under the 21H461 engine target (install17), not the selected port's state.
+        let hac = rawState(engineTarget: "\(board.lowercased())-21H461")["system-patch-mobileactivationd-hactivate"]
+        if (hac?["state"] as? String) == "installed" { out.insert("hactivate") }
         return out
     }
 
