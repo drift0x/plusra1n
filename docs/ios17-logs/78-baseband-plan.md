@@ -624,3 +624,39 @@ trust cache 2602 with the new cdhash, the old one gone). Not run yet.
   boot (usermanagerd); with a RAM /var and no Data volume it may never be. **Next (owner OK, Mac only):** read what the
   kernel does after EDU detection in 20H392 and 21H461, whether it sends the SEP anything the session needs, and what
   sets the multiuser commpage value in a normal boot. Reading the value on the phone is a separate step (owner OK).
+
+## 18. Every kernel layer matches iOS 16.7; raw ACM probe built (2026-12-11 ~6:45-7:25 PM ET, Mac only, standing owner OK)
+
+The owner asked (~6:45 PM) to continue without asking at each step, stopping only for a DFU or a Mac prompt.
+
+**Ruled out (20H392 vs 21H461, read-only):**
+- **EDU-mode lead:** iOS 16.7's kext has no EDU detection and never sends `kACMEnvironmentVariableEDUModeEnabled` (var
+  40); its SEP works without it. iOS 17 sends it only after `_detectEDUMode` succeeds (our -14 just skips it).
+- **The 8-byte command header** (`LibCall_BuildCommand`: `'SCRD' <cmd> <b5> <b6>` + payload): same builder, and its
+  only caller passes `b5 = b6 = 0` for every command in both. The init is `SCRD 0a 28` in both.
+- **sendSEPCommand / writeToSEPBuffer / the mailbox post (`sendSEPMessage`):** same request code, info, 16-bit length,
+  5/10 s timeouts and wait; the post helper is identical except a log-level global. The message is
+  `{0, req, len16, info32}` handed to the endpoint's `sendMessage` (vtable 0xe8).
+- **AppleSEPManager (the shared iOS 17 driver):** `AppleSEPEndpoint::sendMessage`, `setSendOOLBuffer` and
+  `setReceiveOOLBuffer` are identical to 20H392 apart from assert line numbers; getSEPEndpoint registers the two
+  16 KB buffers the same way (vtable 0x558 alloc, 0x100 / 0x108 register). iOS 17's new SEP "MPM" DART allocator is
+  not used on our boots (no "custom allocator" line; the SEP shmbuf is at physical 0x807a8c000).
+- **performCommandGated -> _performCommand:** iOS 17 dropped one constant flag argument; header field 12 comes from the
+  same caller context word in both (context fields +4..+0x18 read the same in both).
+- **No other one-shot start-up command was lost:** only the init and one early cmd 25 failed "not ready" at boot.
+- **The sepOS is encrypted** (IM4P has a KBAG element; payload is ciphertext), so the SEP side cannot be read here.
+  It is the phone's own Preboot sepOS (hash-checked against the capture), so the version matches the xART's writer.
+
+**Reading:** everything the kernel sends is built as on iOS 16.7, yet the iOS 16.7 SEP's credential manager accepts
+the init and refuses every command after it, ping included. The cause is SEP-side state on our boot.
+
+**Raw probe (built, pinned, not run):** `acmprobe raw` opens the user client directly (selector 0 = extPerformCommand,
+struct in / out, per the kext's dispatch table at 0xfffffff006f6d6a0) and sends hand-built `SCRD` commands: ping with
+byte 5 swept 0..255, ping with byte 6 swept 0..255 (each stops at the first success), then controls: plain ping, ping
+with a 4-byte payload, and one unknown command number (240). Only ping and that one unknown number are ever sent.
+`ios17-test acm-probe` now runs the default mode, then raw. cdhash `58854bb3…`; pin updated; bundle rebuilt (kernel
+`a474a3a3440c…` unchanged, trust cache 2602). Tests: 6 probe tests.
+
+**How to read it:** any byte-5/6 value accepted -> a version-byte mismatch; the unknown command answered with something
+other than -3 -> the SEP parses requests and refuses per command; everything -3 -> refused before parsing (session
+state), and the next step is a baseline from stock iOS 16.7 on this phone.

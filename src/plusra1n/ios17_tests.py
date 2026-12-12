@@ -2209,6 +2209,7 @@ def acm_probe(project: Project, port=2224):
         phone.push(probe, f'cat > {ACMPROBE_COPY} && chmod 755 {ACMPROBE_COPY}')
         require(phone.remote_sha256(ACMPROBE_COPY) == sha256(probe), 'The acmprobe copy on the phone differs.')
         saved['acmprobe'] = phone.out(f'{ACMPROBE_COPY} 2>&1', 180)
+        saved['acmprobe-raw'] = phone.out(f'{ACMPROBE_COPY} raw 2>&1', 300)   # 78 section 18: hand-built pings
         from .phone_console import helper_binary
         helper = RAM_TMP + '/plusra1n-check-dmesg'
         phone.push(helper_binary(project), f'cat > {helper} && chmod 755 {helper}')
@@ -2216,6 +2217,7 @@ def acm_probe(project: Project, port=2224):
     acm_lines = [l.strip()[:220] for l in saved['kernel-log'].splitlines() if ACM_KERNEL.search(l)]
     summary = [l for l in saved['acmprobe'].splitlines() if not l.startswith('ACMGetEnvironmentVariable(')]
     report = ['acmprobe said:'] + ['  ' + l[:220] for l in summary if l.strip()]
+    report += ['acmprobe raw said:'] + ['  ' + l[:220] for l in saved['acmprobe-raw'].splitlines() if l.strip()][:40]
     report += ['Kernel ACM lines (last 40):'] + ['  ' + l for l in acm_lines[-40:]]
     text = '\n'.join(report)
     path = save_run(project, 'acm-probe', text + ''.join(f'\n\n--- {k} ---\n{v}' for k, v in saved.items()))
