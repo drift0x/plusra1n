@@ -554,6 +554,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - iOS 17 kernel with a bare ramdisk, SEP loaded on a RAM xART: init accepted, every command -3 (ping included), as on
   the full boot. With the stock 15.8.8 kernel the same SEP answers. Userland and boot order ruled out. 78 section 25.
 
+## 2026-12-12 — 78: cause found and patched: iOS 16+ request header vs the 15.8.8 SEP (Mac only, ~10:10-10:35 AM ET)
+- iOS 16/17 put a 28-byte v1 header in front of every SEP credential-manager command; the 15.8.8 kernel (and SEP)
+  use none, so the SEP refuses everything after the header-less init. New kernel stage ACM-V0 (2 words in
+  sendSEPCommand: no header for req=4; 8-byte reply floor). S2 bundle rebuilt (kernel 28313411f0dd). 78 section 26.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

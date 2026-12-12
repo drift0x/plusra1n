@@ -838,3 +838,37 @@ kernel is fine and the cause is something on the S2 boot (another SEP client or 
   credential manager: what differs between the req=1 init (accepted) and a req=4 command (refused), in AppleSEPManager
   endpoint/OOL handling and the A7IOP mailbox of the T8010 build. Also check whether the iOS 16.7 port's credential
   manager ever really worked with this sepOS (the "16.7 works" premise).
+
+## 26. Cause found: the iOS 16+ request header; ACM-V0 kernel stage (2026-12-12 ~10:10-10:35 AM ET, Mac only)
+
+**Cause (read by hand in the 15.8.8, 16.7 and 17.7.11 credential-manager kexts):**
+- From iOS 16 on, `AppleCredentialManager::_performCommand` builds a 28-byte request header `{u32 0x001c0001 (version 1,
+  size 0x1c), u32 sequence ([this+0x16c]+1), u32 0, u32 context, u64 0, u32 0}` and passes it to `sendSEPCommand`, which,
+  for req=4 only, writes header + command into the SEP buffer (`cmp w20, #4; b.ne` -> `writeToSEPBuffer(header,
+  0x1c, cmd, len)`; null header = error). The init (req=1) is written alone.
+- **15.8.8 has no header at all:** `_performCommand` calls `sendSEPCommand(req=4, cmd, len, ...)` and
+  `writeToSEPBuffer(cmd, len)` writes the 'SCRD' command at offset 0 (a ping is inLen 8, on iOS 17 inLen 36).
+- The phone's 15.8.8 sepOS therefore reads the header as the command and answers kACMErrorBadParameter (-3) to every
+  req=4 command, while the header-less init works: exactly sections 17, 19, 23 and 25. Our earlier "the same in 15.8.8,
+  16.7 and 17" was wrong for 15.8.8 (the 16.7 vs 17 comparison was right: both add the header).
+- iOS 16.7 adds the header too, which fits KNOWN_ISSUES (cmd 36 -3 on the 16.7 port): passcode, keybag and Touch ID use
+  other SEP endpoints, and iOS 16 activation did not need the credential manager to answer.
+- **Reply side:** both read an SCRDResponsePayload_v1 header (version byte nonzero, u16 header size at +2) and skip it by
+  its own size; 15.8.8 needs >= 8 bytes, iOS 17 >= 12 (`cmp x9, #0xb`); iOS 17's requestId/responseId check only logs.
+
+**ACM-V0 (`kernel_acmv0_17.py`, `acm-v0-17.json` for both boards), two words in sendSEPCommand (0xfffffff0068eddf0):**
+- `0xfffffff0068edeb8`: `b.ne 0xfffffff0068edeec` (`0x540001a1`) -> `b` to the same target (`0x1400000d`): req=4 takes
+  the header-less path that req=1 uses, as 15.8.8 does for every request.
+- `0xfffffff0068ee190`: `cmp x9, #0xb` (`0xf1002d3f`) -> `cmp x9, #0x7` (`0xf1001d3f`): the 15.8.8 reply floor.
+- Pinned with guards, re-derived from the code shape by `find_sites()` (exactly one of each, same function), applied on
+  the e3 kernel with ACM-NOWAIT and ACM-SCRD-RETRY; the storage boot requires it. Tests: 11 new; full suite 1120, only
+  the known STORAGE_TOUCH failure. Commit `ac7a0b4`.
+- **Rebuilt:** `build ios17 --replace`: S2 storage bundle with e3 kernel `28313411f0dd…` (lock-state 2, ACM-NOWAIT 4,
+  SCRD-RETRY 1, ACM-V0 2 sites), trust cache 2602; the kernel-swap bundle was rebuilt with it too (so the E1 bundle is
+  gone; rebuild as in section 25 to repeat E1).
+- **What it cannot fix by itself:** iOS 17 userland may build some command payloads (e.g. cmd 36 context create) in a
+  newer layout than the 15.8.8 SEP knows. The probe's ping and the system's own traffic will show which.
+
+**Next (needs the owner):** the S2 + modem boot (`boot ios17`, tokens as before), `ios17-test sep-check` and
+`acm-probe` (port 2224): ping should answer 0 now; then read cmd 25 / 36 / 51 and try activation in Setup. Battery: not
+measurable on the ramdisks (placeholder values); read it over port 2223 right after the S2 boot.

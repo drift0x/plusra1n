@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:08 AM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:35 AM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -187,10 +187,15 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   is in the iOS 17 (T8010) kernel**; userland and boot order are ruled out. Phone last known: on that E1 boot, SEP up.
   The kernel-swap bundle is the E1 one (probe trusted); the `n66ap-21H461` kernel record is E1: rebuild the S2 kernel
   before any `boot ios17`.
-- **Next (Mac only):** the ACM -> SEP path below the credential manager, 15.8.8 (works) vs 17 (T8010): AppleSEPManager
-  endpoint / OOL handling and the A7IOP mailbox; what differs between the accepted req=1 init and refused req=4
-  commands. Check the "iOS 16.7 ACM worked with this sepOS" premise. Never a full `ioreg -l` on a ramdisk. Separate,
-  later: MobileGestalt reads no IMEI (78 section 12).
+- **Cause found and patched (2026-12-12 ~10:10-10:35 AM ET, 78 section 26):** iOS 16+ kernels put a 28-byte v1
+  request header in front of every req=4 credential-manager command; the phone's 15.8.8 sepOS predates it and refuses
+  every command after the header-less init. **ACM-V0** (2 words in sendSEPCommand) sends commands without the header
+  and accepts the 8-byte reply header. S2 storage bundle rebuilt: e3 kernel `28313411f0dd…`, trust cache 2602 (the
+  `n66ap-21H461` kernel record is the S2 one again; the kernel-swap bundle now carries it, so E1 needs a rebuild to
+  repeat section 25).
+- **Next (needs the owner):** battery (only readable on the S2 boot, over port 2223), owner DFU, `boot ios17` with the
+  usual tokens (S2 + modem), `ios17-test sep-check`, `acm-probe`: ping should now answer 0. Then cmd 25 / 36 / 51 and
+  activation in Setup. Never a full `ioreg -l` on a ramdisk. Separate, later: MobileGestalt reads no IMEI (78 s12).
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
