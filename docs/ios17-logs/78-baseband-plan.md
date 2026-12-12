@@ -1335,3 +1335,34 @@ Applied the hactivation patch and booted. **The phone reached the iOS 17 home sc
 **Milestone: iOS 17.7.11 to the home screen on iPhone8,2 (A9, retail), with the phone's own SEP (RAM keybag), touch,
 GPU, Wi-Fi, the modem's real IMEI, and activation bypassed.**
 
+## 45. The real reason activation fails (-42052): FairPlay device-signing in the ported environment (2026-12-12 ~4:30-4:45 PM ET, read-only)
+
+Traced -42052 to its exact source and mined the full failing-boot unified log (logs/20261212-153526/all.log).
+
+**Exact failure site:** `_create_activation_info` (mobileactivationd), VA 0x10000a1ac: it calls an obfuscated CoreFP
+primitive `_wyjYwk(ctx, 0x23, inbuf, &out, buf2, &outlen)` — the FairPlay activation **sign** (command 35). Its nonzero
+return IS the -42052 (`sxtw x8,w0` -> createMobileActivationError SourceLine 2310 "Failed to compute activation
+signature: %ld"). `_wyjYwk` is control-flow-flattened with opaque predicates and a computed-jump state machine (CoreFP
+obfuscation): not reversible by hand.
+
+**What is proven about the failure:** it is local, in userspace CoreFP, AFTER (a) the DRM session with Apple's server
+succeeds and (b) the SEP CryptoTokenKit ops (SEPClientObject createKey/getKey/operation) succeed with no error. ctkd logs
+no error. So it is NOT network, NOT the QA/internal path (section 42), NOT the SEP keybag (which works: lock state 3).
+
+**Two port-level foundation gaps in the log that FairPlay signing depends on:**
+- `kernel (FairPlayIOKit) Warning: arc4random not implemented` (x3 at driver init) — the rehosted FairPlay kernel driver
+  has no RNG wired up in our ported T8010-on-A9 kernel. FairPlay signing needs entropy.
+- `AppleSEPKeyStore: disabling use of effaceable storage, using fake key, 0xffffffff` and `operation failed (sel: 7 ret:
+  e00002f0)` — our storage boot has no real Effaceable storage, so the device key hierarchy runs in a degraded fake-key
+  mode. FairPlay device identity is rooted in real per-device hardware keys.
+
+**Conclusion (best supported, not fully proven):** activation's -42052 is FairPlay device-identity signing failing
+because the ported environment lacks the real device-key + entropy foundation FairPlay requires — the FairPlay kernel
+driver's RNG is unimplemented and the SEP keystore has no real effaceable storage. This is intrinsic to running iOS 17's
+FairPlay on an A9 with the 15.8.8 sepOS and our RAM/storage boot; it is a deep platform gap, not a bug with a small fix.
+Proving exactly which input `_wyjYwk` rejects needs dynamic instrumentation of CoreFP / the SEP FairPlay app, which the
+obfuscation is built to resist. **A real fix would mean giving FairPlay a working kernel RNG and a genuine
+effaceable/device-key path under the ported kernel** — substantial kernel/SEP work. The hactivation hotfix (section 44)
+remains the pragmatic route to the home screen; server-tied services stay unavailable because this signing is what backs
+them.
+

@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~4:30 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~4:45 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -421,3 +421,10 @@ Binaries are never committed.
 
 The e3 kernel the agents read (`e3.raw`, `1776fba0`) was in a temporary scratch folder and may be gone. Rebuild a
 storage kernel with `build ios17` if one is needed.
+- **Real -42052 cause (78 section 45):** the failing call is CoreFP's obfuscated `_wyjYwk(ctx,35,...)` activation-sign in
+  `_create_activation_info` (mobileactivationd); its return is the -42052. Local userspace, after the server session and
+  SEP ops both succeed. Log shows two port gaps FairPlay signing needs: `FairPlayIOKit: arc4random not implemented` (no
+  kernel RNG) and `AppleSEPKeyStore: disabling use of effaceable storage, using fake key`. So it's a FairPlay
+  device-signing failure intrinsic to the ported A9 + 15.8.8-SEP + RAM/storage boot, not network/QA/keybag. A real fix =
+  working FairPlay kernel RNG + real effaceable/device-key path (deep kernel/SEP work). Hactivation stays the hotfix.
+
