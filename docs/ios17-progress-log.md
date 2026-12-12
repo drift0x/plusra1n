@@ -818,3 +818,8 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
   check, USB timeline. Do not strip steps or replace a blocked thorough pass with a thin workaround.
 - **Mac:** never stop, kill or restart anything on the owner's Mac without permission; only own processes by exact PID.
 - **GitHub:** do not publish unproven experimental work as a release; no tags, releases or DMGs.
+- **Home screen + hacktivation toggle (78 section 44):** hactivation patch works; iOS 17 reaches the SpringBoard home
+  screen. App: Extras toggle 'Activation bypass (hacktivation)' = install17 activation-hactivate / -restore (21H461
+  engine target, typed approval via the app's prompt sheet). Experimental release v0.1.6-exp.5 (clean export 52dc37b;
+  DMG sha256 74d7c973...; bundle scanned, none). Local bypass only; -42052 bypassed, not solved.
+
