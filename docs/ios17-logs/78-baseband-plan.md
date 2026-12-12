@@ -1260,3 +1260,28 @@ activation; capture the log. Rollback: `install17 activation-internal-patch-rest
 forcing it false may change other mobileactivationd behaviour (acceptable for a research activation); even past -42052,
 Apple's production server must accept the device (real IMEI present, so plausible, but unknown).
 
+## 42. Result: the is_internal_build patch does NOT fix -42052 (2026-12-12 ~3:51-3:57 PM ET)
+
+Ran the section 41 experiment. `install17 activation-internal-patch` applied the 4-byte patch to disk1s8
+(mobileactivationd a70eefd3…, original kept 9eccf095…, cdhash 1c9ed157… added to the rebuilt trust cache, 2604
+entries). Booted iOS 17 (3:55 PM ET).
+
+- **The patch worked:** the daemon now logs `main: internal_build: false` (was true), same boot/pid (171) that then
+  attempts activation.
+- **Activation fails identically:** with Wi-Fi up, DRM session generated and server reply handled, then
+  `createTunnel1ActivationInfo … Failed to compute activation signature: -42052` (SourceLine 2310), same as before.
+
+**Conclusion: the internal-build misdetection is NOT the cause of -42052.** The QA-certificates hypothesis (sections
+40-41) is refuted. The signature-compute failure is independent of is_internal_build.
+
+**Where that leaves -42052:** the DRM session with Apple AND the SEP CryptoTokenKit ops both succeed; only the final
+FairPlay signature compute fails, and not because of internal/QA. Remaining hypotheses (untested, harder): the FairPlay
+device-identity/key material in the running 15.8.8 sepOS does not match what iOS 17's FairPlay expects when signing the
+activation blob (a sepOS-vs-iOS-17 mismatch, like the ACM header but in FairPlay), or something in the signed activation
+request itself. Next cheap step if continuing: capture the unified log filtered to fairplayd / SEP around the failure
+(13:00:44-52) to see the FairPlay/SEP sub-error. 
+
+**The patch is left installed** (harmless: internal_build false is benign on a production device; fully reversible with
+`install17 activation-internal-patch-restore` from the iOS 16 ramdisk, then build ios17 --replace). Recorded as
+system-patch-mobileactivationd-internal.
+
