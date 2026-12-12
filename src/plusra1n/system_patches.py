@@ -123,6 +123,17 @@ PATCHES_BY_BUILD = {
             'edits': [(0x160fc, 0x39405000, 0x52800000)],
             'restart': 'mobileactivationd',
         },
+        'mobileactivationd-hactivate': {
+            'path': 'usr/libexec/mobileactivationd',
+            'identifier': 'com.apple.mobileactivationd',
+            'original_sha256': '9eccf095b345afd5a324938c1d7a4583f91b1080da20bb765883bc277da535b4',
+            # -[DeviceType should_hactivate] (0x1000160f4): ldrb w0,[x0,#0x13] -> movz w0,#1, so it returns true and
+            # _dealwith_activation takes Apple's hactivation short-circuit (writes the activation state, skips the
+            # record load; 78-baseband-plan.md 43). LOCAL activation bypass, not real activation. is_internal_build is
+            # left stock here (true on our CSR-disabled boot), in case the '(not supported)' guard wants internal.
+            'edits': [(0x160f4, 0x39404c00, 0x52800020)],
+            'restart': 'mobileactivationd',
+        },
         'telephony-modem-vendor': {
             'kind': 'dyld-cache',
             'source': 'cryptex-system',
@@ -139,7 +150,8 @@ PATCHES_BY_BUILD = {
 COMMANDS = {'backboardd-proximity': ('install17 prox', 'install17 prox-restore'),
             'telephony-modem-vendor': ('install17 modem-vendor', 'install17 modem-vendor-restore'),
             'mobileactivationd-internal': ('install17 activation-internal-patch',
-                                           'install17 activation-internal-patch-restore')}
+                                           'install17 activation-internal-patch-restore'),
+            'mobileactivationd-hactivate': ('install17 activation-hactivate', 'install17 activation-hactivate-restore')}
 
 # Back-compat for tests/imports that still read PATCHES (always the 20B82 pins).
 PATCHES = PATCHES_BY_BUILD['20B82']

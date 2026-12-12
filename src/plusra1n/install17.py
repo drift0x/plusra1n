@@ -434,6 +434,17 @@ def check17(project: Project, ssh, writer: Project):
         require(remote_sha256(ssh, f"{TARGET}/{aspec['path']}") == want,
                 f"{aspec['path']} on disk1s8 is not the {state} file the records expect.")
         say(f"mobileactivationd internal-build patch: {state} (matches the record).", 'success')
+    hac = project.read_state()['stages'].get(f'system-patch-{ACTIVATION_HACTIVATE}') or {}
+    hspec = PATCHES_BY_BUILD.get(project.profile['target']['build'], {}).get(ACTIVATION_HACTIVATE)
+    if hspec and hac:
+        state = hac.get('state')
+        require(state in ('installed', 'restored'),
+                f"install17 {'activation-hactivate' if state == 'installing' else 'activation-hactivate-restore'} "
+                'did not finish; run it again.')
+        want = hac['patched_sha256'] if state == 'installed' else hspec['original_sha256']
+        require(remote_sha256(ssh, f"{TARGET}/{hspec['path']}") == want,
+                f"{hspec['path']} on disk1s8 is not the {state} file the records expect.")
+        say(f"mobileactivationd hactivation patch: {state} (matches the record).", 'success')
     from .wifi17 import check_wifi17
     check_wifi17(project, ssh)                 # BCM4350 Wi-Fi files (install17 wifi), when recorded: every sha256
     from .basebandfw17 import check_basebandfw17
@@ -517,6 +528,7 @@ def remove_gpu17(project: Project, ssh, writer: Project):
 PROX = 'backboardd-proximity'
 MODEM_VENDOR = 'telephony-modem-vendor'   # 78-baseband-plan.md M6: shared-cache patch, iPad 6 modem profile for N66
 ACTIVATION_INTERNAL = 'mobileactivationd-internal'   # 78-baseband-plan.md 40-41: force is_internal_build false (-42052 experiment)
+ACTIVATION_HACTIVATE = 'mobileactivationd-hactivate'   # 78-baseband-plan.md 43: force should_hactivate true (activation bypass)
 
 
 def build_prox17(project: Project) -> dict:
@@ -560,6 +572,12 @@ def run(project: Project, step: str, port=2222):
         from .system_patches import build
         receipt = build(project, ACTIVATION_INTERNAL)
         say(f"mobileactivationd internal-build patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash "
+            f"{receipt['cdhash']}.", 'success')
+        return
+    if step == 'activation-hactivate-build':
+        from .system_patches import build
+        receipt = build(project, ACTIVATION_HACTIVATE)
+        say(f"mobileactivationd hactivation patch for disk1s8: sha256 {receipt['patched_sha256'][:16]}…, cdhash "
             f"{receipt['cdhash']}.", 'success')
         return
     if step == 'baseband-fw-build':
@@ -613,6 +631,13 @@ def run(project: Project, step: str, port=2222):
             install(project, ssh, ACTIVATION_INTERNAL, restore=step == 'activation-internal-patch-restore',
                     verify=lambda: verify_target17(project, writer, ssh),
                     restore_command='install17 activation-internal-patch-restore',
+                    after=' Rebuild the storage boot (build ios17 --replace) so its trust cache trusts the re-signed '
+                          'mobileactivationd; boot ios17 refuses until then.')
+        elif step in ('activation-hactivate', 'activation-hactivate-restore'):
+            from .system_patches import install
+            install(project, ssh, ACTIVATION_HACTIVATE, restore=step == 'activation-hactivate-restore',
+                    verify=lambda: verify_target17(project, writer, ssh),
+                    restore_command='install17 activation-hactivate-restore',
                     after=' Rebuild the storage boot (build ios17 --replace) so its trust cache trusts the re-signed '
                           'mobileactivationd; boot ios17 refuses until then.')
         elif step == 'baseband-fw':

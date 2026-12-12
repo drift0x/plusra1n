@@ -154,3 +154,25 @@ class ActivationInternalPatchTests(unittest.TestCase):
         from plusra1n.system_patches import COMMANDS
         self.assertEqual(COMMANDS['mobileactivationd-internal'],
                          ('install17 activation-internal-patch', 'install17 activation-internal-patch-restore'))
+
+
+class HactivatePatchTests(unittest.TestCase):
+    def test_spec_forces_should_hactivate_true_and_leaves_internal_stock(self):
+        spec = PATCHES_BY_BUILD['21H461']['mobileactivationd-hactivate']
+        self.assertEqual(spec['path'], 'usr/libexec/mobileactivationd')
+        self.assertEqual(spec['edits'], [(0x160f4, 0x39404c00, 0x52800020)])   # ldrb w0,[x0,#0x13] -> movz w0,#1
+        # the is_internal_build offset (0x160fc) is NOT touched by this patch
+        self.assertNotIn(0x160fc, [o for o, _, _ in spec['edits']])
+
+    def test_patch_changes_only_the_one_instruction(self):
+        edits = PATCHES_BY_BUILD['21H461']['mobileactivationd-hactivate']['edits']
+        data = fake_binary(edits)
+        spec = {**PATCHES_BY_BUILD['21H461']['mobileactivationd-hactivate'],
+                'original_sha256': hashlib.sha256(data).hexdigest(), 'build_label': '21H461'}
+        out = patch_bytes(data, spec)
+        self.assertEqual(struct.unpack_from('<I', out, 0x160f4)[0], 0x52800020)
+
+    def test_commands_wiring(self):
+        from plusra1n.system_patches import COMMANDS
+        self.assertEqual(COMMANDS['mobileactivationd-hactivate'],
+                         ('install17 activation-hactivate', 'install17 activation-hactivate-restore'))
