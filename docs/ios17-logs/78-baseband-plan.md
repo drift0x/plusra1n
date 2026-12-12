@@ -972,3 +972,27 @@ were empty today (copied read-only).
    then appears, the cause is a boot-time race and the fix is a one-shot re-query after the modem is ready. The restart may
    power-cycle the modem and push its images again; the firmware updater stays blocked (firmware held aside, sep-check stop lines).
 2. If not: capture the 0x0025 reply's TLV IDs and lengths only (never values) and compare the AP-served modem files with Dec 11.
+
+## 31. Re-query test: the modem itself has no identity on this boot (2026-12-12 11:35-11:48 AM ET, owner OK)
+
+- **CommCenter restart (owner OK, 08:35-08:36 PST = 11:35 AM ET):** SIGTERM ignored; `kill -9 112`; launchd started
+  CommCenter 2198; the kernel power-cycled the modem (`All CommCenter clients are gone, powering radio off` ->
+  `powercycling baseband` -> `radio alive` at uptime 3663.9 s, PMU delays ~0.4 ms), no updater line. Owner retry 08:45:45
+  PST: mobileactivationd again `Failed to retrieve IMEI.` So it is **not a boot race**: a freshly power-cycled modem asked
+  again also returns no IMEI.
+- **CommCenter's `com.apple.commcenter.device_specific_nobackup` prefs (copied read-only, only presence/lengths read):**
+  `meid` = "" (empty), `imei_svns` present (one entry), **no `imeis` key**. The modem's serial-number reply carried only the
+  IMEI SVN: no IMEI and no MEID (MEID(ready=1) was the empty-string publish).
+- **The served modem file system was rewritten at boot:** `/private/var/wireless/baseband_data/bbfs/efs1.bin` now hashes
+  `0649980e…` (served as the pinned `f91c4959…`, read back by plusra1n-bbfs). Same header layout (IMGEFS1), one 4-byte
+  header field changed (offset 0x2f, looks like a checksum, not a counter), whole encrypted body different. RAM copy only;
+  the real Baseband Data volume (disk1s4) is never mounted. Copy kept in plusra1n-research.
+- RFS sequence identical on Dec 11 and today (`Enabling RFS Sync indication`, `Baseband requested rfs sync`, `Sync token:
+  Old = 0 New = 2`, `Flush completed with success: 1`). The unified log on the phone stopped being written to disk at
+  ~07:42 PST (Persist tracev3 frozen at 5150336 bytes), so later events are only in logd's memory.
+- **Reading:** today the modem runs on defaults (no IMEI/MEID, a PRL where Dec 11 had none) although it was served the
+  same pinned efs1.bin that gave the IMEI at the Dec 11 4:33 PM boot. **Leading hypothesis (unproven):** every modem boot
+  syncs a new efs1.bin that we discard (RAM), and we serve the old one again; if the modem keeps its own version state, it
+  may now reject the old image as stale and fall back to defaults.
+- **Caution until understood:** no further modem boots (`START MODEM`) and never mount disk1s4 writable, so a defaulted
+  image can never replace the phone's real one.

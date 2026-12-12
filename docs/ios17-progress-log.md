@@ -573,6 +573,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   nothing. Correction: on Dec 11 activation passed the IMEI step and failed at signing-key attestation (ACM, now patched).
   Next: restart CommCenter once on the phone to re-ask the modem (owner OK). 78 section 30.
 
+## 2026-12-12 — 78: re-query: the modem itself has no identity on this boot (11:35-11:48 AM ET)
+- CommCenter restarted (owner OK), modem power-cycled, still no IMEI; MEID empty too. The served RAM efs1.bin was
+  rewritten at boot. The modem runs on defaults; hypothesis: it rejects the old pinned efs1 as stale. No more modem
+  boots until understood. 78 section 31.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
