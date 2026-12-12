@@ -244,10 +244,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   boot ticket (SHA-1 of the 16.1 target's captured ticket), not the Preboot folder; card note lists Install steps 1-5
   for 16.1 and 16.7.16. Never run end to end from a restore; the old-ticket-after-restore question is open.
 - Experimental app release 0.1.6-exp.4 (the after-restore path).
-- **FairPlay -42052 dug into (78 section 39):** the activation signature is FairPlay's and needs a BAA (Basic
-  Attestation Authority) device-identity cert, fetched from Apple by /usr/libexec/fairplaydeviceidentityd. The phone had
-  no network during Setup (no en0 inet, only utun; daemon not running), so no BAA cert -> compute fails locally. Next
-  test (no write): join Wi-Fi with internet during Setup, retry activation. Wi-Fi data path under iOS 17 unproven.
+- **FairPlay -42052 (78 section 39):** the activation signature is FairPlay's; fairplaydeviceidentityd depends on BAA
+  (Basic Attestation Authority) certs from Apple. My "no network" reading was on the wrong boot (owner had joined Wi-Fi
+  on the failing 2:27 PM boot, and the session got a server reply), so the cause is open. Next (no write): boot, Wi-Fi,
+  activation, then phone-logs and read the FairPlay/BAA lines.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

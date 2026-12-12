@@ -1164,7 +1164,7 @@ cert-chain input is missing. Decision point for the owner: how far to chase Fair
   firmware is unknown. If the modem log shows `FW path … does not exist` with another hash, re-capture the 16.1 target,
   rerun baseband-fw-capture --pin and install17 baseband-fw.
 
-## 39. The -42052 activation-signature error is a FairPlay device-identity (BAA) dependency (2026-12-12 ~3:20-3:30 PM ET, read-only)
+## 39. The -42052 activation-signature error: FairPlay device identity (BAA); cause still open (2026-12-12 ~3:20-3:30 PM ET, read-only)
 
 Dug into "Failed to compute activation signature: -42052" (section 36). Mac-side static trace plus reads on the live
 2:58 PM boot:
@@ -1181,12 +1181,15 @@ Dug into "Failed to compute activation signature: -42052" (section 36). Mac-side
   over `utun`); `fairplaydeviceidentityd` is not running (on-demand, never triggered). The BCM4350 Wi-Fi DriverKit dext
   is loaded, but the phone was never joined to a Wi-Fi network (Setup was never driven to Wi-Fi; the screen-sleep bug
   makes that hard).
-- **So the likeliest cause:** no BAA device-identity certificate (none cached — /var is RAM — and none fetched, no
-  network), so FairPlay cannot build the cert chain and the signature compute returns -42052, locally, before the
-  request is sent. This is a network/provisioning dependency, not (so far) a structural SEP-signing failure.
+- **CORRECTION (3:30 PM ET, owner):** the network check above was on the 2:58 PM boot, where Setup had not reached Wi-Fi
+  (Wi-Fi settings live in the RAM /var and were gone after the reboot). On the 2:27 PM boot that failed, the owner had
+  joined Wi-Fi, and activation's session got a reply from Apple's server, so the phone **had** network then. "No
+  network" is NOT the cause. Still true: the signature is FairPlay's and fairplaydeviceidentityd depends on BAA certs.
+  Open: whether the BAA fetch ran and failed, or the failure is elsewhere in FairPlay / the SEP. Needs the unified log
+  (fairplaydeviceidentityd, fairplayd, mobileactivationd) from a boot with Wi-Fi and a failed activation.
 
-**Next test (owner-driven, no write):** join the phone to Wi-Fi with internet during Setup so fairplaydeviceidentityd
-prefetches the BAA cert, then retry activation. Caveats: the port's Wi-Fi data path (association + DHCP + routing) under
+**Next test (owner-driven, no write):** boot, join Wi-Fi in Setup, try activation, then copy the unified log (phone-logs)
+and read the FairPlay/BAA lines around the failure. Caveats: the port's Wi-Fi data path (association + DHCP + routing) under
 iOS 17 is unproven here; the screen must be kept awake to drive the Setup Wi-Fi UI; even with a BAA cert, Apple's server
 must consider the device eligible, and the SEP-held FairPlay key path could still error. Not a wall yet, but several
 unknowns.
