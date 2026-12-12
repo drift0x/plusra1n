@@ -889,3 +889,26 @@ measurable on the ramdisks (placeholder values); read it over port 2223 right af
   context-create step.
 - **Next (owner):** try activation in Setup on this boot. Lockdown asks for pairing on the phone ("Trust"), so the
   activation state was not read over USB.
+
+## 28. Activation after ACM-V0: stops at "Failed to retrieve IMEI" (2026-12-12 10:39-10:50 AM ET)
+
+- Owner tried activation twice on the section 27 boot (07:39:46 and 07:49:06 PST = 10:39 and 10:49 AM ET); both times
+  the same generic screen as every earlier attempt ("Unable to Activate … without an internet connection"; photos in
+  plusra1n-research `2026-12-12-acmv0-activation/`). The screen text carries no information; the logs do.
+- **mobileactivationd's own log** (`/private/var/mobile/Library/Logs/mobileactivationd/mobileactivationd.log.0`, read
+  over SSH): both attempts `createTunnel1SessionInfo: Session creation requested by Setup` -> `Failed to copy ingest data.
+  // ... Code=-1 "Failed to retrieve IMEI." ... -[MACollectionInterface copyIngestData:]` (SourceLine 428). It never
+  sends a request to Apple.
+- **Compared with Dec 11 (section 12):** then, the same attempt hit two problems: the SEP key step (`SEPClientObject:
+  createKey` -> cmd 36 -3 -> `ACMContextCreate failed`) and MobileGestalt's `No IMEI in CT mobile equipment info
+  dictionary`. Today there is no ACM error at all (identityservicesd's createKey calls at boot pass too), so the SEP
+  blocker is gone and only the IMEI one remains. It is not a step further in the flow; it is the remaining blocker.
+- **CommCenter** (unified log copied read-only, `var-db-logs*.tar`, opened as a logarchive with yesterday's format files
+  filling the gaps): `Unable to supply dictionary; MEID(ready=1) and IMEI(ready=0)` at each query (07:38:12, 07:39:45-46).
+  The modem booted normally (`Baseband bootup succeeded` 07:36:48, `radio alive`), as on Dec 11. Not a timing issue: the
+  07:49 retry, 12 min after the modem booted, failed the same way.
+- Dec 11 differs in one point: CommCenter then did hold the IMEI (symptomsd's CTShim equipment list showed it at 13:39),
+  yet MobileGestalt still reported no IMEI. So there may be two IMEI problems: CommCenter's IMEI readiness (today) and
+  how MobileGestalt reads CommCenter's equipment dictionary (Dec 11).
+- **Next (Mac only):** find where CommCenter sets IMEI ready (iOS 17 iPad CommCenter on the iPhone modem; per-slot
+  `subscr.sim.1`, No SIM) and what MobileGestalt's IMEI query expects.

@@ -564,6 +564,10 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   ~23 system commands answered, no cmd 36 error). Left: cmd 25 -7/-1 for some variables, cmd 51 -3. Next: activation
   in Setup. 78 section 27.
 
+## 2026-12-12 — 78: activation now stops only at the IMEI (10:39-10:50 AM ET)
+- Two attempts, same generic screen; mobileactivationd: "Failed to retrieve IMEI" before any request; no ACM error.
+  CommCenter: IMEI(ready=0) although the modem booted; not timing (12 min later the same). 78 section 28.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.
