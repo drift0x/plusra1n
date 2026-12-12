@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:17 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:30 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -244,6 +244,10 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   boot ticket (SHA-1 of the 16.1 target's captured ticket), not the Preboot folder; card note lists Install steps 1-5
   for 16.1 and 16.7.16. Never run end to end from a restore; the old-ticket-after-restore question is open.
 - Experimental app release 0.1.6-exp.4 (the after-restore path).
+- **FairPlay -42052 dug into (78 section 39):** the activation signature is FairPlay's and needs a BAA (Basic
+  Attestation Authority) device-identity cert, fetched from Apple by /usr/libexec/fairplaydeviceidentityd. The phone had
+  no network during Setup (no en0 inet, only utun; daemon not running), so no BAA cert -> compute fails locally. Next
+  test (no write): join Wi-Fi with internet during Setup, retry activation. Wi-Fi data path under iOS 17 unproven.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

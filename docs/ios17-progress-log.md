@@ -633,6 +633,9 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   card note lists the prerequisites for both iOS 16 targets. Tests: only the known STORAGE_TOUCH failure.
 - Experimental release (owner request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.4
   (pre-release; clean export of 3ca7452; DMG sha256 a4d77e94...; bundle scanned for personal data: none).
+- **FairPlay -42052 (78 section 39, read-only):** the activation signature is FairPlay's; fairplaydeviceidentityd is
+  built around BAA (Basic Attestation Authority) certs fetched from Apple. The phone had no network during Setup, so no
+  BAA cert and the signature compute fails locally. Next test: Wi-Fi with internet during Setup, then retry (no write).
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
