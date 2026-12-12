@@ -929,3 +929,46 @@ measurable on the ramdisks (placeholder values); read it over port 2223 right af
   after the modem booted) yet MobileGestalt reported none; today CommCenter reports IMEI(ready=0) at 1.5-12 min.
 - **Open:** where the DMS serial-number reply is turned into the IMEI entry, and why it is not stored on this boot
   (slot key, No SIM, or the iPad build's capabilities). Needs more of CommCenter read by hand (large binary).
+
+## 30. IMEI root cause (owner-requested multi-agent workflow, 2026-12-12 ~10:58-11:29 AM ET, Mac only, read-only)
+
+Seven agents (four investigations, a synthesis, two adversarial verifiers; neither verifier refuted it); key facts re-checked by hand.
+Code: CommCenter plus the 21H461 iPad shared cache already extracted at `~/f2log/31-cache` (libCommCenterMCommandDrivers,
+libCommCenterCommandDrivers, libMobileGestalt, mobileactivationd).
+
+**Write path (PROVEN):** DMS client start -> `capabilities::ct::supportsGemini()` false -> request mask 0xff minus held bits
+(fresh driver: none) -> QMI DMS 0x0025 Get Device Serial Numbers (querySerialNumbers 0x201ab5e7c). Reply handler 0x201ab7d38:
+MEID TLV 0x12 -> `DMSCommandDriver::setMeid` (called with "" even when the TLV is absent, so `setting meid` / MEID(ready=1)
+prove nothing); IMEI TLV 0x11 -> `DMSCommandDriver::setImei(slot, imei)` 0x203c7356c, which logs `#I updating imei %s for slot
+%s` and publishes REST property `/cc/prefs-nb/imeis` only if the value differs from what it holds (empty = default = silent).
+SubscriberSimController's map at +0x208 (IMEI(ready)) only observes that property; setImei is its only writer. No iPad/iPhone,
+No SIM, bundle-type or slot gate sits on this path; supportsGemini() takes the same branch both days.
+
+**The two days differ at exactly one point (re-checked):**
+- Dec 11 13:35:07.435: `setting meid <private>` then `#I updating imei <private> for slot kOne`.
+- Dec 12 07:36:49.083: `setting meid <private>` only. No `updating imei`, no `GetDeviceSerialNumbers returned error`.
+So the modem's one 0x0025 reply on Dec 12 carried no usable IMEI (TLV 0x11 absent, empty, or failing to parse; the payload is
+redacted in the log). CommCenter, CoreTelephony, MobileGestalt and mobileactivationd drop nothing.
+
+**Corrections to sections 12, 28 and 29:**
+- On Dec 11 the IMEI step **passed**: both Setup errors (13:37:35, 13:42:01) are `Failed to copy ingest data` (852) ->
+  `Failed to collect signing key attestation.` (SourceLine 528) -> 154 `Invalid input`; the IMEI check (428) runs before 528.
+  The Dec 11 `No IMEI in CT mobile equipment info dictionary` lines come from the optional IMEI2 (second slot) lookup, which a
+  single-SIM phone never has and mobileactivationd ignores. There was no second IMEI problem.
+- So Dec 11's real blocker was the SEP signing-key attestation (ACM), the one ACM-V0 targets; today activation stops earlier,
+  at the IMEI, so the attestation step is untested with ACM-V0. Expect to meet SourceLine 528 again once the IMEI flows.
+- The "12 minutes later, not timing" note in section 28 is wrong: CommCenter asks the modem only once, at DMS client start,
+  so the 07:49 retry never asked again. Timing at boot is not ruled out.
+- The `IMEI = %s` / `Setting the IMEI` component (0x1011b3170 / 0x1011b3304) only consumes the IMEI for postponement info.
+
+**Modem-side differences (PROVEN in the logs):** image push 8374 ms (Dec 11) vs 4122 ms (Dec 12); `setPowerOnBBPMUPinGated`
+delay 1433250 ns vs 9020875 ns; `GetCurrentPRLInfo returned error=0x004a` on Dec 11 only; the 0x0025 reply took ~45 ms vs ~91 ms.
+The AP-served modem inputs match where checked (efs1.bin sha `f91c4959…` on Dec 11 boots and today, same Mav13 files). The
+kernels differ only in the ACM stages (SCRD-RETRY, ACM-V0), which do not touch the modem. The ABM log folders on the phone
+were empty today (copied read-only).
+
+**Next, cheapest first (each needs the owner's OK; none changes or invents an identity):**
+1. Same-boot re-query: restart CommCenter on the phone once (a fresh DMSCommandDriver asks the modem again). If `updating imei`
+   then appears, the cause is a boot-time race and the fix is a one-shot re-query after the modem is ready. The restart may
+   power-cycle the modem and push its images again; the firmware updater stays blocked (firmware held aside, sep-check stop lines).
+2. If not: capture the 0x0025 reply's TLV IDs and lengths only (never values) and compare the AP-served modem files with Dec 11.
