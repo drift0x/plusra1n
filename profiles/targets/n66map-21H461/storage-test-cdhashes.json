@@ -33,9 +33,9 @@
       "enabled": true
     },
     {
-      "id": "fdr-test: fdrbind, one read-only bindfs mount of the phone own factory data onto /System/Library/Caches/com.apple.factorydata as iOS mount phase does (2026-12-12, 78 section 35; tools/ios17-tests/fdrbind)",
-      "cdhash": "1e5ffb51e2265f1be3c8a81b7e995165a1dd54b7",
-      "sha256": "4aea44152204dc50257a07b8e92bc85622c462acf228014c2ea10ca6ddbfa42d",
+      "id": "fdr-test: fdrbind, one read-only bindfs mount of the phone own factory data onto /System/Library/Caches/com.apple.factorydata as iOS mount phase does (2026-12-12, with com.apple.private.bindfs-allow, 78 section 35; tools/ios17-tests/fdrbind)",
+      "cdhash": "919e3f932ff88c41936806984e04ac24f39724f5",
+      "sha256": "2f5842e2bcb15d14d08a8c6a7a40c19b76006d29ce8111fc19e894246293954b",
       "enabled": true
     }
   ]

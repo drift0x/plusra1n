@@ -148,7 +148,9 @@ def sign(project: Project, path: Path, identifier: str, entitlements: Path = Non
 # not change.
 PROGRAMS = {
     'plusra1n-noop': 'entitlements.plist',
-    'plusra1n-earlyboot': 'entitlements.plist',
+    # plusra1n-earlyboot: + com.apple.private.bindfs-allow, which the kernel requires for the factory-data bindfs mount
+    # (as stock /sbin/mount has; 78-baseband-plan.md section 35).
+    'plusra1n-earlyboot': 'earlyboot-entitlements.plist',
     'plusra1n-usb': 'usb-entitlements.plist',
     'plusra1n-persona': 'entitlements.plist',
     'plusra1n-sep': 'entitlements.plist',          # spawns hdik/newfs_apfs/mount_apfs/seputil, which carry their own

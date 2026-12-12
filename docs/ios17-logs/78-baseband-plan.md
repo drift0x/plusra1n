@@ -1084,5 +1084,12 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
 - **Modem file-system persistence (via the Mac):** `ios17-test bbfs-save` (RAM efs1.bin -> Mac, read twice, records
   whether the IMEI was present; first save = the defaulted 0649 image, IMEI missing) and `ios17-test bbfs-serve [--efs]`
   (asks; serves only an image saved with the IMEI present, never 0649; restarts CommCenter).
+- **First try (boot 1:49 PM ET): `MOUNT rc=-1 errno=1` (EPERM).** Stock /sbin/mount carries
+  `com.apple.private.bindfs-allow`, and the 21H461 kernel checks it (string present in the kernel). fdrbind and
+  earlyboot (own `earlyboot-entitlements.plist`, base set + that one key) now carry it; new fdrbind cdhash `919e3f93…`.
+  Running stock `mount -P 2` instead was rejected: after the two hardware binds it execs `apfs_boot_util 2` (data-volume
+  mount, media-key migration).
+- Diag on that boot (before the bind): battery 100 %, IMEI MISSING, MEID missing, IMEI SVN present; factory records on
+  the Hardware volume: bbcl, bbpv present, bbpc missing.
 - **Next (needs one DFU, no storage write):** rebuild the S2 boot so fdrbind is trusted, boot, then `diag`, `fdr-bind`,
   `commcenter-restart`, `diag`: does the modem get its identity back from its factory data?

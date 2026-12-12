@@ -4,6 +4,8 @@
 <dict>
 	<key>platform-application</key>
 	<true/>
+	<key>com.apple.private.bindfs-allow</key>
+	<true/>
 	<key>com.apple.private.security.container-required</key>
 	<false/>
 </dict>

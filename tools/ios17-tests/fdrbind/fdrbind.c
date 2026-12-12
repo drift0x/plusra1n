@@ -4,7 +4,7 @@
    MNT_DONTBROWSE, source); libamsupport (AMFDRDataLocalCopy) reads only the destination. plusra1n-earlyboot replaces that
    mount phase, so on our boots the folder is the empty one from the system image and every factory-data read fails.
    This does only that one read-only bind mount, and only from the read-only Hardware volume at /private/var/hardware.
-   Writes nothing. Exit 0 = mounted (or already mounted). */
+   Needs com.apple.private.bindfs-allow (the kernel refuses bindfs without it: EPERM). Writes nothing. Exit 0 = mounted (or already mounted). */
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

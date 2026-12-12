@@ -95,7 +95,11 @@ class Boot17Tests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual(boot17.PROGRAMS['plusra1n-usb'], 'usb-entitlements.plist')
         self.assertEqual(boot17.PROGRAMS['plusra1n-noop'], 'entitlements.plist')        # noop cdhash unchanged
-        self.assertEqual(boot17.PROGRAMS['plusra1n-earlyboot'], 'entitlements.plist')
+        # earlyboot: the shared set + com.apple.private.bindfs-allow only (factory-data bind, 78 section 35)
+        self.assertEqual(boot17.PROGRAMS['plusra1n-earlyboot'], 'earlyboot-entitlements.plist')
+        early = plistlib.loads((root / 'tools/ios17-boot/earlyboot-entitlements.plist').read_bytes())
+        base = plistlib.loads((root / 'tools/ios17-boot/entitlements.plist').read_bytes())
+        self.assertEqual(set(early) - set(base), {'com.apple.private.bindfs-allow'})
         tools = root / 'tools/ios17-boot'
         usb = plistlib.loads((tools / 'usb-entitlements.plist').read_bytes())
         self.assertIs(usb.get('com.apple.private.usbdevice.setdescription'), True)
