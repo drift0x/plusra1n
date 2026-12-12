@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:50 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~4:05 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -251,7 +251,11 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   true` though the system is production: our jailbroken boot (cs_enforcement_disable, AMFI off) makes os_variant report
   "internal", and the daemon has `UseQACertificates`. Likely: internal -> QA activation certs the device lacks -> local
   -42052. **Candidate fix (RAM only, to design):** force os_variant/`kern.osvariant_status` to production before
-  mobileactivationd reads it, then retry; or patch is_internal_build false. Not yet implemented.
+  mobileactivationd reads it, then retry; or patch is_internal_build false.
+- **Designed (78 section 41):** `kern.osvariant_status` is NOT writable (set-once), so the fix is a 4-byte patch to
+  `/usr/libexec/mobileactivationd`: `-[DeviceType is_internal_build]` at file offset 0x160fc, `ldrb w0,[x0,#0x14]`
+  (`00 50 40 39`) -> `movz w0,#0` (`00 00 80 52`), re-signed ad hoc, original kept. It is an EXPERIMENT (the
+  internal->QA->-42052 chain is unproven). Not yet built or applied; needs a disk1s8 write (owner approval) + DFUs.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

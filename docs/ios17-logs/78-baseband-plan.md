@@ -1224,3 +1224,39 @@ is writable after boot, the exact production value for this device, timing befor
 path is truly the cause (not yet traced in the obfuscated binary). Alternative: a targeted mobileactivationd patch to
 force is_internal_build false (needs the function located; the error-string xrefs go through pointer tables).
 
+## 41. Design: force is_internal_build false in mobileactivationd (the -42052 experiment) (2026-12-12 ~3:55-4:05 PM ET, Mac only)
+
+Goal: test whether the internal-build misdetection (section 40) is what makes activation fail at -42052, and if so fix it.
+
+**Why a binary patch (other levers ruled out):**
+- `kern.osvariant_status` is **not writable** on the phone (`sysctl -w` -> "Operation not permitted"; set-once by the
+  kernel). So we cannot flip os_variant from userspace. Our boot disables CSR/AMFI, so os_variant reports internal and
+  there is no file to remove (`/AppleInternal` is already absent; ReleaseType is already `User`).
+- `UseQACertificates` is one of a cluster of activation-request option keys (`UseReverseProxy`, `UseFactoryCertificates`,
+  `UseEnhancedValidation`, …), set inside mobileactivationd from `is_internal_build`, not an external preference.
+
+**The patch (exact, 4 bytes):** in `/usr/libexec/mobileactivationd` (standalone binary, not in the shared cache),
+`-[DeviceType is_internal_build]` at VA 0x1000160fc / file offset **0x160fc** is `ldrb w0,[x0,#0x14]` (bytes
+`00 50 40 39`) then `ret`. Replace the ldrb with `movz w0,#0` (bytes **`00 00 80 52`**) so the method always returns
+false. `_is_internal_build` (0x1000164b4) just calls this method, so both paths return false. Re-sign ad hoc
+(`ldid -S` / `codesign -s -`; our boot disables cs_enforcement, so ad-hoc is accepted). Keep the original as `.orig`,
+sha256-pinned; new `install17 activation-internal-patch` / `-restore`, same pattern as backboardd / modem-vendor.
+- Caveat: if the startup log still shows `internal_build: true` after the patch, the value is also read from the ivar
+  (DeviceType+0x14) directly; then also patch the ivar store in `-[DeviceType init]` to 0. The startup log is the oracle.
+
+**It is an EXPERIMENT, not a proven fix.** Proven: the DRM session with Apple and the SEP ops succeed; the failure is
+local at "compute activation signature". Unproven (could not trace the obfuscated binary / not logged): that
+internal_build -> QA certs -> -42052. The patch is cheap and reversible, so running it decides the question:
+- If activation then gets past -42052 (new error or success): internal_build was the cause.
+- If it fails identically: internal_build is not the cause; move on (restore the original).
+
+**Steps when the owner wants to try (one disk1s8 write + reboots):** build+sign the patched binary on the Mac; DFU ->
+iOS 16 ramdisk -> `install17 activation-internal-patch` (typed approval, original kept) -> no boot rebuild needed (the
+binary is not in the trust-cache set the storage boot pins; but confirm: if the boot verifies its cdhash, rebuild
+`build ios17 --replace`). DFU -> boot iOS 17 -> diag should show `internal_build` gone from the log; Setup -> Wi-Fi ->
+activation; capture the log. Rollback: `install17 activation-internal-patch-restore`.
+
+**Risks:** disk1s8 write (owner-approved, reversible); `is_internal_build` is read in several places in the daemon, so
+forcing it false may change other mobileactivationd behaviour (acceptable for a research activation); even past -42052,
+Apple's production server must accept the device (real IMEI present, so plausible, but unknown).
+
