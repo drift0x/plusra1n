@@ -1315,3 +1315,23 @@ Question: can a temporary hotfix get past activation to the home screen? mobilea
 stock in case the guard wants internal), rebuild, one iOS 16 ramdisk write + reboot, see if Setup finishes to the home
 screen. Reversible via the existing restore step. Not applied.
 
+## 44. HOME SCREEN: hactivation works, iOS 17 fully booted (2026-12-12 ~4:14-4:21 PM ET)
+
+Applied the hactivation patch and booted. **The phone reached the iOS 17 home screen.**
+
+- Ramdisk session: `install17 activation-internal-patch-restore` (mobileactivationd -> stock 9eccf095) then
+  `install17 activation-hactivate` (-> 3d12f7d7, should_hactivate forced true, is_internal_build left stock; original
+  kept). `build ios17 --replace` (trust cache 2604, hactivate cdhash 1071a828 in, old 1c9ed157 out).
+- Boot 4:18 PM ET. Log: `main: should_hactivate: true` ->
+  `dealwith_activation: Hactivation is enabled, short circuiting activation state to Activated.` ->
+  `dealwith_activation: Activation State: Activated`. No -42052; the "(not supported)" branch did NOT fire.
+- **Setup.app exited; SpringBoard + backboardd are the foreground (home screen).** IMEI/MEID present, battery 63 %.
+- Benign after: a background `recertifyDevice` logs "Network communication error" trying static.ips.apple.com — the
+  device is already locally Activated and does not need it.
+- **This is a LOCAL activation bypass** (Apple's own factory hactivation path, forced on), not real activation:
+  server-checked services (iMessage/FaceTime, push, App Store) are not expected to work. It gets the device to the
+  home screen for local use. Reversible: `install17 activation-hactivate-restore` + build ios17 --replace.
+
+**Milestone: iOS 17.7.11 to the home screen on iPhone8,2 (A9, retail), with the phone's own SEP (RAM keybag), touch,
+GPU, Wi-Fi, the modem's real IMEI, and activation bypassed.**
+
