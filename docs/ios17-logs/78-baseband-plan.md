@@ -1102,3 +1102,28 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
 - RAM /var reached 508 of 512 MB about 5 minutes after the restart (files ~238 MB per du, rest held by open deleted
   files); var-trim freed 32 MB, then growth ~0.4 MB/min. plusra1n-varsize=768 takes effect only after install17 patches.
 
+
+## 36. Activation reaches FairPlay signing, then -42052 (2026-12-12 2:27-2:34 PM ET, no storage write)
+
+Boot 2:27 PM ET (fdr-bind + commcenter-restart; IMEI/MEID present; bbfs-save 5726d88b…). Owner ran activation from Setup.
+It took visibly longer than before (a good sign), then failed. Persistent across two tries (2:32 and 2:34 PM ET).
+
+- `mobileactivationd.log`: `createTunnel1SessionInfo` (Setup) -> `Generated new DRM session` -> session info returned ->
+  `createTunnel1ActivationInfo` (Setup) -> **`Failed to create activation info. Error … Code=-1 "Failed to compute
+  activation signature: -42052" … SourceLine=2310, FunctionName=create_activation_info`**. So it failed **locally**,
+  building the request, before sending to Apple. (Dec 11 failed one step earlier, at signing-key attestation.)
+- -42052 = -0xA444, a FairPlay status. In `/usr/libexec/mobileactivationd` the FairPlay path is: `create_fairplay_context`
+  -> `query fairplay HW info` -> `initialize fairplay context` -> `store_fairplay_blob` -> **`compute fairplay activation
+  signature`** (request keys FairPlayCertChain, FairPlayContextID, FairPlayKeyData, FairPlaySignature). The log shows no
+  earlier FairPlay error, so context + HW-info succeeded and only the final signing returned -42052.
+- FairPlay userspace: `fairplayd.A2` (pid up), `fairplaydeviceidentityd`, kernel `com_apple_driver_FairPlayIOKit` loaded,
+  `AppleS8000AESAccelerator` present. No FairPlay crash logs.
+- No FairPlay provisioning dirs on the phone: `/private/var/mobile/Library/FairPlay`, `/var/root/Library/FairPlay`,
+  `/var/db/fairplay` all absent; no activation_records. Note our boot's `/private/var` is a RAM tmpfs, **not** the real
+  Data volume (disk1s2); the real FairPlay/activation state (if any) is not mounted.
+- Saved (private): plusra1n-research/ios17/2026-12-12-activation-fairplay/ (mobileactivationd.log.0, redacted).
+
+**Open (read-only, Mac-first): what -42052 is and what the signing step reads.** Candidates: (a) FairPlay needs the
+device's provisioning/sync (normally factory or first-activation), which a reprovisioned modem+device may lack; (b) the
+signing key path wants the real Data volume or effaceable/xART state we don't expose on the RAM-var boot; (c) a FairPlay
+cert-chain input is missing. Decision point for the owner: how far to chase FairPlay vs accept the current state.

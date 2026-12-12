@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~2:03 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~2:36 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -226,8 +226,15 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   (permanent, next install17 patches), `bbfs-save` / `bbfs-serve` (modem file system kept via the Mac).
 - **IMEI BACK (2:00 PM ET, 78 section 35):** fdrbind needed com.apple.private.bindfs-allow (first try EPERM). With it:
   boot S2, `fdr-bind`, `commcenter-restart`, diag -> IMEI, MEID, IMEI SVN present. bbfs-save twice: `4438a129…` stable.
-- **Next:** owner tries activation on that boot. Making it permanent = install17 patches (earlyboot does the bind on the
-  modem stage, varsize 768): a disk1s8 write, needs the owner's typed OK.
+- **Activation now reaches FairPlay signing (2:27-2:34 PM ET, 78 section 36).** IMEI present -> Setup opened a DRM
+  session and got a server reply -> building the request failed locally: "Failed to compute activation signature:
+  -42052" (a FairPlay status), at create_activation_info SourceLine 2310. FairPlay context + HW-info succeed; only the
+  final signing fails. Persistent over two tries. Dec 11 stopped one step earlier. Log saved in
+  plusra1n-research/ios17/2026-12-12-activation-fairplay/.
+- **Next (read-only, Mac-first):** what -42052 is and what the FairPlay signing reads (provisioning/sync, Data volume,
+  xART/effaceable, or a cert input). Then a decision with the owner: chase FairPlay or accept the SIM-less state.
+- **Permanent IMEI fix (when wanted):** install17 patches (earlyboot binds factory data on the modem stage; varsize 768)
+  = a disk1s8 write, needs the owner's typed OK.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.
