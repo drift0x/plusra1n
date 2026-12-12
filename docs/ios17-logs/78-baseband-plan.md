@@ -873,7 +873,7 @@ kernel is fine and the cause is something on the S2 boot (another SEP client or 
 `acm-probe` (port 2224): ping should answer 0 now; then read cmd 25 / 36 / 51 and try activation in Setup. Battery: not
 measurable on the ramdisks (placeholder values); read it over port 2223 right after the S2 boot.
 
-## 27. ACM-V0 on the phone: the SEP's credential manager answers iOS 17 (2026-12-12 10:34-10:40 AM ET)
+## 27. ACM-V0 on the phone: the SEP's credential manager answers iOS 17 (2026-12-12 10:34-10:37 AM ET)
 
 - **Boot:** owner DFU 10:34 AM, `boot ios17` (S2 + modem, kernel `28313411f0dd…`, tokens BOOT IOS17, SEP KEYBAG, START
   MODEM, TOUCH T4F, CPU 912); iOS +24 s, SSH OK. **Battery 100 %** (StateOfCharge 100, 4.094 V, 27.9 °C), read over
