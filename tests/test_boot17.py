@@ -410,7 +410,8 @@ class Boot17Tests(unittest.TestCase):
         full = models[models.index('id: "21H461-full",'):models.index('id: "20B82",')]
         self.assertIn('after: [EngineCall(build: "20B82", arguments: ["ios17-test", "diag"]),\n'
                       '                           EngineCall(build: "20B82", arguments: ["ios17-test", "sep-check"]),\n'
-                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "acm-probe"])]', full)
+                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "acm-probe"]),\n'
+                      '                           EngineCall(build: "20B82", arguments: ["ios17-test", "modem-identity"])]', full)
         tools = root.joinpath('app/Sources/Plusra1n/Views/PhoneToolsCard.swift').read_text()
         self.assertIn('arguments: ["ios17-test", "system"]', tools)
 

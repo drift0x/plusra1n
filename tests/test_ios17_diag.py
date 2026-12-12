@@ -253,5 +253,42 @@ class EfsPersistenceTests(unittest.TestCase):
         self.assertNotIn('phone.push', source)
         self.assertIn("first == second", source)
 
+
+class ActivationAndIdentityTests(unittest.TestCase):
+    LOG = """Sat Dec 12 11:32:17 2026 [167] <notice> (0x1) MA: -[MobileActivationDaemon createTunnel1ActivationInfo:options:withCompletionBlock:]: Tunnel1 Activation info creation requested by Setup
+Sat Dec 12 11:32:17 2026 [167] <debug> (0x1) MA: -[MobileActivationDaemon handleSessionResponse:withError:]: Session message:
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+	<key>HandshakeResponseMessage</key>
+	<data>
+	QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=
+	</data>
+</dict>
+</plist>
+Sat Dec 12 11:32:24 2026 [167] <debug> (0x1) MA: -[MobileActivationDaemon createTunnel1ActivationInfo:options:withCompletionBlock:]_block_invoke: Failed to create activation info. // Error Domain=com.apple.MobileActivation.ErrorDomain Code=-1 "Failed to compute activation signature: -42052"
+"""
+
+    def test_activation_lines_skip_plist_bodies_and_find_the_error(self):
+        lines, error = d.activation_lines(self.LOG)
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            self.assertFalse(line.lstrip().startswith('<'))
+            self.assertNotIn('QUJDREVG', line)
+        self.assertIn('-42052', error)
+
+    def test_activation_lines_without_error(self):
+        lines, error = d.activation_lines('Sat Dec 12 11:29:00 2026 [167] <debug> (0x1) MA: dealwith_activation: Activation State: Unactivated\n')
+        self.assertEqual(len(lines), 1)
+        self.assertIsNone(error)
+
+    def test_modem_identity_follows_the_recipe_in_order(self):
+        source = inspect.getsource(d.modem_identity)
+        order = [source.index(step) for step in ('fdr_bind(project', 'commcenter_restart(project', '_identity_now(phone)',
+                                                 'bbfs_save(project')]
+        self.assertEqual(order, sorted(order))
+        self.assertLess(source.index("identity['imei_present']):"), source.index('bbfs_save(project'))
+        self.assertNotIn('phone.push', source)
+
 if __name__ == '__main__':
     unittest.main()

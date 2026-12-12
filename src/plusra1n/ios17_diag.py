@@ -135,6 +135,15 @@ def df_summary(text: str) -> str:
 
 # ---------------------------------------------------------------------------------------------------------------- diag
 
+def activation_lines(text: str, keep=4):
+    """The newest log statements of mobileactivationd.log (its plist bodies and base64 blobs left out, so a request or
+    reply dump does not hide the result), and its newest failure line, if any."""
+    statements = [l for l in text.splitlines()
+                  if re.match(r'^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d+ \d\d:\d\d:\d\d \d{4} ', l)]
+    error = next((l for l in reversed(statements) if 'Failed' in l or 'Error Domain' in l), None)
+    return statements[-keep:], error
+
+
 def diag(project: Project, port=DIAG_PORT) -> dict:
     """Read-only state of the running iOS 17 boot: battery, RAM space, factory data, modem identity, activation."""
     with _phone(project, port):
@@ -147,7 +156,7 @@ def diag(project: Project, port=DIAG_PORT) -> dict:
             prefs = plistlib.loads(phone.read_bytes(f'cat {NOBACKUP_PREFS}', 60))
         except Exception:
             prefs = None
-        activation = phone.out(f'tail -4 {ACTIVATION_LOG} 2>/dev/null', 20)
+        activation = phone.out(f'tail -400 {ACTIVATION_LOG} 2>/dev/null', 30)
         commcenter = phone.out('ps -A -o pid,etime,comm | grep -E "/CommCenter$"', 20).strip()
     identity = identity_summary(prefs) if isinstance(prefs, dict) else None
     hw_line = next((l for l in mounts.splitlines() if ' on /private/var/hardware ' in l), '')
@@ -166,13 +175,16 @@ def diag(project: Project, port=DIAG_PORT) -> dict:
         report.append(f"modem identity: IMEI {'present' if identity['imei_present'] else 'MISSING'}, MEID "
                       f"{'present' if identity['meid_present'] else 'missing'}, IMEI SVN "
                       f"{'present' if identity['imei_svn_present'] else 'missing'}")
+    lines, error = activation_lines(activation)
     report.append('activation log (newest):')
-    report += ['  ' + redact(l.split('MA: ', 1)[-1])[:200] for l in activation.splitlines() if l.strip()]
+    report += ['  ' + redact(l.split('MA: ', 1)[-1])[:200] for l in lines]
+    if error:
+        report.append('activation error (newest): ' + redact(error.split('MA: ', 1)[-1])[:400])
     for line in report:
         say(line, 'warning' if 'MISSING' in line or ' 0 MB free' in line else 'info')
     path = save_run(project, 'diag', '\n'.join(report))
     say(f'Diagnostics saved: {path}', 'success')
-    return {'battery': battery, 'identity': identity, 'hardware_mounted': hardware}
+    return {'battery': battery, 'identity': identity, 'hardware_mounted': hardware, 'activation_error': error}
 
 
 # ---------------------------------------------------------------------------------------------------------- phone-logs
@@ -529,3 +541,34 @@ def bbfs_serve(project: Project, efs: Path = None, port=DIAG_PORT, ask=input) ->
     commcenter_restart(project, port=port, ask=lambda prompt: 'RESTART COMMCENTER')
     say('Served. Give the modem ~30 s, then run diag (IMEI present?).', 'success')
     return {'served': digest}
+
+
+
+# ------------------------------------------------------------------------------------------------------ modem-identity
+
+def modem_identity(project: Project, port=DIAG_PORT, ask=input, wait=120) -> dict:
+    """78-baseband-plan.md sections 35-36, the recipe that gave the modem its IMEI back (2026-12-12): give iOS its
+    factory data (fdr-bind: read-only bind, as iOS's mount phase does), restart CommCenter (asks) so the modem is set up
+    with it, wait for the IMEI, then save the modem's file system to the Mac (bbfs-save). RAM only on the phone;
+    nothing is written to its storage. Needed on every boot until install17 patches puts the bind into earlyboot."""
+    fdr_bind(project, port=port)
+    commcenter_restart(project, port=port, ask=ask)
+    identity = None
+    deadline = time.monotonic() + wait
+    with _phone(project, port):
+        phone = Phone(project, port)
+        while time.monotonic() < deadline:
+            time.sleep(10)
+            identity = _identity_now(phone)
+            if identity and identity['imei_present']:
+                break
+    if not (identity and identity['imei_present']):
+        say(f'No IMEI after {wait} s (modem identity: {identity or "prefs not readable"}). Run Check phone; the '
+            'factory data may be missing or the modem file system defaulted.', 'error')
+        return {'imei_present': False, 'identity': identity}
+    say(f"Modem identity: IMEI present, MEID {'present' if identity['meid_present'] else 'missing'}, IMEI SVN "
+        f"{'present' if identity['imei_svn_present'] else 'missing'}.", 'success')
+    saved = bbfs_save(project, port=port)
+    say('Ready for activation on the phone (Setup). Keep tapping the screen: on this port a slept screen does not wake.',
+        'success')
+    return {'imei_present': True, 'identity': identity, 'saved': saved['sha256']}

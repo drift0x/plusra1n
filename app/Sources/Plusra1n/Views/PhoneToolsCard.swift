@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// iOS 17 phone tools (docs/ios17-logs/78-baseband-plan.md sections 27-34): everything that was run by hand on the running
+/// iOS 17 phone tools (docs/ios17-logs/78-baseband-plan.md sections 27-36): everything that was run by hand on the running
 /// phone, as one-click engine commands. Read-only ones just run; the ones that change the running phone (RAM only) ask
 /// first in the engine's own dialog.
 struct PhoneToolsCard: View {
@@ -14,7 +14,7 @@ struct PhoneToolsCard: View {
     }
 
     private let runningReadOnly: [Tool] = [
-        Tool(title: "Check phone", detail: "Battery, free RAM space, factory data, modem identity (IMEI present or missing, never the number) and the newest activation log lines.",
+        Tool(title: "Check phone", detail: "Battery, free RAM space, factory data, modem identity (IMEI present or missing, never the number), the newest activation log lines and the newest activation error.",
              arguments: ["ios17-test", "diag"]),
         Tool(title: "Secure Enclave check", detail: "Stop-rule alarms, lock state, SEP and modem state, the keybag.",
              arguments: ["ios17-test", "sep-check"]),
@@ -29,6 +29,8 @@ struct PhoneToolsCard: View {
     ]
 
     private let runningChanges: [Tool] = [
+        Tool(title: "Get modem identity", detail: "The fix that brings the IMEI back: gives iOS its factory data (read-only), restarts CommCenter (asks first), waits for the IMEI and saves the modem's file system to the Mac. Run it once per boot before activation.",
+             arguments: ["ios17-test", "modem-identity"]),
         Tool(title: "Mount factory data (read-only)", detail: "The phone's own Hardware volume at /private/var/hardware, as stock iOS mounts it. Read-only.",
              arguments: ["ios17-test", "hardware-ro"]),
         Tool(title: "Give iOS its factory data", detail: "Read-only bind of the phone's own factory data where iOS reads it (as stock iOS's mount step does), so the modem can get its calibration and provisioning. Then restart CommCenter.",
