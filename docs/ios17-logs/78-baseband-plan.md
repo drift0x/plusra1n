@@ -1285,3 +1285,33 @@ request itself. Next cheap step if continuing: capture the unified log filtered 
 `install17 activation-internal-patch-restore` from the iOS 16 ramdisk, then build ios17 --replace). Recorded as
 system-patch-mobileactivationd-internal.
 
+## 43. Read-only trace: the hactivation short-circuit (temporary-hotfix option) (2026-12-12 ~4:05-4:15 PM ET, Mac only)
+
+Question: can a temporary hotfix get past activation to the home screen? mobileactivationd has Apple's own internal
+"hactivate" (factory/engineering) path. Traced it in the pulled binary:
+
+- `-[DeviceType should_hactivate]` (0x1000160f4): `ldrb w0,[x0,#0x13]; ret` (ivar 0x13; same one-byte pattern as
+  is_internal_build at 0x14). `_use_hactivation` (0x100016588) wraps it. 8 callers; the decider is `_dealwith_activation`.
+- **In `_dealwith_activation` (call at 0x10001c364):** `use_hactivation` TRUE falls through to maLog + two `data_ark_set`
+  calls (writes the activation state) + success flag w28=1, then jumps to the end, **skipping
+  `load_and_validate_activation_record`** (the normal path that failed "Could not find an activation record"). FALSE
+  (cbz at 0x10001c370) takes the normal path. So forcing should_hactivate true makes dealwith_activation set the state
+  instead of failing — this runs at startup and is what Setup reads. (The "Hactivation is enabled, short circuiting
+  activation state to Activated" os_log string is on this function's log page.)
+- **Candidate patch:** should_hactivate accessor 0x160f4 `ldrb w0,[x0,#0x13]` (`00 4c 40 39`) -> `movz w0,#1`
+  (`20 00 80 52`); one byte beyond the is_internal_build edit, same binary (could be one combined patch).
+
+**Unknowns / risks (why this is a bet, not a sure thing):**
+- A separate string "Device is hactivated (not supported)." (0x10023e508) lives in another function (near the
+  baseband-ticket handlers); its xref goes through a pointer table and I did not trace what triggers it. It could reject
+  a hactivated device in some later check.
+- On the stock boot the log showed internal_build:true AND should_hactivate:false, so should_hactivate is set by some
+  other condition (dev-fused / .hactivateoff / a gestalt), independent of internal_build. Forcing it true is untested on
+  this production-fused retail phone; the "(not supported)" guard may be exactly the production gate.
+- Even if it reaches the home screen, it is a LOCAL activation bypass, not real activation: server-checked services
+  (iMessage/FaceTime, push, possibly App Store) may still not work.
+
+**To try it:** add the should_hactivate edit to the mobileactivationd patch (optionally also revert is_internal_build to
+stock in case the guard wants internal), rebuild, one iOS 16 ramdisk write + reboot, see if Setup finishes to the home
+screen. Reversible via the existing restore step. Not applied.
+
