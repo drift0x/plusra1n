@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:52 AM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:49 AM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -196,7 +196,7 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **ACM-V0 works on the phone (2026-12-12 10:34-10:37 AM ET, 78 section 27):** S2 + modem boot, battery 100 %;
   ACMPing 0 through LocalAuthentication, ~23 system commands answered, no cmd 36 error. Left: cmd 25 -7/-1 for some
   variables, cmd 51 -3. **Phone last known: on this S2 boot at Setup, not charging.**
-- **Activation after ACM-V0 (10:39-10:50 AM ET, 78 section 28):** two attempts, same generic screen; the real error
+- **Activation after ACM-V0 (10:39-10:49 AM ET, 78 section 28):** two attempts, same generic screen; the real error
   (mobileactivationd's own log) is `Failed to retrieve IMEI` before any request to Apple; no ACM error any more.
   CommCenter logs `IMEI(ready=0)` although the modem booted; not a timing issue. **Remaining blocker: the IMEI.**
 - **Next (Mac only):** where CommCenter marks the IMEI ready (iOS 17 iPad CommCenter, iPhone modem, No SIM) and what

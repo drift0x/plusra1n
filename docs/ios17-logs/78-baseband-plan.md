@@ -890,7 +890,7 @@ measurable on the ramdisks (placeholder values); read it over port 2223 right af
 - **Next (owner):** try activation in Setup on this boot. Lockdown asks for pairing on the phone ("Trust"), so the
   activation state was not read over USB.
 
-## 28. Activation after ACM-V0: stops at "Failed to retrieve IMEI" (2026-12-12 10:39-10:50 AM ET)
+## 28. Activation after ACM-V0: stops at "Failed to retrieve IMEI" (2026-12-12 10:39-10:49 AM ET)
 
 - Owner tried activation twice on the section 27 boot (07:39:46 and 07:49:06 PST = 10:39 and 10:49 AM ET); both times
   the same generic screen as every earlier attempt ("Unable to Activate … without an internet connection"; photos in
