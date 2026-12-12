@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~10:20 AM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~9:50 AM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -178,7 +178,7 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   loaded late on a RAM xART exactly as on iOS 17, the SEP's credential manager answers (init 0, ping 0, unknown cmd 240
   -3 as it should). **The cause of the iOS 17 -3 is on iOS 17's kernel side**, not the late load or the RAM xART.
   Phone last known: on that stock ramdisk, SEP running (force reset whenever convenient).
-- **E1 + probe prepared (2026-12-12 ~9:20-10:20 AM ET, 78 section 24):** no send-path or addressing difference found
+- **E1 + probe prepared (2026-12-12 ~9:20-9:50 AM ET, 78 section 24):** no send-path or addressing difference found
   statically. `sep-ram` (E1) now runs the raw probe when its bundle trusts it. **The `n66ap-21H461` kernel record is now
   the E1 kernel (`70dde81a7d25…`); rebuild the S2 kernel before any `boot ios17`.** The kernel-swap bundle build waits
   for the owner's admin dialog (NOSEP-1 off in the working copy for that build only, then back on).

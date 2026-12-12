@@ -783,7 +783,7 @@ full suite 1096, only the known STORAGE_TOUCH failure.
   format), since req=1 (init) works on iOS 17 and every req=4 fails before the SEP reads it. Phone: left on this
   ramdisk with the SEP running; force reset whenever convenient (nothing on it needs keeping).
 
-## 24. Narrowing to the iOS 17 kernel: E1 + probe (2026-12-12 ~9:20-10:20 AM ET, Mac only)
+## 24. Narrowing to the iOS 17 kernel: E1 + probe (2026-12-12 ~9:20-9:50 AM ET, Mac only)
 
 **Read-only comparisons after section 23 (all on the Mac):**
 - **The iOS 17 kernel is a T8010 (A10, iPad7b) build;** 15.8.8 and 16.7 are S8000. Its AppleSEPManager adds an SEP MPM
