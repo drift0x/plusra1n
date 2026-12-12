@@ -1366,3 +1366,22 @@ effaceable/device-key path under the ported kernel** — substantial kernel/SEP 
 remains the pragmatic route to the home screen; server-tied services stay unavailable because this signing is what backs
 them.
 
+## 46. Why iOS 16 activates and iOS 17 doesn't: Data Protection, not FairPlay-on-A9 (2026-12-12 ~4:47-4:55 PM ET)
+
+Checked the obvious counter-question: the iOS 16.1 port is ALSO a port (the 6s Plus officially maxes at iOS 15), yet
+it "completes activation and Setup Assistant normally" (INSTALL.md, RELEASING.md). So -42052 is not "FairPlay can't sign
+on an A9." The difference is the boot environment:
+
+- **iOS 16.1 port = a finished install:** Data Protection works and **the passcode persists across a full reboot**
+  (STATUS.md) — only possible with REAL effaceable storage and a REAL persistent keybag. Real Data volume. So FairPlay
+  has the genuine per-device key foundation and activation completes.
+- **iOS 17 port = a tethered research boot:** keybag in RAM (`plusra1n-keybag=1`), effaceable in fake-key mode
+  (`AppleSEPKeyStore: using fake key 0xffffffff`), root read-only, /var a RAM tmpfs, FairPlay kernel RNG unimplemented.
+
+So section 45 is refined: -42052 is FairPlay device-signing failing because the iOS 17 boot lacks the real Data-
+Protection / effaceable / device-key foundation that iOS 16 already has — NOT an intrinsic A9/FairPlay impossibility.
+
+**Implication (hopeful, actionable): real iOS 17 activation is likely reachable by finishing the iOS 17 Data-Protection
+bring-up** — a real persistent keybag and real effaceable storage, as the iOS 16 port has — rather than by cracking
+CoreFP. That is the real path; hactivation stays the stopgap until then.
+
