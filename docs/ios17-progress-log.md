@@ -636,6 +636,11 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
 - **FairPlay -42052 (78 section 39, read-only):** the activation signature is FairPlay's; fairplaydeviceidentityd is
   built around BAA (Basic Attestation Authority) certs fetched from Apple. Correction: my "no network" check was on the
   wrong boot; the owner had joined Wi-Fi on the failing one. Cause open; next: the unified log from a failing attempt.
+- **-42052 lead (78 section 40):** log of a failing activation with Wi-Fi up. The FairPlay DRM session with Apple and the
+  SEP signing both succeed; the failure is local at "compute activation signature". mobileactivationd logs
+  `internal_build: true` (production system, but cs_enforcement_disable/AMFI-off make os_variant report internal) and has
+  `UseQACertificates`. Likely internal -> QA certs the device lacks -> -42052. Candidate fix (RAM only, to design): force
+  os_variant to production before activation, then retry.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
