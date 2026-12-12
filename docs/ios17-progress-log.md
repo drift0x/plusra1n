@@ -511,7 +511,7 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   accepted. So the SEP's session is incomplete, not the requests. Lead: EDU-mode detection right after the init fails
   on every boot (`_COMM_PAGE_MULTIUSER_CONFIG not available yet`). Details: 78 section 17.
 
-## 2026-12-11 — 78: every kernel ACM layer matches iOS 16.7; raw probe built (Mac only, ~6:45-7:25 PM ET)
+## 2026-12-11 — 78: every kernel ACM layer matches iOS 16.7; raw probe built (Mac only, ~6:45-7:00 PM ET)
 - EDU lead ruled out (iOS 16.7 never sends that variable). The command header, mailbox message, shared-buffer
   registration (AppleSEPManager) and the init match 20H392 byte for byte in meaning; the sepOS is encrypted. So the
   refusal is SEP-side state. New `acmprobe raw` (direct user client: ping byte sweeps + one unknown command), pinned

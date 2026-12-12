@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7:25 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-11 ~7:00 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -151,7 +151,7 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **Second probe boot (owner DFU 6:37 PM, boot 6:38 PM ET; 78 section 17):** sep-check STOP-RULE ALARMS none. The
   probe reaches the SEP: ping (cmd 29), 46 variable reads and context create all -3; only the init is accepted. The init
   bytes match iOS 16.7 (`SCRD 0a 28`). **Phone last known: on this 6:38 PM boot; 62 % and not charging at 6:35 PM.**
-- **Kernel comparison finished, raw probe built (~6:45-7:25 PM ET; 78 section 18):** EDU lead ruled out; command
+- **Kernel comparison finished, raw probe built (~6:45-7:00 PM ET; 78 section 18):** EDU lead ruled out; command
   header, mailbox post and AppleSEPManager buffer registration match 20H392; the sepOS is encrypted. `acmprobe raw`
   (ping byte-5/6 sweeps + one unknown command 240, direct user client selector 0), cdhash `58854bb3…`, pinned, bundle
   rebuilt (kernel `a474a3a3440c…`, trust cache 2602).

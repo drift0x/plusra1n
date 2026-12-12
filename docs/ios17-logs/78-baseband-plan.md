@@ -625,7 +625,7 @@ trust cache 2602 with the new cdhash, the old one gone). Not run yet.
   kernel does after EDU detection in 20H392 and 21H461, whether it sends the SEP anything the session needs, and what
   sets the multiuser commpage value in a normal boot. Reading the value on the phone is a separate step (owner OK).
 
-## 18. Every kernel layer matches iOS 16.7; raw ACM probe built (2026-12-11 ~6:45-7:25 PM ET, Mac only, standing owner OK)
+## 18. Every kernel layer matches iOS 16.7; raw ACM probe built (2026-12-11 ~6:45-7:00 PM ET, Mac only, standing owner OK)
 
 The owner asked (~6:45 PM) to continue without asking at each step, stopping only for a DFU or a Mac prompt.
 
