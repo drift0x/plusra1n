@@ -1127,3 +1127,17 @@ It took visibly longer than before (a good sign), then failed. Persistent across
 device's provisioning/sync (normally factory or first-activation), which a reprovisioned modem+device may lack; (b) the
 signing key path wants the real Data volume or effaceable/xART state we don't expose on the RAM-var boot; (c) a FairPlay
 cert-chain input is missing. Decision point for the owner: how far to chase FairPlay vs accept the current state.
+
+## 37. IMEI fix made permanent (2026-12-12 2:53-3:01 PM ET, one owner-approved disk1s8 write)
+
+- 2:53 PM ET DFU, iOS 16.7.16 SSH ramdisk, `install17 check` (install 88fc0bcd verified read-only).
+- **`install17 patches`** (typed `INSTALL IOS17 BOOT PROGRAMS`, owner-approved): payload, launchd.plusra1n,
+  launchd.plist(.sig).plusra1n onto disk1s8 only; Data, xART, Preboot, Baseband Data untouched. Installed
+  /usr/local/bin/plusra1n-earlyboot = local build `2d53cef6…` (with com.apple.private.bindfs-allow; cdhash `23ea07f5…`
+  in the rebuilt trust cache). `install17 check` after: verified.
+- `build ios17 --replace`: boot-args include `plusra1n-varsize=768 … plusra1n-modem=1`.
+- **Boot 2:58 PM ET, nothing run by hand:** `/dev/disk1s5 on /private/var/hardware (read-only)` and the factory-data
+  bindfs (read-only) are mounted by earlyboot; RAM /var 768 MB (188 used); CommCenter pid 113 (the first one, no
+  restart): **IMEI, MEID, IMEI SVN present.** bbfs-save `60f259ec…` (IMEI present). Battery 83 %.
+- `ios17-test modem-identity` now checks first and, with the IMEI present, only saves the modem file system (no restart).
+

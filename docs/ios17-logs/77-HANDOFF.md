@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~2:50 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~3:02 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -235,8 +235,9 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   xART/effaceable, or a cert input). Then a decision with the owner: chase FairPlay or accept the SIM-less state.
 - **App (2:40-2:50 PM ET):** Get modem identity button (`ios17-test modem-identity`), run by the Full system card; Check
   phone shows the newest activation error. Experimental app release 0.1.6-exp.2 in drift0x/plusra1n-experimental.
-- **Permanent IMEI fix (when wanted):** install17 patches (earlyboot binds factory data on the modem stage; varsize 768)
-  = a disk1s8 write, needs the owner's typed OK.
+- **IMEI fix PERMANENT (2:53-3:01 PM ET, 78 section 37):** owner-approved `install17 patches` (disk1s8 only). Every
+  S2 boot now mounts the Hardware volume read-only and binds the factory data in earlyboot: IMEI/MEID present from the
+  first CommCenter, no button. RAM /var 768 MB. `modem-identity` skips the restart when the IMEI is already there.
 - **Older next step (superseded by section 35):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
   no restore; never mount disk1s4 rw; never serve the defaulted 0649 image. Never a full `ioreg -l` on a ramdisk.

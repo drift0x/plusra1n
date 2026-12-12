@@ -550,7 +550,18 @@ def modem_identity(project: Project, port=DIAG_PORT, ask=input, wait=120) -> dic
     """78-baseband-plan.md sections 35-36, the recipe that gave the modem its IMEI back (2026-12-12): give iOS its
     factory data (fdr-bind: read-only bind, as iOS's mount phase does), restart CommCenter (asks) so the modem is set up
     with it, wait for the IMEI, then save the modem's file system to the Mac (bbfs-save). RAM only on the phone;
-    nothing is written to its storage. Needed on every boot until install17 patches puts the bind into earlyboot."""
+    nothing is written to its storage. Since install17 patches put the bind into earlyboot (2026-12-12, 3:00 PM ET) the
+    IMEI is normally there from the start: then nothing is restarted and only the file system is saved."""
+    with _phone(project, port):
+        phone = Phone(project, port)
+        _wait_ios17(phone)
+        early = _identity_now(phone)
+    if early and early['imei_present']:
+        say('Modem identity already present (factory data bound at boot); no restart needed.', 'success')
+        saved = bbfs_save(project, port=port)
+        say('Ready for activation on the phone (Setup). Keep tapping the screen: on this port a slept screen does not '
+            'wake.', 'success')
+        return {'imei_present': True, 'identity': early, 'saved': saved['sha256'], 'restarted': False}
     fdr_bind(project, port=port)
     commcenter_restart(project, port=port, ask=ask)
     identity = None
@@ -571,4 +582,4 @@ def modem_identity(project: Project, port=DIAG_PORT, ask=input, wait=120) -> dic
     saved = bbfs_save(project, port=port)
     say('Ready for activation on the phone (Setup). Keep tapping the screen: on this port a slept screen does not wake.',
         'success')
-    return {'imei_present': True, 'identity': identity, 'saved': saved['sha256']}
+    return {'imei_present': True, 'identity': identity, 'saved': saved['sha256'], 'restarted': True}

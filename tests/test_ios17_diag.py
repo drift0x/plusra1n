@@ -284,11 +284,19 @@ Sat Dec 12 11:32:24 2026 [167] <debug> (0x1) MA: -[MobileActivationDaemon create
 
     def test_modem_identity_follows_the_recipe_in_order(self):
         source = inspect.getsource(d.modem_identity)
-        order = [source.index(step) for step in ('fdr_bind(project', 'commcenter_restart(project', '_identity_now(phone)',
-                                                 'bbfs_save(project')]
-        self.assertEqual(order, sorted(order))
-        self.assertLess(source.index("identity['imei_present']):"), source.index('bbfs_save(project'))
+        restart = source.index('fdr_bind(project')
+        steps = [source.index(step, restart) for step in ('fdr_bind(project', 'commcenter_restart(project',
+                                                          '_identity_now(phone)', 'bbfs_save(project')]
+        self.assertEqual(steps, sorted(steps))
+        self.assertLess(source.index("identity['imei_present']):", restart), source.rindex('bbfs_save(project'))
         self.assertNotIn('phone.push', source)
+
+    def test_modem_identity_skips_the_restart_when_the_imei_is_already_there(self):
+        source = inspect.getsource(d.modem_identity)
+        early = source.index("if early and early['imei_present']:")
+        self.assertLess(early, source.index('fdr_bind(project'))
+        self.assertLess(early, source.index('commcenter_restart(project'))
+        self.assertIn("'restarted': False", source)
 
 if __name__ == '__main__':
     unittest.main()

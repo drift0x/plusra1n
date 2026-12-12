@@ -29,7 +29,7 @@ struct PhoneToolsCard: View {
     ]
 
     private let runningChanges: [Tool] = [
-        Tool(title: "Get modem identity", detail: "The fix that brings the IMEI back: gives iOS its factory data (read-only), restarts CommCenter (asks first), waits for the IMEI and saves the modem's file system to the Mac. Run it once per boot before activation.",
+        Tool(title: "Get modem identity", detail: "Checks the IMEI and saves the modem's file system to the Mac. If the IMEI is missing (boot programs not updated yet), it gives iOS its factory data (read-only), restarts CommCenter (asks first) and waits for it.",
              arguments: ["ios17-test", "modem-identity"]),
         Tool(title: "Mount factory data (read-only)", detail: "The phone's own Hardware volume at /private/var/hardware, as stock iOS mounts it. Read-only.",
              arguments: ["ios17-test", "hardware-ro"]),

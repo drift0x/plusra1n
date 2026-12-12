@@ -617,6 +617,8 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   by the Full system card after its checks; Check phone shows the newest activation error. Experimental release (owner
   request): https://github.com/drift0x/plusra1n-experimental/releases/tag/v0.1.6-exp.2 (pre-release; clean export of
   be11c8e; DMG sha256 29eede9c...; bundle scanned for personal data: none).
+- **IMEI fix permanent (2:53-3:01 PM ET, 78 section 37):** owner-approved `install17 patches` (disk1s8 only); the next
+  boot had the factory data bound by earlyboot and IMEI/MEID present from the first CommCenter; RAM /var 768 MB.
 
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
