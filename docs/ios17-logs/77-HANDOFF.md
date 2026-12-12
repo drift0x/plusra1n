@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~1:20 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~1:35 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -218,7 +218,7 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
 - **Fair factory-data test (12:36-12:40 PM ET, 78 section 34):** /var freed to 78 %, CommCenter restarted with the
   factory data mounted: still no IMEI, and libamsupport still fails to read the local factory data (code=4) although the
   files exist. Phone last known: on the 10:34 AM S2 boot, Hardware volume mounted read-only.
-- **App + engine (2026-12-12 ~12:50-1:20 PM ET):** everything run by hand today is an engine command and an app button
+- **App + engine (2026-12-12 ~12:50-1:35 PM ET):** everything run by hand today is an engine command and an app button
   (progress log). Experimental app release 0.1.6-exp.1 in drift0x/plusra1n-experimental (owner request).
 - **Next (Mac only):** why AMFDRDataLocalCopy cannot read the phone's own bbcl/bbpv (path, name, seal verification), and
   whether BBUpdater re-provisions a defaulted modem from them. S2 boots need a larger /var. Safety: no untethered start;
