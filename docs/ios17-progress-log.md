@@ -583,6 +583,10 @@ Details: `docs/ios17-logs/77-s1-boot.md`.
   explanation. New: the Hardware volume (disk1s5) with the baseband factory data is not mounted on our boots, so
   CommCenter's bbcl/bbpv/bbpc lookups fail. Next: read-only mount + one CommCenter restart (owner OK). 78 section 32.
 
+## 2026-12-12 — 78: factory data mounted; the phone's RAM /var is full (12:28-12:35 PM ET)
+- Hardware volume mounted read-only (bbcl, bbpv present); CommCenter restarted; still no IMEI. /private/var (512 MiB tmpfs)
+  has been 100 % full since ~07:42 PST, which invalidates the same-boot tests. 78 section 33.
+
 ## 2026-12-11 — session close (about 10:15 AM ET)
 - Phone: last command was the read-only `ios17-test system` on S1 boot 3 (8:56 AM ET); nothing sent to it since. It
   was left on S1 boot 3 (not charging there); a force reset clears it.

@@ -1023,3 +1023,22 @@ Owner-requested workflow (7 agents, read-only; neither verifier refuted the mech
 - **Safety:** never mount disk1s4 writable; no normal (untethered) start of the phone until understood (after a dead
   battery or force reset, go straight to DFU/Recovery); no Apple restore/update without the owner's decision; never
   serve or promote the defaulted 0649 image; the f91c original stays pinned and is the only identity-bearing copy.
+
+## 33. Factory data mounted; and the phone's RAM /var is full (2026-12-12 12:28-12:35 PM ET, owner OK)
+
+- **Hardware volume (owner OK):** `mount_apfs -o ro,nodev,nosuid /dev/disk1s5 /private/var/hardware` on the running S2 boot
+  (09:30 PST); mount confirmed read-only. FactoryData present (Dec 2): `com.apple.factorydata/` holds `bbcl-…` (baseband
+  calibration, ~188 KB), `bbpv-…` (baseband provisioning, ~2.9 KB) and other records; **no `bbpc`**. (File names carry the
+  phone's serial and chip ids; not recorded here.)
+- CommCenter restarted (kill -9 2198 -> 3868), modem power-cycled (`radio alive` at uptime 6951 s). Owner retry 09:34:55
+  PST: `Failed to copy ingest data` again. CommCenter's prefs still show no IMEI.
+- **But `/private/var` (tmpfs, 512 MiB) is 100 % full** (0 bytes free; checked read-only). It filled between ~07:38 and
+  ~07:42 PST (the unified log stopped persisting at ~07:42, CommCenter's nobackup prefs last written 07:38), i.e. **after**
+  the first DMS reply (07:36:49, already without IMEI). Visible use ~310 MB: `db/uuidtext` 124 MB, `mobile/Library/LASD`
+  86 MB, `db/analyticsd` 31 MB, `containers` 15 MB; ~200 MB more is not visible to du (likely deleted-but-open files).
+  No swap file. On Dec 11 the same 512 MiB lasted (logs persisted for hours): with ACM refusing everything far fewer
+  services ran; with ACM-V0 more daemons write (location, analytics).
+- **Consequence:** the full /var does not explain the missing IMEI at the first reply, but it invalidates the later
+  same-boot tests (CommCenter restart, factory data): CommCenter/ABM/AMFDR could not write anything after ~07:42.
+  The factory-data test has to be repeated with free space in /var.
+- **Infrastructure fix needed:** a larger /private/var tmpfs (or trimming what fills it) for every S2 boot from now on.

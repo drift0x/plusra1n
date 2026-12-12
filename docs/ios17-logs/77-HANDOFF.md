@@ -1,6 +1,6 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~12:28 PM
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~12:35 PM
 > ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
 > SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
 > still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
@@ -211,8 +211,12 @@ normal iOS behavior on top of it. Nothing here bypasses anyone's security.
   any sync); iOS has no version check; leading explanation = modem-side state rejecting the replayed image (unproven).
   **New lead:** CommCenter cannot read the baseband factory data (bbcl/bbpv/bbpc) because the Hardware volume (disk1s5,
   /private/var/hardware) is not mounted on our boots. **Safety:** no untethered start of the phone; no restore.
-- **Next (owner OK):** read-only mount of disk1s5 at /private/var/hardware on the running boot, list FactoryData names
-  only; if the baseband records exist, restart CommCenter once and check for the IMEI. Never a full `ioreg -l` on a ramdisk.
+- **Factory data + full /var (12:28-12:35 PM ET, 78 section 33):** disk1s5 mounted read-only at /private/var/hardware
+  (bbcl and bbpv present, no bbpc); CommCenter restarted; still no IMEI. **But the phone's RAM /private/var (512 MiB) is
+  100 % full since ~07:42 PST**, so the same-boot restart and factory-data tests are not valid. Phone last known: on the
+  10:34 AM S2 boot, Hardware volume mounted read-only, /var full.
+- **Next:** free space in /var (RAM only) and repeat the factory-data test, or a fresh boot with a larger /var (DFU);
+  the S2 boots need a larger /var tmpfs from now on. Safety: no untethered start; no restore; never mount disk1s4 rw.
 - **NVMe xid baseline is now 3489** (`9e029f2`); the 3461 in the next bullet is historical.
 - **Before each E (repeat each install):** sep-check's NVMe xid baseline (`NVME_XID_BASELINE` in `ios17_tests.py`, 3461) predates today's
   install, so it alarms on the xid every approved install advances. Read the post-install xid on the ramdisk (or from
