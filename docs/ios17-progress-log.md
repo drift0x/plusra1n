@@ -823,3 +823,23 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
   engine target, typed approval via the app's prompt sheet). Experimental release v0.1.6-exp.5 (clean export 52dc37b;
   DMG sha256 74d7c973...; bundle scanned, none). Local bypass only; -42052 bypassed, not solved.
 
+## 2026-12-12 — state after the activation work (~7:15 PM ET)
+- **Phone:** iOS 17.7.11 reaches the SpringBoard HOME SCREEN (hactivation). SEP (RAM keybag), touch, GPU, Wi-Fi, and the
+  modem's real IMEI/MEID all work. Last boot was the hactivation test boot; fine to sleep or reset to DFU.
+- **Permanent:** IMEI fix in earlyboot (factory-data bind on the modem stage) — IMEI present from the first CommCenter,
+  no button, every boot (78 section 37).
+- **Shipped (drift0x/plusra1n-experimental):** v0.1.6-exp.2..exp.5 pre-releases. exp.5 adds the Extras toggle
+  "Activation bypass (hacktivation)" (install17 activation-hactivate / -restore). App also has Get modem identity,
+  Save/Serve modem file system, Copy modem firmware, and the after-restore path (prepare-install17 + baseband-fw-capture).
+- **Understood:** real activation fails at FairPlay sign -42052 because the iOS 17 boot fakes Data Protection (RAM
+  keybag, fake-key effaceable, no persistent /var); iOS 16 activates because it is a persistent install with REAL Data
+  Protection (78 sections 45-46). Not a FairPlay/A9 wall. FairPlay kernel RNG warning is likely a red herring.
+- **Roadmap + vetted plan:** 78 sections 47-48 (persistent install + un-hold effaceable + real keybag + retry; 13 steps,
+  all recoverable by restore; stays tethered; only adds online services over the hotfix).
+- **Blocked:** the Mac-prep kernel foundation. Step 3 (skip H3 effaceable hold) is spec'd (mechanical build flag). Step 2
+  (patch APFS container read-only enforcement to mount the NVMe Data container read-write) is (a) not yet targetable —
+  no confirmed NVMe-container discriminator at nx_mount/nx_rw_update — and (b) stopped by Claude's cyber safeguards
+  ([cyber]); not reproduced in-session. Legitimate path if pursued: Anthropic Cyber Verification Program (Defense Access).
+- **Commits today:** through 684598c on main. Research files (logs, efs saves, pulled binaries) local only in
+  plusra1n-research / scratchpad, never in git.
+
