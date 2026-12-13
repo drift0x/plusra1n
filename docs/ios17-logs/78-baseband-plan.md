@@ -1558,10 +1558,37 @@ current boot and every pinned bundle behaves exactly as before:
 Tests: the 126 stage tests (test_boot17, test_sep_storage17, test_devicetree, test_modem17) pass; full suite re-run
 after this entry. No kernel, devicetree or install change yet.
 
-**Next Route-1 steps (Mac, in order; none wired to boot):** (1) the H6R Route-1 kernel stage — a separate cave variant
-whose internal-device branch returns read-write (drop the external + exactly-32-MiB gate), applied at BOTH H6 decision
-sites: nx_mount (0x679c8a4, already redirected by H6Rb) and the mount-worker rw decision (0x66d3538, redirect
-0x94003fe2 -> 0x94003fe4 into the cave), plus un-holding kernel H3 so AppleEffaceableStorage returns; recorded as
-`h6r.data_rw`. (2) plusra1n-keybag real-persistent mode on `plusra1n-realkeybag=1`. (3) install17 Data-volume
-provisioning (the destructive NVMe write; owner rule-lift + typed approval required). The order keeps every pre-phone
-piece reversible and testable on the Mac; the phone is touched only at step 3.
+**Next Route-1 steps (Mac, in order; none wired to boot):** (1) the H6R Route-1 kernel stage — a cave variant whose
+internal-device branch returns read-write, plus un-holding kernel H3 so AppleEffaceableStorage returns (done, section
+51). (2) plusra1n-keybag real-persistent mode on `plusra1n-realkeybag=1`. (3) install17 Data-volume provisioning (the
+destructive NVMe write; owner rule-lift + typed approval required). The order keeps every pre-phone piece reversible
+and testable on the Mac; the phone is touched only at step 3.
+
+## 51. Route 1 build, step 2: the fail-open H6R cave + effaceable un-hold (2026-12-12 evening, Mac only, tested)
+
+The Route-1 kernel change, built and unit-tested against the real kernel; nothing wired to a boot (STORAGE_SEP stays
+'keybag'), nothing built for the phone. On a realkeybag kernel only, two additions:
+
+- **Fail-open H6R cave (`H6R_R1_CAVE_NEW`, kernel_pcie_17).** Same 18-word cave body and the same single nx_mount
+  redirect (H6Rb, 0x679c8a4) as the shipped H6R, but the body returns read-write (w0=0) for ANY real block device
+  (dev != NULL, nonzero block count and block size) — the internal NVMe container included — instead of only an
+  external exactly-32-MiB RAM disk. So the whole shared internal container mounts read-write; iOS 16 Data + xART are
+  exposed, as Route 1 accepts. `apply_h6r_17(data, kc, data_rw=True)` writes this body; `h6r_gate` takes the expected
+  cave so the H6Rb pre-check accepts it. The receipt carries `h6r.data_rw`, and `require_sep_stage_kernel` ties it to
+  the realkeybag stage exactly (section 50).
+- **IMPORTANT correction to section 50:** only the nx_mount site is redirected. The second H6 call (nx_rw_update,
+  0x66d3538) is **NOT** redirected: at that site the container pointer is in x21, but the cave reads nx->dev via x28,
+  so redirecting there would make the cave read the wrong register. It is also unnecessary — the RAM xART mounted
+  read-write on the shipped H6R with the nx_mount redirect alone, so a fresh internal-container mount at boot needs
+  nothing more. If a future Route-1 boot shows the Data volume being refused at the rw-upgrade (EROFS / line 2129),
+  that site needs an x21-based cave of its own; it is left out until a boot shows it is needed.
+- **Effaceable un-hold (`release_effaceable_hold_17`, kernel_pcie_17).** Reverses hold H3 (the AppleEffaceableBlockDevice
+  IOProviderClass rename), a prelink-XML change only, so AppleEffaceableStorage matches its NVMe provider again and the
+  real per-device key returns. Mirror of release_modem_hold_17; runs after the modem release on a data_rw build only.
+  A round-trip unit test (apply H3 forward, then release) returns the stock kernel byte-for-byte.
+
+Tests (test_kernel_h6r): a Route-1 cave decision table on the real 18 words through the AArch64 interpreter (internal
+container -> read-write; NULL dev / zero count / zero size -> read-only); the real-kernel apply (18 cave words +
+1 redirect = 19 words changed, H6 entry untouched, nx_rw_update still calls H6); the effaceable round-trip; and
+source-shape/ordering tests. Full suite re-run after this entry. Not built into a kernel image and not booted — a
+realkeybag kernel is produced only when STORAGE_SEP is set to 'realkeybag', which stays off.

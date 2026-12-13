@@ -471,3 +471,18 @@ storage kernel with `build ios17` if one is needed.
   drive). **Next, each needing the owner's OK:** read-only phone checks (stock-container free space; the real
   namespace/GPT table from the iOS 16 ramdisk), then the owner's decision whether to lift the partition-table /
   shared-xART rules for route 2, or accept the always-exposed route 1, or stay on hactivation. Nothing applied.
+- **Route 1 CHOSEN and the Mac build started (2026-12-12 evening; 78 sections 50-51).** The owner chose Route 1 (make
+  the whole shared internal NVMe container mount read-write — iOS 16 Data + xART exposed on such boots — for real
+  activation) over route 2 and over staying on hactivation. Two Mac-only, tested, reversible steps are built, NONE
+  wired to a boot (STORAGE_SEP stays 'keybag'):
+  - **Step 1 (section 50):** the `realkeybag` SEP stage + guard plumbing (fixes the literal-'keybag' checks). Additive;
+    None/'sep'/'keybag' behave identically. realkeybag drops NOEFF-1 (effaceable returns) and needs the Route-1 kernel.
+  - **Step 2 (section 51):** the fail-open H6R cave (`H6R_R1_CAVE_NEW`: internal container read-write, same single
+    nx_mount redirect) + the effaceable un-hold (`release_effaceable_hold_17`, reverses H3). nx_rw_update (0x66d3538) is
+    deliberately NOT redirected (its nx is x21, not x28; unneeded unless a boot shows an rw-upgrade refusal). Built on
+    STORAGE_SEP=='realkeybag' via `data_rw`; unit-tested against k17.raw. Commit on main.
+  **Remaining before any phone boot:** step 2b — plusra1n-keybag real-persistent mode on `plusra1n-realkeybag=1`
+  (create a real BAG1 on a persistent Data volume, not the RAM bag); then step 3 — install17 Data-volume provisioning,
+  which is the FIRST destructive NVMe write and needs the owner to lift the partition-table / shared-xART rules and give
+  typed approval. A realkeybag kernel/bundle is produced only when STORAGE_SEP is set to 'realkeybag', which stays off
+  until the owner says so. Do NOT run `build ios17 --replace` with STORAGE_SEP='realkeybag' without that decision.

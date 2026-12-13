@@ -178,7 +178,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
                        rehost: bool = True, rehost_donor: Path | None = None, userland: str = '16', pmu: bool = False, sn2400: bool = False, charging: bool = False,
                        pcie: str | None = None, gpu: bool = False, gpu_shims: bool = False, display: str | None = None,
                        sep_unlock: bool = True, acm_nowait: bool = True, touch: str | None = None,
-                       h6r: bool = False, modem: bool = False) -> dict:
+                       h6r: bool = False, modem: bool = False, data_rw: bool = False) -> dict:
     from .kc import KC
     from .kernel_ctrr import apply_ctrr_disable
     from .kernel_image import bpatch
@@ -198,6 +198,9 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
     # e3 storage kernel (it only runs on the SEP + keybag storage boot); the devicetree hold P1-hold-baseband follows the
     # receipt's 'modem'.
     require(not modem or (pcie == 'e3' and h6r), '--modem is an e3 storage-kernel option with H6R: add --pcie e3 --h6r.')
+    # 78 section 50 (Route 1, EXPERIMENTAL): the fail-open H6R cave (internal NVMe container mounts read-write) plus the
+    # effaceable un-hold (H3 reversed). Needs H6R (it replaces its cave body) on the e3 storage kernel.
+    require(not data_rw or (pcie == 'e3' and h6r), '--data-rw is the Route-1 H6R option: add --pcie e3 --h6r.')
     require(gpu or not gpu_shims, '--gpu-shims patches the re-hosted GPU stack: add --gpu.')
     require(display is None or (gpu and gpu_shims), '--display is profiled on the GPU kernel with shims: add --gpu --gpu-shims.')
     if touch is not None:     # 56-touch-plan.md: pinned on the last clean display boot (d5d), e3 storage kernel only
@@ -363,10 +366,14 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             from .kernel_pcie_17 import apply_h6r_17
             h6r_path = work / 'h6r-input.raw'
             h6r_path.write_bytes(patched)
-            patched, h6r_record = apply_h6r_17(patched, KC(h6r_path))
+            patched, h6r_record = apply_h6r_17(patched, KC(h6r_path), data_rw=data_rw)
             h6r_path.unlink(missing_ok=True)
-            say(f"e3 H6R: {len(h6r_record['sites'])} sites, {h6r_record['pins']} pins; only an exactly-32 MiB external "
-                'APFS container may mount read-write, every NVMe container stays read-only (H6).', 'info')
+            if data_rw:
+                say(f"e3 H6R Route-1: {len(h6r_record['sites'])} sites, {h6r_record['pins']} pins; the INTERNAL NVMe "
+                    'container may mount read-write (iOS 16 Data + xART exposed), every other device as under H6.', 'warning')
+            else:
+                say(f"e3 H6R: {len(h6r_record['sites'])} sites, {h6r_record['pins']} pins; only an exactly-32 MiB external "
+                    'APFS container may mount read-write, every NVMe container stays read-only (H6).', 'info')
         modem_record = None
         if modem:   # after H6R: the last stage, so no earlier input-sha gate sees it
             from .kernel_pcie_17 import release_modem_hold_17
@@ -376,6 +383,18 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
             modem_path.unlink(missing_ok=True)
             say(f"Modem: hold H2 released last ({modem_record['bundle'].rsplit('.', 1)[-1]} {modem_record['key']} "
                 f"{modem_record['value']}); the devicetree drops P1-hold-baseband with it.", 'info')
+        # 78 section 50 (Route 1, EXPERIMENTAL): un-hold the effaceable driver (H3 reversed) so the real per-device key
+        # returns. A prelink-XML personality change only (no code bytes), so it may run after the code stages above;
+        # only on a Route-1 (data_rw) kernel. On every other build H3 stays held and effaceable stays absent.
+        effaceable_record = None
+        if data_rw:
+            from .kernel_pcie_17 import release_effaceable_hold_17
+            eff_path = work / 'effaceable-input.raw'
+            eff_path.write_bytes(patched)
+            patched, effaceable_record = release_effaceable_hold_17(patched, KC(eff_path))
+            eff_path.unlink(missing_ok=True)
+            say(f"Route-1 effaceable: hold H3 released ({effaceable_record['bundle'].rsplit('.', 1)[-1]} "
+                f"{effaceable_record['key']} {effaceable_record['value']}); AppleEffaceableStorage returns.", 'warning')
         # 78 section 13 (2026-12-11): with ACM-NOWAIT the one-time SCRD init (performSCRDInitialization) runs before
         # plusra1n-sep boots the SEP, fails, and latches its done flag, so the SEP rejects every later ACM command
         # (acmErr -3, ACMContextCreate 0xe00002c9). ACM-SCRD-RETRY: a failed init leaves the flag clear and the next
@@ -423,7 +442,7 @@ def build_ios17_kernel(project: Project, *, fmt: str = 'lzss', fb_marker: bool =
         project.run([img4, '-i', out, '-o', decoded])
         require(decoded.read_bytes() == expected, 'The packaged kernel does not decode to the CTRR-patched kernel.')
         info = {'format': fmt, 'monitor': None, 'ctrr_sites': sites, 'a10_cpu_sites': cpu_sites,
-                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'acm_scrd': acm_scrd_record, 'acm_v0': acm_v0_record,'h6r': h6r_record, 'modem': modem_record, 'gpu': gpu_record, 'display': display_record,
+                'fb_marker': marker, 'trailer': trailer, 'a9_errata': errata, 'rehost': rehosted, 'pmu': pmu_record, 'sn2400': sn2400_record, 'pcie': pcie_record, 'rootful': rootful_record, 'lockstate': lockstate_record, 'acm_nowait': acm_nowait_record, 'acm_scrd': acm_scrd_record, 'acm_v0': acm_v0_record,'h6r': h6r_record, 'modem': modem_record, 'effaceable': effaceable_record, 'gpu': gpu_record, 'display': display_record,
                 'touch': touch_record, 'source_im4p_sha256': kernel_source(project)['kernelcache']['sha256']}
         if fmt == 'lzss':
             header = complzss_layout(payload_field(payload), len(tail), tail if trailer == 'monitor16' else None)

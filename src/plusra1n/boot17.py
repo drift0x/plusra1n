@@ -648,7 +648,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
             f"{', touch ' + STORAGE_TOUCH if STORAGE_TOUCH else ''})…", 'info')
         build_ios17_kernel(other, userland='17', pcie='e3', pmu=True, sn2400=True, charging=True,
                            gpu=True, gpu_shims=True, display=STORAGE_DISPLAY, touch=STORAGE_TOUCH,
-                           h6r=STORAGE_SEP is not None, modem=STORAGE_MODEM is not None)
+                           h6r=STORAGE_SEP is not None, modem=STORAGE_MODEM is not None,
+                           data_rw=STORAGE_SEP == 'realkeybag')
     kstage = other.stage('kernel')
     require(kstage.get('userland') == '17', 'The iOS 17 kernel must be built with --userland 17.')
     require((kstage.get('pcie') or {}).get('variant') == 'e3',

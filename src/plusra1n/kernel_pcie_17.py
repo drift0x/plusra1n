@@ -91,6 +91,26 @@ H6R_CAVE_NEW = (0xf9406788,  # ldr  x8,[x28,#0xc8]   nx->dev (x28 = nx at the nx
                 0xd65f03c0,  # ret
                 0x52800020,  # ro: mov w0,#1          everything else: read-only, exactly as H6
                 0xd65f03c0)  # ret
+# H6R Route-1 cave (78 section 50, Route 1, EXPERIMENTAL): the same cave body and site as H6Ra, but fail-OPEN — it
+# returns 0 (no read-only mark) for ANY real block device (dev != NULL, nonzero block count and block size), the
+# INTERNAL NVMe container included, not only the exactly-32 MiB external RAM disk. So on a Route-1 (realkeybag) boot the
+# whole shared internal container mounts read-write (iOS 16 Data + xART exposed); every other boot keeps the plain H6R
+# cave. Only the nx_mount site (H6Rb, 0x679c8a4, where x28 = nx) is redirected into the cave; nx_rw_update (0x66d3538,
+# where nx is x21, not x28) is NOT redirected — the cave reads nx->dev via x28 and would misread there, and the RAM
+# xART mounted read-write with the nx_mount redirect alone, so a fresh internal-container mount needs nothing more.
+# Assembled with the toolchain; same 18-word length as H6R_CAVE_NEW, so every H6R pin and the layout are unchanged.
+H6R_R1_CAVE_NEW = (0xf9406788,  # ldr  x8,[x28,#0xc8]   nx->dev
+                   0xb40001e8,  # cbz  x8,ro
+                   0xf9428909,  # ldr  x9,[x8,#0x510]   block count
+                   0xb40001a9,  # cbz  x9,ro
+                   0xb944f50a,  # ldr  w10,[x8,#0x4f4]  block size
+                   0x3400016a,  # cbz  w10,ro
+                   0x52800000,  # mov  w0,#0            any real device: read-write (internal included)
+                   0xd65f03c0,  # ret
+                   0xd503201f, 0xd503201f, 0xd503201f, 0xd503201f,   # nop padding (unreachable), to keep 18 words
+                   0xd503201f, 0xd503201f, 0xd503201f, 0xd503201f,
+                   0x52800020,  # ro: mov w0,#1         everything else: read-only, as H6
+                   0xd65f03c0)  # ret
 CODE_HOLDS['H6Ra'] = (0xfffffff0066e34c8, H6R_CAVE_OLD, H6R_CAVE_NEW,
                       'H6R cave in H6\'s dead predicate body: read-write only for an external device of exactly 32 MiB '
                       '(the helper\'s RAM disk); every other device read-only as under H6')
@@ -136,10 +156,11 @@ VARIANTS = {'e1': ('H1', 'H2'), 'e2': ('H2', 'H3', 'H4a', 'H4b', 'H4c', 'H4d', '
 H6R_HOLDS = ('H6Ra', 'H6Rb')
 
 
-def h6r_gate(data: bytes, kc, hid: str):
+def h6r_gate(data: bytes, kc, hid: str, cave_new: tuple = H6R_CAVE_NEW):
     """Refuse H6Ra/H6Rb unless the bytes being patched are already in the state the stage needs. H6Ra overwrites the
     predicate body, which is live code without H6 (0x66d3538 still calls it), so H6's words must be present in `data`
-    itself, not just in the variant list. H6Rb redirects the call into the cave, so the cave must be in place first."""
+    itself, not just in the variant list. H6Rb redirects the call into the cave, so the cave must be in place first.
+    cave_new is the cave body to expect at the H6Rb gate (H6R_R1_CAVE_NEW on a Route-1/data_rw build)."""
     def words(va, n):
         return struct.unpack_from(f'<{n}I', data, kc.offset(va))
     require(words(CODE_HOLDS['H6'][0], 2) == H6_NEW,
@@ -151,12 +172,16 @@ def h6r_gate(data: bytes, kc, hid: str):
         have = struct.unpack_from('<Q', data, kc.offset(va))[0]
         require(have == want, f'{hid}: H6R ops pin {va:#x} holds {have:#x}, expected {want:#x}; refusing.')
     if hid == 'H6Rb':
-        require(words(CODE_HOLDS['H6Ra'][0], len(H6R_CAVE_NEW)) == H6R_CAVE_NEW,
+        require(words(CODE_HOLDS['H6Ra'][0], len(cave_new)) == cave_new,
                 'H6Rb: the H6R cave is not in place at 0x66e34c8; refusing to redirect nx_mount into it.')
 
 
-def apply_code_hold(data: bytes, kc, hid: str) -> bytes:
+def apply_code_hold(data: bytes, kc, hid: str, new_override: tuple | None = None) -> bytes:
     va, old, new, _ = CODE_HOLDS[hid]
+    if new_override is not None:   # H6R Route-1: same site and old words, a different (fail-open) cave body.
+        require(len(new_override) == len(old),
+                f'{hid}: the override cave is {len(new_override)} words, the site holds {len(old)}.')
+        new = new_override
     bundle = CODE_HOLD_KEXT.get(hid, 'com.apple.iokit.IONVMeFamily')
     seg = next(s for s in kc.ksegments(bundle) if s['name'] == '__TEXT_EXEC')
     require(seg['addr'] <= va and va + 4 * len(old) <= seg['addr'] + seg['size'], f'{hid}: not in {bundle} code.')
@@ -266,13 +291,31 @@ def apply_pcie_17(project: Project, kernel: bytes, work: Path, variant: str = 'e
     return data, record
 
 
-def apply_h6r_17(data: bytes, kc) -> tuple[bytes, dict]:
+def apply_h6r_17(data: bytes, kc, data_rw: bool = False) -> tuple[bytes, dict]:
     """H6R on the finished e3 kernel bytes (`kc` built from the same bytes): gate, cave, then the nx_mount call. Every
-    old word, H6's own words and every pin are checked in `data` itself; any mismatch refuses."""
+    old word, H6's own words and every pin are checked in `data` itself; any mismatch refuses.
+
+    data_rw (78 section 50, Route 1): write the fail-OPEN cave body (H6R_R1_CAVE_NEW) instead of the RAM-only one, so
+    the internal NVMe container also mounts read-write. Only the H6Ra cave body changes; the H6Rb nx_mount redirect and
+    every gate and pin are identical."""
+    cave = H6R_R1_CAVE_NEW if data_rw else H6R_CAVE_NEW
+    def new_words(hid):
+        return cave if hid == 'H6Ra' else CODE_HOLDS[hid][2]
     for hid in H6R_HOLDS:
-        h6r_gate(data, kc, hid)
-        data = apply_code_hold(data, kc, hid)
+        h6r_gate(data, kc, hid, cave_new=cave)
+        data = apply_code_hold(data, kc, hid, new_override=cave if hid == 'H6Ra' else None)
     return data, {'sites': [{'id': hid, 'va': f'{CODE_HOLDS[hid][0]:#x}',
                              'old': [f'{w:08x}' for w in CODE_HOLDS[hid][1]],
-                             'new': [f'{w:08x}' for w in CODE_HOLDS[hid][2]]} for hid in H6R_HOLDS],
-                  'pins': len(H6R_PINS) + len(H6R_QWORD_PINS)}
+                             'new': [f'{w:08x}' for w in new_words(hid)]} for hid in H6R_HOLDS],
+                  'pins': len(H6R_PINS) + len(H6R_QWORD_PINS), 'data_rw': bool(data_rw)}
+
+
+def release_effaceable_hold_17(data: bytes, kc) -> tuple[bytes, dict]:
+    """78 section 50 (Route 1, EXPERIMENTAL): reverse hold H3, so AppleEffaceableBlockDevice matches its NVMe provider
+    again and AppleEffaceableStorage (the real per-device key) returns. Mirror of release_modem_hold_17: the one
+    IOProviderClass value of that one personality goes from the held name back to the original; hold_personality checks
+    nothing else in the prelink XML changes. Only on a realkeybag kernel; on every other boot H3 stays held."""
+    from .kernel_d2255_17 import hold_personality
+    bundle, personality, key, original, held = HOLDS['H3']
+    data = hold_personality(data, kc, bundle, personality, key, held, original)
+    return data, {'released': 'H3', 'bundle': bundle, 'personality': personality, 'key': key, 'value': original}
