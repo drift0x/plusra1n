@@ -1622,3 +1622,41 @@ com.apple.keystore.device for the real save; whether the e-apfs node must be pre
 Data volume gets mounted at /private/var before this task runs (fstab / mount task ordering). Tests
 (test_sep_storage17, 5 new): switch matches the stage; real_gates reachable only through the chooser; real_gates order;
 a present bag exits before the spawn; RAM gates untouched. Compiles and links for arm64 iOS 17.
+
+## 53. Route 1 build, step 3 (Mac side): the persistent iOS 17 Data volume (2026-12-12 night, Mac only, nothing on the phone)
+
+Owner OK to write the step-3 code Mac-only, tested and unwired. Nothing was run on the phone; STORAGE_SEP stays 'keybag'.
+
+- **Installer (`src/plusra1n/data17.py`, `install17 data-probe | data | data-remove`).** From the iOS 16 writer ramdisk,
+  through the same verify_target17 checks as every install17 step.
+  - `data-probe` is read-only: it records the phone's own `newfs_apfs` and `mount_apfs` usage text (each run with no
+    arguments). The content-protection option is chosen from that text, never guessed.
+  - `data` refuses until that probe is recorded for this disk1s8 install AND `DATA_NEWFS_OPTIONS` (None today) is set
+    and appears in the phone's usage text. It then requires: SEP not started; layout exactly slots 1-8 (so the new
+    volume lands in slot 9); >= 3 GB free. Typed token `CREATE DATA17`. Then it unmounts, runs one
+    `newfs_apfs -A <options> -o role=d -v Data17 /dev/disk0s1`, requires exactly slot 9, role 64, name Data17, writes
+    the marker `.plusra1n-data17` ("plusra1n-data17 <id>") at the volume root, and records `install17-data`.
+  - Nothing existing is deleted or rewritten. No Effaceable, NVRAM, GPT, xART or Preboot write.
+  - `data-remove` (typed `DELETE disk1s9`) deletes exactly the recorded volume (checked by container and volume UUID
+    and name): the undo.
+- **Boot-args (`boot17`).** The realkeybag stage alone carries `plusra1n-datavol=<slot>`, taken from the
+  `install17-data` record of the current disk1s8 install (`data_volume_slot`). Both `storage_boot_args` and
+  `require_sep_stage_args` refuse it on any other stage, and refuse any slot outside 9-32.
+- **plusra1n-earlyboot.** Only when the boot-args carry both `plusra1n-realkeybag=1` and `plusra1n-datavol=9..32`:
+  `mount_apfs -o nodev,nosuid /dev/disk1s<slot> /private/var`. The volume is kept only if it is apfs, really mounted
+  on /private/var, writable, and carries the marker. Anything else is unmounted and the boot falls back to the RAM
+  tmpfs exactly as today. It logs whether content protection is on (if off, plusra1n-keybag's real_gates refuses).
+  The skeleton copy never overwrites (O_EXCL), so on a persistent volume it only fills in what is missing.
+  Every other boot is unchanged.
+
+**Open, for the phone steps** (each needs its own DFU, battery check and approval):
+- (a) Run `data-probe` and choose `DATA_NEWFS_OPTIONS` from the phone's usage text.
+- (b) Whether APFS accepts a second Data-role volume in one container (iOS 16's disk1s2 has that role). If `newfs`
+  refuses, nothing is written; the fallback is a role-less volume.
+- (c) Whether a freshly made protected volume needs `aks_bootstrap_fs` before the keybag can protect it.
+  plusra1n-keybag never calls it today.
+- (d) Whether earlyboot's MobileGestalt HasSEP=false override, written once to a persistent /private/var, must be
+  skipped on SEP boots.
+- (e) Entitlements and the e-apfs devicetree node (section 52).
+
+Tests: tests/test_data17.py (14).

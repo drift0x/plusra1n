@@ -646,6 +646,10 @@ def run(project: Project, step: str, port=2222):
         elif step == 'baseband-fw-remove':
             from .basebandfw17 import remove_basebandfw17
             remove_basebandfw17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh))
+        elif step in ('data-probe', 'data', 'data-remove'):
+            from .data17 import install_data17, probe_data17, remove_data17
+            action = {'data-probe': probe_data17, 'data': install_data17, 'data-remove': remove_data17}[step]
+            action(project, ssh, verify=lambda: verify_target17(project, writer, ssh))
         elif step in ('modem-block', 'modem-unblock'):
             from .modem17 import block_modem17
             block_modem17(project, ssh, writer, verify=lambda: verify_target17(project, writer, ssh),

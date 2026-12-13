@@ -484,8 +484,12 @@ storage kernel with `build ios17` if one is needed.
   - **Step 2b (section 52):** plusra1n-keybag real-persistent mode — same one create call, new real_gates() (persistent
     cprotect apfs /var, Effaceable present, NOEFF absent) only on `plusra1n-realkeybag=1`; RAM gates byte-identical;
     a persisted bag is skipped so keybagd loads it. Built at the owner's request although untestable before step 3.
-  **Remaining before any phone boot:** step 3 — install17 Data-volume provisioning (and mounting it at /private/var
-  before the keybag task; open items in section 52),
+  - **Step 3 Mac side (section 53):** `install17 data-probe` (read-only) / `data` (typed CREATE DATA17, refuses until
+    DATA_NEWFS_OPTIONS is chosen from the probe) / `data-remove`; boot17 `plusra1n-datavol=<slot>` on realkeybag only;
+    plusra1n-earlyboot mounts it on /private/var after marker checks, else RAM fallback. Nothing run on the phone.
+  **Remaining:** the phone steps, in order, each with its own DFU + battery check + owner approval: data-probe
+  (read-only), choose DATA_NEWFS_OPTIONS, then `install17 data` (the first storage write of Route 1; open items in
+  section 53),
   which is the FIRST destructive NVMe write and needs the owner to lift the partition-table / shared-xART rules and give
   typed approval. A realkeybag kernel/bundle is produced only when STORAGE_SEP is set to 'realkeybag', which stays off
   until the owner says so. Do NOT run `build ios17 --replace` with STORAGE_SEP='realkeybag' without that decision.

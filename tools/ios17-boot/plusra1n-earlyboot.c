@@ -1,6 +1,8 @@
 /* plusra1n-earlyboot: runs in place of iOS 17's `mount -P 1` boot task on the first storage boots (INSTALL_PLAN.md F0,
    F3-noSEP). It never touches the Data volume: it mounts a RAM tmpfs on /private/var, copies the system volume's own
-   small /private/var skeleton into it (skipping staged_system_apps), then starts dropbear on port 22, plusra1n-usb and plusra1n-persona
+   small /private/var skeleton into it (skipping staged_system_apps; existing files are never overwritten). Route 1
+   'realkeybag' boots alone mount the persistent iOS 17 Data volume there instead (section 53, mount_data_volume below,
+   never iOS 16's Data). Then it starts dropbear on port 22, plusra1n-usb and plusra1n-persona
    (puts the phone on USB as a usbmux device; on iOS 17 nothing else does that on these boots, see plusra1n-usb.c).
    Everything it writes is in RAM. Exits 0 (launchd requires success). Progress goes to /dev/console. */
 #include <dirent.h>
@@ -287,19 +289,85 @@ static long var_size_mb(void) {
     return 512;
 }
 
+/* 78-baseband-plan.md section 53 (Route 1 step 3, EXPERIMENTAL): on the realkeybag boot only (boot-args
+   plusra1n-realkeybag=1 AND plusra1n-datavol=<9..32>), /private/var is the persistent iOS 17 Data volume install17 data
+   made, not the RAM tmpfs. Mounted read-write (nodev,nosuid), then kept only if it is apfs, really on /private/var,
+   writable, and carries install17 data's marker; anything else is unmounted and the boot falls back to the RAM tmpfs.
+   Slots 1-8 (the stock volumes, iOS 16's Data at disk1s2, and disk1s8) are never mounted here. */
+#define DATAVOL_KEY "plusra1n-datavol="
+#ifndef MNT_CPROTECT
+#define MNT_CPROTECT 0x00000080
+#endif
+#define DATA_MARKER "/private/var/.plusra1n-data17"
+#define DATA_MARKER_PREFIX "plusra1n-data17 "
+static int data_slot(void) {
+    if (!boot_arg_present("plusra1n-realkeybag=1")) return 0;
+    char args[1024] = {0};
+    size_t len = sizeof args - 1;
+    if (sysctlbyname("kern.bootargs", args, &len, NULL, 0) != 0) return 0;
+    for (char *p = args; (p = strstr(p, DATAVOL_KEY)); p += strlen(DATAVOL_KEY)) {
+        if (p != args && p[-1] != ' ') continue;
+        char *end = NULL;
+        long slot = strtol(p + strlen(DATAVOL_KEY), &end, 10);
+        if (end && (*end == ' ' || *end == 0) && slot >= 9 && slot <= 32) return (int)slot;
+    }
+    return 0;
+}
+
+static int data_marker_ok(void) {
+    int fd = openat(AT_FDCWD, DATA_MARKER, O_RDONLY | O_NOFOLLOW);   /* read-only */
+    if (fd < 0) return 0;
+    char buf[64] = {0};
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    return n > (ssize_t)strlen(DATA_MARKER_PREFIX) && !strncmp(buf, DATA_MARKER_PREFIX, strlen(DATA_MARKER_PREFIX));
+}
+
+/* 1 = the persistent Data volume is on /private/var and checked; 0 = not used (RAM tmpfs follows). */
+static int mount_data_volume(int slot) {
+    char dev[32], line[128];
+    snprintf(dev, sizeof dev, "/dev/disk1s%d", slot);
+    char *argv[] = {"mount_apfs", "-o", "nodev,nosuid", dev, "/private/var", NULL};
+    if (run("/sbin/mount_apfs", argv) != 0) {
+        snprintf(line, sizeof line, "plusra1n-earlyboot: Data volume %s did not mount; RAM /private/var instead\n", dev);
+        console(line);
+        return 0;
+    }
+    struct statfs fs;
+    const char *why = NULL;
+    if (statfs("/private/var", &fs) != 0) why = "statfs failed";
+    else if (strcmp(fs.f_fstypename, "apfs")) why = "not apfs";
+    else if (strcmp(fs.f_mntonname, "/private/var")) why = "not on /private/var";
+    else if (fs.f_flags & MNT_RDONLY) why = "mounted read-only";
+    else if (!data_marker_ok()) why = "no install17 data marker";
+    if (why) {
+        unmount("/private/var", 0);
+        snprintf(line, sizeof line, "plusra1n-earlyboot: %s refused (%s), unmounted; RAM /private/var instead\n", dev, why);
+        console(line);
+        return 0;
+    }
+    snprintf(line, sizeof line, "plusra1n-earlyboot: persistent /private/var = %s (%s)\n", dev,
+             (fs.f_flags & MNT_CPROTECT) ? "content protection on" : "NO content protection: the real keybag will refuse");
+    console(line);
+    return 1;
+}
+
 int main(void) {
     int made_containers = 0;
     /* Keep a handle on the system volume's /private/var before the tmpfs hides it. */
     int skeleton = open("/private/var", O_RDONLY | O_DIRECTORY);
-    char size[16];
-    snprintf(size, sizeof size, "%ldm", var_size_mb());
-    char *mount_argv[] = {"mount_tmpfs", "-s", size, "/private/var", NULL};
-    char line[96];
-    snprintf(line, sizeof line, "plusra1n-earlyboot: RAM /private/var %s\n", size);
-    console(line);
-    if (run("/sbin/mount_tmpfs", mount_argv) != 0) {
-        fprintf(stderr, "plusra1n-earlyboot: tmpfs on /private/var failed (errno %d)\n", errno);
-        return 0;                              /* keep booting: launchd shows what fails next */
+    int slot = data_slot();
+    if (!slot || !mount_data_volume(slot)) {
+        char size[16];
+        snprintf(size, sizeof size, "%ldm", var_size_mb());
+        char *mount_argv[] = {"mount_tmpfs", "-s", size, "/private/var", NULL};
+        char line[96];
+        snprintf(line, sizeof line, "plusra1n-earlyboot: RAM /private/var %s\n", size);
+        console(line);
+        if (run("/sbin/mount_tmpfs", mount_argv) != 0) {
+            fprintf(stderr, "plusra1n-earlyboot: tmpfs on /private/var failed (errno %d)\n", errno);
+            return 0;                              /* keep booting: launchd shows what fails next */
+        }
     }
     int var = open("/private/var", O_RDONLY | O_DIRECTORY);
     if (skeleton >= 0 && var >= 0) copy_tree(skeleton, var, 0);

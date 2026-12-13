@@ -280,6 +280,11 @@ SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep
                   'realkeybag': ('plusra1n-sep=1', 'plusra1n-keybag=1', 'plusra1n-realkeybag=1')}
 # Stages where AKS must reach the running SEP, so the fast-fail arg is dropped (every other stage keeps it).
 AKS_LIVE_STAGES = ('keybag', 'realkeybag')
+# 78 section 53 (Route 1 step 3, EXPERIMENTAL): the realkeybag stage alone carries plusra1n-datavol=<slot>, the APFS slot
+# of the persistent iOS 17 Data volume install17 data made (record install17-data). plusra1n-earlyboot mounts /dev/disk1s<slot>
+# on /private/var only after checking its marker, and never a slot below 9 (1-8 are the stock volumes and disk1s8).
+DATA_VOLUME_ARG = 'plusra1n-datavol'
+DATA_SLOTS = range(9, 33)
 AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
 # 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
 # perf domain; no CLPC is loaded, so without it the CPU stays at 396 MHz). Only these table states may ever be set: the
@@ -466,7 +471,7 @@ def kernel_project(project: Project) -> Project:
     return Project(project.root, project.target.split('-')[0] + '-21H461')
 
 
-def storage_boot_args(project: Project, sep_stage=None, modem=None) -> str:
+def storage_boot_args(project: Project, sep_stage=None, modem=None, data_slot=None) -> str:
     # iOS 17 storage boot only (F3-noSEP): extra args such as aks-endpoint=0 (AppleSEPKeyStore's "SEP not expected" path, so AKS
     # requests fail fast instead of waiting forever for sep-endpoint,sks). Kept out of system_boot_args, which the iOS 16.1
     # full boot also uses with a real SEP. SEP stages (STORAGE_SEP): plusra1n-sep=1 / plusra1n-keybag=1 turn the SEP and
@@ -483,9 +488,13 @@ def storage_boot_args(project: Project, sep_stage=None, modem=None) -> str:
     require(modem in (None, 'modem'), f'Unknown modem stage {modem!r}.')
     require(modem is None or sep_stage in AKS_LIVE_STAGES,
             'The modem stage needs the SEP + keybag stage (activation needs both).')
+    require((data_slot is not None) == (sep_stage == 'realkeybag'),
+            'The persistent Data volume slot goes with the realkeybag stage, and only with it.')
+    require(data_slot is None or data_slot in DATA_SLOTS, f'Data volume slot {data_slot!r} is outside {DATA_SLOTS}.')
     # The larger RAM /var only on the SEP stages (the services a working SEP starts fill 512 MB); the SEP-less boot is unchanged.
-    arguments = ' '.join(words + ([VAR_SIZE_ARG] if sep_stage else []) + list(SEP_STAGE_ARGS[sep_stage])
-                         + ([MODEM_ARG] if modem else []))
+    arguments = ' '.join(words + ([VAR_SIZE_ARG] if sep_stage else [])
+                         + ([f'{DATA_VOLUME_ARG}={data_slot}'] if data_slot is not None else [])
+                         + list(SEP_STAGE_ARGS[sep_stage]) + ([MODEM_ARG] if modem else []))
     require(arguments.split().count('rd=disk1s8') == 1 and
             not any(arg.startswith(('rd=', 'rootdev=')) and arg != 'rd=disk1s8' for arg in arguments.split()),
             'Storage-boot arguments must select disk1s8 only.')
@@ -604,12 +613,30 @@ def require_modem_install(other: Project, installed: dict) -> None:
             'modem-block.')
 
 
+def data_volume_slot(project: Project) -> int:
+    """The slot of the persistent iOS 17 Data volume (install17 data), for the realkeybag stage only. Refuses unless it
+    was made on the current disk1s8 install (a reinstalled system needs its own Data volume record)."""
+    state = project.read_state().get('stages', {})
+    record = state.get('install17-data')
+    require(record is not None, "The realkeybag stage needs the persistent Data volume: run 'install17 data' first.")
+    rootfs = state.get('install17-rootfs') or {}
+    require(record.get('installation_id') == rootfs.get('installation_id'),
+            'The Data volume record belongs to an earlier disk1s8 install; refusing.')
+    require(record.get('slot') in DATA_SLOTS, f"Recorded Data volume slot {record.get('slot')!r} is outside {DATA_SLOTS}.")
+    return record['slot']
+
+
 def require_sep_stage_args(arguments: str, sep_stage, modem=None) -> None:
     """The boot-args of a bundle agree with its SEP stage: the switches exactly as SEP_STAGE_ARGS (plus plusra1n-modem=1
     on the modem stage), aks-endpoint=0 on every stage but keybag (where AKS must reach the running SEP)."""
     words = arguments.split()
     require(sum(w.startswith('plusra1n-varsize=') for w in words) <= 1, 'More than one plusra1n-varsize= boot-arg.')
-    switches = tuple(w for w in words if w.startswith('plusra1n-') and not w.startswith('plusra1n-varsize='))
+    datavol = [w.split('=', 1)[1] for w in words if w.startswith(DATA_VOLUME_ARG + '=')]
+    require(len(datavol) == (1 if sep_stage == 'realkeybag' else 0),
+            f'SEP stage {sep_stage!r}: {DATA_VOLUME_ARG}= must be {"present once" if sep_stage == "realkeybag" else "absent"}.')
+    require(all(v.isdigit() and int(v) in DATA_SLOTS for v in datavol), f'{DATA_VOLUME_ARG}= is outside {DATA_SLOTS}.')
+    switches = tuple(w for w in words if w.startswith('plusra1n-') and not w.startswith('plusra1n-varsize=')
+                     and not w.startswith(DATA_VOLUME_ARG + '='))
     wanted = SEP_STAGE_ARGS[sep_stage] + ((MODEM_ARG,) if modem else ())
     require(switches == wanted, f'SEP stage {sep_stage!r} / modem {modem!r} needs the switches {wanted}, the boot-args have '
             f'{switches}.')
@@ -730,7 +757,8 @@ def build_storage17(project: Project, *, replace=False) -> dict:
     require_chestnut_in_bundle(STORAGE_TOUCH, source.get('devicetree_patches', []), 'The kernel-swap bundle')
     identity = project.stage('device')['identity']
     _, ticket = split_image((swap / 'sep.img4').read_bytes())
-    arguments = storage_boot_args(project, STORAGE_SEP, STORAGE_MODEM)
+    arguments = storage_boot_args(project, STORAGE_SEP, STORAGE_MODEM,
+                                  data_volume_slot(project) if STORAGE_SEP == 'realkeybag' else None)
     require_sep_stage_args(arguments, STORAGE_SEP, STORAGE_MODEM)
     destination = project.output / OUTPUT
     if destination.exists():

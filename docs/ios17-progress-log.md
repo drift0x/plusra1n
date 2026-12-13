@@ -866,3 +866,9 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
   MKBKeyBagCreateSystem call; a new real_gates() (persistent cprotect apfs /private/var, Effaceable present, NOEFF-1
   absent) selected only by plusra1n-realkeybag=1; RAM gates() byte-identical. First boot creates; a persisted bag is
   detected and skipped so keybagd loads it. Untestable until step 3 provisions the Data volume. Commit on main.
+
+- **2026-12-12 night — Route 1 step 3, Mac side: the persistent Data volume (78 section 53).** install17 data-probe
+  (read-only usage capture) / data (typed CREATE DATA17; one newfs_apfs -A Data17 in slot 9, marker, record; refuses
+  until the content-protection option is chosen from the probe) / data-remove (the undo). boot17 adds
+  plusra1n-datavol=<slot> on realkeybag only; plusra1n-earlyboot mounts that volume on /private/var after checking
+  apfs / mount point / writable / marker, else falls back to the RAM tmpfs. Nothing run on the phone; unwired.
