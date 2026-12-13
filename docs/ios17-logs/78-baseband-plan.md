@@ -1530,3 +1530,38 @@ from iOS 16 + xART during provisioning.
 forbids partition-table writes and shared-xART writes. Route 2 cannot proceed without the owner explicitly lifting
 those for this purpose, write by write, after the read-only checks above. Nothing is applied; the decision is the
 owner's.
+
+## 50. Route 1 build, step 1: the 'realkeybag' stage plumbing (2026-12-12 evening, Mac only, additive, tested)
+
+Owner chose ROUTE 1 (make the whole shared internal NVMe container mount read-write, accepting that iOS 16 + xART are
+exposed on every such boot) over route 2 (separate container) and over staying on hactivation. Route 1 is the
+real-Data-Protection foundation of section 47-48 with the simplest container-rw lever. This section logs the first,
+fully phone-safe Mac step; nothing is wired to a boot (STORAGE_SEP stays 'keybag'), nothing is built for the phone.
+
+Fixes section 48 correction #3 (the literal 'keybag' checks would silently mis-handle any new stage). New SEP stage
+`'realkeybag'` added, additively — the existing None / 'sep' / 'keybag' code paths are byte-identical, so every
+current boot and every pinned bundle behaves exactly as before:
+- `devicetree.SEP_STAGES` gains `'realkeybag'`. It is absent from NOSEP-1's `sep_stages` ([None]) and NOEFF-1's
+  (['keybag']), so a realkeybag devicetree carries NEITHER — effaceable returns (the Route-1 difference from 'keybag').
+- `boot17.SEP_STAGE_ARGS['realkeybag']` = `plusra1n-sep=1 plusra1n-keybag=1 plusra1n-realkeybag=1`; the new switch is
+  what plusra1n-keybag will read to create a REAL persistent system keybag instead of the RAM bag (program change is a
+  later step).
+- `AKS_LIVE_STAGES = ('keybag', 'realkeybag')` centralises the "drop aks-endpoint=0 so AKS reaches the live SEP"
+  behaviour that was a literal `== 'keybag'` in storage_boot_args, require_sep_stage_args and the modem-stage gate.
+- `require_sep_stage_kernel` now also requires the kernel's H6R record to carry a `data_rw` flag EXACTLY on the
+  realkeybag stage (and never otherwise). That flag is the Route-1 H6R extension (next step); so a realkeybag bundle
+  cannot be built until that kernel stage exists — a deliberate interlock, not dead code.
+- `require_sep_stage_devicetree` keeps NOEFF-1 bound to 'keybag' only (realkeybag excluded), so the guard enforces
+  "effaceable returns on realkeybag". The `boot ios17 --plan` title / confirm text and typed token (`SEP REALKEYBAG`)
+  gain a realkeybag case so a future realkeybag plan does not crash.
+
+Tests: the 126 stage tests (test_boot17, test_sep_storage17, test_devicetree, test_modem17) pass; full suite re-run
+after this entry. No kernel, devicetree or install change yet.
+
+**Next Route-1 steps (Mac, in order; none wired to boot):** (1) the H6R Route-1 kernel stage — a separate cave variant
+whose internal-device branch returns read-write (drop the external + exactly-32-MiB gate), applied at BOTH H6 decision
+sites: nx_mount (0x679c8a4, already redirected by H6Rb) and the mount-worker rw decision (0x66d3538, redirect
+0x94003fe2 -> 0x94003fe4 into the cave), plus un-holding kernel H3 so AppleEffaceableStorage returns; recorded as
+`h6r.data_rw`. (2) plusra1n-keybag real-persistent mode on `plusra1n-realkeybag=1`. (3) install17 Data-volume
+provisioning (the destructive NVMe write; owner rule-lift + typed approval required). The order keeps every pre-phone
+piece reversible and testable on the Mac; the phone is touched only at step 3.

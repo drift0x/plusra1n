@@ -254,7 +254,10 @@ def apply_patches(blob: bytes, patches: list[dict]) -> bytes:
     return blob
 
 
-SEP_STAGES = (None, 'sep', 'keybag')
+# 'realkeybag' (78 section 49, Route 1, EXPERIMENTAL, not wired to any boot yet): like 'keybag' but real persistent Data
+# Protection — the no-effaceable-storage property is DROPPED (effaceable returns, kernel hold H3 un-held) and the kernel
+# carries the H6R Route-1 extension (the internal NVMe container may mount read-write, not only the RAM xART disk).
+SEP_STAGES = (None, 'sep', 'keybag', 'realkeybag')
 
 
 def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage: str | None = None,
@@ -265,8 +268,9 @@ def swap_patches(patches: list[dict], *, pmu: bool, touch_power: bool, sep_stage
     filter, so the storage build's reuse check can never disagree with the bundle it built.
 
     sep_stage (77-sep-storage-plan.md; boot17.STORAGE_SEP): None = the SEP-less boot; 'sep' = the SEP is started on the
-    storage boot; 'keybag' = SEP + RAM system keybag. Entries with `sep_stages` (a list of stage names, null for None)
-    apply only in those stages: NOSEP-1 only without the SEP, the no-effaceable-storage property only with the keybag.
+    storage boot; 'keybag' = SEP + RAM system keybag; 'realkeybag' = Route 1, real persistent keybag (no NOEFF). Entries
+    with `sep_stages` (a list of stage names, null for None) apply only in those stages: NOSEP-1 only without the SEP,
+    the no-effaceable-storage property only with 'keybag' (never 'realkeybag', where effaceable must return).
 
     modem (78-baseband-plan.md; the kernel receipt's 'modem'): entries with `modem_off_only` (P1-hold-baseband) are
     left out on the modem stage, so AppleBasebandN71 matches the phone's baseband node."""

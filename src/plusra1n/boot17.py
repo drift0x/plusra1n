@@ -274,7 +274,12 @@ MODEM_ARG = 'plusra1n-modem=1'
 VAR_SIZE_MB = 768
 VAR_SIZE_ARG = f'plusra1n-varsize={VAR_SIZE_MB}'
 MODEM_PATCH = 'P1-hold-baseband'
-SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1')}
+# 78 section 49, Route 1 (EXPERIMENTAL, not wired to any boot): 'realkeybag' = S2 switches + plusra1n-realkeybag=1, the
+# switch plusra1n-keybag reads to create a REAL persistent system keybag (effaceable-backed) instead of the RAM bag.
+SEP_STAGE_ARGS = {None: (), 'sep': ('plusra1n-sep=1',), 'keybag': ('plusra1n-sep=1', 'plusra1n-keybag=1'),
+                  'realkeybag': ('plusra1n-sep=1', 'plusra1n-keybag=1', 'plusra1n-realkeybag=1')}
+# Stages where AKS must reach the running SEP, so the fast-fail arg is dropped (every other stage keeps it).
+AKS_LIVE_STAGES = ('keybag', 'realkeybag')
 AKS_FAST_FAIL_ARG = 'aks-endpoint=0'
 # 70-cpu-pin-plan.md (EXPERIMENTAL): Apple's ApplePMGRCPUFixedFreq boot-arg pins the CPU speed (AppleS8000PMGR, read per
 # perf domain; no CLPC is loaded, so without it the CPU stays at 396 MHz). Only these table states may ever be set: the
@@ -473,10 +478,11 @@ def storage_boot_args(project: Project, sep_stage=None, modem=None) -> str:
     require(not any(w.startswith('plusra1n-') for w in words),
             'The plusra1n-sep / plusra1n-keybag switches come from the SEP stage only, never from the profile.')
     require(words.count(AKS_FAST_FAIL_ARG) == 1, f'The storage profile must carry {AKS_FAST_FAIL_ARG} exactly once.')
-    if sep_stage == 'keybag':
+    if sep_stage in AKS_LIVE_STAGES:
         words.remove(AKS_FAST_FAIL_ARG)
     require(modem in (None, 'modem'), f'Unknown modem stage {modem!r}.')
-    require(modem is None or sep_stage == 'keybag', 'The modem stage needs the SEP + keybag stage (activation needs both).')
+    require(modem is None or sep_stage in AKS_LIVE_STAGES,
+            'The modem stage needs the SEP + keybag stage (activation needs both).')
     # The larger RAM /var only on the SEP stages (the services a working SEP starts fill 512 MB); the SEP-less boot is unchanged.
     arguments = ' '.join(words + ([VAR_SIZE_ARG] if sep_stage else []) + list(SEP_STAGE_ARGS[sep_stage])
                          + ([MODEM_ARG] if modem else []))
@@ -557,10 +563,16 @@ NOEFF_PATCH = 'NOEFF-1_defaults_no_effaceable_storage'
 def require_sep_stage_kernel(kstage: dict, sep_stage) -> None:
     """77-sep-storage-plan.md: a SEP stage needs the kernel's H6R (one RAM disk's APFS container may mount read-write;
     every NVMe container stays read-only under H6); the SEP-less boot must not carry it (one change at a time)."""
-    has = bool((kstage.get('h6r') or {}).get('sites'))
+    h6r = (kstage.get('h6r') or {})
+    has = bool(h6r.get('sites'))
     require(has == (sep_stage is not None),
             f'SEP stage {sep_stage!r} needs a kernel {"with" if sep_stage else "without"} H6R, and the recorded kernel '
             f'is {"with" if has else "without"} it. Rebuild with build ios17 --replace.')
+    # Route 1 (78 section 49): the 'realkeybag' stage needs the H6R Route-1 extension, where the internal NVMe container
+    # may mount read-write (the plain H6R only lets the external RAM xART disk). Any other stage must NOT carry it.
+    require(bool(h6r.get('data_rw')) == (sep_stage == 'realkeybag'),
+            f'SEP stage {sep_stage!r}: the kernel must {"" if sep_stage == "realkeybag" else "not "}carry the H6R '
+            'Route-1 data-rw extension. Rebuild with build ios17 --replace.')
 
 
 def require_sep_stage_devicetree(patch_ids: list, sep_stage) -> None:
@@ -601,8 +613,9 @@ def require_sep_stage_args(arguments: str, sep_stage, modem=None) -> None:
     wanted = SEP_STAGE_ARGS[sep_stage] + ((MODEM_ARG,) if modem else ())
     require(switches == wanted, f'SEP stage {sep_stage!r} / modem {modem!r} needs the switches {wanted}, the boot-args have '
             f'{switches}.')
-    require((AKS_FAST_FAIL_ARG in words) == (sep_stage != 'keybag'),
-            f'SEP stage {sep_stage!r}: {AKS_FAST_FAIL_ARG} must be {"absent" if sep_stage == "keybag" else "present"}.')
+    require((AKS_FAST_FAIL_ARG in words) == (sep_stage not in AKS_LIVE_STAGES),
+            f'SEP stage {sep_stage!r}: {AKS_FAST_FAIL_ARG} must be '
+            f'{"absent" if sep_stage in AKS_LIVE_STAGES else "present"}.')
 
 
 def build_storage17(project: Project, *, replace=False) -> dict:
@@ -952,7 +965,9 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
     steps = [(kind, value) for kind, value in a9_boot_sequence(folder, folder, cpid, sep=True, ramdisk=False)]
     say('iOS 17 storage boot plan (disk1s8, e3 kernel: APFS read-only, RAM /var, no Data, '
         + {None: 'no SEP start', 'sep': 'SEP started with RAM xART (H6R), AKS still fast-fail',
-           'keybag': 'SEP + RAM no-passcode system keybag'}[STORAGE_SEP] + '):', 'title')
+           'keybag': 'SEP + RAM no-passcode system keybag',
+           'realkeybag': 'SEP + REAL persistent keybag (Route 1: internal container read-write, effaceable returns)',
+           }[STORAGE_SEP] + '):', 'title')
     for number, (kind, value) in enumerate(steps, 1):
         say(f'  {number:2}. {kind} {value if kind != "send" else Path(value).name}', 'info')
     if pin:
@@ -969,8 +984,11 @@ def boot_storage17(project: Project, *, port=2222, plan=False, wait_ssh=True):
                        'and nothing is written outside RAM.'
                        + (' AKS talks to the running SEP and plusra1n-keybag creates a fresh no-passcode system keybag in '
                           'RAM /private/var (no-effaceable-storage set; Effaceable stays held).' if STORAGE_SEP == 'keybag'
+                          else ' AKS talks to the running SEP and plusra1n-keybag creates a REAL persistent system keybag '
+                          '(Route 1: the internal NVMe container mounts read-write and Effaceable returns; iOS 16 Data '
+                          'Protection is exposed).' if STORAGE_SEP == 'realkeybag'
                           else ' AKS keeps failing fast (aks-endpoint=0): no keybag on this boot.'),
-                       'START SEP' if STORAGE_SEP == 'sep' else 'SEP KEYBAG')
+                       {'sep': 'START SEP', 'keybag': 'SEP KEYBAG', 'realkeybag': 'SEP REALKEYBAG'}[STORAGE_SEP])
     if STORAGE_MODEM:
         confirm_action('This boot also releases the cellular modem (78-baseband-plan.md): the devicetree and kernel holds '
                        'come off, so AppleBasebandN71 powers the modem through the PMU and AppleBasebandPCI links it on PCIe '
