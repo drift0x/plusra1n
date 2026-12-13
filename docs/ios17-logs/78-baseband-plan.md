@@ -1592,3 +1592,33 @@ container -> read-write; NULL dev / zero count / zero size -> read-only); the re
 1 redirect = 19 words changed, H6 entry untouched, nx_rw_update still calls H6); the effaceable round-trip; and
 source-shape/ordering tests. Full suite re-run after this entry. Not built into a kernel image and not booted — a
 realkeybag kernel is produced only when STORAGE_SEP is set to 'realkeybag', which stays off.
+
+## 52. Route 1 build, step 2b: plusra1n-keybag real-persistent mode (2026-12-12 evening, Mac only, untested on phone)
+
+The owner chose to keep building (option 2) knowing this piece cannot be exercised until step 3 provisions a persistent
+Data volume. Built in tools/ios17-boot/plusra1n-keybag.c; nothing wired to a boot (STORAGE_SEP stays 'keybag').
+
+- **No new call.** The real keybag uses the SAME single `MKBKeyBagCreateSystem(NULL, "/private/var")` as S2. What makes
+  it real is the environment, not the call: with NOEFF-1 dropped, H3 un-held (AppleEffaceableStorage present) and
+  /private/var a persistent MNT_CPROTECT apfs volume, MobileKeyBag's save writes a real BAG1 to Effaceable and a
+  persistent systembag.kb. So the dlsym set, the watched child, the one create and the "no unlock / passcode / NVRAM /
+  Effaceable call" rules are all unchanged and still pinned by the existing tests.
+- **`real_gates()`**, a separate function, selected by `keybag_gates()` only when `plusra1n-realkeybag=1` is in the
+  boot-args (which only the realkeybag stage sets). The RAM `gates()` is byte-for-byte unchanged, so the shipped S2
+  keybag boot behaves exactly as before. real_gates requires, in order: root; /private/var is apfs (never the RAM
+  tmpfs); MNT_CPROTECT set; no aks-endpoint=0; no -apfs_shared_datavolume; /defaults opens and has NO
+  no-effaceable-storage; an AppleEffaceableStorage service exists; AKS negotiated with the SEP; /private/var/keybags is
+  a root-owned folder (made 0700 if missing); no half-written bag.
+- **First boot creates, later boots skip.** A present systembag.kb returns the REALKEYBAG_EXISTING sentinel: main logs
+  it and exits 0 before spawning the child, so a persisted bag is never re-created and stock keybagd loads it. The
+  e-apfs devicetree check of the RAM gates is not carried over: with a real Data volume its meaning differs and it is
+  left to be validated at step 3.
+- **The create is destructive on a real boot:** it writes a real BAG1 to Effaceable, replacing the one iOS 16 uses
+  (Route 1 accepts iOS 16's Data becoming unreadable). It only runs when STORAGE_SEP is 'realkeybag' AND the phone has
+  the provisioned Data volume; neither is true today.
+
+Open items for step 3 (cannot be settled on the Mac): whether MobileKeyBag needs entitlements beyond
+com.apple.keystore.device for the real save; whether the e-apfs node must be present or absent; how the persistent
+Data volume gets mounted at /private/var before this task runs (fstab / mount task ordering). Tests
+(test_sep_storage17, 5 new): switch matches the stage; real_gates reachable only through the chooser; real_gates order;
+a present bag exits before the spawn; RAM gates untouched. Compiles and links for arm64 iOS 17.

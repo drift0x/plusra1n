@@ -861,3 +861,8 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
   discriminator is buildable (small edit to the H6R cave: internal + exact disk0s2 size). Nothing applied; needs
   read-only phone checks (free space, namespace/GPT) and the owner lifting the partition-table / shared-xART rules
   first. 78 section 49.
+
+- **2026-12-12 evening — Route 1 step 2b: plusra1n-keybag real-persistent mode (Mac only; 78 section 52).** Same one
+  MKBKeyBagCreateSystem call; a new real_gates() (persistent cprotect apfs /private/var, Effaceable present, NOEFF-1
+  absent) selected only by plusra1n-realkeybag=1; RAM gates() byte-identical. First boot creates; a persisted bag is
+  detected and skipped so keybagd loads it. Untestable until step 3 provisions the Data volume. Commit on main.

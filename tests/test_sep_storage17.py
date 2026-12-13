@@ -358,6 +358,51 @@ class KeybagProgramSourceTests(unittest.TestCase):
         self.assertEqual(written, marker)                        # the marker plusra1n-sep writes is the one read here
         self.assertNotIn('/var/run/', marker)                    # the stock dirs_cleaner boot task wipes /var/run
 
+    # Route 1 'realkeybag' (78 sections 50-52): the same one create call, behind the inverse environment gates.
+    def test_realkeybag_switch_matches_the_stage(self):
+        self.assertIn(f'#define REALKEYBAG_ARG "{boot17.SEP_STAGE_ARGS["realkeybag"][-1]}"', self.source)
+        self.assertEqual(boot17.SEP_STAGE_ARGS['realkeybag'][-2], 'plusra1n-keybag=1')   # GATE_ARG is set too
+
+    def test_real_gates_only_behind_the_realkeybag_switch(self):
+        chooser = self.body('static const char *keybag_gates(void)')
+        self.assertIn('return boot_arg_present(REALKEYBAG_ARG) ? real_gates() : gates();', chooser)
+        calls = self.calls()
+        self.assertEqual(calls.count('real_gates()'), 1)              # only the chooser calls it
+        self.assertEqual(calls.count('keybag_gates()'), 2)            # main and the child
+        self.assertIn('keybag_gates()', self.body('static int create_child(void)'))
+
+    def test_real_gates_require_the_real_environment_in_order(self):
+        real = self.body('static const char *real_gates(void)')
+        conditions = ('if (getuid() != 0) return', 'if (strcmp(rfs.f_fstypename, "apfs")) return',
+                      'if (!(rfs.f_flags & MNT_CPROTECT)) return', 'if (boot_arg_present(AKS_FAST_FAIL)) return',
+                      'if (boot_arg_present(SHARED_DATAVOLUME)) return', 'if (rnoeff < 0) return',
+                      'if (rnoeff > 0) return', 'if (!service_of_class("AppleEffaceableStorage")) return',
+                      'if (raks) return raks;', 'if (exists(SYSTEMBAG)) return REALKEYBAG_EXISTING;',
+                      'if (exists(SYSTEMBAG_WRITING)) return', 'return NULL;')
+        for c in conditions:
+            self.assertEqual(real.count(c), 1, c)
+        order = [real.index(c) for c in conditions]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn('tmpfs', self.calls_of(real))                  # never accepts the RAM tmpfs
+
+    def calls_of(self, text):
+        return re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', text)
+
+    def test_a_present_bag_is_a_later_boot_and_never_re_created(self):
+        main = self.body('int main(int argc')
+        skip = main.index('!strcmp(refused, REALKEYBAG_EXISTING)')
+        self.assertLess(skip, main.index('return stop(refused)'))
+        self.assertLess(skip, main.index('posix_spawn'))
+        self.assertIn('return 0;', main[skip:main.index('return stop(refused)')])
+        child = self.body('static int create_child(void)')
+        self.assertEqual(child.count('create_system('), 1)              # the one create, shared by both stages
+        self.assertLess(child.index('keybag_gates()'), child.index('create_system(NULL, VAR)'))
+
+    def test_ram_gates_untouched_by_route1(self):
+        gates = self.body('static const char *gates(void)')
+        for absent in ('REALKEYBAG', 'rfs', 'rnoeff', '"apfs"'):
+            self.assertNotIn(absent, gates, absent)
+
 
 # E1 (plan 76 step 3c, no aks-endpoint=0), verbatim.
 AKS_E1 = """[  890.188323]: AppleSEPKeyStore:3059:0: SEP timeout multiplier = 1

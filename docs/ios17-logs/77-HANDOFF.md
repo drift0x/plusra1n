@@ -481,8 +481,11 @@ storage kernel with `build ios17` if one is needed.
     nx_mount redirect) + the effaceable un-hold (`release_effaceable_hold_17`, reverses H3). nx_rw_update (0x66d3538) is
     deliberately NOT redirected (its nx is x21, not x28; unneeded unless a boot shows an rw-upgrade refusal). Built on
     STORAGE_SEP=='realkeybag' via `data_rw`; unit-tested against k17.raw. Commit on main.
-  **Remaining before any phone boot:** step 2b — plusra1n-keybag real-persistent mode on `plusra1n-realkeybag=1`
-  (create a real BAG1 on a persistent Data volume, not the RAM bag); then step 3 — install17 Data-volume provisioning,
+  - **Step 2b (section 52):** plusra1n-keybag real-persistent mode — same one create call, new real_gates() (persistent
+    cprotect apfs /var, Effaceable present, NOEFF absent) only on `plusra1n-realkeybag=1`; RAM gates byte-identical;
+    a persisted bag is skipped so keybagd loads it. Built at the owner's request although untestable before step 3.
+  **Remaining before any phone boot:** step 3 — install17 Data-volume provisioning (and mounting it at /private/var
+  before the keybag task; open items in section 52),
   which is the FIRST destructive NVMe write and needs the owner to lift the partition-table / shared-xART rules and give
   typed approval. A realkeybag kernel/bundle is produced only when STORAGE_SEP is set to 'realkeybag', which stays off
   until the owner says so. Do NOT run `build ios17 --replace` with STORAGE_SEP='realkeybag' without that decision.

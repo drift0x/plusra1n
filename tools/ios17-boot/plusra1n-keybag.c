@@ -9,6 +9,14 @@
      - plusra1n-keybag=1 (S2 'keybag'): the gates, then ONE call that makes a fresh no-passcode system keybag in RAM:
        MKBKeyBagCreateSystem(NULL, "/private/var") = AKS create (selector 2, type 0x400000) + set_system (5) + save
        handle 0 (3) to /private/var/keybags/systembag.kb + unload (4). No unlock call, no passcode, no XPC.
+     - plusra1n-keybag=1 AND plusra1n-realkeybag=1 (Route 1 'realkeybag', 78 section 50-51, EXPERIMENTAL, not wired to
+       any boot): the SAME one create call, but with the REAL environment — /private/var is a persistent encrypted
+       (MNT_CPROTECT apfs) Data volume and Effaceable is back (NOEFF-1 dropped, H3 un-held, AppleEffaceableStorage
+       present), so MobileKeyBag's save writes a real BAG1 to Effaceable and a persistent systembag.kb that survives
+       reboot. The program makes NO new call for this: real_gates() just REQUIRES the real environment the RAM gates
+       forbid. First boot (no systembag.kb) creates; a later boot (bag present) is detected and skipped so stock keybagd
+       loads it. UNPROVEN until step 3 provisions the Data volume; real_gates refuses unless the real environment is
+       clearly there. The create writes a real BAG1, overwriting the one iOS 16 shares — a Route-1 destructive step.
 
    Gates (every one before any AKS call; any failure logs why and exits 0 with no AKS call):
      1. root; /private/var is the RAM tmpfs without MNT_CPROTECT (so MobileKeyBag's volume mapping is a no-op and nothing
@@ -62,6 +70,8 @@
 extern char **environ;
 
 #define GATE_ARG "plusra1n-keybag=1"
+#define REALKEYBAG_ARG "plusra1n-realkeybag=1"       /* Route 1: the real persistent keybag (SEP_STAGE_ARGS['realkeybag']) */
+#define REALKEYBAG_EXISTING "a persistent system keybag already exists (later boot)"   /* not a failure; keybagd loads it */
 #define AKS_FAST_FAIL "aks-endpoint=0"
 #define SHARED_DATAVOLUME "-apfs_shared_datavolume"
 #define NOEFF_PROPERTY "no-effaceable-storage"
@@ -208,6 +218,46 @@ static const char *gates(void)
     return NULL;
 }
 
+/* Route 1 'realkeybag' (78 section 50-51, EXPERIMENTAL): the REAL persistent keybag's preconditions — the inverse of
+   the RAM gates. The RAM gates() above is left byte-for-byte for the shipped S2 'keybag' boot; this runs only with
+   plusra1n-realkeybag=1, which is never set unless STORAGE_SEP is 'realkeybag' (off). The one create call is the same
+   as gates()'s; only the environment it requires differs. UNPROVEN until step 3 provisions the Data volume; every check
+   refuses rather than create when the real environment is not clearly present. Makes /private/var/keybags if missing. */
+static const char *real_gates(void)
+{
+    if (getuid() != 0) return "not running as root";
+    struct statfs rfs;
+    if (statfs(VAR, &rfs) != 0) return VAR " cannot be stat'd";
+    if (strcmp(rfs.f_fstypename, "apfs")) return VAR " is not a persistent apfs volume (realkeybag needs the Data volume, not the RAM tmpfs)";
+    if (!(rfs.f_flags & MNT_CPROTECT)) return VAR " has no content protection (needs the encrypted Data volume for a real keybag)";
+    if (boot_arg_present(AKS_FAST_FAIL)) return "boot-arg " AKS_FAST_FAIL " is set: AKS would not talk to the SEP";
+    if (boot_arg_present(SHARED_DATAVOLUME)) return "boot-arg " SHARED_DATAVOLUME " is set: the create would do nothing";
+    int rnoeff = dt_property("IODeviceTree:/defaults", NOEFF_PROPERTY);
+    if (rnoeff < 0) return "IODeviceTree:/defaults does not open";
+    if (rnoeff > 0) return "the devicetree still carries " NOEFF_PROPERTY " (NOEFF-1): realkeybag needs Effaceable back";
+    if (!service_of_class("AppleEffaceableStorage")) return "no AppleEffaceableStorage service (H3 still held): the real BAG1 key needs it";
+    read_kernel_log();
+    const char *raks = aks_ready_refusal(sep_booted(), service_of_class(AKS_SERVICE_CLASS), service_named(SKS_NUB), kmsg);
+    if (raks) return raks;
+    struct stat st;
+    if (lstat(KEYBAGS, &st) != 0) {
+        if (errno != ENOENT) return KEYBAGS " cannot be read";
+        if (mkdir(KEYBAGS, 0700) != 0 || lstat(KEYBAGS, &st) != 0) return KEYBAGS " could not be made";
+    }
+    if (!S_ISDIR(st.st_mode) || st.st_uid != 0) return KEYBAGS " is not a root-owned folder";
+    /* First boot (no bag) -> create. A present bag is a LATER boot: refuse with REALKEYBAG_EXISTING so the child never
+       re-creates and stock keybagd loads the persisted bag; main treats that sentinel as a clean exit, not a failure. */
+    if (exists(SYSTEMBAG)) return REALKEYBAG_EXISTING;
+    if (exists(SYSTEMBAG_WRITING)) return "a half-written system keybag exists (" SYSTEMBAG_WRITING ")";
+    return NULL;
+}
+
+/* Which gate set this boot uses (the child re-reads the boot-arg, so it is computed, not passed). */
+static const char *keybag_gates(void)
+{
+    return boot_arg_present(REALKEYBAG_ARG) ? real_gates() : gates();
+}
+
 static void fsync_probe(void)
 {
     int fd = open(FSYNC_PROBE, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
@@ -245,7 +295,7 @@ static void list_keybags(char *out, size_t size)
 /* The child: gates again, then the one create call, then read-only queries. */
 static int create_child(void)
 {
-    const char *refused = gates();
+    const char *refused = keybag_gates();
     if (refused) { say("REFUSED (create step): %s. No AKS call made.", refused); return 3; }
     void *mkb = dlopen(MKB, RTLD_NOW);
     void *aks = dlopen(AKS, RTLD_NOW);
@@ -314,13 +364,23 @@ int main(int argc, char **argv)
     }
     if (argc != 1) return stop("unexpected arguments");
     say("start (%ld)", (long)time(NULL));
-    const char *refused = gates();
+    int real = boot_arg_present(REALKEYBAG_ARG);
+    const char *refused = keybag_gates();
+    if (real && refused && !strcmp(refused, REALKEYBAG_EXISTING)) {
+        say("realkeybag: %s; stock keybagd loads it. No AKS call made.", refused);
+        return 0;
+    }
     if (refused) return stop(refused);
     struct stat st;
     if (stat(SEP_UP, &st) != 0) say("note: plusra1n-sep's marker " SEP_UP " is missing (userspace reboot?)");
-    say("gates passed: root, RAM " VAR ", no " AKS_FAST_FAIL ", /defaults " NOEFF_PROPERTY ", no e-apfs, no Effaceable, "
-        "AKS negotiated with the SEP, no keybag yet");
-    fsync_probe();
+    if (real) {
+        say("realkeybag gates passed: root, persistent cprotect apfs " VAR ", no " AKS_FAST_FAIL ", no " NOEFF_PROPERTY
+            ", AppleEffaceableStorage present, AKS negotiated with the SEP, no keybag yet (first boot: creating)");
+    } else {
+        say("gates passed: root, RAM " VAR ", no " AKS_FAST_FAIL ", /defaults " NOEFF_PROPERTY ", no e-apfs, no Effaceable, "
+            "AKS negotiated with the SEP, no keybag yet");
+        fsync_probe();
+    }
 
     char *child_argv[] = {"plusra1n-keybag", CHILD_ARG, NULL};
     pid_t pid;
