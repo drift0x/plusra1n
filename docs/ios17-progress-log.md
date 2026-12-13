@@ -844,3 +844,20 @@ Current phone disk: launchd service cache = stock (originals kept as `*.orig`); 
 - **Commits today:** through 684598c on main. Research files (logs, efs saves, pulled binaries) local only in
   plusra1n-research / scratchpad, never in git.
 
+
+## 2026-12-12 evening — route-2 research: per-volume read-write is impossible; "own container" = repartition NS_01 (Mac only, read-only, 78 section 49)
+- Owner directed route 2 (separate persistent container so H6R-style fail-closed discrimination returns). Read-only
+  kernel review of k17.raw proves the read-only decision is per CONTAINER: `nx_mount` sets the mark `nx+0x12b`
+  (0x679c8d8) gated by H6, and `nx_rw_update` (0x66d3538) refuses the rw upgrade (EROFS/err 30, line 2129) on the same
+  H6 container answer, with no per-volume branch. So one volume cannot be read-write while its container is read-only.
+- The internal flash is one big namespace NS_01 (~16 GB) with one APFS container holding iOS 17 (disk1s8), iOS 16 Data
+  (disk1s2), xART (disk1s3) and the rest. No spare large namespace (NS_02 = 8 MiB, NS_06 = held raw Effaceable). So
+  "own container" means repartitioning NS_01: shrink the stock container + write a new GPT entry + newfs a second
+  container — a partition-map + stock-container APFS write (forbidden by the brief), on a kernel that has never written
+  NAND via APFS.
+- Honest trade: route 1 (fail-open the whole stock container) is easy to build but exposes iOS 16 + xART on every boot;
+  route 2 concentrates the danger in a one-time provisioning write (still touches iOS 16 + xART, can take the whole
+  drive), but if iOS 16 survives it, steady-state boots are fail-closed and protect iOS 16 + xART. The route-2
+  discriminator is buildable (small edit to the H6R cave: internal + exact disk0s2 size). Nothing applied; needs
+  read-only phone checks (free space, namespace/GPT) and the owner lifting the partition-table / shared-xART rules
+  first. 78 section 49.

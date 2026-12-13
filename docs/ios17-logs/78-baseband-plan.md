@@ -1470,3 +1470,63 @@ proven). Tethered either way; the only gain over the hactivation hotfix is onlin
 shared container, the ported e3 kernel has never written NAND via APFS, and it is provable only by a destructive DFU
 write. Decision deferred to the owner; nothing applied.
 
+
+## 49. Route-2 research: a per-volume read-write is impossible; "own container" means repartitioning NS_01 (2026-12-12 evening, Mac only, read-only, owner-directed)
+
+Owner picked route 2 (give iOS 17 its own APFS container so H6R-style fail-closed discrimination comes back) and asked
+for a read-only spec. This section records the kernel proof behind section 48's "exposes the WHOLE shared container"
+correction and the resulting shape of route 2. Nothing built, nothing on the phone.
+
+**Proven in the stock 21H461 kernel (k17.raw, disassembled by VA via a Mach-O wrapper; read-only):**
+- The read-only decision is made PER CONTAINER, not per volume. `nx_mount` (0xfffffff00679c8a4) calls H6
+  (0xfffffff0066e34c0); `tbz w0,#0` then gates `strb w8,[x28,#0x12b]` at 0xfffffff00679c8d8 — `x28` is the container
+  (nx), 0x12b is the container-wide read-only mark. There is no volume pointer in this path.
+- `nx_rw_update` (the read-write upgrade a `mount -uw` of any volume takes) at 0xfffffff0066d3538 calls the same H6 on
+  the container (`x21` = nx), and on a nonzero (read-only) answer logs line 2129/2125 and returns error 30 (EROFS) —
+  with no branch that inspects which volume was asked for. This is the "line 2129" referenced in the S1 verification
+  table. So writability is a property of the container; a single volume cannot be made read-write while its container
+  stays read-only.
+- H6R's cave matches on the container's backing device only (nx->dev: external flag dev+0x500, block count dev+0x510,
+  block size dev+0x4f4, product == 0x2000000). Those fields describe the whole container's device; none identifies a
+  volume. The RAM-disk trick is safe only because the RAM disk is its own container on its own external device.
+
+**Layout (from 76-sep-xart-plan.md + install17 + REHOST.md, not re-measured on the phone):** the internal flash exposes
+one large namespace NS_01 (~16 GB) whose GPT carries one APFS container (disk0s1 -> disk1 synthesized). That one
+container holds the iOS 17 system (disk1s8), the stock / iOS 16 Data volume (disk1s2), the SEP xART (disk1s3) and
+Preboot/Baseband/Hardware/Update. NS_02 is 8 MiB; NS_06 is the raw Effaceable namespace (held). **There is no spare
+large namespace to isolate a persistent container into.**
+
+**Consequence for route 2.** "iOS 17 gets its own container" has no low-risk form on this hardware:
+- It cannot be a spare namespace (none exists; creating one is an NVMe namespace-management write the controller plan
+  (section O7 / REHOST.md) lists as off-limits — it rewrites the drive's namespace table and can wipe/brick).
+- So it means carving a new partition out of NS_01's GPT: shrink the stock APFS container (disk0s1), write a new GPT
+  entry (disk0s2), and newfs a second container. Shrinking disk0s1 is itself an APFS metadata write to the stock
+  container (the one holding iOS 16 + xART), plus a partition-map write — both on a kernel that has never written NAND
+  through APFS, and both currently forbidden by the brief ("the partition table ... are not written").
+
+**The honest trade (both destructive; neither is the safe win route 2 seemed to promise):**
+- Route 1 (fail-open the whole stock container): easy to build (one more cave that matches the internal NVMe device),
+  no partitioning. But iOS 16 + xART are writable and exposed on EVERY boot, so any crash on any boot can corrupt them.
+  Always-on risk.
+- Route 2 (separate container via repartition): the danger is concentrated in a one-time provisioning step that writes
+  the GPT and resizes the stock container (so iOS 16 + xART are still written then, and a bad write can take out the
+  whole drive, not just iOS 16). IF iOS 16 survives provisioning, every STEADY-STATE boot afterward is fail-closed:
+  the new container (disk0s2, a unique size) mounts read-write via an exact-size cave while the stock container stays
+  read-only under H6, so iOS 16 + xART are protected on normal boots.
+
+So the steady-state safety of route 2 is real and the discriminator is buildable (a small edit to the existing H6R
+cave: drop the "external" test, match internal + the exact byte size of disk0s2 — fail-closed, same shape as today).
+The cost is a one-time partition/resize write that is strictly riskier than route 1's build and is not confinable away
+from iOS 16 + xART during provisioning.
+
+**Open read-only phone checks before route 2 is more than theory (need a boot, not now):**
+1. Actual free space in the stock container (a ~16 GB phone already holding stock 15.8.8 + iOS 17 on disk1s8 may not
+   have multiple GB free for a second container; install17 already has a "make room" path for 16 GB phones).
+2. The real namespace table and GPT on the phone (confirm NS_01 is the only large namespace and the stock container can
+   be shrunk; read-only `gpt`/`diskutil`-equivalent reads from the iOS 16 ramdisk).
+3. Whether the stock iOS 15.8.8 that shares disk1s2 is in scope to lose too (route 2 reusing disk1s2 vs a new disk0s2).
+
+**Rule that must be lifted first.** Route 2 writes the partition map and resizes the stock APFS container. The brief
+forbids partition-table writes and shared-xART writes. Route 2 cannot proceed without the owner explicitly lifting
+those for this purpose, write by write, after the read-only checks above. Nothing is applied; the decision is the
+owner's.

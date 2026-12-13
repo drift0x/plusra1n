@@ -1,13 +1,17 @@
 # HANDOFF — adding the Secure Enclave to the iOS 17 storage boot (read this first)
 
-> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 ~6:25 PM
-> ET: S1 and S2 done, the phone reaches Setup with Wi-Fi, keyboard and the cellular modem; activation is blocked by the
-> SEP credential manager. ACM-SCRD-RETRY (booted 5:54 PM) fixed the lost SEP init, but ACM commands 25 / 36 / 51 are
-> still refused (kACMErrorBadParameter) although the kernel builds them as on iOS 16.7. The re-signed read-only ACM probe (6:38 PM
-> boot) shows the SEP refuses every ACM command, even ping; every kernel layer matches iOS 16.7, so it is SEP-side
-> state. The raw probe (7:03 PM boot) shows it refuses even an unknown command the same way. The SEP runs the 15.8.8
-> sepOS. A RAM-only baseline on the stock 15.8.8 kernel (storage hidden) is built, not run. The owner gave a standing go (~6:45 PM): stop only for a DFU or a Mac prompt. **Read section 3a first, newest bullets at its end.** Re-check any state marked "last known" before
-> acting on it.
+> **EXPERIMENTAL (iOS 17).** Written 2026-12-11 for the next AI (or person) taking over. Updated 2026-12-12 evening.
+> **The phone reaches the iOS 17 SpringBoard HOME SCREEN** via the hactivation hotfix; SEP (RAM keybag), touch, GPU,
+> Wi-Fi and the modem's real IMEI/MEID all work (progress log, 78 sections 27-44). REAL activation fails at FairPlay
+> sign -42052 because the iOS 17 boot fakes Data Protection (RAM keybag, placeholder-key effaceable, non-persistent
+> /var); iOS 16 activates because it is a persistent install with real Data Protection (78 sections 45-48). So real
+> activation is a Data-Protection bring-up, not a FairPlay/A9 wall; the "no FairPlay RNG" warning is likely a red
+> herring. **Route 2 (give iOS 17 its own persistent APFS container) was researched read-only on 2026-12-12 evening
+> (78 section 49):** proven in the kernel that read-write is a per-CONTAINER decision (no per-volume lever), and the
+> internal flash has one big namespace NS_01 with one container holding iOS 17 + iOS 16 + xART, so "own container"
+> means repartitioning NS_01 — a destructive GPT + stock-container write, forbidden by the brief until the owner lifts
+> those rules. Nothing is applied; the real-activation decision is the owner's. **Read section 3a first, newest bullets
+> at its end.** Re-check any state marked "last known" before acting on it.
 
 ## 0. Project statement (the owner's words; give it to every sub-agent too)
 
@@ -453,3 +457,17 @@ storage kernel with `build ios17` if one is needed.
   confirmed way to identify the real NVMe Data container at the nx_mount/nx_rw_update decision point (H6R's discriminator
   is RAM-disk specific), so the fail-open relaxation is not yet targetable. Real activation stays a future item; the
   hactivation hotfix remains the shipped route to the home screen.
+- **Route-2 research done (2026-12-12 evening, Mac only, read-only; 78 section 49).** Owner chose route 2 (iOS 17 gets
+  its own persistent APFS container so a fail-CLOSED exact-match cave works, as the RAM disk does today). Proven by
+  disassembling k17.raw: the read-only mark `nx+0x12b` is set per container in `nx_mount` (0x679c8d8) gated by H6, and
+  `nx_rw_update` (0x66d3538) refuses the rw upgrade (EROFS, line 2129) on the same H6 container answer — no per-volume
+  branch, so one volume cannot be writable while its container is read-only. The flash has one large namespace NS_01
+  (~16 GB, one container: iOS 17 disk1s8 + iOS 16 disk1s2 + xART disk1s3 + rest); NS_02 is 8 MiB, NS_06 held. No spare
+  namespace, so route 2 = repartition NS_01 (shrink the stock container + new GPT entry + newfs a second container) — a
+  partition-map + stock-container APFS write on a kernel that has never written NAND via APFS, forbidden by the brief.
+  The route-2 discriminator itself is a small, buildable edit to the H6R cave (drop the "external" test; match internal
+  + the exact byte size of the new disk0s2, fail-closed). Steady-state boots would then be fail-closed and protect iOS
+  16 + xART; the danger is the one-time provisioning write (which still touches iOS 16 + xART and can take the whole
+  drive). **Next, each needing the owner's OK:** read-only phone checks (stock-container free space; the real
+  namespace/GPT table from the iOS 16 ramdisk), then the owner's decision whether to lift the partition-table /
+  shared-xART rules for route 2, or accept the always-exposed route 1, or stay on hactivation. Nothing applied.
